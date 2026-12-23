@@ -32,9 +32,12 @@ const GROUPS := [
 		{"what": "Barlow", "by": "The Barlow Project Authors", "use": "Schrift aller Anzeigen, unverändert", "src": "https://github.com/jpt/barlow", "lic": OFL, "must": true},
 		{"what": "Oswald, Lora, Lobster, Pacifico, Federant, Baloo 2", "by": "die jeweiligen Project Authors", "use": "Buchstaben auf den Ladenschildern",
 			"src": "https://fonts.google.com", "lic": OFL, "must": false},
+		{"what": "Abril Fatface, Alfa Slab One, Anton, Bebas Neue, Cabin Sketch, Caveat Brush, Crimson Text SemiBold, DM Serif Display, Gloria Hallelujah, Lobster Two, Monoton, Pacifico, Patrick Hand, Poiret One, Righteous", "by": "die jeweiligen Project Authors", "use": "Tafeln, Plakate, Einbände und Etiketten in den Läden",
+			"src": "https://fonts.google.com", "lic": OFL, "must": false},
 	]],
 	["Oberflächen, Modelle und Töne", [
-		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Leder, Möbel und Theken in den Läden", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Texturen", "by": "ambientCG", "use": "Kunststoff und Metall in den Läden", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
 		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
 	]],

@@ -523,6 +523,11 @@ func check_rooms() -> void:
 					for i in vs.size():
 						acc += vs[i].x * float(i % 7 + 1) + vs[i].z * float(i % 5 + 2) + cs[i].r * float(i % 3 + 1)
 					sig += "%d/%.2f" % [vs.size(), acc]
+				elif ch is MeshInstance3D and String(ch.name).begins_with("Modelle_"):
+					# Neue Modelle (Auftrag 64): Es zählt nur, welche Stücke dastehen, kleine Drehungen gelten nicht als Abwechslung
+					sig += "|%d" % (ch.mesh as ArrayMesh).surface_get_array_len(0)
+				elif ch is MeshInstance3D and ch.material_override is ShaderMaterial and String(ch.material_override.resource_name).begins_with("huelle_"):
+					sig += "|%s%s" % [ch.material_override.get_shader_parameter("farbe1"), ch.material_override.get_shader_parameter("sockel1")]
 			sigs[sig] = true
 			n2.queue_free()
 		ok(sigs.size() >= 3, "%s: verschiedene Läden sehen verschieden aus (%d von 6 Abwandlungen)" % [kind, sigs.size()])

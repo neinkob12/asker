@@ -1,129 +1,198 @@
 class_name RoomSupermarkt
 extends RefCounted
-## Supermarkt: Regalgänge mit Preisschienen, Kühlwand, Kasse mit Band, Einkaufskörbe und Wagen, Obst- und Gemüsekisten,
-## Getränkestapel, Pfandautomat, Angebotsschild, Brotregal.
+## Supermarkt (Auftrag 64): hinten die offene Kühlwand, zwei Gondelgänge mit gefüllten Fächern, rechts Brot, Eistruhe und Kästen, vorn die Obstinsel,
+## das Kassenband mit Naschregal und Zeitungen, Wagenreihe, Körbe, Pfandautomat. Alles aus ShopModels; Warenfächer: Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3.
+## `shelf_row`, `stocked` und `cold_wall` nutzen auch Kiosk und Späti.
+
+const DRY := [["reihe_packungen", "reihe_muesli", "reihe_suppe", "reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
+	["reihe_chips", "reihe_keks", "reihe_chips_b", "reihe_muesli", "reihe_brot"],
+	["reihe_saft", "reihe_wasser", "reihe_wein", "reihe_wein_b", "reihe_limo", "reihe_mate", "reihe_dosen_c"]]
+const STACK := ["reihe_joghurt", "reihe_ayran", "reihe_kaese", "reihe_wurst", "reihe_eier", "reihe_dosen", "reihe_dosen_b", "reihe_dosen_c"]   # vorn oben eben
+const COLD := [["reihe_milch", "reihe_saft", "reihe_eier"], ["reihe_joghurt", "reihe_milch", "reihe_ayran", "reihe_saft"], ["reihe_limo", "reihe_joghurt", "reihe_saft", "reihe_ayran"],
+	["reihe_wurst", "reihe_milch", "reihe_kaese", "reihe_joghurt"], ["reihe_joghurt", "reihe_wurst", "reihe_saft", "reihe_kaese"]]
 
 
-static func _basket(b: RoomBatch, pos: Vector3, yaw: float, col: Color) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(0.42, 0.22, 0.3), Vector3(0, 0.11, 0), col, 0.0, false)
-	b.box(Vector3(0.36, 0.02, 0.24), Vector3(0, 0.225, 0), col.darkened(0.5))
-	b.box(Vector3(0.4, 0.025, 0.025), Vector3(0, 0.3, 0), col.darkened(0.2))
-	b.pop()
+## Ein Fach füllen: Bündel aus `goods` dicht nebeneinander, vorn bündig. `at` = Mitte der vorderen Kante der Stellfläche in den Koordinaten von
+## `push`, `room` = lichte Höhe (zu Hohes bleibt draußen), `depth` = Tiefe des Fachs. Jede Sorte steht zweimal nebeneinander.
+static func shelf_row(m: ShopModels, goods: Array, at: Vector3, width: float, depth: float, room: float, rng: RandomNumberGenerator) -> void:
+	var fit: Array = goods.filter(func(k: String) -> bool:
+		var s := ShopModels.size_of(k).size
+		return s.y < room - 0.015 and s.z < depth)
+	if fit.is_empty():
+		return
+	# Aus ein paar Zusammenstellungen die, die das Fach am besten füllt; der Rest verteilt sich als Luft zwischen den Bündeln
+	var best: Array = []
+	var best_len := 0.0
+	var best_points := 0.0
+	for t in 6:
+		var pick: Array = []
+		var used := 0.0
+		var k := rng.randi() % fit.size()
+		var twice := rng.randi() % 2
+		for n in 12:
+			var key: String = fit[k % fit.size()]
+			var need := ShopModels.size_of(key).size.x + 0.004
+			if used + need > width + 0.004:
+				k += 1                                          # passt nicht mehr: die nächste Sorte versuchen
+				twice = 0
+				continue
+			pick.append(key)
+			used += need
+			twice += 1
+			if twice % 2 == 0 or need > 0.42:                   # breite Bündel nur einmal, sonst steht ein ganzes Fach voll mit einer Sorte
+				k += 1
+		var kinds := {}
+		for key: String in pick:
+			kinds[key] = true
+		var points := used + 0.14 * kinds.size()                 # lieber drei Sorten mit etwas Luft als ein Fach voll mit einer
+		if points > best_points:
+			best = pick
+			best_len = used
+			best_points = points
+	var air := maxf(width - best_len, 0.0) / float(best.size())
+	var x := -width * 0.5 + air * 0.5
+	for key: String in best:
+		var box := ShopModels.size_of(key)
+		if rng.randf() > 0.05:                                  # ab und zu ist etwas ausverkauft
+			var gap := rng.randf_range(0.0, 0.012) if rng.randf() < 0.85 else 0.05
+			gap = clampf(gap, 0.0, maxf(depth - box.size.z, 0.0))
+			var spot := at + Vector3(x - box.position.x, 0.0, -box.end.z - gap)
+			var turn := rng.randf_range(-0.012, 0.012)
+			m.put(key, spot, turn, {"shadow": false})
+			if key in STACK and box.size.y * 2.0 < room - 0.015 and rng.randf() < 0.82:      # Flaches steht in zwei Lagen
+				m.put(key, spot + Vector3(rng.randf_range(-0.003, 0.003), box.size.y, 0.0), turn, {"shadow": false})
+		x += box.size.x + 0.004 + air
 
 
-static func _cart(b: RoomBatch, pos: Vector3, yaw: float) -> void:
-	b.push(pos, yaw)
-	var wire := Color(0.72, 0.74, 0.77)
-	b.box(Vector3(0.55, 0.04, 0.9), Vector3(0, 0.3, 0), wire, 0.0, false)
-	b.box(Vector3(0.02, 0.3, 0.9), Vector3(-0.27, 0.46, 0), wire, 0.0, false)
-	b.box(Vector3(0.02, 0.3, 0.9), Vector3(0.27, 0.46, 0), wire, 0.0, false)
-	b.box(Vector3(0.55, 0.3, 0.02), Vector3(0, 0.46, 0.44), wire, 0.0, false)
-	b.box(Vector3(0.55, 0.04, 0.04), Vector3(0, 0.95, -0.4), Color(0.85, 0.2, 0.15))
-	b.box(Vector3(0.03, 0.5, 0.03), Vector3(-0.25, 0.7, -0.4), wire, 0.0, false)
-	b.box(Vector3(0.03, 0.5, 0.03), Vector3(0.25, 0.7, -0.4), wire, 0.0, false)
-	for sx in [-0.22, 0.22]:
-		for sz in [-0.35, 0.35]:
-			b.cyl(0.05, 0.05, 0.03, Vector3(sx, 0.0, sz), Color(0.1, 0.1, 0.1), 0.0, 6)
-	b.pop()
+## Gondel oder Regal der Handels-Modelle mit Ware auf allen Böden (`rows` = von oben nach unten im Wechsel) und Preisschienen.
+static func stocked(m: ShopModels, key: String, pos: Vector3, yaw: float, rows: Array, rng: RandomNumberGenerator, opt := {}) -> void:
+	var o: Dictionary = opt.duplicate()
+	o["solid"] = true
+	m.put(key, pos, yaw, o)
+	m.push(pos, yaw)
+	var marks: Dictionary = ShopModels.info(key).get("marks", {})
+	var size := ShopModels.size_of(key)
+	var n := 0
+	while marks.has("boden%d" % n):
+		n += 1
+	for i in n:
+		var y := float(marks["boden%d" % i][1])
+		var top := float(marks["boden%d" % (i + 1)][1]) - 0.03 if i + 1 < n else y + 0.34
+		var front := size.end.z - 0.03
+		if marks.has("kante%d" % i):
+			var e: Array = marks["kante%d" % i]
+			front = float(e[2]) - 0.014
+			m.put("schiene_%d" % (rng.randi() % 6), Vector3(float(e[0]), float(e[1]), float(e[2]) - 0.004), 0.0, {"shadow": false})
+		shelf_row(m, rows[(n - 1 - i) % rows.size()], Vector3(0, y, front), size.size.x - 0.07, front - 0.03, top - y, rng)
+	m.pop()
 
 
-static func _hanging_sign(root: Node3D, b: RoomBatch, pos: Vector3, ceil_y: float, yaw: float, txt: String, face: Color, ink: Color, size := Vector2(0.9, 0.5)) -> void:
-	b.box(Vector3(0.01, ceil_y - pos.y, 0.01), Vector3(pos.x - size.x * 0.4, (ceil_y + pos.y) / 2.0, pos.z), Color(0.1, 0.1, 0.1), 0.0, false)
-	b.box(Vector3(0.01, ceil_y - pos.y, 0.01), Vector3(pos.x + size.x * 0.4, (ceil_y + pos.y) / 2.0, pos.z), Color(0.1, 0.1, 0.1), 0.0, false)
-	b.push(pos, yaw)
-	b.box(Vector3(size.x, size.y, 0.04), Vector3.ZERO, face, 0.0, false)
-	b.pop()
-	for s: float in [-1.0, 1.0]:
-		var off := Vector3(sin(yaw), 0, cos(yaw)) * 0.03 * s
-		RoomKit.text(root, txt, pos + off, yaw + (0.0 if s > 0 else PI), 0.0045, ink, 44)
+## Offene Kühlwand aus `n` Feldern von 1 m, Mitte `pos` auf der Wand, beide Enden geschlossen.
+static func cold_wall(m: ShopModels, pos: Vector3, yaw: float, n: int, tint: Color, rng: RandomNumberGenerator) -> void:
+	m.push(pos, yaw)
+	for i in n:
+		var x := float(i) - float(n - 1) * 0.5
+		m.put("kuehlregal", Vector3(x, 0, 0.385), 0.0, {"tint": tint, "solid": true})
+		for s in 5:
+			var a: Array = ShopModels.info("kuehlregal")["marks"]["boden%d" % (s + 1)]
+			var front := 0.385 + float(a[2]) + 0.10
+			shelf_row(m, COLD[s], Vector3(x, float(a[1]), front + (0.17 if s == 0 else 0.0)), 0.95, 0.26, 0.29, rng)
+	m.put("kuehlregal_ende", Vector3(float(n) * 0.5, 0, 0.385), 0.0, {"tint": tint, "solid": true})
+	m.put("kuehlregal_ende", Vector3(-float(n) * 0.5 - 0.034, 0, 0.385), 0.0, {"tint": tint, "solid": true})
+	m.pop()
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 8.0
+	var w := RoomKit.width(8.0)
 	var d := 9.0
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
+	var m := ShopModels.new(b)
+	m.worn = 0.45
 	var v := rng.randi() % 3
-	var wall_c: Color = [Color(0.8, 0.8, 0.76), Color(0.84, 0.82, 0.7), Color(0.76, 0.82, 0.84)][v]
-	var band: Color = [accent.darkened(0.2), Color(0.25, 0.45, 0.3), Color(0.25, 0.35, 0.55)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [1, Color(0.62, 0.62, 0.6), Color(0.5, 0.5, 0.5), Color(0.38, 0.38, 0.37), 0.5],
-		"wall": [13, wall_c, band, Color(0.9, 0.9, 0.88), 0.3, 1.0],
-		"ceil": [7, Color(0.86, 0.86, 0.86), Color.WHITE, Color(0.55, 0.55, 0.55), 0.6]}, rng)
-	var pal := RoomProps.PRODUCTS
-	var st: Array = []                       # Warenfächer (Auftrag 55): Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3
-	var sp: Array = []                       # Standplätze für Kunden
+	var lead: Color = [Color("#8c2a20"), Color("#2c6a48"), Color("#234f7d")][v]
+	m.shell(root, w, d, h, {
+		"floor": {"art": 1, "farbe1": Color("#a9a8a2"), "farbe2": Color("#9d9c96"), "fuge": Color("#67645c"), "mass": Vector2(0.6, 0.6), "rau": 0.24},
+		"wall": {"art": 0, "farbe1": Color("#dfe0dc"), "farbe2": Color("#d2d4d0"), "sockel_art": 0, "sockel_h": 1.05, "sockel1": lead.darkened(0.25), "sockel2": lead.darkened(0.38), "fett": 0.12},
+		"ceil": {"art": 4, "farbe1": Color("#d9dbda"), "farbe2": Color("#cfd1d0"), "fuge": Color("#85888a"), "mass": Vector2(0.62, 0.62)},
+		"trim": Color("#3a3c3e"), "weg": 1.9}, rng)
+	var st: Array = []
+	var sp: Array = []
+	var left := -w * 0.5
+	var right := w * 0.5
+	var back := -d * 0.5
 	# Kühlwand an der Rückwand
-	for i in 6:
-		RoomProps.fridge(b, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 1.18, 2.1, rng, pal, Color(0.82, 0.85, 0.88), 4)
-	for i in [1, 3, 4]:
-		RoomProps2.station(st, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 0.32, 1.1, 1.6, 2, 1.0)
-		RoomProps2.spot(sp, Vector3(-3.0 + i * 1.2, 0.0, -d / 2.0 + 0.4), 0.0, 0.32, 0.8)
-	# Gänge: zwei Doppelregale und zwei Wandregale (Länge in z)
-	var z0 := -2.1
-	for gx in [-2.3, 1.7]:
-		RoomProps.shelf_unit(b, Vector3(gx - 0.17, 0.0, z0), -PI / 2.0, Vector3(3.0, 1.75, 0.34), 5, rng, pal, "mixed", true, true, Color(0.66, 0.68, 0.7))
-		RoomProps.shelf_unit(b, Vector3(gx + 0.17, 0.0, z0), PI / 2.0, Vector3(3.0, 1.75, 0.34), 5, rng, pal, "mixed", true, true, Color(0.66, 0.68, 0.7))
-		b.box(Vector3(0.1, 0.1, 3.0), Vector3(gx, 1.8, z0), Color(0.9, 0.9, 0.88), 0.0, false)
-		var side_a := 3 if gx < 0.0 else 1
-		var side_b := 0 if gx < 0.0 else 3
-		RoomProps2.station(st, Vector3(gx - 0.17, 0.0, z0), -PI / 2.0, 0.17, 2.6, 1.4, side_a, 0.9)
-		RoomProps2.station(st, Vector3(gx + 0.17, 0.0, z0), PI / 2.0, 0.17, 2.6, 1.4, side_b, 0.9)
-		RoomProps2.spot(sp, Vector3(gx - 0.17, 0.0, z0 + 0.6), -PI / 2.0, 0.17, 0.7)
-		RoomProps2.spot(sp, Vector3(gx + 0.17, 0.0, z0 - 0.7), PI / 2.0, 0.17, 0.7)
-	RoomProps.shelf_unit(b, Vector3(-w / 2.0 + 0.25, 0.0, z0), PI / 2.0, Vector3(3.0, 1.9, 0.4), 5, rng, pal, "packs", true, true, Color(0.66, 0.68, 0.7))
-	RoomProps.shelf_unit(b, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, Vector3(1.6, 1.9, 0.4), 5, rng, [Color(0.62, 0.42, 0.2), Color(0.8, 0.6, 0.3)], "bread", true, true, Color(0.55, 0.4, 0.25))
-	RoomProps2.station(st, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, 0.2, 1.4, 1.5, 0, 0.9)
-	RoomProps2.spot(sp, Vector3(w / 2.0 - 0.25, 0.0, -2.9), -PI / 2.0, 0.2, 0.7)
-	RoomProps.chest_freezer(b, Vector3(w / 2.0 - 0.6, 0.0, -1.0), -PI / 2.0, 1.4, rng, pal)
-	# Gangschilder und Angebot
-	for i in 3:
-		_hanging_sign(root, b, Vector3([-2.3, 0.0, 1.7][i], 2.55, z0 + 1.5), h, 0.0, str(i + 1), Color(0.2, 0.3, 0.5), Color(1, 1, 1), Vector2(0.5, 0.35))
-	_hanging_sign(root, b, Vector3(2.3, 2.6, 0.2), h, 0.0, "Angebot\nheute 0,99", Color(0.95, 0.8, 0.15), Color(0.7, 0.1, 0.08), Vector2(1.1, 0.7))
-	# Kasse links vorn mit Band, Kassierer dahinter
-	var reg := RoomProps.counter(b, Vector3(-2.4, 0.0, 1.7), 2.0, Color(0.25, 0.3, 0.35), Color(0.85, 0.85, 0.85))
-	b.box(Vector3(0.6, 0.85, 1.9), Vector3(-3.68, 0.43, 2.3), Color(0.15, 0.15, 0.17), 0.0, false)
-	b.box(Vector3(0.5, 0.03, 1.8), Vector3(-3.68, 0.86, 2.3), Color(0.08, 0.08, 0.09))
-	b.box(Vector3(0.03, 0.1, 1.9), Vector3(-3.4, 0.9, 2.3), Color(0.7, 0.72, 0.75))
-	_basket(b, Vector3(-3.68, 0.88, 2.9), 0.1, Color(0.85, 0.2, 0.15))
-	for i in 3:
-		RoomProps.pack(b, Vector3(-3.7 + (i % 2) * 0.1, 0.88 + 0.0, 2.2 - i * 0.2), Vector3(0.14, 0.2, 0.1), pal[i + 2])
-	b.box(Vector3(0.12, 0.2, 0.12), Vector3(-3.1, 0.95, 3.3), Color(0.9, 0.78, 0.2), 0.0, false)  # Trennstab
-	b.box(Vector3(0.15, 0.5, 0.15), Vector3(-1.1, 0.25, 1.7), Color(0.3, 0.3, 0.33))
-	RoomKit.text(root, "Kasse 1", Vector3(-2.4, 2.1, 1.68), PI, 0.0045, Color(1, 1, 1), 48)
-	RoomProps.board(b, Vector3(-2.4, 2.1, 1.7), 0.0, Vector2(0.9, 0.3), Color(0.15, 0.4, 0.2), Color(0.2, 0.2, 0.22))
-	# Eingang: Körbe, Wagen, Obst und Gemüse, Getränkestapel, Pfandautomat
-	for i in 4:
-		_basket(b, Vector3(1.5, 0.23 * i, 3.9), 0.0, Color(0.85, 0.2, 0.15))
-	_cart(b, Vector3(2.3, 0.0, 3.9), 0.2)
-	_cart(b, Vector3(2.4, 0.0, 3.6), 0.2)
-	var fruits := [Color(0.85, 0.15, 0.12), Color(0.95, 0.55, 0.12), Color(0.35, 0.65, 0.2), Color(0.95, 0.82, 0.2)]
-	if rng.randf() < 0.5:
-		fruits.reverse()
-	for i in 4:
-		RoomProps.produce(b, Vector3(2.0 + (i % 2) * 0.65, 0.0, 1.8 + (i >> 1) * 0.5), 0.0, fruits[i], rng, Vector3(0.6, 0.45, 0.42), i == 2)
-		b.solid(Vector3(0.6, 0.45, 0.42), Vector3(2.0 + (i % 2) * 0.65, 0.225, 1.8 + (i >> 1) * 0.5))
-	for lv in 3:
+	cold_wall(m, Vector3(-0.55, 0, back), 0.0, 6, lead, rng)
+	for x: float in [-2.05, 0.95, 1.95]:
+		RoomProps2.station(st, Vector3(x, 0.0, back + 0.4), 0.0, 0.32, 1.0, 1.4, 2, 1.0)
+		RoomProps2.spot(sp, Vector3(x, 0.0, back + 0.4), 0.0, 0.42, 0.75)
+	# Zwei Gänge: je drei Doppelfelder, davor Kartons und Klappkisten vom Einräumen
+	var z0 := -2.05
+	for g in 2:
+		var gx: float = [-2.0, 1.6][g]
 		for i in 3:
-			var c: Color = [Color(0.3, 0.55, 0.8), Color(0.35, 0.7, 0.4), Color(0.85, 0.75, 0.3)][(i + lv) % 3]
-			b.box(Vector3(0.52, 0.3, 0.36), Vector3(3.2, 0.15 + lv * 0.3, 2.8 + i * 0.4), c, 0.0, false)
-			b.box(Vector3(0.54, 0.05, 0.38), Vector3(3.2, 0.3 + lv * 0.3, 2.8 + i * 0.4), c.lightened(0.5))
-	b.solid(Vector3(0.55, 0.9, 1.2), Vector3(3.2, 0.45, 3.2))
-	RoomProps2.station(st, Vector3(2.3, 0.0, 1.8), 0.0, 0.25, 1.2, 0.5, 1, 0.3)
-	RoomProps2.spot(sp, Vector3(2.3, 0.0, 1.8), 0.0, 0.25, 0.7)
-	b.box(Vector3(0.6, 1.6, 0.6), Vector3(w / 2.0 - 0.35, 0.8, 0.2), Color(0.3, 0.38, 0.35), 0.0, false)
-	b.solid(Vector3(0.6, 1.6, 0.6), Vector3(w / 2.0 - 0.35, 0.8, 0.2))
-	b.box(Vector3(0.02, 0.4, 0.4), Vector3(w / 2.0 - 0.67, 1.3, 0.2), Color(0.35, 0.9, 0.55), 1.4, false)
-	b.box(Vector3(0.02, 0.12, 0.3), Vector3(w / 2.0 - 0.67, 0.9, 0.2), Color(0.06, 0.06, 0.07), 0.0, false)
-	RoomKit.text(root, "Pfand", Vector3(w / 2.0 - 0.7, 1.62, 0.2), -PI / 2.0, 0.004, Color(0.9, 1.0, 0.9), 40)
-	RoomProps.title_sign(root, b, title, Vector3(0.0, 2.65, -d / 2.0 + 0.06), accent, 3.6)
-	RoomProps.clock(b, Vector3(-w / 2.0 + 0.03, 2.5, 2.0), PI / 2.0)
-	RoomProps.plant(b, Vector3(-3.6, 0.0, 3.9), rng)
-	for ix in 3:
-		for iz in 2:
-			var p := Vector3(-w / 3.0 + ix * w / 3.0, h - 0.04, -d / 4.0 + iz * d / 2.0 - 0.2)
-			RoomProps.ceiling_light(b, p, Color(0.95, 0.97, 1.0), 1.2)
-			RoomKit.lamp(root, p - Vector3(0, 0.3, 0), Rooms.COOL, 1.6, 7.0)
+			var z := z0 + (float(i) - 1.0)
+			stocked(m, "gondel", Vector3(gx, 0, z), -PI * 0.5, [DRY[(i + g) % 3], DRY[(i + g + 1) % 3]], rng)
+			stocked(m, "gondel", Vector3(gx, 0, z), PI * 0.5, [DRY[(i + g + 2) % 3], DRY[(i + g) % 3]], rng)
+		var side_a := 3 if g == 0 else 1
+		var side_b := 0 if g == 0 else 3
+		RoomProps2.station(st, Vector3(gx, 0.0, z0), -PI * 0.5, 0.42, 2.6, 1.3, side_a, 0.85)
+		RoomProps2.station(st, Vector3(gx, 0.0, z0), PI * 0.5, 0.42, 2.6, 1.3, side_b, 0.85)
+		RoomProps2.spot(sp, Vector3(gx, 0.0, z0 + 0.6), -PI * 0.5, 0.42, 0.55)
+		RoomProps2.spot(sp, Vector3(gx, 0.0, z0 - 0.7), PI * 0.5, 0.42, 0.6)
+	m.put("karton_zu", Vector3(-2.0, 0, -0.32), 0.12, {"solid": true})
+	m.put("klappkiste", Vector3(1.6, 0, -0.33), -0.08, {"solid": true, "tint": lead})
+	# Links an der Wand: hohe Vorratsregale
+	for i in 3:
+		stocked(m, "gondel_hoch", Vector3(left + 0.005, 0, -2.55 + i), PI * 0.5, [DRY[i], DRY[(i + 1) % 3]], rng)
+	# Rechts: Brot, Eistruhe, Kästen, Pfand, Wagen, Körbe
+	m.put("brotregal_markt", Vector3(right - 0.255, 0, -2.85), -PI * 0.5, {"solid": true})
+	RoomProps2.station(st, Vector3(right - 0.25, 0.0, -2.85), -PI * 0.5, 0.26, 0.9, 1.4, 0, 0.9)
+	RoomProps2.spot(sp, Vector3(right - 0.25, 0.0, -2.85), -PI * 0.5, 0.26, 0.6)
+	m.put("kuehltruhe", Vector3(right - 0.36, 0, -1.45), -PI * 0.5, {"solid": true})
+	m.put("getraenkewand", Vector3(right - 0.18, 0, 0.05), -PI * 0.5, {"solid": true})
+	m.put("getraenkewand", Vector3(right - 0.18, 0, 1.33), -PI * 0.5, {"solid": true})
+	m.put("pfandautomat", Vector3(right - 0.33, 0, 2.42), -PI * 0.5, {"solid": true})
+	m.put("wagenreihe", Vector3(right - 0.42, 0, 3.66), 0.0, {"solid": true})
+	m.put("korb_stapel", Vector3(right - 1.15, 0, 4.1), 0.15, {"solid": true})
+	m.put("korb_stapel", Vector3(right - 1.72, 0, 4.14), -0.1, {"solid": true})
+	# Obstinsel
+	m.put("obststand_b" if rng.randf() < 0.5 else "obststand_c", Vector3(1.15, 0, 1.25), 0.0, {"solid": true})
+	m.put("obststand_a", Vector3(2.17, 0, 1.25), 0.0, {"solid": true})
+	RoomProps2.station(st, Vector3(2.17, 0.0, 1.25), 0.0, 0.36, 0.9, 0.5, 1, 0.75)
+	RoomProps2.spot(sp, Vector3(2.17, 0.0, 1.25), 0.0, 0.42, 0.6)
+	# Kasse
+	var till := Vector3(-2.35, 0, 1.75)
+	m.put("kassenband", till, 0.0, {"tint": lead, "solid": true})
+	var pad: Array = ShopModels.info("kassenband")["marks"]["kasse"]
+	m.put("kasse", till + Vector3(float(pad[0]), float(pad[1]), float(pad[2])))
+	m.put("suesswarenstaender", Vector3(left + 0.19, 0, 2.62), PI * 0.5, {"solid": true})
+	m.put("zeitungswand", Vector3(left + 0.23, 0, 3.52), PI * 0.5, {"solid": true})
+	m.put("tabakregal", Vector3(left, 1.12, 0.95), PI * 0.5)
+	m.put("muelleimer", Vector3(-0.98, 0, 1.3), 0.0, {"solid": true})
+	m.put("aufsteller_baecker", Vector3(-1.15, -ShopModels.size_of("aufsteller_baecker").position.y, d * 0.5 - 0.42), PI, {"solid": true})
+	# Tafeln, Schilder, Wand
+	m.put("markt_tafel_obst", Vector3(1.66, h, 1.0))
+	m.put("markt_tafel_kasse", Vector3(-2.35, h, 1.55))
+	m.put("markt_tafel_vorrat", Vector3(-2.0, h, -0.6))
+	m.put("markt_tafel_getraenke", Vector3(1.6, h, -0.6))
+	m.put("markt_tafel_brot", Vector3(right - 1.0, h, -2.85), -PI * 0.5)
+	RetailProps.title(root, m, title, Vector3(-0.55, 2.56, back + 0.02), lead.darkened(0.2), Color(0.96, 0.92, 0.82), "blech", 0.0, 3.4)
+	m.put("uhr_%d" % (rng.randi() % 4), Vector3(left + 0.005, 2.45, 2.6), PI * 0.5)
+	for i in 3:
+		m.put("plakat_%02d" % [6, 11, 9, 8][(i + v) % 4], Vector3(right - 0.005, 2.1, i * 0.95), -PI * 0.5, {"roll": rng.randf_range(-0.03, 0.03)})
+	m.put("feuerloescher", Vector3(right - 0.005, 1.0, -3.75), -PI * 0.5)
+	b.box(Vector3(w - 0.1, 0.06, 0.012), Vector3(0, 1.075, back + 0.007), lead)              # Zierleiste, je Laden eine andere Farbe
+	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(left + 0.007, 1.075, 0), lead)
+	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(right - 0.007, 1.075, 0), lead)
+	# Licht: drei durchgehende Bänder aus Röhren, kaltweiß; nur drei davon leuchten wirklich. Dazu eine warme Lampe über der Obstinsel.
+	var cool := Color(0.90, 0.96, 1.0)
+	for x: float in [-3.05, -0.2, 2.75]:
+		for i in 6:
+			m.put("lampe_roehre", Vector3(x, h - 0.01, -3.15 + i * 1.245), PI * 0.5, {"shadow": false})
+	for at: Vector3 in [Vector3(-0.2, h - 0.8, -2.3), Vector3(-2.2, h - 0.8, 2.1), Vector3(2.6, h - 0.8, 0.4)]:
+		RoomKit.lamp(root, at, cool, 2.3, 9.5)
+	m.lamp(root, "lampe_schirm", Vector3(1.66, h, 1.95), Color(1.0, 0.76, 0.46), 1.3, 4.2, {"tint": lead})
+	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-2.4, 0.0, 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(-2.1, 0.0, till.z - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}

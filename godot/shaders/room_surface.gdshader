@@ -1,9 +1,11 @@
 // Flächen der Innenräume aus Weltkoordinaten: Fliesen, Dielen, Linoleum, halbhohe Wandverkleidung, Tapetenstreifen, Deckenplatten.
-// Normal beleuchtet, flach geschattet; feine Muster blenden in der Ferne zum Mittelwert aus (kein Flimmern).
+// Flach geschattet; feine Muster blenden in der Ferne zum Mittelwert aus (kein Flimmern). Seit Auftrag 64 mit echter Struktur (Putz, Holz aus
+// material.gdshaderinc), Laufspuren, Flecken und einem Hauch Spiegelung auf glattem Boden; Stufe niedrig behält das alte Bild.
 shader_type spatial;
 render_mode cull_back;
 
 #include "common.gdshaderinc"
+#include "material.gdshaderinc"
 
 // 0 glatt, 1 Bodenfliesen (c2 als zweite Farbe im Schachbrett), 2 Dielen, 6 Linoleum mit Sprenkeln, 7 Deckenplatten,
 // 10 Wand: unten Fliesen (c2), oben glatt (c1), 11 Wand: unten Holzvertäfelung (c2), oben glatt, 12 Wand: Streifen c1/c2,
@@ -40,6 +42,10 @@ void fragment() {
 	float rough = roughness;
 	float n1 = vnoise(uv * 2.3 + 11.0);
 	float shade = 0.97 + 0.05 * n1;
+	float echt = probe_maske();                             // 1 = mit Struktur
+	vec2 kipp = vec2(0.0);                                  // Neigung der Normalen (Fläche)
+	vec2 kipp_uv = uv;
+	float fuge = 0.0;
 
 	if (pattern == 1 && horizontal) {
 		vec2 g = uv / scale;
@@ -54,6 +60,11 @@ void fragment() {
 		float gm = (1.0 - smoothstep(0.004, 0.004 + max(px, 0.004), edge)) * f_line;
 		col = mix(col, c3.rgb, gm);
 		rough = mix(0.45, 0.8, gm);
+		fuge = gm;
+		if (echt > 0.0) {                                   // jede Fliese liegt etwas anders, Fugen sind ungleich dunkel
+			col *= mix(1.0, 0.72 + 0.28 * vnoise(uv * 5.0), gm);
+			kipp = (vec2(hash21(cell + 7.0), hash21(cell + 9.0)) - 0.5) * 0.05;
+		}
 	} else if (pattern == 2 && horizontal) {
 		float row = floor(uv.y / scale);
 		float len = 1.3;
@@ -68,8 +79,18 @@ void fragment() {
 		float grain = mix(0.5, vnoise(vec2(ax * 2.2, uv.y * 38.0 + plank * 9.0)), f_grain);
 		col *= 0.9 + 0.2 * grain;
 		float gm = (1.0 - smoothstep(0.003, 0.003 + max(px, 0.003), gap)) * f_line;
+		if (echt > 0.0) {
+			vec2 w = vec2(ax * 0.55 + plank * 7.3, uv.y * 1.1 + plank * 3.1);
+			vec3 holz = mat_farbe(w, M_HOLZ);
+			vec3 fl = mat_flaeche(w, M_HOLZ);
+			col = mix(c1.rgb, c2.rgb, plank) * mix(vec3(1.0), clamp(holz, 0.35, 1.7), 0.75);
+			kipp = fl.xy * 0.5;
+			kipp_uv = w;
+			rough = 0.62;
+		}
 		col = mix(col, c3.rgb, gm * 0.8);
 		rough = 0.55;
+		fuge = gm;
 	} else if (pattern == 6 && horizontal) {
 		float sp = hash21(floor(uv * 45.0));
 		float dots = step(0.9, sp) * f_grain;
@@ -132,6 +153,57 @@ void fragment() {
 			float band = 1.0 - smoothstep(0.02, 0.03 + px, edge_h);
 			col = mix(col, c3.rgb, band);
 		}
+	}
+	bool glatt_oben = !horizontal && (v_world.y > trim_h || pattern == 13);
+	if (echt > 0.0) {
+		if (!horizontal && (pattern == 0 || pattern == 13 || glatt_oben)) {        // Putz unter der Farbe
+			vec2 w = uv * 0.55;
+			col *= mix(vec3(1.0), clamp(mat_farbe(w, M_PUTZ), 0.6, 1.4), 0.38);
+			kipp = mat_flaeche(w, M_PUTZ).xy * 0.55;
+			kipp_uv = w;
+			rough = 0.85;
+		} else if (!horizontal && pattern == 11) {                                  // Täfelung: Maserung senkrecht, Bretter verschieden
+			float brett = hash11(floor(uv.x / 0.14) + 3.0);
+			vec2 w = vec2(uv.y * 0.6 + brett * 5.0, uv.x * 1.2);
+			col *= mix(vec3(1.0), clamp(mat_farbe(w, M_HOLZ), 0.4, 1.6), 0.6) * (0.92 + 0.16 * brett);
+			kipp = mat_flaeche(w, M_HOLZ).xy * 0.4;
+			kipp_uv = w;
+			rough = 0.5;
+		}
+		if (horizontal) {
+			// Laufspuren: matte, dunklere Bahnen, Kratzer von Stühlen, einzelne Flecken; an den Fugen sammelt sich Dreck
+			float weg = smoothstep(0.35, 0.75, vnoise(uv * vec2(0.9, 0.55) + 4.0));
+			float fleck = smoothstep(0.80, 0.95, vnoise(uv * 3.1 + 20.0)) * vnoise(uv * 14.0);
+			float k = abs(vnoise(uv * vec2(2.0, 1.3) + 40.0) - 0.5);
+			float kratz = (1.0 - smoothstep(0.0, 0.012, k)) * step(0.62, vnoise(uv * 1.7 + 60.0)) * f_grain;
+			if (pattern == 7) {
+				float alt = 0.45 * smoothstep(0.80, 0.95, vnoise(uv * 0.8 + 9.0));       // Wasserfleck in der Deckenplatte
+				col *= mix(vec3(1.0), vec3(0.93, 0.87, 0.76), alt);
+			} else if (v_world.y > 1.8) {                    // Decke aus Putz: niemand läuft darauf, nur ein Hauch vergilbt
+				vec2 w = uv * 0.55;
+				col *= mix(vec3(1.0), clamp(mat_farbe(w, M_PUTZ), 0.6, 1.4), 0.2) * mix(vec3(1.0), vec3(0.97, 0.94, 0.88), weg * 0.5);
+				rough = 0.9;
+			} else {
+				col *= (1.0 - 0.13 * weg) * (1.0 - 0.30 * fleck) * (1.0 + 0.16 * kratz);
+				rough = clamp(rough + 0.16 * weg + 0.2 * kratz - 0.05, 0.2, 1.0);
+			}
+		} else {
+			// Unten Schuhspuren, oben vergilbt, dazwischen hellere Stellen, wo etwas hing
+			float tritt = smoothstep(0.30, 0.0, v_world.y) * smoothstep(0.45, 0.8, vnoise(uv * vec2(3.0, 6.0)));
+			float gilb = smoothstep(1.6, 2.9, v_world.y) * (0.4 + 0.6 * vnoise(uv * 0.9 + 30.0));
+			float lauf = smoothstep(0.74, 0.92, vnoise(vec2(uv.x * 5.0, uv.y * 0.35) + 70.0));
+			col *= (1.0 - 0.26 * tritt) * mix(vec3(1.0), vec3(0.97, 0.94, 0.87), gilb) * (1.0 - 0.07 * lauf);
+			float stoss = smoothstep(0.87, 0.93, vnoise(uv * vec2(4.0, 7.0) + 90.0)) * smoothstep(1.3, 0.5, v_world.y) * f_grain;
+			col = mix(col, col * 1.25 + 0.04, stoss * 0.6);
+		}
+		if (dot(kipp, kipp) > 0.0) {
+			NORMAL = mat_kippen(NORMAL, VERTEX, kipp_uv, kipp * (1.0 - smoothstep(4.0, 11.0, -VERTEX.z)));
+		}
+		// Glatter Boden spiegelt flach angesehen etwas Decke und Fenster
+		float blank = 1.0 - smoothstep(0.2, 0.75, rough);
+		float f = schlick(0.03, dot(NORMAL, VIEW));
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		EMISSION = mix(vec3(0.16, 0.14, 0.12), vec3(0.62, 0.58, 0.52), smoothstep(0.0, 0.7, r.y)) * blank * f * 0.55 * (1.0 - fuge);
 	}
 	// Schmutz am Boden der Wand und leichtes Rauschen
 	if (!horizontal) {

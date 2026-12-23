@@ -27,6 +27,7 @@ var customers: ShopCustomers = null       # Kunden und Blick des Verkäufers (so
 var theft: ShopTheft = null
 var front: ShopFront = null
 var robbery_ext: ShopRobberyExt = null
+var _outfits := {}                      # shop_id -> Aussehen des Verkäufers (clerk_outfit)
 var _stock := {}                          # Bestand je Laden (Spielstand), siehe ShopStock
 var _bag := 0                             # Taschen aus dem Laden: so viele Plätze mehr im Korb (Spielstand)
 var _basket: Array = []                   # Waren im Korb (noch unbezahlt)
@@ -422,12 +423,20 @@ func clerk_seed(p: ShopPlace) -> int:
 	return 7000 + (hash(p.shop_id) & 0xFFFF)
 
 
+## Kleidung und Körper des Verkäufers (Auftrag 64): je Laden immer dieselben, einmal gewürfelt und gemerkt. ShopRoom bereitet damit den Körper vor.
+func clerk_outfit(p: ShopPlace) -> Dictionary:
+	if not _outfits.has(p.shop_id):
+		_outfits[p.shop_id] = ClerkLook.outfit(ShopKinds.interior(p.data, p.kind_def), p.shop_id, Color(String(p.kind_def["sign"]["bg"])))
+	return _outfits[p.shop_id]
+
+
 func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	p.counter_pos = room.global_transform * (info["counter"] as Vector3)
 	var clerk := Pedestrian.new()
 	clerk.name = "Verkaeufer"
 	room.add_child(clerk)
-	clerk.setup(clerk_seed(p), {"outfit": "clerk"}, "dealer")     # Auftrag 55: Aussehen Verkäufer (Schürze), Verhalten wie bisher
+	var kind := ShopKinds.interior(p.data, p.kind_def)
+	clerk.setup(clerk_seed(p), clerk_outfit(p), "dealer")     # Auftrag 64: Kleidung je Laden, Verhalten wie bisher
 	clerk.remove_from_group("pedestrians")
 	clerk.add_to_group("clerks")
 	clerk.set_meta("shop", p)
@@ -443,6 +452,7 @@ func make_clerk(p: ShopPlace, room: Node3D, info: Dictionary) -> void:
 	clerk.begin_act("idle")
 	clerk.act_time = 1.0e9                  # der Verkäufer bleibt bei „stehen und schauen“ (kein Rauchen im Laden)
 	p.clerk = clerk
+	ClerkWork.attach(clerk, kind, info)     # Auftrag 64: Handgriffe hinter der Theke
 
 
 func make_shelves(p: ShopPlace, room: Node3D, info: Dictionary) -> void:

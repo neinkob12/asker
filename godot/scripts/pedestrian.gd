@@ -260,6 +260,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	cs.position.y = 0.86
 	add_child(cs)
 	look = PersonLook.roll(seed_value, String(_outfit.get("outfit", role)))     # Auftrag 55: Aussehen darf von der Rolle abweichen (Galerie)
+	look = _outfit.get("look", look)            # Auftrag 64: fertiges Aussehen (Mitarbeiter im Laden, `ClerkLook`)
 	model = PersonModel.instance(look)
 	var s: float = look["scale"]
 	model.scale = Vector3(s, s, s)

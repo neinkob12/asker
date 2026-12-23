@@ -1,25 +1,8 @@
 class_name RoomKiosk
 extends RefCounted
-## Kiosk (Büdchen von innen): Zeitschriftenwand, Getränkekühlschrank, Süßwarengläser, Regal mit Waren, Eistruhe,
-## Lottoständer ohne Marke, Postkartenständer, Chipstüten am Streifen.
-
-
-static func _magazines(b: RoomBatch, pos: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(1.3, 1.9, 0.12), Vector3(0, 0.95, 0), Color(0.3, 0.22, 0.16), 0.0, false)
-	b.solid(Vector3(1.3, 1.9, 0.12), Vector3(0, 0.95, 0))
-	for r in 4:
-		var y := 0.5 + r * 0.38
-		b.box(Vector3(1.26, 0.025, 0.14), Vector3(0, y - 0.18, 0.07), Color(0.35, 0.28, 0.2))
-		for i in 6:
-			var c := Color(rng.randf_range(0.2, 0.95), rng.randf_range(0.2, 0.9), rng.randf_range(0.2, 0.9))
-			var x := -0.55 + i * 0.22
-			b.push(Vector3(x, y, 0.07), 0.0)
-			b.box(Vector3(0.18, 0.3, 0.01), Vector3(0, 0, 0), c, 0.0, false)
-			b.box(Vector3(0.14, 0.07, 0.012), Vector3(0, 0.08, 0.002), Color(0.97, 0.95, 0.9), 0.0, false)
-			b.box(Vector3(0.1, 0.1, 0.012), Vector3(0, -0.06, 0.002), c.lerp(Color(0.1, 0.1, 0.1), 0.4), 0.0, false)
-			b.pop()
-	b.pop()
+## Kiosk (Büdchen von innen, Auftrag 64): hinter der Theke Tabakwaren zwischen Holzregalen mit Flaschen und Konserven, auf der Theke alles, was man im
+## Vorbeigehen kauft, davor Zeitungen, Eistruhe, Naschregal, Lotto. Rechts hinten der Getränkekühlschrank (Warenfach 1).
+## Im echten Haus (RoomKit.plan) liegt die Tür links: Dann steht die Truhe rechts und die Ständer am Fenster.
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
@@ -27,77 +10,91 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var d := 4.0
 	var h := 2.8
 	var b := RoomBatch.new()
+	var m := ShopModels.new(b)
+	m.worn = 0.7
 	var v := rng.randi() % 3
-	var wall_c: Color = [Color(0.82, 0.78, 0.64), Color(0.7, 0.8, 0.76), Color(0.88, 0.74, 0.62)][v]
-	var wain: Color = [Color(0.32, 0.4, 0.36), Color(0.25, 0.35, 0.45), Color(0.45, 0.25, 0.2)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [6, Color(0.42, 0.4, 0.36), Color(0.62, 0.6, 0.55), Color(0.28, 0.27, 0.25), 0.5],
-		"wall": [13, wall_c, wain, wall_c.darkened(0.35), 0.3, 0.9],
-		"ceil": [7, Color(0.9, 0.9, 0.86), Color.WHITE, Color(0.6, 0.6, 0.58), 0.6]}, rng)
-	var cz := -0.5
-	var swap := rng.randf() < 0.5        # Lottoständer und Postkartenständer tauschen den Platz
-	var lx := 1.4
-	var lz := 0.95 if not swap else 0.2
-	var pz := 0.2 if not swap else 0.95
-	var reg := RoomProps.counter(b, Vector3(-0.2, 0.0, cz), 2.4, Color(0.2, 0.34, 0.3), Color(0.8, 0.75, 0.6))
-	var pal := RoomProps.PRODUCTS
-	# Warenwand hinter der Theke
-	RoomProps.shelf_unit(b, Vector3(-0.2, 0.0, -d / 2.0 + 0.2), 0.0, Vector3(3.0, 2.2, 0.35), 5, rng, pal, "mixed", true, false)
-	b.solid(Vector3(3.0, 2.2, 0.35), Vector3(-0.2, 1.1, -d / 2.0 + 0.2))
-	# Getränkekühlschrank rechts hinten, Eistruhe links vorn
-	RoomProps.fridge(b, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.8, 1.9, rng, pal, Color(0.85, 0.87, 0.9), 4)
-	var st: Array = []                       # Warenfach am Kühlschrank (Auftrag 55): Kölsch 0, Mate 1
+	var lead: Color = [Color("#2f5a48"), Color("#2c4a6a"), Color("#7a3326")][v]
+	var wall_c: Color = [Color("#b7a57e"), Color("#a9ab93"), Color("#bd9a76")][v]
+	m.shell(root, w, d, h, {
+		"floor": {"art": 1, "farbe1": Color("#8a7a60"), "farbe2": Color("#5a4a3a"), "fuge": Color("#3f362c"), "mass": Vector2(0.2, 0.2), "schach": 1.0, "rau": 0.42},
+		"wall": {"art": 0, "farbe1": wall_c, "farbe2": wall_c.darkened(0.14), "sockel_art": 2, "sockel_h": 1.05, "sockel1": lead.darkened(0.1), "sockel2": lead.darkened(0.28),
+			"sockel_fuge": lead.darkened(0.6), "sockel_mass": Vector2(0.12, 1.0), "sockel_rau": 0.4, "fett": 0.55},
+		"ceil": {"art": 0, "farbe1": Color("#b3a88e"), "farbe2": Color("#a0957b")},
+		"trim": lead.darkened(0.45), "weg": 0.4}, rng)
+	var st: Array = []
 	var sp: Array = []
-	RoomProps2.station(st, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.8, 1.4, 1, 1.0)
-	RoomProps2.spot(sp, Vector3(w / 2.0 - 0.4, 0.0, -1.2), -PI / 2.0, 0.32, 0.7)
-	if not RoomKit.plan.is_empty():
-		# im echten Haus liegt die Tür links: die Eistruhe steht rechts, die Ständer am Fenster
-		lx = 0.95
-		lz = 1.55
-		pz = 1.5
-	var px := 1.45 if RoomKit.plan.is_empty() else 0.3
-	RoomProps.chest_freezer(b, Vector3(-w / 2.0 + 0.5, 0.0, 0.75) if RoomKit.plan.is_empty() else Vector3(w / 2.0 - 0.5, 0.0, 0.95), PI / 2.0 if RoomKit.plan.is_empty() else -PI / 2.0, 1.2, rng, [Color(0.9, 0.4, 0.5), Color(0.95, 0.85, 0.4), Color(0.45, 0.7, 0.9), Color(0.6, 0.4, 0.25)])
-	# Zeitschriftenwand links hinten
-	_magazines(b, Vector3(-w / 2.0 + 0.08, 0.0, -0.9), PI / 2.0, rng)
-	# Chipstüten am Streifen neben der Kühlung
-	for i in 4:
-		for j in 2:
-			var c: Color = pal[(i * 2 + j) % pal.size()]
-			b.box(Vector3(0.02, 0.28, 0.2), Vector3(w / 2.0 - 0.04, 1.0 + j * 0.34, 0.45 + i * 0.24), c, 0.0, false)
-	b.box(Vector3(0.02, 0.04, 1.0), Vector3(w / 2.0 - 0.03, 0.82, 0.9), Color(0.25, 0.25, 0.27), 0.0, false)
-	# Auf der Theke: Süßwarengläser, Zeitungsstapel, Kaugummibox, Radio
-	for i in 3:
-		RoomProps.jar(b, Vector3(0.6 + i * 0.17, 1.07, cz - 0.15), 0.07, 0.2, [Color(0.9, 0.3, 0.4), Color(0.95, 0.8, 0.25), Color(0.4, 0.75, 0.4)][i])
-	for i in 4:
-		b.box(Vector3(0.3, 0.012, 0.22), Vector3(-1.05, 1.08 + i * 0.012, cz + 0.1), Color(0.88, 0.86, 0.8) if i % 2 == 0 else Color(0.8, 0.8, 0.78))
-	b.box(Vector3(0.3, 0.012, 0.22), Vector3(-1.05, 1.13, cz + 0.1), Color(0.8, 0.2, 0.2))
-	b.box(Vector3(0.22, 0.14, 0.12), Vector3(-0.5, 1.14, cz + 0.2), Color(0.25, 0.5, 0.75))         # Kaugummibox
-	for i in 5:
-		b.box(Vector3(0.03, 0.01, 0.05), Vector3(-0.58 + i * 0.04, 1.215, cz + 0.2), pal[i % pal.size()])
-	b.box(Vector3(0.3, 0.16, 0.12), Vector3(0.1, 1.15, cz - 0.2), Color(0.15, 0.15, 0.17))            # Radio
-	b.sphere(0.04, Vector3(0.0, 1.15, cz - 0.13), Color(0.5, 0.5, 0.52), Vector3(1, 1, 0.3), 0.0, 6, 3)
-	b.sphere(0.04, Vector3(0.2, 1.15, cz - 0.13), Color(0.5, 0.5, 0.52), Vector3(1, 1, 0.3), 0.0, 6, 3)
-	b.box(Vector3(0.012, 0.2, 0.012), Vector3(0.25, 1.33, cz - 0.2), Color(0.6, 0.6, 0.6))          # Antenne
-	# Lottoständer (ohne Marke): Ständer mit Zettelfächern und Stifte
-	b.box(Vector3(0.4, 0.06, 0.3), Vector3(lx, 1.0, lz), Color(0.2, 0.3, 0.6), 0.0, false)
-	b.box(Vector3(0.04, 1.0, 0.04), Vector3(lx, 0.5, lz), Color(0.3, 0.3, 0.33), 0.0, false)
-	for i in 3:
-		b.box(Vector3(0.1, 0.12, 0.06), Vector3(lx - 0.12 + i * 0.12, 1.1, lz), Color(0.95, 0.93, 0.8))
-	RoomKit.text(root, "Tippschein", Vector3(lx, 1.2, lz + 0.05), 0.0, 0.0028, Color(0.95, 0.9, 0.5), 40)
-	# Postkartenständer (Drehständer)
-	b.cyl(0.015, 0.015, 1.35, Vector3(px, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 5)
-	b.cyl(0.14, 0.14, 0.03, Vector3(px, 0.0, pz), Color(0.3, 0.3, 0.33), 0.0, 8)
-	for r in 3:
-		for i in 4:
-			var a := TAU * float(i) / 4.0 + r * 0.4
-			b.push(Vector3(px + cos(a) * 0.1, 0.8 + r * 0.22, pz + sin(a) * 0.1), -a + PI / 2.0)
-			b.box(Vector3(0.12, 0.17, 0.01), Vector3.ZERO, Color(rng.randf_range(0.3, 0.9), rng.randf_range(0.4, 0.9), rng.randf_range(0.4, 0.9)), 0.0, false)
-			b.pop()
-	RoomProps.title_sign(root, b, title, Vector3(-0.2, 2.45, -d / 2.0 + 0.05), accent, 2.6)
-	RoomProps.menu_board(root, b, Vector3(w / 2.0 - 0.04, 2.3, -1.2), ["Eis 1,50", "Cola 1,80", "Brötchen 0,60"], -PI / 2.0, Vector2(0.75, 0.45), Color(0.1, 0.1, 0.1), Color(0.5, 0.35, 0.2))
-	RoomProps.clock(b, Vector3(w / 2.0 - 0.03, 2.3, 0.6), -PI / 2.0, 0.18)
-	var p := Vector3(0.0, h - 0.04, 0.0)
-	RoomProps.ceiling_light(b, p, Color(0.9, 0.95, 1.0))
-	RoomKit.lamp(root, p - Vector3(0, 0.3, 0), Rooms.COOL, 1.3, 6.5)
+	var plan := not RoomKit.plan.is_empty()
+	var left := -w * 0.5
+	var right := w * 0.5
+	var back := -d * 0.5
+	var front := d * 0.5
+	var cz := -0.5
+	var top := ShopModels.TOP
+	# Theke
+	m.counter(Vector3(-0.2, 0.0, cz), 2.4, "holz", lead.lightened(0.22), "nuss")
+	var reg := Vector3(0.2, top, cz)                       # links davon steht der Mitarbeiter, vor ihm bleibt die Platte frei
+	m.register(reg, 0.0, 1.0)
+	m.put("feuerzeug_box", Vector3(0.8, top, cz + 0.2), -0.12)
+	m.put("los_spender", Vector3(-0.98, top, cz + 0.19), 0.1)
+	m.put("trinkgeldglas", Vector3(0.62, top, cz + 0.21), 0.4)
+	m.put("keksglas", Vector3(0.72, top + 0.008, cz - 0.05), 0.3)
+	m.put("riegel_reihe", Vector3(-1.16, top, cz - 0.02), 0.04)
+	m.put("erdnuesse", Vector3(-1.24, top, cz + 0.2), 0.3)
+	m.put("winkekatze", Vector3(0.9, top, cz - 0.04), -0.25)
+	# Rückwand: Tabak in der Mitte, links und rechts Holzregale
+	var tx := -0.35
+	m.put("tabakregal", Vector3(tx, 1.0, back))
+	var dreh := 0.0
+	for q in 2:
+		dreh = rng.randf_range(-0.06, 0.06)
+		m.put("kiste_bier" if q == 0 else "kiste_mate", Vector3(tx - 0.24 + q * 0.46, 0.0, back + 0.19), dreh, {"solid": true})
+	m.put("kiste_bier", Vector3(tx + 0.22, 0.2262, back + 0.19), dreh)                 # im Rand der unteren Kiste
+	var spirits: Array = [["reihe_schnaps", "reihe_schnaps_b", "reihe_wein"], ["reihe_wein_b", "reihe_wein", "reihe_schnaps"], ["reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
+		["reihe_keks", "reihe_packungen", "reihe_suppe"], ["reihe_wasser", "reihe_mate", "reihe_limo"]]
+	for s: float in [-1.0, 1.0]:
+		var x := tx + s * 1.02
+		while absf(x) + 0.5 < w * 0.5 + 0.001:
+			RoomSupermarkt.stocked(m, "regal_holz", Vector3(x, 0, back + 0.002), 0.0, spirits, rng)
+			x += s * 1.01
+	# Getränkekühlschrank
+	var fridge := Vector3(right - 0.36, 0.0, -1.2)
+	m.put("kuehlschrank_getraenke" if v != 1 else "kuehlschrank_getraenke_b", fridge, -PI * 0.5, {"solid": true})
+	RoomProps2.station(st, Vector3(right - 0.4, 0.0, -1.2), -PI * 0.5, 0.32, 0.8, 1.4, 1, 1.0)
+	RoomProps2.spot(sp, Vector3(right - 0.4, 0.0, -1.2), -PI * 0.5, 0.32, 0.7)
+	if plan:
+		m.put("kuehltruhe", Vector3(right - 0.36, 0, 0.98), -PI * 0.5, {"solid": true})
+		m.put("suesswarenstaender", Vector3(right - 0.19, 0, -0.42), -PI * 0.5, {"solid": true})
+		m.put("zeitungswand", Vector3(-0.35, 0, front - 0.24), PI, {"solid": true})
+		m.put("lotto_aufsteller", Vector3(0.5, 0, front - 0.24), PI, {"solid": true})
+	else:
+		m.put("zeitungswand", Vector3(left + 0.22, 0, 0.17), PI * 0.5, {"solid": true})
+		m.put("kuehltruhe", Vector3(left + 0.36, 0, 1.32), PI * 0.5, {"solid": true})
+		m.put("suesswarenstaender", Vector3(right - 0.19, 0, -0.42), -PI * 0.5, {"solid": true})
+		RoomSupermarkt.stocked(m, "gondel", Vector3(right - 0.002, 0, 0.45), -PI * 0.5, [["reihe_chips", "reihe_chips_b"], ["reihe_keks", "reihe_chips"]], rng)
+		m.put("lotto_aufsteller", Vector3(right - 0.23, 0, 1.4), -PI * 0.5, {"solid": true})
+	# Wände
+	RetailProps.title(root, m, title, Vector3(tx, 2.42, back + 0.02), lead.darkened(0.25), Color(0.96, 0.86, 0.6), "holz", 0.0, 2.2)
+	m.put("uhr_%d" % (rng.randi() % 4), Vector3(right - 0.005, 2.3, 0.45), -PI * 0.5)
+	if not plan:
+		m.put("pinnwand", Vector3(left + 0.004, 1.95, 1.3), PI * 0.5)
+		m.put("kalender", Vector3(left + 0.004, 1.9, -0.95), PI * 0.5)
+		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.8, 0.62), PI * 0.5, {"roll": 0.05})
+	else:
+		m.put("pinnwand", Vector3(right - 0.004, 1.9, 1.0), -PI * 0.5)
+		m.put("plakat_08", Vector3(left + 0.004, 1.85, 0.1), PI * 0.5, {"roll": 0.02})
+		m.put("plakat_%02d" % [9, 10, 7][v], Vector3(left + 0.004, 1.8, 0.72), PI * 0.5, {"roll": -0.03})
+		m.put("zettel_%d" % (rng.randi() % 8), Vector3(left + 0.004, 1.6, -0.42), PI * 0.5, {"roll": 0.07})
+		m.put("kalender", Vector3(left + 0.004, 1.9, -0.95), PI * 0.5)
+	for i in 2:
+		m.put("aufkleber_%d" % [2, 5, 0, 3][(i + v) % 4], Vector3(0.45 + i * 0.2, 0.62 + i * 0.05, cz + ShopModels.size_of("theke_holz").end.z + 0.002), 0.0, {"roll": 0.2 - i * 0.35, "shadow": false})
+	b.box(Vector3(w - 0.1, 0.035, 0.05), Vector3(0, 1.07, back + 0.025), lead.lightened(0.1))      # Abschluss der Vertäfelung, je Laden andersfarbig
+	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(left + 0.025, 1.07, 0), lead.lightened(0.1))
+	b.box(Vector3(0.05, 0.035, d - 0.1), Vector3(right - 0.025, 1.07, 0), lead.lightened(0.1))
+	# Licht: warm über der Theke, eine Röhre im Kundenraum
+	m.lamp(root, "lampe_schirm", Vector3(tx - 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 1.1, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_schirm", Vector3(tx + 1.3, h, cz + 0.05), Color(1.0, 0.74, 0.42), 0.0, 4.0, {"tint": lead})
+	m.lamp(root, "lampe_roehre", Vector3(0.0, h - 0.01, 1.0), Color(0.95, 0.93, 0.82), 0.95, 5.0)
+	RoomKit.lamp(root, Vector3(right - 1.0, 1.4, -1.1), Color(0.7, 0.88, 1.0), 0.45, 2.2)
+	m.commit(root)
 	b.commit(root)
 	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(-0.4, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
