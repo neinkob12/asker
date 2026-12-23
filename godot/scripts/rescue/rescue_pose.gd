@@ -20,6 +20,8 @@ var want := 0.0
 var hands := {"L": _hand0(), "R": _hand0()}
 var carry := {}                           # Platz ("L", "R", "back") -> {node, grip: Vector3, turn: Basis, from: Transform3D, k}
 var squat := 0.0                          # zusätzliches Absenken der Hüfte (m), zum Beispiel beim Drücken
+var heading := 0.0                        # rad: so weit weicht die Gehrichtung vom Blick ab; Hüfte und Beine drehen sich hinein, der Oberkörper bleibt
+var _warp := 0.0
 var _anim: Animation
 var _loop := false
 var _cur: Array = []                      # letzte gemischte Haltung (Drehungen), dazu `_cur_hip`
@@ -77,6 +79,14 @@ func play(n: String, loop: bool, secs := 0.0) -> void:
 	clip_rate = clampf(_anim.length / secs, 0.6, 1.8) if secs > 0.0 else 1.0
 
 
+## Geh-Aufnahme im Takt des Tempos (`stride` an der Bibliothek = m je Sekunde bei Takt 1)
+func walk(n: String, speed: float) -> void:
+	if clip != n:
+		play(n, true)
+	if _anim != null and clip == n:
+		clip_rate = clampf(speed / float((_lib.get_meta("stride", {}) as Dictionary).get(n, 1.0)), 0.25, 2.2)
+
+
 func finished() -> bool:
 	return clip == "" or (not _loop and clip_t >= _anim.length - 0.001)
 
@@ -129,7 +139,7 @@ func detach(slot: String) -> Node3D:
 
 
 func busy() -> bool:
-	return weight > 0.0 or want > 0.0 or not carry.is_empty() or float(hands["L"]["w"]) > 0.0 or float(hands["R"]["w"]) > 0.0 or hands["L"]["on"] or hands["R"]["on"]
+	return weight > 0.0 or want > 0.0 or absf(_warp) > 0.01 or absf(heading) > 0.01 or not carry.is_empty() or float(hands["L"]["w"]) > 0.0 or float(hands["R"]["w"]) > 0.0 or hands["L"]["on"] or hands["R"]["on"]
 
 
 func _bone(sk: Skeleton3D, n: String) -> int:
@@ -151,6 +161,9 @@ func _process_modification() -> void:
 	weight = move_toward(weight, want, dt / B.FADE)
 	if _anim != null and weight > 0.0:
 		_play(sk, dt)
+	_warp = move_toward(_warp, heading, dt * 5.0)
+	if absf(_warp) > 0.01:
+		_turn_legs(sk)
 	if squat > 0.0:
 		_shift(sk, Vector3(0, -squat, 0), 0.0, Vector3.RIGHT)
 	var goals := {}
@@ -169,6 +182,19 @@ func _process_modification() -> void:
 			hands[s]["wrist"] = sk.global_transform * sk.get_bone_global_pose(_bone(sk, "DEF-hand." + s)).origin
 			hands[s]["err"] = 9.0
 	_place(sk, dt)
+
+
+## Beine in die Gehrichtung, Rücken zurückgedreht: So kann jemand zur Trage schauen und trotzdem schräg gehen, ohne dass die Füße rutschen
+func _turn_legs(sk: Skeleton3D) -> void:
+	var ih := _bone(sk, "DEF-hips")
+	var h := sk.get_bone_global_pose(ih)
+	h.basis = Basis(Vector3.UP, _warp) * h.basis
+	sk.set_bone_global_pose(ih, h)
+	for n: String in ["DEF-spine.001", "DEF-spine.002", "DEF-spine.003"]:
+		var i := _bone(sk, n)
+		var g := sk.get_bone_global_pose(i)
+		g.basis = Basis(Vector3.UP, -_warp / 3.0) * g.basis
+		sk.set_bone_global_pose(i, g)
 
 
 func _play(sk: Skeleton3D, dt: float) -> void:

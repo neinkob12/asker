@@ -26,6 +26,16 @@ var _last_pos := Vector3.ZERO
 var _done_work := 0.0
 var _sides := {}                          # Hand -> Griffname dieses Schritts
 var _lost := false
+var _shoved := 0.0                       # s, die sie sich in diesem Schritt durch etwas schieben musste
+var _dodge := 0.0                        # s, die er noch zur Seite ausweicht
+var _dodge_dir := Vector3.ZERO
+var _dodge_side := -1.0
+var _ghost := 0.0                        # s, die er noch ohne Berührung weitergeht
+var blocker := ""                        # woran er zuletzt hing (für die Prüfung)
+var _due := 0.0                          # s, die der Schritt von sich aus dauert
+var _back := false                        # geht rückwärts
+var _walk := ""                          # Geh-Aufnahme für diesen Schritt
+var _walk_speed := 0.0
 
 
 func setup(owner_job, p: Pedestrian, r: String) -> void:
@@ -58,6 +68,7 @@ func release() -> void:
 		pose.free_hands()
 		pose.play("", false)
 		pose.squat = 0.0
+		pose.heading = 0.0
 	_lost = true
 
 
@@ -84,6 +95,7 @@ func _next() -> void:
 	_done_work = 0.0
 	_sides = {}
 	stuck = 0.0
+	_shoved = 0.0
 	if idle():
 		pose.free_hands()
 		if stance == "stand":
@@ -91,13 +103,29 @@ func _next() -> void:
 		goal = {}
 		return
 	var s := step()
+	if s["do"] == "take" and not s.has("walked"):              # liegt das Gerät weiter weg, als der Arm reicht: erst hingehen
+		var it: Node3D = job.prop(String(s["prop"]))
+		if it != null and it.global_position.y - ped.global_position.y < 0.4 and job.flat(it.global_position, ped.global_position) > B.ARM:
+			var s2: Dictionary = s.duplicate()
+			s2["walked"] = true
+			steps = steps.duplicate()
+			steps[i] = s2
+			steps.insert(i, {"do": "go", "near": s["prop"]})
+			s = steps[i]
+	_due = job.way_time() if s.get("thing", "") == "way" else 0.0
 	if s["do"] == "go":
-		goal = job.spot(s["at"])
+		goal = job.spot(s["at"]) if s.has("at") else _beside(job.prop(String(s["near"])))
 		pace = {"run": B.PACE_RUN, "pull": 1.9}.get(s.get("pace", "walk"), B.PACE_WALK)
 		if job.flat(ped.global_position, goal["at"]) < 0.3 and stance != "stand":
 			_next()                                             # kniet schon dort
 			return
 		_plan_way()
+		var far := 0.0
+		for k in _way.size():
+			far += job.flat(ped.global_position if k == 0 else _way[k - 1], _way[k])
+		if far > B.FAR and pace == B.PACE_WALK:
+			pace = B.PACE_FAR
+		_due = far / pace * 1.3
 
 
 ## Figur führen. true = dieser Schritt ist erledigt (`Pedestrian._physics_process`).
@@ -110,6 +138,7 @@ func drive(o: Object, delta: float) -> bool:
 		ped.foot_lock.set("_still", 0.0)                       # die Füße bleiben bewacht, auch wenn sonst nichts läuft
 	t += delta
 	if idle():
+		pose.heading = 0.0
 		_stand(delta)
 		return true
 	var s := step()
@@ -120,14 +149,22 @@ func drive(o: Object, delta: float) -> bool:
 	if s.has("follow"):
 		goal = job.spot(s["follow"])
 	var there := _move(delta, s.has("follow"))
+	_gait((s.has("follow") or s["do"] == "go") and stance == "stand" and not s.has("scrub") and not s.has("clip"))
 	match String(s["do"]):
 		"go":
 			if s.get("pass", false) and job.flat(ped.global_position, goal["at"]) < 0.4:
 				there = true
-			if there or t > B.GO_TIMEOUT:
+			if there or t > B.GO_TIMEOUT + _due or _shoved > B.STUCK_GIVE_UP:
 				if not there:
-					job.misses += 1
+					job.missed(self)
+					if job.flat(ped.global_position, goal["at"]) > B.LOST:      # von hier aus kann er nichts tun, was richtig aussähe
+						job.abort("weg")
+						return true
 				_next()
+			elif _back:
+				pose.walk(_walk, _walk_speed)                      # die letzten Schritte rückwärts an den Platz
+			else:
+				pose.play("", false)
 		"move", "hold":
 			_work(s, delta)
 		"act", "press":
@@ -157,8 +194,8 @@ func drive(o: Object, delta: float) -> bool:
 		"call":
 			job.call_event(String(s["what"]), self)
 			_next()
-	if s == step() and t > B.STEP_TIMEOUT + float(s.get("time", 0.0)) and not s["do"] in ["go", "hold", "douse", "help"] and s.get("thing", "") != "roll":
-		job.misses += 1
+	if s == step() and t > B.STEP_TIMEOUT + _due + float(s.get("time", 0.0)) and not s["do"] in ["go", "hold", "douse", "help"] and s.get("thing", "") != "roll":
+		job.missed(self)
 		if s["do"] == "move":
 			job.force(String(s["thing"]), float(s["to"]))
 		_next()
@@ -200,6 +237,8 @@ func _clip(s: Dictionary) -> void:
 				pose.play("", false)
 	elif stance == "kneel":
 		pose.play("Kneel_Idle", true)
+	elif _walk != "":
+		pose.walk(_walk, _walk_speed)
 	else:
 		pose.play("", false)
 
@@ -298,8 +337,8 @@ func _work(s: Dictionary, delta: float) -> void:
 		job.advance(thing, to, float(s.get("time", 0.0)), delta)
 	if is_equal_approx(job.value(thing), to) and not job.moving(thing):
 		_next()
-	elif s["do"] == "hold" and t > B.SYNC_TIMEOUT * 2.0:
-		job.misses += 1
+	elif s["do"] == "hold" and t > B.SYNC_TIMEOUT * 2.0 + _due:
+		job.missed(self)
 		_next()
 
 
@@ -315,7 +354,7 @@ func _carry(s: Dictionary) -> void:
 		_clip(s)
 		if pose.touching(hand) or t > 1.6:
 			if not pose.touching(hand):
-				job.misses += 1
+				job.missed(self)
 			job.lifted(String(s["prop"]))
 			pose.attach(String(s["slot"]), prop, job.prop_grip(String(s["prop"])), job.prop_turn(String(s["prop"])))
 			pose.free_hand(hand)
@@ -347,9 +386,33 @@ func _grip_prop(hand: String, at: Vector3) -> void:
 
 # --- Gehen ----------------------------------------------------------------------------------------------------------------
 
+## Platz vor einem Gerät am Boden, von dieser Seite aus
+func _beside(it: Node3D) -> Dictionary:
+	var to := it.global_position - ped.global_position
+	to.y = 0.0
+	return {"at": it.global_position - to.normalized() * B.BESIDE, "yaw": atan2(to.x, to.z)}
+
+
 func _plan_way() -> void:
 	_way = job.route(ped.global_position, goal["at"])
 	_way_i = 0
+
+
+## Wer einem Gerät folgt, schaut es an, geht aber oft schräg oder rückwärts: Die Beine drehen sich in die Gehrichtung, rückwärts gibt es eine
+## eigene Aufnahme. Mit beiden Händen am Holm: `Push_Walk`.
+func _gait(follows: bool) -> void:
+	_walk = ""
+	var v := Vector2(ped.velocity.x, ped.velocity.z)
+	if not follows or v.length() < 0.12:
+		pose.heading = move_toward(pose.heading, 0.0, 0.05)
+		return
+	var a := wrapf(atan2(v.x, v.y) - ped.look_yaw, -PI, PI)
+	_back = absf(a) > (1.75 if _back else 2.0)
+	if _back:
+		a = wrapf(a + PI, -PI, PI)
+	pose.heading = clampf(a, -1.5, 1.5)
+	_walk = "Pull_Walk" if _back else ("Push_Walk" if step().has("follow") and _sides.size() == 2 else "")
+	_walk_speed = v.length()
 
 
 func _stand(delta: float) -> void:
@@ -398,6 +461,12 @@ func _move(delta: float, follow: bool) -> bool:
 	var last := next == at
 	if not last or d > 1.4:
 		dir = WalkBlocks.steer(ped, dir, next)
+		if stuck > 0.4 and _dodge <= 0.0:                         # etwas steht im Weg: daran entlang, erst zur näheren Seite, dann zur anderen
+			_dodge_dir = _along(dir)
+			_dodge = 0.6 if _dodge_dir != Vector3.ZERO else 0.0
+		if _dodge > 0.0:
+			_dodge -= delta
+			dir = _dodge_dir
 		ped._steer(dir * pace, B.ACCEL, delta, pace < FiguresBalance.JOG_FROM)
 		_watch(delta, pace)
 		_slide(delta, Vector3(ped.velocity.x, 0, ped.velocity.z))
@@ -408,6 +477,19 @@ func _move(delta: float, follow: bool) -> bool:
 	_watch(delta, v.length())
 	_slide(delta, cur)
 	return false
+
+
+## Richtung an dem entlang, was die Figur gerade berührt (null: sie berührt nichts)
+func _along(dir: Vector3) -> Vector3:
+	for h in ped.get_slide_collision_count():
+		var n := ped.get_slide_collision(h).get_normal()
+		if n.y > 0.7:
+			continue
+		n = Vector3(n.x, 0, n.z).normalized()
+		var side := n.cross(Vector3.UP)
+		_dodge_side = -_dodge_side
+		return (side * (signf(side.dot(dir)) if absf(side.dot(dir)) > 0.05 else 1.0) * _dodge_side + n * 0.3).normalized()
+	return Vector3.ZERO
 
 
 func _watch(delta: float, wanted: float) -> void:
@@ -422,12 +504,30 @@ func _watch(delta: float, wanted: float) -> void:
 func _slide(delta: float, v: Vector3) -> void:
 	ped.velocity.x = v.x
 	ped.velocity.z = v.z
-	if stuck > B.STUCK_TIME and v.length() > 0.1:                  # hängt fest: ein Stück durch, statt für immer davorzustehen
+	if stuck > B.STUCK_TIME and _ghost <= 0.0:
+		_ghost = 0.45
+		for h in ped.get_slide_collision_count():
+			if ped.get_slide_collision(h).get_normal().y < 0.7:
+				blocker = str(ped.get_slide_collision(h).get_collider())
+	if _ghost > 0.0 and v.length() < 0.8 and not _way.is_empty():   # er steht: weiter in Richtung des nächsten Wegpunkts
+		var on := _way[mini(_way_i, _way.size() - 1)] - ped.global_position
+		on.y = 0.0
+		if on.length() > 0.3:
+			v = on.normalized() * 0.8
+	if _ghost > 0.0 and v.length() > 0.1:                          # hängt fest: ein Stück durch, statt für immer davorzustehen
+		_ghost -= delta
+		if _ghost <= 0.0 and _shoved < B.STUCK_GIVE_UP * 3.0 and not job.stand_free(ped.global_position):
+			_ghost = 0.15                                          # noch mittendrin
 		var p := ped.global_position + v * delta
-		p.y = ped._ground_y(p)
+		var floor_y: float = ped._ground_y(p)
+		if absf(floor_y - p.y) < 0.3:                              # nicht auf die Bank oder den Müllkasten steigen
+			p.y = floor_y
 		ped.global_position = p
 		job.pushed += delta
+		_shoved += delta
 	else:
+		if stuck <= 0.0:
+			_shoved = maxf(_shoved - delta * 0.5, 0.0)            # es geht wieder voran
 		ped._apply_gravity(delta)
 		var was := ped.global_position
 		ped._slide()

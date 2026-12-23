@@ -193,7 +193,7 @@ const PHASES := {
 	},
 	"clear": {
 		"a": [{"do": "put", "prop": "Strahlrohr", "at": "hose_end"}, {"do": "call", "what": "nozzle_down"}, {"do": "go", "at": "coil"}, {"do": "call", "what": "coil_on"},
-			{"do": "move", "thing": "roll", "to": 1.0, "clip": "Crank", "hands": {"both": "coil"}}, {"do": "take", "prop": "Schlauchrolle", "slot": "R"},
+			{"do": "move", "thing": "roll", "to": 1.0, "clip": "Crank", "hands": {"both": "coil"}}, {"do": "take", "prop": "Schlauchrolle", "slot": "R", "stance": "kneel"},
 			{"do": "call", "what": "coil_off"}, {"do": "go", "at": "coil_in"}, {"do": "put", "prop": "Schlauchrolle", "at": "box_coil"}],
 		"b": [{"do": "act", "time": 1.0}, {"do": "go", "at": "cone_1"}, {"do": "take", "prop": "Kegel_1", "slot": "L"}, {"do": "go", "at": "cone_0"}, {"do": "take", "prop": "Kegel_0", "slot": "R"},
 			{"do": "go", "at": "side_in"}, {"do": "put", "prop": "Kegel_1", "at": "box_cone_1"}, {"do": "put", "prop": "Kegel_0", "at": "box_cone_0"}],

@@ -32,6 +32,7 @@ var aborted := ""
 var side := 1.0                            # Seite des Verletzten, auf der die Trage steht (+1 = seine linke)
 var pressing := false
 var misses := 0                            # Schritte, die nicht sauber zu Ende gingen (Prüfung)
+var missed_steps: Array = []
 var pushed := 0.0                          # s ohne Kollision geschoben (Prüfung)
 var grips := {}                            # Griff -> größter Abstand der Hand (Prüfung)
 var history: Array = []                    # [Phase, Zeit]
@@ -89,6 +90,8 @@ func setup(o: Dictionary) -> void:
 		_place_bed()
 		if Tasks.NEEDS_BED.has(plan) and not _plan_bed():
 			plan = Tasks.NEEDS_BED[plan]
+	if patient != null and not (_can_pass() and _reachable()):
+		plan = ""
 	if kind == "fire":
 		fire = RescueFire.new()
 		fire.setup(self, o["fire"])
@@ -299,8 +302,8 @@ class Zone extends Node3D:
 		if job == null or job.done:
 			return {}
 		var f: Transform3D = job.frame("rear")
-		var p := f * Vector3(0, 0, 1.7)
-		return {"pos": Vector2(p.x, p.z), "dir": Vector2(-f.basis.z.x, -f.basis.z.z).normalized(), "hl": 1.8, "hw": 0.85, "kind": "rescue"}
+		var p := f * Vector3(0, 0, 2.5)
+		return {"pos": Vector2(p.x, p.z), "dir": Vector2(-f.basis.z.x, -f.basis.z.z).normalized(), "hl": 2.6, "hw": 1.2, "kind": "rescue"}
 
 
 static func flat(a: Vector3, b: Vector3) -> float:
@@ -536,6 +539,17 @@ func take_sheet() -> Node3D:
 	return s
 
 
+## Ein Schritt ging nicht auf (gemerkt für die Prüfung)
+func missed(a: RescueActor) -> void:
+	misses += 1
+	missed_steps.append("%s/%s %s" % [phase(), a.role, a.step()])
+
+
+## So lange braucht die Trage höchstens für ihren Weg (für die Fristen der Schritte)
+func way_time() -> float:
+	return _way_len / B.BED_SLOW
+
+
 # --- Trage ----------------------------------------------------------------------------------------------------------------
 
 ## Trage setzen: im Wagen, auf dem Weg heraus oder auf ihrem Weg zum Verletzten
@@ -574,6 +588,12 @@ func _advance_way(to: float, delta: float) -> void:
 	for j in range(maxi(k - 3, 0), mini(k + 4, _yaws.size() - 1)):
 		bend = maxf(bend, absf(angle_difference(_yaws[j], _yaws[j + 1])) / 0.1)
 	top = minf(top, B.BED_TURN / maxf(bend, 0.01))
+	var here := _on_way(_gone)
+	var ahead := _on_way(_gone + 0.25 * signf(_way_len * to - _gone))
+	for p: Vector3 in [Vector3(0, 0, 1.5), Vector3(0, 0, -1.5), Vector3(0.6, 0, 0.7), Vector3(0.6, 0, -0.7)]:
+		var out := flat(here * p, ahead * p)
+		if out > 0.262:                                       # hier wird geschwenkt
+			top = minf(top, maxf(B.BED_STEP * 0.25 / out, 0.25))
 	var lag := 0.0
 	for a in crew:
 		if not a.goal.is_empty():
@@ -700,11 +720,54 @@ func _sample(points: PackedVector3Array, yaw0: float, yaw1: float) -> void:
 
 
 func _bed_free(xf: Transform3D) -> bool:
+	return _box_free(xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.72, 0)), Vector3(B.BED_HALF.x * 2.0, 0.7, B.BED_HALF.y * 2.0))
+
+
+## Liegt der Verletzte vor oder neben dem Wagen, muss man auf wenigstens einer Seite an ihm vorbeikommen.
+func _can_pass() -> bool:
+	var xf: Transform3D = car_xf.call()
+	var rear := frame("rear")
+	var doors := false                                              # wenigstens eine Hecktür muss ganz aufgehen
+	for s: float in [1.0, -1.0]:
+		doors = doors or _box_free(rear * Transform3D(Basis.IDENTITY, Vector3(s * 1.2, 1.0, 0.55)), Vector3(0.5, 1.0, 0.6))
+	if not doors:
+		return false
+	if (xf.affine_inverse() * _pat.origin).z > hl:
+		return true
+	for s: float in [1.0, -1.0]:
+		var at := xf * Transform3D(Basis.IDENTITY, Vector3(s * (hw + 0.05 + B.PASS.x * 0.5), 0, 0))
+		at.origin.y = _ground(at.origin) + 0.4 + B.PASS.y * 0.5
+		if _box_free(at, Vector3(B.PASS.x, B.PASS.y, hl * 2.0)):
+			return true
+	return false
+
+
+## Kann hier jemand stehen, ohne in etwas zu stecken?
+func stand_free(at: Vector3) -> bool:
+	var l: Vector3 = (car_xf.call() as Transform3D).affine_inverse() * at
+	if absf(l.x) < hw + 0.2 and absf(l.z) < hl + 0.2:
+		return false                                                # im eigenen Wagen
+	return _box_free(Transform3D(Basis.IDENTITY, at + Vector3(0, 1.0, 0)), Vector3(0.4, 1.0, 0.4))
+
+
+## Führt vom Heck ein Weg zum Verletzten? (Auf den Bahnsteig oder hinter einen Zaun kommt man oft nicht)
+func _reachable() -> bool:
+	var from := frame("rear").origin
+	if flat(from, _pat.origin) < 6.0:
+		return true
+	var map := world.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		return true
+	var p := NavigationServer3D.map_get_path(map, from, _pat.origin, true, Pedestrian.NAV_ALL)
+	return p.size() > 1 and p[p.size() - 1].distance_to(_pat.origin) < 2.0
+
+
+func _box_free(xf: Transform3D, size: Vector3) -> bool:
 	var box := BoxShape3D.new()
-	box.size = Vector3(B.BED_HALF.x * 2.0, 0.7, B.BED_HALF.y * 2.0)
+	box.size = size
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = box
-	q.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.72, 0))
+	q.transform = xf
 	q.collision_mask = 1 | 4
 	var own: Variant = car_node.call()
 	if own is CollisionObject3D:
@@ -720,10 +783,13 @@ func route(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if flat(from, to) > 4.0:
 		var map := world.get_world_3d().navigation_map
 		if NavigationServer3D.map_get_iteration_id(map) > 0:
-			var p := NavigationServer3D.map_get_path(map, from, to, true)
+			var p := NavigationServer3D.map_get_path(map, from, to, true, Pedestrian.NAV_ALL)
 			if p.size() > 1 and flat(p[p.size() - 1], to) < 2.5:
-				for k in range(1, p.size() - 1):
-					pts.append(p[k])
+				var inv := (car_xf.call() as Transform3D).affine_inverse()
+				for k in range(1, p.size() - 1):                    # das Netz kennt den Wagen nicht: Punkte in ihm oder dicht daran fallen weg
+					var l := inv * p[k]
+					if absf(l.x) > hw + B.CAR_GAP or absf(l.z) > hl + B.CAR_GAP:
+						pts.append(p[k])
 	pts.append(to)
 	var out := PackedVector3Array([pts[0]])
 	for k in pts.size() - 1:
@@ -788,6 +854,8 @@ func finish() -> void:
 	if done:
 		return
 	done = true
+	if patient != null:
+		patient.release()                                         # ab hier gehört er wieder sich selbst (oder dem Tuch bis zum Abholen)
 	if patient != null and value("lift") >= 1.0 and is_instance_valid(patient.ped):
 		happened.emit("loaded", self)
 	_clean(false)

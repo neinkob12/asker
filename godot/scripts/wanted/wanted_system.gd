@@ -1557,6 +1557,13 @@ func _tick_incidents() -> void:
 			incidents.erase(inc)
 			continue
 		var st := String(inc["state"])
+		if inc.has("blanket") and target is Pedestrian:
+			(target as Pedestrian).state_time = 0.0        # zugedeckt: Er blendet sich nicht von selbst aus, solange noch ein Wagen kommt
+		if st == "wait" and inc.has("tries") and target is Pedestrian and not (target as Pedestrian).dead:
+			if not (target as Pedestrian).state in DOWNED:
+				incidents.erase(inc)                         # steht wieder: Es muss niemand mehr kommen
+				continue
+			(target as Pedestrian).state_time = 0.0        # der erste Wagen musste abbrechen: Er bleibt liegen, bis der nächste kommt
 		if st == "wait":
 			if _clock - float(inc["since"]) > B.EMS_FORGET + float(inc["delay"]):
 				incidents.erase(inc)
@@ -1617,6 +1624,9 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 	match st:
 		"going":
 			if v.arrived or v.state == "wreck" or _clock - float(u["t0"]) > 150.0:
+				if tvalid and target is Pedestrian and (target as Pedestrian).state == Pedestrian.State.RAGDOLL and v.arrived \
+						and _clock - float(u.get_or_add("t_here", _clock)) < RescueB.WAIT_LAID:
+					return                                       # er fällt noch: aussteigen, sobald er liegt
 				Events.send("emergency_arrived", {"kind": "ambulance" if String(u["role"]) == "ems" else "fire", "pos": Vector3(v.pos.x, 0.0, v.pos.y)})
 				_unload_crew(u, v)
 				u["state"] = "job" if _start_job(u, v, target) else "walk"
@@ -1694,7 +1704,7 @@ func _start_job(u: Dictionary, v: TrafficVeh, target: Variant) -> bool:
 			or absf(ped.global_position.y) > RescueB.LEVEL_MAX:
 		return false
 	_begin_job(u, v, {"kind": "ems", "plan": _plan_for(u["incident"], ped), "patient": ped, "sheet": u["incident"].get("blanket")})
-	return true
+	return not (u["job"] as RescueJob).done or u["incident"].has("blanket")
 
 
 ## Löschen mit Schlauch oder Feuerlöscher. Was gebraucht wird und wo die Mannschaft steht, entscheidet `RescueFire`.
@@ -1706,7 +1716,7 @@ func _start_fire_job(u: Dictionary, v: TrafficVeh, target: Variant) -> bool:
 	if FireTarget.of(node).is_out():
 		return false                                  # schon aus: der kurze Ablauf schickt sie gleich wieder heim
 	_begin_job(u, v, {"kind": "fire", "plan": "hose", "fire": node})
-	return not (u["job"] as RescueJob).done or String(u["state"]) != "going"
+	return not (u["job"] as RescueJob).done
 
 
 func _begin_job(u: Dictionary, v: TrafficVeh, o: Dictionary) -> void:
@@ -1733,7 +1743,7 @@ func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
 		"covered":
 			inc["state"] = "covered"
 			inc["blanket"] = j.take_sheet()
-			inc["remove_at"] = _clock + B.EMS_REMOVE_AFTER
+			inc["remove_at"] = _clock + RescueB.JOB_TIMEOUT         # gilt ab der Abfahrt (`done`)
 			stats["covered"] += 1
 		"loaded":
 			var left: Variant = inc.get("blanket")
@@ -1748,6 +1758,8 @@ func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
 			if String(u["role"]) == "fire":
 				stats["fires_out"] += 1
 				incidents.erase(inc)
+			if String(inc["state"]) == "covered":
+				inc["remove_at"] = _clock + B.EMS_REMOVE_AFTER     # erst fahren sie ab, dann kommt der Wagen zum Abholen
 			for c in u["crew"]:
 				if is_instance_valid(c):
 					(c as Pedestrian).stand_still(false)
@@ -1762,8 +1774,10 @@ func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
 			if not what.begins_with("aborted"):
 				return
 			stats["aborted"] = int(stats.get("aborted", 0)) + 1
+			if j.aborted == "platz" and not inc.has("blanket"):
+				return                                       # zu eng für das ganze Programm: Der kurze Ablauf übernimmt
 			if String(u["role"]) == "fire":
-				if j.aborted != "platz" and is_instance_valid(inc["target"]) and not FireTarget.of(inc["target"]).is_out() and int(inc.get("tries", 0)) < RescueB.TRIES_MAX:
+				if is_instance_valid(inc["target"]) and not FireTarget.of(inc["target"]).is_out() and int(inc.get("tries", 0)) < RescueB.TRIES_MAX:
 					inc["tries"] = int(inc.get("tries", 0)) + 1
 					inc["state"] = "wait"
 					inc["since"] = _clock
