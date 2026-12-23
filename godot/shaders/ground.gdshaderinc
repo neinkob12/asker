@@ -13,6 +13,10 @@ uniform float puddle : hint_range(0.0, 1.0) = 0.0;
 uniform float ripples : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world;
+#ifdef GROUND_EDGE
+uniform vec2 near_at = vec2(0.0);           // Auftrag 66: so weit um den Betrachter liegen einzelne Steine statt dieser Flächen
+uniform float near_r = 0.0;
+#endif
 
 // ---- Grafikprobe (Auftrag 57) ----
 
@@ -50,13 +54,13 @@ void boden_probe(vec2 p, float px, float n1, float n2, inout vec3 albedo, inout 
 		vec3 base = vec3(0.13, 0.127, 0.123) * macro;
 		// Zustand je Gegend (über gut 100 m): 1 = alt und geflickt wie am Platz, 0 = fast neu
 		float zustand = smoothstep(0.3, 0.6, vnoise(p * 0.0085 + 59.0));
-		// alte Decke mit Rissen
-		float schwelle = mix(0.8, 0.54, zustand);
-		float alt = smoothstep(schwelle, schwelle + 0.06, vnoise(p * 0.075 + 11.0));
+		// alte Decke mit Rissen: selten und fein (Rückmeldung 23.12.2026: vorher lang, dick und schwarz quer über die Straße)
+		float schwelle = mix(0.86, 0.68, zustand);
+		float alt = smoothstep(schwelle, schwelle + 0.09, vnoise(p * 0.075 + 11.0));
 		if (alt > 0.0) {
-			vec3 rc = mat_farbe(p / 3.0, M_ASPHALT_RISS);
-			c = mix(c, rc * 0.92, alt);
-			s = mix(s, mat_flaeche(p / 3.0, M_ASPHALT_RISS), alt);
+			vec2 rp = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.35;
+			c = mix(c, mix(vec3(1.0), mat_farbe(rp, M_ASPHALT_RISS), 0.6), alt);
+			s = mix(s, mat_flaeche(rp, M_ASPHALT_RISS) * vec3(0.6, 0.6, 1.0), alt);
 		}
 		// Flicken: rechteckige Stücke neuerer Asphalt mit Teernaht
 		vec2 fc = floor(p / vec2(5.3, 4.1));
@@ -168,6 +172,14 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef GROUND_EDGE
+	if (near_r > 0.0 && v_world.y < 0.1415) {              // höher liegt die Einfassung der Wiesen, die bleibt
+		float bleibt = smoothstep(near_r - 7.0, near_r - 1.0, distance(v_world.xz, near_at));
+		if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= bleibt) {
+			discard;
+		}
+	}
+#endif
 	vec2 p = v_world.xz;
 	// Pixelgröße auf dem Boden in Metern: Muster, die kleiner sind als ein Pixel, werden zum Mittelwert ausgeblendet
 	// (sonst flimmert und rauscht der Boden in der Ferne, vor allem bei Bewegung).

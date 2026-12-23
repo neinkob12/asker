@@ -26,6 +26,7 @@ var age := 0.0
 var spin := 0.0                         # Raddrehung (rad/s), klingt ab
 var side := 1.0                         # Seite, auf die es gekippt ist (+1: rechte Seite oben)
 var is_settled := false
+var _lifts := 0
 var tips := false                       # ein angestoßenes Rad: kippt von selbst um
 var wrecked := false                    # von einem Auto zerstört (`RunOver`, Auftrag 65): bleibt Wrack, niemand steigt mehr auf
 var parked := false                     # steht noch schlafend an seinem Platz und wartet auf den Stoß eines Autos (`stand`)
@@ -94,11 +95,25 @@ func setup(model: TwoWheeler, kind_name: String, xf: Transform3D, vel: Vector3, 
 ## einem Abwurf sieht es Fahrzeuge und andere Gegenstände.
 func stand(model: TwoWheeler, kind_name: String, xf: Transform3D) -> void:
 	setup(model, kind_name, xf, Vector3.ZERO, 0.0)
-	collision_mask = 1 | 4 | LAYER
+	collision_mask = 1 | LAYER              # Autos treffen es nur über das gezeichnete Blech (`RunOver`), nie über den groben Kasten
+	# Ohne Schwerkraft, solange es nur wartet: Sonst sackte es die 12 mm auf den Boden, galt als angestoßen und kippte um, ohne dass
+	# jemand es berührt hatte (Auftrag 66). Kippt ein anderes dagegen, bewegt es sich und wacht von selbst auf.
+	gravity_scale = 0.0
 	parked = true
 	remove_from_group("road_obstacles")
 	global_transform = Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3(0, 0.012, 0))
 	sleeping = true
+
+
+## Etwas hat es berührt: ab jetzt fällt es wie jeder andere Körper.
+func wake() -> void:
+	gravity_scale = 1.0
+	sleeping = false
+	if parked:
+		parked = false
+		side = 1.0 if linear_velocity.dot(global_transform.basis.x) < 0.0 else -1.0
+		add_to_group("road_obstacles")
+		tips = true
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -114,10 +129,7 @@ func _physics_process(delta: float) -> void:
 	if parked:
 		if sleeping or (linear_velocity.length() < 0.25 and angular_velocity.length() < 0.4):
 			return
-		parked = false
-		side = 1.0 if linear_velocity.dot(global_transform.basis.x) < 0.0 else -1.0
-		add_to_group("road_obstacles")
-		tips = true
+		wake()
 	if tips and age < 8.0 and global_transform.basis.y.y > 0.45:
 		# niemand hält es mehr: Es kippt dorthin, wohin es schon neigt, statt auf seiner schmalen Kante weiterzurollen
 		var ax := -global_transform.basis.z
@@ -138,9 +150,43 @@ func _physics_process(delta: float) -> void:
 		_last_impact_ms = Time.get_ticks_msec()
 		Sfx.play_at("thud", global_position, clampf(-14.0 + dv * 1.4, -14.0, -3.0))
 	if (rest_time >= RidersBalance.BIKE_SETTLE_TIME and age > 0.5) or age >= RidersBalance.BIKE_MAX_AGE:
+		if _lifts < 3 and raise(self):
+			_lifts += 1                       # steckte im Boden: noch einmal zur Ruhe kommen lassen
+			rest_time = 0.0
+			return
 		is_settled = true
 		if not wrecked:
 			settled.emit(self)
+
+
+## Steckt der Körper mehr als 3 cm im Boden (dünne Platten schlafen dort gern ein), hebt ihn das heraus. Gemessen unter seinem tiefsten Punkt.
+static func raise(b: RigidBody3D) -> bool:
+	var deep := Vector3(0, INF, 0)
+	for ch in b.get_children():
+		var cs := ch as CollisionShape3D
+		if cs == null or cs.disabled:
+			continue
+		var pts: PackedVector3Array = []
+		if cs.shape is ConvexPolygonShape3D:
+			pts = (cs.shape as ConvexPolygonShape3D).points
+		elif cs.shape is BoxShape3D:
+			var h := (cs.shape as BoxShape3D).size * 0.5
+			for i in 8:
+				pts.append(Vector3(h.x if i & 1 else -h.x, h.y if i & 2 else -h.y, h.z if i & 4 else -h.z))
+		var xf := b.global_transform * cs.transform
+		for v in pts:
+			var w := xf * v
+			if w.y < deep.y:
+				deep = w
+	if deep.y == INF:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(deep + Vector3(0, 0.9, 0), deep, 1, [b.get_rid()])
+	var hit := b.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or hit["position"].y - deep.y < 0.03:
+		return false
+	b.global_position.y += hit["position"].y - deep.y + 0.01
+	b.sleeping = false
+	return true
 
 
 func _process(delta: float) -> void:
@@ -176,5 +222,5 @@ func lying_side() -> float:
 func shove(impulse_velocity: Vector3) -> void:
 	if is_settled:
 		return
-	sleeping = false
 	linear_velocity += impulse_velocity
+	wake()

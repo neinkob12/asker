@@ -17,6 +17,8 @@ const FILES := {
 	"tail_station": ["tail_station_0", "tail_station_1"],
 	"casing": ["casing_0", "casing_1", "casing_2", "casing_3"],
 	"casing_shot": ["casing_shot_0", "casing_shot_1"],
+	"till": ["till_open"],
+	"note": ["note_0", "note_1", "note_2"],
 	"pump": ["pump"],
 	"hammer": ["hammer"],
 	"shell": ["shell"],
@@ -125,6 +127,11 @@ func _tail(sound: String, pos: Vector3) -> void:
 ## Eine Hülse schlägt auf (`red` = Schrot).
 func casing(pos: Vector3, red := false) -> void:
 	play("casing_shot" if red else "casing", pos, -9.0, 3.0)
+
+
+## Laden-Überfall: "till" (die Lade springt auf), "note" (ein Bündel landet auf der Theke).
+func robbery(what: String, pos: Vector3) -> void:
+	play(what, pos, 0.0 if what == "till" else -7.0, 4.0)
 
 
 ## Nachladen; `kind` ist der Klang aus `WeaponDefs` (`reload`, `reload_revolver`, `reload_smg`, `shell`).

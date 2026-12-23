@@ -22,8 +22,12 @@ static func has_room(interior: String) -> bool:
 
 static func build(interior: String, root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	RoomKit.gone = []
+	TillSpot.placed = []
 	var info := _build(interior, root, title, rng, accent)
 	RoomKit.tidy(info)
+	info["till"] = TillSpot.find()                # Kasse und Platz fürs Geld (Überfall)
+	TillSpot.mirror(info["till"])
+	TillSpot.placed = []
 	# Füllicht in der Raummitte (Sonne und Mond sind drinnen aus, das Umgebungslicht ist nachts dunkel)
 	if not info.is_empty():
 		var fill := WARM if interior in ["kneipe", "nudel", "baeckerei", "cafe", "imbiss", "doener", "friseur", "buecher", "blumen", "haushalt", "baeckerei_cafe"] else COOL

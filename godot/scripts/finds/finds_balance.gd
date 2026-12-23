@@ -60,7 +60,7 @@ const BODY_FREE := 26.0                  # weiter weg und ruhig: zurück ins Net
 const KICK_RANGE := 0.5                  # der Fuß trifft Dosen und Flaschen
 const KICK_SPEED := 1.5                  # Anteil der Laufgeschwindigkeit, den eine Dose bekommt
 const TEAR_IMPACT := 4.5                 # ab diesem Stoß (m/s) platzt ein Sack
-const BAGS := 3                          # wehende Tüten um den Spieler
+const BAGS := 1                          # wehende Tüten um den Spieler, und auch die nur bei Wind (`WindBag.Turn`)
 const BAG_RANGE := 26.0
 const DRAFT_SPEED := 8.0                 # ab diesem Tempo wirbelt ein Auto Papier auf (m/s)
 

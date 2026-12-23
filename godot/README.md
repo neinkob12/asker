@@ -18,6 +18,7 @@ Eine Grafikkarte mit Vulkan wird gebraucht (jede aus den letzten Jahren).
 | W A S D, Maus | Gehen, Umsehen (die Maus wird eingefangen) |
 | Shift | Rennen |
 | Leertaste | Springen, vor einem Hindernis klettern (im Auto: Handbremse; auf dem Zweirad: Hinterrad blockieren, driften; im Stand mit W: Burnout) |
+| Strg | Auf dem Zweirad: halten für das Hinterrad (Wheelie), mit S das Vorderrad; auf dem Fahrrad kurz tippen: Hüpfer |
 | Linke Maustaste | Schlagen (Fäuste, abwechselnd); getroffene Passanten fallen als Ragdoll, stehen nach einigen Sekunden wieder auf oder bleiben liegen. Mit gezogener Pistole: ein Schuss |
 | Rechte Maustaste (halten) | Blocken (nimmt 75 % vom Schlag, wenn du dem Angreifer zugewandt bist). Mit gezogener Pistole: zielen |
 | Q, R | Waffe ziehen und wegstecken, nachladen (die Waffen gibt es beim Händler „Zapp“ gegen Schwarzgeld) |
@@ -59,16 +60,16 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | System | Ordner | Was es tut | Beschreibung | Prüfung |
 |---|---|---|---|---|
 | `game` | `scripts/game/` | Missionen aus Daten, Kontakte mit Beziehung, Marker, Minikarte, große Karte | `docs/missionen.md` | `check_missions` |
-| `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen | `docs/verkehr.md` | `check_traffic`, `check_driving`, `check_horn` |
+| `traffic` | `scripts/life/traffic/` | Autos, Busse, Räder und E-Roller auf Fahrspuren; Autos aus dem Verkehr lassen sich klauen; Fahrdienste mit Fahrgästen | `docs/verkehr.md`, `docs/fahrdienste.md` | `check_traffic`, `check_driving`, `check_horn`, `check_ride_hail` |
 | `tram` | `scripts/life/tram/` | Stadtbahn fährt nach Takt, hält, klingelt, hat Vorrang | `docs/bahn.md` | `check_tram`, `check_stops` |
 | `shops` | `scripts/shops/` | Läden nach echter Lage mit erfundenen Namen, 24 davon zum Betreten mit Verkäufer | `docs/laeden.md` | `check_shops` |
 | `crime` | `scripts/crime/`, `scripts/weapons/` | sechs Waffen (Pistole, Revolver, Schrot, MP, Schläger, Messer), Treffer, Blut in drei Stufen (aus/wenig/viel, `docs/blut.md`), Ladenüberfall, bewaffnete Polizei, Waffenhändler | `docs/ueberfaelle.md`, `docs/waffen.md` | `check_crime`, `check_arms` |
 | `soundtest` | `scripts/soundtest/` | Klangprobe: Seite im Pausenmenü, auf der man jeden Ton des Spiels anhören kann | `docs/klangprobe.md` | `check_soundtest` |
-| `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact` |
+| `impact` | `scripts/impact/` | Wucht: Auto, Verkehr und Bahn fahren Passanten um und über sie (Stufen nach Tempo, Wurf, Überrollen, Blut, Fahndung) | `docs/impact.md` | `check_impact`, `check_player_hit` |
 | `cheats` | `scripts/cheats/` | Testmenü: Seite im Pausenmenü, auf der man sich Geld, Ware, Joints, Waffen und Munition holt, sich heilt, die Polizei beruhigt, die Uhrzeit stellt und sich an Orte versetzt | `docs/testmenue.md` | `check_cheats` |
 | `figures` | `scripts/figures/` | Figuren: Nacht und Nässe im Shader aller Leute, Schreck bei Schüssen, Regen für die Schirme, Galerie der Vielfalt im Testmenü (Körper, Gesichter, Kleidung, Gangart, Augen, Detailstufen liegen in `scripts/person_*.gd`) | `docs/figuren.md` | `check_figures` |
 | `life` | `scripts/life/ambient/` | Wetter (Regen, nasse Straße, Gewitter, Nebel), Schirme, Menschen am Platz, Tauben, Fensterlichter, Wind, Autoradio | `docs/leben.md` | `check_life` |
-| `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders` |
+| `riders` | `scripts/riders/` | Rad- und Rollerfahrer abwerfen (Schlag, Rammen) und vom Rad abschießen; Fahrer laufen weg oder wehren sich | `docs/zweiraeder.md` | `check_riders`, `check_drift`, `check_wheelie` |
 | `carjack` | `scripts/carjack/` | Fahrer wehren sich beim Autoraub, ziehen dich heraus, flüchten oder rufen um Hilfe | `docs/autoraub.md` | `check_carjack` |
 | `wanted` | `scripts/wanted/` | Fahndung: Zeugen, Sterne, Streifenwagen mit Sonderrecht, Rettungsdienst (Anzeige im HUD) | `docs/fahndung.md` | `check_wanted`, `check_chase`, `check_emergency`, `check_police_bus` |
 | `brawl` | `scripts/brawl/` | Schlägerei: Umstehende mischen sich ein, Leute suchen Streit (der Kampf selbst steckt in `pedestrian.gd`) | `docs/schlaegerei.md` | `check_brawl` |
@@ -76,6 +77,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `actions` | `scripts/actions/` | Ausrauben (Hände hoch, E), Taschendiebstahl (E im Rücken), Schießen aus dem Auto, Werfen (Flaschen), schwerer Schlag, Schubsen, Ausweichen (Alt, F, G) | `docs/aktionen.md` | `check_actions`, `check_actions_edge` |
 | `carfire` | `scripts/carfire/` | Zerschossene Autos und Busse rauchen, brennen und explodieren; Kettenreaktion, Warnung, Wracks | `docs/autobrand.md` | `check_carfire` |
 | `finds` | `scripts/finds/` | Kleinleben: Müll, Säcke, Kartons, abgestellte Räder und Roller, Graffiti, dazu Münzen, Scheine, Pfand und Geldbörsen zum Aufheben | `docs/kleinleben.md` | `check_finds` |
+| (Kern) | `scripts/contact/` | Wer trifft wen: Umrisse der Fahrzeuge, Kontaktregeln, Schäden an Zweirädern | `docs/kontakt.md` | `check_contacts`, `check_bike_wrecks` |
 | `obstacles` | `scripts/obstacles/` | Nichts ist Luft: Räder, Roller und Mopeds klauen, Autos werfen sie um, Laternen brechen ab, Leute gehen außen herum | `docs/hindernisse.md` | `check_obstacles` |
 | `climb` | `scripts/climb/` | Klettern: über Geländer schwingen, auf Bahnsteige und Autos hochdrücken, an Mauern hochziehen; Verfolger und Fliehende klettern hinterher | `docs/klettern.md` | `check_climb`, `check_climb_people` |
 | `feel` | `scripts/feel/` | Spielgefühl: Mission „Erster Tag“, Sprüche und Filmen, Zufallsereignisse mit Eingriff, Dinge zum Anfassen, Kamerafahrt, Klangbett, Musik bei Fahndung | `docs/gefuehl.md` | `check_feel` |

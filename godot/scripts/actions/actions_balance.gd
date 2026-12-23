@@ -13,7 +13,9 @@ const MELEE_ENABLED := true              # 5. Ausweichen, schwerer Schlag, Schub
 
 # --- 1. Ausrauben ---
 const ROB_RANGE := 4.5                   # so nah muss man sein, um E zu drücken (die Figur hat die Hände schon oben)
-const ROB_TIME := 1.1                    # so lange läuft der Balken „Ausrauben“ (länger = leichter zu unterbrechen)
+const ROB_TIME := 1.9                    # so lange braucht das Opfer in Panik, bis es dir das Geld hinhält (länger = leichter zu unterbrechen)
+const ROB_HESITATE := 0.25               # Tempo des Opfers, solange du nicht hinsiehst
+const ROB_LOOK_ANGLE := 30.0             # so weit darf der Blick neben ihm liegen (Grad)
 const ROB_MIN := 5.0                     # Beute je Figur (€ Schwarzgeld) von … (größer = reichere Opfer)
 const ROB_MAX := 120.0                   # … bis; die Verteilung ist schief (viele kleine, wenige große Beträge)
 const ROB_SKEW := 1.7                    # Exponent der Schiefe: größer = mehr kleine Beträge

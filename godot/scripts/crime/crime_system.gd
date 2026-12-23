@@ -119,7 +119,8 @@ func _wire_input() -> void:
 		Controls.add_key("weapon_%d" % (i + 1), keys[i])
 	Controls.add_help("1 bis 9 und 0  Waffe wählen (Pistole, Revolver, Schrot, MP, Schläger, Messer, Brechstange, Schlagring, Latte, Scherbe) · Mausrad schaltet durch")
 	Controls.add_help("Schusswaffe: Linke Maustaste schießen (MP: halten) · Rechte Maustaste zielen · auf einen Verkäufer zielen = Überfall")
-	Controls.add_help("Schläger, Brechstange, Latte: Linke Maustaste halten holt aus, loslassen schlägt zu · Messer: Klick = Stich")
+	Controls.add_help("Schläger, Brechstange, Latte: Linke Maustaste halten holt aus, loslassen schlägt zu, rechte Maustaste deckt")
+	Controls.add_help("Messer: Linke Maustaste sticht in die Stelle, auf die du schaust · Rechte Maustaste halten zielt, dann links = werfen · mit E wieder aufheben")
 	game.menus.add_pause_toggle("Blut", func() -> int: return gore.level, func(v: int) -> void: set_blood_level(v), GoreBalance.LEVEL_NAMES)
 
 

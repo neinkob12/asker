@@ -10,6 +10,7 @@ Nachladen, Leerklick und Alarm von Auftrag 54 laufen weiter über die einfachen 
 byte-gleich bleiben; alles andere nimmt `lowpass_fast` (gleiche Filter, Faltung statt Schleife).
 """
 import os
+import sys
 import wave
 
 import numpy as np
@@ -389,7 +390,41 @@ def stab(i):
     return normalize(fade_out(sig, 10.0), -6.0)
 
 
+def till_open():
+    """Ladenkasse: Taste, Riegel schnappt, die Lade rollt auf und schlägt an, Münzen klirren nach."""
+    r = rng_for("till_open")
+    t = tvec(0.85)
+    sig = tick(t, 0.0, 1700, 0.35, 0.02, r=r) + tick(t, 0.075, 620, 1.0, 0.05, r=r)
+    roll = band(r.standard_normal(len(t)), 260, 1500) * np.clip((t - 0.08) / 0.02, 0, 1) * np.exp(-np.clip(t - 0.08, 0, None) / 0.055)
+    sig += roll * 0.45 + tick(t, 0.20, 340, 1.0, 0.07, r=r) + tick(t, 0.205, 1150, 0.5, 0.03, r=r)
+    for j in range(9):
+        at = 0.205 + 0.03 * j + 0.012 * r.random()
+        sig += partials(t, r, [3100 + 900 * r.random(), 5200 + 1100 * r.random(), 7600], 0.045, at) * 0.16 * np.exp(-j / 3.2)
+    return normalize(fade_out(sig, 30.0), -6.0)
+
+
+def note(i):
+    """Ein Bündel Scheine klatscht auf die Platte: Papier, kurz und trocken."""
+    r = rng_for(f"note_{i}")
+    t = tvec(0.20)
+    sig = band(r.standard_normal(len(t)), 900, 5200) * env(t, 0.004, 0.022) * 0.9
+    sig += lowpass(r.standard_normal(len(t)), 420) * env(t, 0.002, 0.018) * 1.6
+    late = np.clip(t - 0.045, 0, None)
+    sig += band(r.standard_normal(len(t)), 2200, 7000) * env(late, 0.006, 0.02) * (t >= 0.045) * 0.25
+    return normalize(fade_out(sig, 12.0), -9.0)
+
+
+def robbery_sounds():
+    write_wav("till_open", till_open())
+    for i in range(3):
+        write_wav(f"note_{i}", note(i))
+
+
 def main():
+    if "--nur=ueberfall" in sys.argv:
+        robbery_sounds()
+        return
+    robbery_sounds()
     for name, many in (("pistol", 5), ("revolver", 5), ("shotgun", 5), ("smg", 6)):
         for i in range(many):
             write_wav(f"{name}_{i}", gun(name, i))

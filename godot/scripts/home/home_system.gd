@@ -838,7 +838,8 @@ func _cars_out() -> Array:
 	for car: Vehicle in yard_vehicles():
 		var p := to_local(car.global_position)
 		var f := root.global_transform.basis.inverse() * (-car.global_transform.basis.z)
-		out.append({"model": car.model_name, "paint": car.paint_color.to_html(false), "pos": [p.x, p.y, p.z], "yaw": atan2(-f.x, -f.z), "damage": car.damage})
+		out.append({"model": car.model_name, "paint": car.paint_color.to_html(false), "pos": [p.x, p.y, p.z], "yaw": atan2(-f.x, -f.z), "damage": car.damage,
+				"hail": String(car.get_meta("hail", ""))})
 	return out
 
 
@@ -860,6 +861,7 @@ func _place_cars() -> void:
 			continue
 		var xf := root.global_transform * Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p)
 		var v: Vehicle = game.spawn_vehicle(String(e["model"]), Color.from_string(String(e.get("paint", "888888")), Color.GRAY), xf)
+		HailBrand.apply_to(v, String(e.get("hail", "")))
 		v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 95.0)
 		v.set_meta("stolen_from", "own")
 
