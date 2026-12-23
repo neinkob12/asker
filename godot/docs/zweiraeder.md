@@ -13,7 +13,8 @@ als Ragdoll, steht auf und reagiert. Ein Auto, das den Spieler auf dem Rad triff
 | Erschießen | Pistole auf den Fahrer | Kopf ×2,6, Rumpf ×1, Rad unten: fällt zu 80 %, kaum Schaden; Blut wie bei Passanten; Tod = Verbrechen `kill` |
 | Rammen | Spielerauto trifft ein Zweirad (ab `RAM_SPEED` des Verkehrs) | Fahrer fliegt mit dem Schwung des Autos; ab 16 m/s Annäherung tot |
 | Rad aufheben | zum liegenden Rad gehen, **E** („E  Aufsteigen“) | wie bei jedem Rad: es richtet sich auf, der Spieler sitzt darauf |
-| Selbst vom Auto getroffen | auf dem Rad, ein Auto rammt (ab 3 m/s) | Spieler fliegt vom Rad, 2,6 s ohne Handlung, Rad rutscht weiter |
+| Selbst vom Auto getroffen | auf dem Rad, ein Auto rammt (ab 4 m/s) | Spieler fliegt wie ein Fußgänger, liegt, steht auf (`impact.md`, „Der Spieler fliegt“) |
+| Wheelie | **Strg** halten, Gas dosieren, A und D | siehe unten |
 
 Testmenü (F2), Gruppe „Zweiräder“: „Radfahrer vor dir erzeugen“, „Roller-Fahrer vor dir erzeugen“, „Nächsten Fahrer vom Rad werfen“
 und der Ort „Zum nächsten Radfahrer“. Start ohne das System: `-- --riders=0` oder `-- --systems=…` ohne `riders`.
@@ -47,6 +48,31 @@ Abgestellte Räder, E-Roller, Mopeds und Motorräder klauen („E  … klauen“
 * **Spur, Rauch, Quietschen:** `scripts/skid_fx.gd` (`SkidFx`, liegt an `Riding`). `mark(Ort, Breite, Stärke)` nimmt jeden Reifen, das Auto nutzt es noch nicht. Ton aus `build_wreck_audio.py` (`skid_loop`).
 * KI-Fahrer setzen `input_hand` nie und fahren wie vorher.
 * **Prüfen:** `tools/check_drift.gd` (ohne Stadt, gut eine Minute; `-- --spiel=1` im ganzen Spiel mit echten Tasten), ansehen mit `tools/film_drift.gd`.
+
+## Auf dem Hinterrad (Auftrag 66)
+
+**Strg halten** hebt das Vorderrad, Gas zieht höher, Loslassen oder Bremsen holt es herunter, **A und D** halten die Balance zur Seite. Beim ersten Mal steht ein Hinweis da.
+
+| Art | Gefühl |
+| --- | --- |
+| Fahrrad | braucht Schwung und Treten, oben gutmütig. Kurzer Tipp auf Strg: kleiner Hüpfer (0,3 m, reicht für den Bordstein) |
+| E-Roller | kurz und kippelig, steigt leicht, rutscht schnell weg |
+| Moped | wie das Motorrad, schwächer |
+| Motorrad | steigt fast allein mit dem Gas, schwer und träge |
+
+* **Stürze:** Vollgas halten kippt nach 1,3 bis 1,6 s nach hinten, freihändig rutscht man nach 2,5 bis 7 s zur Seite. Dann fliegt man wie bei jedem Sturz, mit Schaden.
+* **Stoppie:** Strg und S bei Tempo hebt das Hinterrad; zu lange geht es über den Lenker.
+* **Lenkung und Halt** sind auf einem Rad kleiner, hartes Aufsetzen lässt die Maschine schlingern. Drift und Burnout (Leertaste) laufen nur mit beiden Rädern am Boden.
+* **Rechnung:** `scripts/riders/bike_wheelie.gd` (Werte je Art in `KINDS`, feste kleine Schritte: 30 bis 144 Hz gleich). Gedreht wird um die Hinterachse (`TwoWheeler._pose_model`).
+* **Anzeige und Bestwerte:** `wheelie_show.gd`, `ui/hud_wheelie.gd` (Zeit, Strecke, Winkel mit Marke des Gleichgewichts), je Art im Spielstand (`wheelie`).
+* **Prüfen:** `tools/check_wheelie.gd`, ansehen mit `tools/film_wheelie.gd` (`--art=`, `--was=gut|sturz|stoppie|seite`, `--sicht=spiel|seite`).
+
+## Ausführungen des Fahrrads
+
+Abgestellte Räder behalten beim Klauen ihr Aussehen (Rückmeldung des Spielers): `TwoWheeler.LOOKS` mit `korb` (Drahtkorb), `weide` (Weidenkorb), `miet` (weiß, rote Kiste,
+rote Schutzbleche) und `sport` (ohne Bleche und Gepäckträger). Im Modell haben sie eigenen Rahmen und eigene Gabel (Wurzel `bike_<look>`), Räder und Kurbel kommen von `bike`.
+Welches abgestellte Rad welche Ausführung ist, steht in `FindsChunks.TWO`. Sie fahren auch im Verkehr (`TrafficBody.BIKE_LOOKS`), der Spielstand merkt sie sich (`look`).
+Bild: `tools/shot_bikes.gd`. **Eine neue Art abgestelltes Rad braucht hier immer auch ihr fahrbares Gegenstück.**
 
 ## Aufbau
 
@@ -107,7 +133,7 @@ Spielstand: Abschnitt `riders` mit den Zählern (`pulled`, `punched`, `shot`, `k
 
 Alle Zahlen stehen dort mit Kommentar: Reichweite zum Ziehen (3,4 m), Schlagwirkung, Trefferzonen (Kopf ab 1,38 m, Rad unter 0,85 m),
 Sturzschaden (1,6 je m/s, höchstens 22), Masse und Dämpfung des Rades, Wartezeit bis „liegt“, Reaktionsanteile, Aufräumzeiten,
-Wurf des Spielers (ab 3 m/s, 2,6 s Aufstehzeit). Jede Neuerung hat einen Schalter; `ENABLED := false` schaltet das ganze System ab.
+Wurf des Spielers (rechnet seit Auftrag 66 `impact`). Jede Neuerung hat einen Schalter; `ENABLED := false` schaltet das ganze System ab.
 
 ## Prüfen
 

@@ -3,7 +3,7 @@ extends Node3D
 ## Stellvertreter-Spiel, dazu die Zustände, die `shot_hud.gd` fotografiert und `check_hud.gd` ausmisst. Erst zur Laufzeit laden
 ## (`load("res://tools/hud_fixture.gd")`), sonst fehlen die Autoloads.
 
-const STATES := ["ruhe", "alles", "meldungen", "geld", "waffe", "wechsel", "messer", "treffer", "kasse", "auftrag", "ziel", "erledigt", "untertitel", "auto", "auto_kaputt", "rad",
+const STATES := ["ruhe", "alles", "meldungen", "geld", "waffe", "wechsel", "messer", "treffer", "kasse", "auftrag", "ziel", "erledigt", "untertitel", "auto", "auto_kaputt", "rad", "wheelie",
 	"fahndung3", "fahndung5", "auto_fahndung", "boden", "verhaftet", "gestorben", "hinweis", "taste", "wurf", "tragen", "nachricht", "handy", "wegpunkt", "auswahl", "auswahl_joint", "karte", "karte_nah", "pause", "tasten"]
 const MENU_STATES := ["karte", "karte_nah", "pause", "tasten"]
 
@@ -26,6 +26,7 @@ var wanted: WantedHud
 var wheel: Node
 var alert: HudAlert
 var cam: Camera3D
+var wheelie: WheelieShow
 var state := ""
 var _cop: Node3D
 var _focus: Node3D
@@ -380,6 +381,20 @@ func apply(name: String) -> void:
 		"rad":
 			mode = "bike"
 			hud.set_speed("Gang 3/5   21 km/h")
+		"wheelie":
+			mode = "bike"
+			hud.set_speed("Gang 3/5   21 km/h")
+			_weapon("pistol")
+			if wheelie == null:
+				wheelie = WheelieShow.new()
+				hud.add_child(wheelie)
+				wheelie.setup(hud)
+			var v: HudWheelie = wheelie.view
+			v.time = 4.2
+			v.dist = 23.0
+			v.best = Vector2(6.1, 38.0)
+			v.angle = 0.72
+			v.left = 6.0
 		"fahndung3":
 			_set_wanted(3)
 			_weapon("pistol")

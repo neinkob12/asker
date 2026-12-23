@@ -1052,6 +1052,20 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		v.speed = 0.0
 		v.wreck_age += dt
 		return
+	if v.halt > 0.0:                         # jemanden angefahren: voll bremsen, dann stehen bleiben (Auftrag 66)
+		v.braking = true
+		v.speed = move_toward(v.speed, 0.0, v.halt * dt)
+		if v.speed > 0.02:
+			_move(v, dt)
+			return
+		v.halt = 0.0
+		v.speed = 0.0
+		if v.state == "drive":
+			v.state = "dwell"
+			v.dwell = v.halt_hold
+			v.dwell_total = 0.0
+			v.next_stop -= 1
+		return
 	if v.state == "dwell":
 		v.speed = 0.0
 		if (v.pax_hold or v.ride_hold) and v.dwell < B.BUS_HOLD_AT and v.pax_extra < B.BUS_HOLD_MAX:

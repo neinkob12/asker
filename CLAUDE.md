@@ -650,6 +650,10 @@ Auftrag 66, Session A (Godot: Überfall, 23.12.2026, `docs/auftraege/66-godot-ue
 **nach Änderungen an Theke, Kasse oder Verkäufer `check_robbery` laufen lassen** (`--nur=raeume --teil=1/3`, `ablauf`, `weite`, `strasse`, auch mit 30 und 45 Bildern). Drehen in solchen Abläufen einmal je Bild (`_turn`), sonst rutschen die Füße.
 **Ein Figurenmodell dreht man nur mit `Pedestrian.face(yaw)`** (Weltwinkel), nie über `model.rotation.y`: Im Ladenraum ist schon der Elternknoten gedreht.
 Bilder ohne Stadt: `film_robbery.gd`, im Spiel: `film_robbery_live.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Auftrag 66, Session C „Wheelies und Anfahren“ (23.12.2026, `godot/docs/impact.md` „Der Spieler fliegt“, `zweiraeder.md`): Spieler und Passanten bekommen denselben Stoß, ob zu Fuß oder auf dem
+Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_player`: `vehicle_hits_player`, `player_crashes`), nie einen eigenen Schubs; der fliegende Körper ist `impact.you`. Strg = Wheelie
+(`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
+(auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 

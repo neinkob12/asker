@@ -32,9 +32,10 @@ func setup(g: Node, system: Node) -> void:
 	_wheel_shape.height = 0.08
 	_wheel_shape.radius = 0.16
 	# die Wracks von Rad und E-Roller schon beim Laden, damit der erste Aufprall nicht ruckelt
-	for kind: String in ["scooter", "bike"]:
+	for look: String in ["", "scooter"] + TwoWheeler.LOOKS:
+		var kind := "scooter" if look == "scooter" else "bike"
 		var w := TwoWheeler.new()
-		w.setup(kind)
+		w.setup(kind, Color(0, 0, 0, 0), look)
 		for mi: MeshInstance3D in w.model.find_children("*", "MeshInstance3D", true, false):
 			_crushed(mi.mesh, kind)
 		w.free()

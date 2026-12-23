@@ -507,9 +507,12 @@ func vehicle_mode() -> String:
 	return String(_host.call("player_mode")) if _host != null and _host.has_method("player_mode") else ""
 
 
+var right_extra := 0.0                   # was gerade noch über dem Tacho steht (Hinterrad-Anzeige, Auftrag 66)
+
+
 ## So hoch liegt über dem unteren Rand, was unten rechts schon belegt ist (die Waffe setzt sich darüber).
 func right_lift() -> float:
-	return UiStyle.MARGIN + (speedo.size.y + 6.0 if speedo.visible else 0.0)
+	return UiStyle.MARGIN + (speedo.size.y + 6.0 if speedo.visible else 0.0) + right_extra
 
 
 ## Mitteilung über der Karte. Reine Geldbeträge zeigt der Geldzähler oben rechts, Gesagtes („Name: „…““) steht als Untertitel.
