@@ -36,6 +36,7 @@ const VIEWS := {
 	"annostr": [Vector3(133.9, 1.7, -256.1), Vector3(125.5, 4.0, -315.6)],
 	"agrippina": [Vector3(578.5, 1.7, 133.1), Vector3(600.0, 4.0, 189.2)],
 	"bonner2": [Vector3(47.6, 1.7, 309.7), Vector3(34.0, 4.0, 251.1)],
+	"lichtball": [Vector3(-21.95, 1.74, 51.9), Vector3(-31.79, 2.09, 53.7)],          # hier stand früher ein weißer Lichtball (`no_slivers`)
 	"dach": [Vector3(20.0, 45.0, 150.0), Vector3(-130.0, 0.0, 20.0)],
 	"haus": [Vector3(-26.0, 1.7, -56.5), Vector3(-35.0, 6.6, -60.0)],                 # Auftrag 61: ein Haus von gegenüber
 	"severinhoch": [Vector3(-27.5, 1.65, -46.0), Vector3(-37.0, 9.0, -92.0)],
