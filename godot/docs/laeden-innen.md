@@ -126,18 +126,22 @@ nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zus
 
 | Raum | Draw Calls | Dreiecke | Bauzeit (ms) |
 | --- | --- | --- | --- |
-| apotheke | 11 → 15 | 13.896 → 61.020 | 17,9 → 18,8 |
-| bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 18,4 |
-| blumen | 12 → 17 | 77.534 → 185.610 | 89,7 → 33,4 |
-| buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 18,5 |
-| drogerie | 18 → 25 | 67.988 → 225.593 | 95,2 → 18,2 |
-| elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 16,1 |
-| fahrrad | 11 → 16 | 16.968 → 115.828 | 21,9 → 25,4 |
-| friseur | 12 → 16 | 16.616 → 121.830 | 15,5 → 25,6 |
-| haushalt | 11 → 19 | 42.324 → 130.586 | 52,7 → 25,9 |
-| kleidung | 11 → 15 | 8.598 → 108.652 | 24,8 → 22,2 |
-| optiker | 12 → 15 | 5.608 → 77.498 | 17,4 → 19,5 |
-| waschsalon | 12 → 21 | 12.644 → 125.113 | 22,2 → 30,8 |
+| apotheke | 11 → 15 | 13.896 → 55.292 | 17,9 → 18,7 |
+| bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 16,0 |
+| blumen | 12 → 17 | 77.534 → 144.986 | 89,7 → 37,0 |
+| buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 22,8 |
+| drogerie | 18 → 25 | 67.988 → 152.508 | 95,2 → 31,3 |
+| elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 30,6 |
+| fahrrad | 11 → 16 | 16.968 → 115.828 | 21,9 → 53,1 |
+| friseur | 12 → 16 | 16.616 → 121.830 | 15,5 → 48,7 |
+| haushalt | 11 → 19 | 42.324 → 130.586 | 52,7 → 49,6 |
+| kleidung | 11 → 15 | 8.598 → 108.652 | 24,8 → 26,5 |
+| optiker | 12 → 15 | 5.608 → 77.498 | 17,4 → 23,6 |
+| waschsalon | 12 → 21 | 12.644 → 125.113 | 22,2 → 26,6 |
+
+**Sparen ohne sichtbaren Verlust:** `build_shop_retail.py` wirft bei Regalware, Regalen, Blumeneimern und Sträußen alle Dreiecke weg, die niemand sehen kann (`unsichtbar`: Strahlen aus allen möglichen
+Blickrichtungen, auch von oben, weil man klettern kann). Neue Ware für Regale bekommt einen Namen aus `VORN`, von allen Seiten Sichtbares einen aus `RUNDUM`. Gestapelte Schachteln
+bleiben ganz, sonst blitzen die Fugen. Fingergroße Deckel und Pumpen haben keine Fasen. Drogerie: 225.593 auf 152.508 Dreiecke, Blumen: 185.610 auf 144.986.
 
 Die Dreiecke steigen deutlich, die Draw Calls kaum: Gleiche Teile liegen in einem Netz, aus der Ferne nimmt der Lader die einfache Stufe.
 

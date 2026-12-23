@@ -26,13 +26,13 @@ def bluete(p, art, farbe, at, d=(0, 1, 0), s=1.0, turn=0.0):
     p.wear, alt = 0.0, p.wear                                  # Blütenblätter haben keine abgestoßenen Kanten
     hell, dunkel = mix(farbe, "#ffffff", 0.28), mix(farbe, "#000000", 0.28)
     if art == "rose":
-        p.lathe("blatt", [(0.006, -0.022), (0.020 * s, -0.010), (0.029 * s, 0.010), (0.033 * s, 0.018), (0.026 * s, 0.017), (0.023 * s, 0.010)], farbe, seg=7)
-        p.lathe("blatt", [(0.022 * s, 0.006), (0.023 * s, 0.024), (0.017 * s, 0.023), (0.014 * s, 0.014)], mix(farbe, "#ffffff", 0.10), seg=6)
-        p.lathe("blatt", [(0.013 * s, 0.012), (0.012 * s, 0.030), (0.004, 0.026), (0, 0.022)], dunkel, seg=5)
+        p.lathe("blatt", [(0.006, -0.022), (0.026 * s, 0.002), (0.033 * s, 0.018), (0.023 * s, 0.012)], farbe, seg=7)
+        p.lathe("blatt", [(0.022 * s, 0.010), (0.022 * s, 0.024), (0.014 * s, 0.016)], mix(farbe, "#ffffff", 0.10), seg=6)
+        p.lathe("blatt", [(0.013 * s, 0.014), (0.011 * s, 0.030), (0, 0.023)], dunkel, seg=5)
     elif art == "tulpe":
-        p.lathe("blatt", [(0.004, -0.020), (0.018 * s, -0.012), (0.022 * s, 0.008), (0.018 * s, 0.028), (0.012 * s, 0.036), (0.010 * s, 0.020), (0, 0.012)], farbe, seg=6)
+        p.lathe("blatt", [(0.004, -0.020), (0.019 * s, -0.010), (0.022 * s, 0.010), (0.012 * s, 0.036), (0, 0.018)], farbe, seg=6)
     elif art in ("gerbera", "sonne", "margerite"):
-        r, n = {"gerbera": (0.042, 14), "sonne": (0.062, 16), "margerite": (0.027, 11)}[art]
+        r, n = {"gerbera": (0.042, 12), "sonne": (0.062, 14), "margerite": (0.027, 9)}[art]
         r *= s
         for lage in range(2 if art != "margerite" else 1):
             pos, tri = [], []
@@ -48,9 +48,9 @@ def bluete(p, art, farbe, at, d=(0, 1, 0), s=1.0, turn=0.0):
             if lage == 0:
                 p.add("blatt", np.array(pos) - (0, 0.0008, 0), [(0, -1, 0)] * len(pos), tri, dunkel)
         kern = {"gerbera": "#d8b040", "sonne": "#3a2414", "margerite": "#e0b030"}[art]
-        p.lathe("matt", [(r * 0.36, 0.004), (r * 0.32, 0.014), (0, 0.018)], kern, seg=8)
+        p.lathe("matt", [(r * 0.36, 0.004), (r * 0.32, 0.014), (0, 0.018)], kern, seg=6)
     elif art == "nelke":
-        p.blob("blatt", (0, 0.004, 0), (0.026 * s, 0.017 * s, 0.026 * s), farbe, seg=8, rings=4)
+        p.blob("blatt", (0, 0.004, 0), (0.026 * s, 0.017 * s, 0.026 * s), farbe, seg=7, rings=3)
         for k in range(7):
             a = k * 0.9
             p.blob("blatt", (0.015 * s * math.cos(a), 0.012, 0.015 * s * math.sin(a)), (0.012 * s, 0.009 * s, 0.012 * s), hell if k % 2 else farbe, seg=5, rings=3)
@@ -83,14 +83,14 @@ def strauch(p, art, farben, n, r0, y0, h, spreiz, rng, gruen=1.0, s=1.0):
         q = 0.45 + 0.6 * float(rng.random())
         unten = (r0 * 0.7 * math.cos(a), y0, r0 * 0.7 * math.sin(a))
         oben = (spreiz * 1.12 * q * math.cos(a), y0 + h * float(rng.uniform(0.45, 0.88)), spreiz * 1.12 * q * math.sin(a))
-        p.blade(unten, oben, float(rng.uniform(0.022, 0.036)), GRUEN[int(rng.integers(0, 4))], bend=0.05, fold=0.16, rows=3)
+        p.blade(unten, oben, float(rng.uniform(0.022, 0.036)), GRUEN[int(rng.integers(0, 4))], bend=0.05, fold=0.16, rows=2)
 
 
 def eimer(p, farbe, r=0.105, h=0.25):
-    p.lathe("stahl", [(0, 0.004), (r * 0.74, 0.004), (r * 0.76, 0.0), (r * 0.97, h - 0.008), (r * 1.03, h - 0.004), (r * 1.03, h + 0.003), (r * 0.95, h), (r * 0.90, h - 0.05)], farbe, seg=18)
+    p.lathe("stahl", [(r * 0.76, 0.0), (r * 0.97, h - 0.008), (r * 1.03, h - 0.004), (r * 1.03, h + 0.003), (r * 0.95, h), (r * 0.90, h - 0.05)], farbe, seg=16)
     for y in (0.30, 0.72):
         q = r * (0.76 + 0.21 * y)
-        p.lathe("stahl", [(q, h * y - 0.004), (q + 0.0035, h * y), (q, h * y + 0.004)], mix(farbe, "#ffffff", 0.15), seg=18)
+        p.lathe("stahl", [(q, h * y - 0.004), (q + 0.0035, h * y), (q, h * y + 0.004)], mix(farbe, "#ffffff", 0.15), seg=16)
     p.sheet_y("feucht", r * 0.91, h - 0.045, "#24302a", seg=14)
 
 
@@ -261,7 +261,7 @@ def laden():
         for i in range(3):
             y, z = 0.62 - i * 0.24, 0.13 + i * 0.25
             for q in (-0.09, 0.09):
-                p.b("altholz", x, 0, z + q, 0.034, y - 0.028, 0.034, "#6a4f34", bevel=0.003)
+                p.b("altholz", x, 0, z + q, 0.034, y - 0.028, 0.034, "#6a4f34", n=0)
         p.b("altholz", x, 0.05, 0.38, 0.026, 0.06, 0.72, "#6a4f34", bevel=0.003)
     p.solid((0, 0.31, 0.13), (w, 0.62, 0.26))
     p.solid((0, 0.19, 0.38), (w, 0.38, 0.26))

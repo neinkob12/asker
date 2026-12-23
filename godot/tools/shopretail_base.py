@@ -583,11 +583,11 @@ def gondel(name, h, n, tief=0.42, farbe="#f1efe9"):
     w = 1.0
     p.b("blech", 0, 0, tief / 2, w - 0.004, 0.15, tief - 0.02, mix(farbe, "#000000", 0.45), bevel=0.003)
     p.b("blech", 0, 0.15, tief / 2, w, 0.022, tief, farbe, bevel=0.004)
-    p.b("blech", 0, 0.15, 0.012, w, h - 0.15, 0.018, farbe, n=0)
+    p.b("blech", 0, 0.15, 0.0105, w - 0.002, h - 0.15, 0.021, farbe, n=0)
     for i in range(int((h - 0.3) / 0.1)):                 # Lochreihen
         p.b("matt", 0, 0.28 + i * 0.1, 0.0214, w - 0.10, 0.004, 0.0004, mix(farbe, "#000000", 0.35), n=0)
     for s in (-1, 1):
-        p.b("blech", s * (w / 2 - 0.012), 0.15, 0.022, 0.024, h - 0.15, 0.030, mix(farbe, "#000000", 0.12), bevel=0.003)
+        p.b("blech", s * (w / 2 - 0.012), 0.15, 0.0185, 0.024, h - 0.15, 0.037, mix(farbe, "#000000", 0.12), bevel=0.003)
         for i in range(int((h - 0.24) / 0.12)):
             p.b("matt", s * (w / 2 - 0.012), 0.22 + i * 0.12, 0.0373, 0.005, 0.03, 0.0004, "#1f2224", n=0)
     p.marks["boden0"] = (0, 0.172, tief / 2)
@@ -596,7 +596,7 @@ def gondel(name, h, n, tief=0.42, farbe="#f1efe9"):
         y = 0.16 + gap * i
         dd = tief - 0.06
         p.b("blech", 0, y, 0.03 + dd / 2, w - 0.03, 0.018, dd, farbe, bevel=0.003)
-        p.b("plastik", 0, y - 0.012, 0.03 + dd, w - 0.03, 0.036, 0.004, "#cfd2d2", bevel=0.001)
+        p.b("plastik", 0, y - 0.012, 0.03 + dd, w - 0.03, 0.036, 0.004, "#cfd2d2", n=0)
         for s in (-1, 1):
             p.b("blech", s * (w / 2 - 0.018), y - 0.05, 0.03 + dd * 0.35, 0.003, 0.05, dd * 0.7, mix(farbe, "#000000", 0.12), n=0)
         p.marks["boden%d" % i] = (0, y + 0.018, 0.03 + dd / 2)

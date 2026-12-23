@@ -73,37 +73,37 @@ def pflege(p, k, x, z, voll=True):
         w, d, h = 0.066, 0.036, 0.165
         p.rbox("plastik", (x, h / 2, z), (w, h, d), tuple(c), bevel=0.013, n=1)
         if voll:
-            p.b("plastik", x, h, z, 0.040, 0.028, 0.026, deckel, bevel=0.004)
+            p.b("plastik", x, h, z, 0.040, 0.028, 0.026, deckel, n=0)
             p.quad(cell, [(x - 0.026, 0.030, z + d / 2 + 0.0005), (x + 0.026, 0.030, z + d / 2 + 0.0005), (x + 0.026, 0.130, z + d / 2 + 0.0005), (x - 0.026, 0.130, z + d / 2 + 0.0005)], (0, 0, 1, 1))
     elif art in (2, 6, 11):                                                        # runde Flasche mit Pumpe
         w, h = 0.064, 0.140
-        p.lathe("plastik", [(0.030, 0), (0.032, 0.004), (0.032, h - 0.012), (0.014, h), (0.0, h)], hell, seg=8, center=(x, 0, z))
+        p.lathe("plastik", [(0.032, 0), (0.032, h - 0.012), (0.014, h)], hell, seg=8, center=(x, 0, z))
         if voll:
             p.wrap(cell, 0.0326, 0.024, 0.112, arc=(-72, 72), seg=5, center=(x, 0, z))
-            p.lathe("plastik", [(0.013, h), (0.013, h + 0.018), (0.005, h + 0.020), (0.005, h + 0.040), (0, h + 0.040)], deckel, seg=8, center=(x, 0, z))
-            p.b("plastik", x + 0.008, h + 0.036, z, 0.038, 0.010, 0.014, deckel, bevel=0.003)
+            p.lathe("plastik", [(0.014, h), (0.013, h + 0.018), (0.005, h + 0.020), (0.005, h + 0.038)], deckel, seg=6, center=(x, 0, z))
+            p.b("plastik", x + 0.008, h + 0.036, z, 0.038, 0.010, 0.014, deckel, n=0)
     elif art in (7, 10):                                                           # Sprühdose
         w, h = 0.050, 0.150
-        p.lathe("blech", [(0.023, 0), (0.0245, 0.003), (0.0245, h - 0.014), (0.018, h), (0, h)], tuple(c), seg=8, center=(x, 0, z))
+        p.lathe("blech", [(0.0245, 0), (0.0245, h - 0.014), (0.018, h)], tuple(c), seg=8, center=(x, 0, z))
         if voll:
             p.wrap(cell, 0.0249, 0.020, 0.112, arc=(-85, 85), seg=6, center=(x, 0, z))
-            p.lathe("plastik", [(0.0215, h - 0.010), (0.0215, h + 0.034), (0.019, h + 0.038), (0, h + 0.038)], deckel, seg=8, center=(x, 0, z))
+            p.lathe("plastik", [(0.0215, h - 0.010), (0.0215, h + 0.036), (0, h + 0.038)], deckel, seg=8, center=(x, 0, z))
     elif art in (3, 4):                                                            # große Flasche mit Griffmulde und Drehdeckel
         w, d, h = 0.088, 0.054, 0.200
         p.rbox("plastik", (x, h / 2 - 0.012, z), (w, h - 0.024, d), tuple(c), bevel=0.018, n=1)
         if voll:
-            p.lathe("plastik", [(0.017, h - 0.030), (0.017, h + 0.022), (0.015, h + 0.025), (0, h + 0.025)], "#d8432f" if art == 4 else "#f0f0ec", seg=8, center=(x, 0, z))
+            p.lathe("plastik", [(0.017, h - 0.030), (0.017, h + 0.024), (0, h + 0.025)], "#d8432f" if art == 4 else "#f0f0ec", seg=8, center=(x, 0, z))
             p.quad(cell, [(x - 0.034, 0.024, z + d / 2 + 0.0005), (x + 0.034, 0.024, z + d / 2 + 0.0005), (x + 0.034, 0.124, z + d / 2 + 0.0005), (x - 0.034, 0.124, z + d / 2 + 0.0005)])
     elif art in (12,):                                                             # Tablettendose
         w, h = 0.066, 0.110
-        p.lathe("plastik", [(0.031, 0), (0.033, 0.004), (0.033, h - 0.010), (0.028, h), (0, h)], tuple(c * 0.9), seg=8, center=(x, 0, z))
+        p.lathe("plastik", [(0.033, 0), (0.033, h - 0.010), (0.028, h)], tuple(c * 0.9), seg=8, center=(x, 0, z))
         if voll:
             p.wrap(cell, 0.0334, 0.014, 0.092, arc=(-68, 68), seg=5, center=(x, 0, z))
-            p.lathe("plastik", [(0.030, h - 0.004), (0.030, h + 0.018), (0.027, h + 0.021), (0, h + 0.021)], "#f2f1ec", seg=12, center=(x, 0, z))
+            p.lathe("plastik", [(0.030, h - 0.004), (0.030, h + 0.019), (0, h + 0.021)], "#f2f1ec", seg=10, center=(x, 0, z))
     elif art in (13,):                                                             # Tube auf dem Kopf
         w = 0.056
         if voll:
-            p.lathe("plastik", [(0.016, 0), (0.019, 0.002), (0.019, 0.024), (0, 0.024)], deckel, seg=8, center=(x, 0, z))
+            p.lathe("plastik", [(0.018, 0), (0.019, 0.024), (0, 0.024)], deckel, seg=8, center=(x, 0, z))
             p.quad(cell, [(x - 0.022, 0.026, z + 0.019), (x + 0.022, 0.026, z + 0.019), (x + 0.026, 0.150, z + 0.002), (x - 0.026, 0.150, z + 0.002)])
         for s in (-1, 1):
             p.flat4("plastik", [(x + s * 0.022, 0.026, z + 0.019 * s), (x + s * 0.022, 0.026, z - 0.019 * s), (x + s * 0.026, 0.150, z - 0.002 * s), (x + s * 0.026, 0.150, z + 0.002 * s)], tuple(c * 0.9))
@@ -408,7 +408,7 @@ def drogerie():
                     p.rbox("feucht", (x, h / 2, z), (0.054, h, 0.030), c, bevel=0.006, n=1)
                 elif t == 1:
                     ww, h = 0.064, 0.060
-                    p.lathe("feucht", [(0.018, 0), (0.029, 0.014), (0.029, 0.034), (0.012, h), (0, h)], c, seg=12, center=(x, 0, z))
+                    p.lathe("feucht", [(0.018, 0), (0.029, 0.014), (0.029, 0.034), (0.009, h)], c, seg=10, center=(x, 0, z))
                 elif t == 2:
                     ww, h = 0.042, 0.110
                     p.rbox("feucht", (x, h / 2, z), (0.036, h, 0.030), c, bevel=0.005, n=1)
@@ -416,7 +416,7 @@ def drogerie():
                     ww, h = 0.072, 0.095
                     schachtel(p, "care%02d" % [6, 10, 2][q % 3], x, 0, z + 0.02, 0.062, 0.095, 0.05)
                 if t < 3:
-                    p.lathe("messing", [(0.011, h), (0.011, h + 0.006), (0.009, h + 0.007), (0.012, h + 0.012), (0.012, h + 0.030), (0, h + 0.031)], "#c9a860" if t != 2 else "#2a2a2e", seg=8, center=(x, 0, z))
+                    p.lathe("messing", [(0.009, h), (0.012, h + 0.012), (0.012, h + 0.030), (0, h + 0.031)], "#c9a860" if t != 2 else "#2a2a2e", seg=8, center=(x, 0, z))
                     p.b("papier", x, h * 0.30, z + 0.0156 if t != 1 else z + 0.029, 0.026, h * 0.30, 0.0008, "#f5efe2", n=0)
                 x += ww + 0.012
             x += 0.018
