@@ -689,10 +689,7 @@ func _add_parked_cars() -> void:
 			body.transform = t
 			body.collision_layer = 1
 			var cs := CollisionShape3D.new()
-			var box := BoxShape3D.new()
-			box.size = Vector3(aabb.size.x * 0.98, aabb.size.y * 0.9, aabb.size.z)
-			cs.shape = box
-			cs.position = aabb.position + aabb.size * 0.5 - Vector3(0, aabb.size.y * 0.05, 0)
+			cs.shape = CarOutline.whole(model, aabb.position.y + aabb.size.y * 0.9)       # gezeichneter Umriss, runde Ecken (Auftrag 66)
 			body.add_child(cs)
 			stream.add_shape(cs, t.origin)
 			body.set_meta("parked_car", {"model": model, "paint": Color(pc[0], pc[1], pc[2]), "mm_index": k, "mmis": [near, far, shade]})

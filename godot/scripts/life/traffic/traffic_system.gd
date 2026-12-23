@@ -17,9 +17,9 @@ const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers
 const HIT_SPEED := 3.0                    # ab diesem Tempo trifft ein Fahrzeug den Spieler zu Fuß
 const HIT_DAMAGE_PER_MS := 6.0            # Schaden je m/s
 const HIT_COOLDOWN := 1.2
-const RAM_LIGHT := 0.8                    # dasselbe für Räder und Roller: Sie halten nie ein Auto auf (Auftrag 65)
+static var RAM_LIGHT := ContactRules.from("car", "rider", "throw")    # Räder und Roller halten nie ein Auto auf (Auftrag 65)
 const RAM_LOOK := 2.6                     # so viele Physikschritte vor der Berührung fallen sie
-const RAM_SPEED := 4.5                    # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
+static var RAM_SPEED := ContactRules.from("car", "car", "dent")       # so viel Annäherungstempo braucht ein Stoß des Spielerautos, damit der Wagen liegen bleibt
 const DRIVER_ATTACK_SHARE := 0.62         # so viele Fahrer gehen auf den Dieb los, der Rest flucht und rennt
 const SEEN_RANGE := 130.0                  # m
 const REFRESH_TRAM := 1.0
@@ -616,6 +616,8 @@ func _check_rams(cv: Node3D) -> void:
 		var light: bool = v.kind in B.TWO_WHEELERS
 		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, pp, pd, size.z * 0.5, size.x * 0.5) > (maxf(0.15, look) if light else 0.15):
 			continue
+		if light and not _touches_rider(cv, v, get_physics_process_delta_time() * 1.5):
+			continue                             # knapp vorbei ist vorbei (Auftrag 66, docs/kontakt.md)
 		var rel := vel - Vector3(v.dir.x, 0.0, v.dir.y) * v.speed
 		if rel.length() < (RAM_LIGHT if light else RAM_SPEED):
 			continue
@@ -639,6 +641,17 @@ func _check_rams(cv: Node3D) -> void:
 			continue
 		if v.kind == "car" or v.kind == "bus":
 			_driver_out(v, true)
+
+
+## Berührt das Blech des Spielerautos auf dem nächsten Stück Weg wirklich das Zweirad oder den, der darauf sitzt?
+func _touches_rider(cv: Node3D, v: TrafficVeh, ahead: float) -> bool:
+	var model := String(cv.get("model_name")) if cv.get("model_name") != null else ""
+	if CarOutline.bands(model).is_empty() or not bodies.has(v.id) or bodies[v.id]._two == null:
+		return true                              # keine genaue Form: der grobe Kasten entscheidet
+	var body: TrafficBody = bodies[v.id]
+	var at: Transform3D = body.global_transform
+	var then := Transform3D(at.basis, at.origin + Vector3(v.dir.x, 0.0, v.dir.y) * v.speed * ahead)
+	return not ContactShape.touch(model, cv.global_transform, ContactShape.ahead(cv, ahead), ContactShape.of(body._two, true), at, then).is_empty()
 
 
 # ====================================================================================================== Fahrer und Diebstahl

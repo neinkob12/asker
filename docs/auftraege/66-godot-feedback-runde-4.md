@@ -111,3 +111,23 @@ Beobachtet, nicht geändert: `tools/check_extra.gd` lässt sich schon länger ni
 fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingecheckten Stand (alter Boden, ohne `curbs.bin`) liefen `check_together`, `check_buses`, `check_riders`, `check_systems` und `check_ride_hail` noch einmal ohne Fehler.
 
 **Rechenzeit** (`perf_stress.gd`, alt gegen neu zugleich gemessen, Mittel je Bild): ruhig 12,1 → 11,7 ms, Menge 17,7 → 18,4 ms, Fahrt 11,5 → 11,3 ms, also im Rahmen der Streuung. Dreiecke im Bild plus 1 bis 9 % (`census.gd`). Das sagt nichts über die Bildrate.
+### F „Kontakt“ (Zweig `claude/f66-kontakt`, 23.12.2026)
+
+**Behoben**
+- *Räder fallen ohne Berührung um:* Vorher in 64 von 64 Vorbeifahrten. Jetzt zählt nur das gezeichnete Blech (ohne Spiegel). 724 Vorbeifahrten mit elf Spielerautos, Bus, Löschfahrzeug und Verkehr: keins fällt unberührt, keins bleibt
+  trotz Berührung stehen.
+- *Immer der gleiche Schaden:* Je Stelle, Richtung und Tempo eine eigene Folge (Lenker schief, Achter, geknickte Gabel, krummer Rahmen, Laufrad ab und rollt weg, in zwei Teilen), dazu Sattel, Klingel, Kette. Beim Rad 23 deutlich
+  verschiedene Ergebnisse aus 30 Treffern. Gilt auch für E-Roller, Mofa und Motorrad.
+- *Räder steckten im Boden* (auf den Bildern gefunden, alter Fehler beim Hinfallen und neuer beim Verbiegen): werden herausgehoben, die Prüfung misst es jetzt mit.
+- *Dach im Hof Elsaßstraße* (Rückmeldung zwischendurch): Das weiße Haus hinter den Tonnen trägt jetzt, dazu Vordach, Garagendach und ein Mauerstück.
+- Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
+
+**Offen**
+- Personen trifft noch das alte Rechteck in `scripts/impact/` (Session C); die Umrisse liegen bereit.
+- `check_poles --teil=verkehr` ist rot, auf `main` ebenfalls (dort 6 Stellen, hier 4): Verkehr und Streifen fahren an einigen Stellen über Poller, ein Bus durch einen Baum bei (24,9, 98,6).
+- `check_traffic` „unter 1,5 ms je Bild“ ist hier und auf `main` rot (Rechner).
+- Im Hof bleiben 33 von 2147 kleinen Trittflächen ohne Körper (Grenze der Prüfung: 2 %).
+- Der Aufprall selbst kostet einmalig 9 bis 25 ms im Hauptfaden.
+
+**Gesehen:** Schäden an Rad, E-Roller und Motorrad als Standbilder, der Aufprall bei 45 km/h als Bildfolge, beides auf leerer Fläche. **Nur gemessen:** Vorbeifahrten, Mofa, Hof, Verkehr. Niemand hat es live gespielt, keine Bildrate, Klang nicht gehört.
+Rechenzeit vorher und nachher gleich (`perf_stress`, ruhig 9,2 und 10,2 ms vorher, 9,9 und 9,6 ms nachher).
