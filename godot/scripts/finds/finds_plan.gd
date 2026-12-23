@@ -34,6 +34,7 @@ var ground: FindsGround
 var seed_base := 0
 var anchors := {}                        # Zelle -> Array von [Art, Ort (Vector3), Richtung zur Straße (Vector3)]
 var stats := {}
+var dirty := {}                         # 12-m-Fach -> Array von Vector2: Stellen, an denen loser Müll glaubwürdig ist
 
 
 func setup(g: FindsGround, world_seed: int) -> void:
@@ -63,6 +64,24 @@ func _add_anchor(kind: String, p: Vector3, dir: Vector3) -> void:
 	if not anchors.has(c):
 		anchors[c] = []
 	anchors[c].append([kind, p, dir])
+	var shop := kind.trim_prefix("shop:")
+	if kind in ["stop", "glasscont"] or shop in DRINK or shop in SNACK or shop in CORNER:
+		var k := FindsGround.key(Vector2(p.x, p.z), 12.0)
+		if not dirty.has(k):
+			dirty[k] = []
+		dirty[k].append(Vector2(p.x, p.z))
+
+
+## Auftrag 65: Wie glaubwürdig ist loser Müll hier? 1 vor Büdchen, Imbiss, Kneipe, Haltestelle und Glascontainer, weiter weg fast nichts.
+func dirt(x: float, z: float) -> float:
+	var at := Vector2(x, z)
+	var k := FindsGround.key(at, 12.0)
+	var best := B.DIRT_FAR * B.DIRT_FAR
+	for i in range(k.x - 1, k.x + 2):
+		for j in range(k.y - 1, k.y + 2):
+			for q: Vector2 in dirty.get(Vector2i(i, j), []):
+				best = minf(best, q.distance_squared_to(at))
+	return lerpf(1.0, B.DIRT_BASE, smoothstep(B.DIRT_NEAR, B.DIRT_FAR, sqrt(best)))
 
 
 func _collect_anchors() -> void:
@@ -240,6 +259,8 @@ func _use(s: Sheet, x: float, z: float, r: float) -> void:
 ## Liegendes Kleinzeug um eine Stelle streuen: nah viel, außen wenig.
 func scatter(s: Sheet, r: RandomNumberGenerator, at: Vector3, keys: Array, n: int, near: float, far: float, dir := Vector3.ZERO) -> void:
 	for i in n:
+		if r.randf() > B.CROWD:
+			continue
 		var a := r.randf() * TAU
 		var d := lerpf(near, far, pow(r.randf(), 1.7))
 		var o := Vector3(cos(a), 0, sin(a)) * d
@@ -257,7 +278,7 @@ func cell(c: Vector2i, day: int, weekday: int) -> Dictionary:
 	_walls_art(s, c)
 	var r := _rng(c, day, 101)
 	_parked(s, _rng(c, floori(day / 3.0), 55), c)
-	_sacks(s, r, c, weekday, day)
+	_bins(s, r, c, weekday, day)
 	_bulky(s, r, c)
 	_around_big(s, r)
 	_nests(s, r, c)
@@ -277,15 +298,15 @@ func _permanent(s: Sheet, c: Vector2i) -> void:
 		var p: Vector3 = q[0]
 		var n: Vector3 = q[1]
 		var yaw := atan2(n.x, n.z)
-		if r.randf() < 0.36:
+		if r.randf() < 0.16:
 			put(s, "d_smear", p.x + n.x * 0.22, p.z + n.z * 0.22, yaw + (PI if r.randf() < 0.5 else 0.0), 0.0, true, r.randf_range(0.35, 0.8))
-		if r.randf() < 0.10:
+		if r.randf() < 0.05:
 			var d := r.randf_range(0.5, 1.8)
 			put(s, ["d_stain0", "d_stain1", "d_gum"][r.randi() % 3], p.x - n.x * d, p.z - n.z * d, r.randf() * TAU, 0.0, false, r.randf_range(0.3, 0.6))
 		if r.randf() < 0.012:
 			put(s, "d_valve", p.x - n.x * 0.5, p.z - n.z * 0.5, yaw, 0.0, false, 0.95)
 	for w in ground.walls.get(c, []):
-		if r.randf() < 0.34:
+		if r.randf() < 0.15:
 			var p: Vector3 = w[0]
 			var n: Vector3 = w[1]
 			put(s, "d_wallsmear", p.x + n.x * 0.33, p.z + n.z * 0.33, atan2(n.x, n.z), 0.0, false, r.randf_range(0.35, 0.75))
@@ -385,11 +406,12 @@ func _furniture(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
 		var side := Vector3(n.z, 0, -n.x)
 		if roll < B.CONTAINERS and _deep(p, n, 2.4):
 			var lid: String = ["container_blue", "container_blue", "container_black", "container_green"][r.randi() % 4]
-			var cnt := r.randi_range(2, 4)
+			var cnt := r.randi_range(1, 3)
+			var full := r.randi() % (cnt + 1)                 # einer der Reihe quillt über (oder keiner)
 			for k in cnt:
 				var at := p - n * 0.8 + side * (k * 1.5 - (cnt - 1) * 0.75)
 				# Öffnung zum Gehweg, wie sie am Rand stehen
-				if put_long(s, lid if k < 2 else "container_black", at.x, at.z, atan2(-n.x, -n.z) + r.randf_range(-0.05, 0.05), 0.35, 0.42):
+				if put_long(s, (("container_full%d" % (r.randi() % 2)) if k == full else (lid if k < 2 else "container_black")), at.x, at.z, atan2(-n.x, -n.z) + r.randf_range(-0.05, 0.05), 0.35, 0.42):
 					last = p
 					if r.randf() < 0.35:
 						s.items.append(["w_sticker%d" % (r.randi() % 16), Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)).scaled(Vector3.ONE * 2.0), at - n * 0.515 + side * 0.42 + Vector3(0, 0.9, 0)), 1.0])
@@ -538,50 +560,37 @@ func _walls_art(s: Sheet, c: Vector2i) -> void:
 				put(s, "flyer%d" % (r.randi() % 3), p.x + n.x * 0.3, p.z + n.z * 0.3, r.randf() * TAU)
 
 
-## Müllsäcke als Haufen am Bordstein: am Abfuhrtag viele, sonst vereinzelt. Gelbe Säcke in der einen, schwarze in der anderen Woche.
-func _sacks(s: Sheet, r: RandomNumberGenerator, c: Vector2i, weekday: int, day: int) -> void:
+## Müllabfuhr (Auftrag 65): Tonnen mit Säcken darin statt Sackhaufen. Am Vorabend und am Tag selbst stehen sie einzeln oder zu zweit am Bordstein,
+## sonst nur ein paar am Hauseingang. Welche Tonne dran ist (Restmüll, Gelb, Papier), wechselt mit der Woche.
+func _bins(s: Sheet, r: RandomNumberGenerator, c: Vector2i, weekday: int, day: int) -> void:
 	var last := Vector3(1e6, 0, 0)
 	for q in ground.curbs.get(c, []):
 		var roll := r.randf()
 		var p: Vector3 = q[0]
 		var state := collection(p, weekday)
-		if roll > [B.SACKS_NORMAL, B.SACKS_EVE, B.SACKS_DAY][state] or q[2] or p.distance_to(last) < 7.0:
+		if roll > B.BINS_CURB[state] or q[2] or p.distance_to(last) < B.BINS_GAP:
 			continue
 		var n: Vector3 = q[1]
+		if not _deep(p, n, 1.7):
+			continue
 		var side := Vector3(n.z, 0, -n.x)
-		if ground.ground(p.x - n.x * 1.3, p.z - n.z * 1.3)[1] not in ["sidewalk", "plaza"]:
-			continue
-		var yellow: bool = (floori((day + 70) / 7.0) + collection_day(p)) % 2 == 0 and state > 0
-		var pile: Array = ["sack_yellow0", "sack_yellow1"] if yellow else ["sack_black0", "sack_black1", "sack_black0", "sack_blue"]
-		var cnt := r.randi_range(4, 9) if state == 2 else (r.randi_range(2, 5) if state == 1 else r.randi_range(1, 3))
-		if state == 2 and r.randf() < 0.3:
-			cnt += 4
-		var placed: Array = []
-		for i in cnt:
-			var along := (i - (cnt - 1) * 0.5) * 0.36 + r.randf_range(-0.09, 0.09)
-			var back := 0.36 + (0.42 if i % 3 == 1 else 0.0) + r.randf_range(-0.03, 0.06)
-			var at := p - n * back + side * along
-			if put(s, pile[r.randi() % pile.size()], at.x, at.z, r.randf() * TAU, 0.17, false, 1.0, r.randf_range(0.86, 1.12)):
-				placed.append(at)
-		if placed.is_empty():
-			continue
-		last = p
-		if placed.size() >= 4 and r.randf() < 0.75:            # einer liegt obenauf
-			var a: Vector3 = placed[1]
-			var b: Vector3 = placed[2]
-			var m := (a + b) * 0.5
-			var g := ground.height(m.x, m.z)
-			if a.distance_to(b) < 0.75:
-				s.items.append([pile[0], Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * 0.85), Vector3(m.x, g + 0.27, m.z)), 1.0])
-		var tail := side * (cnt * 0.18 + 0.45) * (1.0 if r.randf() < 0.5 else -1.0)
-		if r.randf() < 0.55:
-			var t := p - n * 0.42 + tail
-			put(s, ["carton_flat", "carton", "carton_open"][r.randi() % 3], t.x, t.z, atan2(n.x, n.z) + r.randf_range(-0.4, 0.4), 0.3)
-		if r.randf() < 0.22:
-			var t := p - n * 0.5 - tail
-			put(s, "sack_torn", t.x, t.z, r.randf() * TAU, 0.3)
-			scatter(s, r, t, ["napkin", "receipt", "foil", "can1_flat", "d_crumbs", "tray", "news_ball"], 6, 0.35, 1.0)
-		scatter(s, r, p - n * 0.4, ["butts0", "napkin_flat", "d_crumbs", "foil"], 2, 0.4, 1.2)
+		var sort := (floori((day + 70) / 7.0) + collection_day(p)) % 3
+		var cnt := r.randi_range(1, 2)
+		var end := side * (cnt * 0.36 + 0.12) * (1.0 if r.randf() < 0.5 else -1.0)
+		for k in cnt:
+			var at := p - n * r.randf_range(0.44, 0.52) + side * (k - (cnt - 1) * 0.5) * 0.72
+			var key := ("bin_full%d" if r.randf() < 0.75 else "bin_shut%d") % sort
+			if put_long(s, key, at.x, at.z, atan2(-n.x, -n.z) + r.randf_range(-0.14, 0.14), 0.3, 0.3):
+				last = p
+		if last == p and sort < 2 and r.randf() < B.SACKS_BESIDE:
+			var at := p - n * 0.42 + end
+			put(s, (["sack_yellow0", "sack_yellow1"] if sort == 1 else ["sack_black0", "sack_black1", "sack_blue"])[r.randi() % (2 if sort == 1 else 3)],
+					at.x, at.z, r.randf() * TAU, 0.17, false, 1.0, r.randf_range(0.86, 1.05))
+	for w in ground.walls.get(c, []):
+		if r.randf() < B.BINS_WALL and ground.wall_free(w[2], float(w[3]) - 0.6, float(w[3]) + 0.6, true):
+			var n: Vector3 = w[1]
+			var p: Vector3 = w[0] + n * 0.5
+			put_long(s, ("bin_full%d" if r.randf() < 0.35 else "bin_shut%d") % (r.randi() % 3), p.x, p.z, atan2(n.x, n.z) + r.randf_range(-0.08, 0.08), 0.3, 0.3)
 
 
 ## Sperrmüll an der Hauswand: Sofa oder Matratze, Stuhl, alter Fernseher, dazu die Kiste „Zu verschenken“.
@@ -601,7 +610,7 @@ func _bulky(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
 				for d in [0.0, 0.8, -0.8]:
 					_use(s, p.x + n.x * 0.45 + side.x * d, p.z + n.z * 0.45 + side.z * d, 0.45)
 				var o := 1.45
-				for k in r.randi_range(1, 3):
+				for k in r.randi_range(0, 2):
 					var piece: String = ["chair_broken", "old_tv", "carton_open", "carton", "sack_blue", "free_box"][r.randi() % 6]
 					var q := p + n * 0.42 + side * o * (1.0 if k % 2 == 0 else -1.0)
 					put(s, piece, q.x, q.z, yaw + r.randf_range(-0.5, 0.5), 0.3)
@@ -624,17 +633,18 @@ func _at_anchor(s: Sheet, r: RandomNumberGenerator, a: Array) -> void:
 	match kind:
 		"litter":
 			# übervoll: Pizzakarton angelehnt daneben, Becher, Tüte, Krümel
-			if r.randf() < 0.3:
+			if r.randf() < 0.12:
 				var o := side * (0.52 if r.randf() < 0.5 else -0.52)
 				put(s, "sack_small", p.x + o.x, p.z + o.z, r.randf() * TAU, 0.16)
-			if r.randf() < 0.35:
+			if r.randf() < 0.07:
 				var o := side * 0.6 + dir * r.randf_range(-0.2, 0.3)
 				put(s, ["pizza_shut", "pizza_open"][r.randi() % 2], p.x + o.x, p.z + o.z, r.randf() * TAU, 0.2)
-			scatter(s, r, p, ["cup_stand", "cup_lie", "cup_flat", "napkin", "napkin_flat", "foil", "receipt", "butts1", "butts0", "tray", "d_crumbs", "can1_flat"], r.randi_range(3, 8), 0.42, 1.25)
-			put(s, "d_stain0", p.x + dir.x * 0.3, p.z + dir.z * 0.3, r.randf() * TAU, 0.0, false, 0.7)
-		"bench":
-			scatter(s, r, p + dir * 0.45, ["butts0", "butts1", "butts2", "d_caps", "d_crumbs", "napkin"], r.randi_range(2, 5), 0.1, 0.9)
+			scatter(s, r, p, ["cup_stand", "cup_lie", "cup_flat", "napkin", "napkin_flat", "foil", "receipt", "butts1", "butts0", "tray", "d_crumbs", "can1_flat"], r.randi_range(1, 4), 0.42, 1.0)
 			if r.randf() < 0.4:
+				put(s, "d_stain0", p.x + dir.x * 0.3, p.z + dir.z * 0.3, r.randf() * TAU, 0.0, false, 0.7)
+		"bench":
+			scatter(s, r, p + dir * 0.45, ["butts0", "butts1", "butts2", "d_caps", "d_crumbs", "napkin"], r.randi_range(1, 4), 0.1, 0.9)
+			if r.randf() < 0.2:
 				scatter(s, r, p, ["cup_stand", "can0_stand", "bottle_brown_lie", "news_fold", "pizza_shut", "tray", "can3_lie", "bag_white"], r.randi_range(1, 2), 0.7, 1.3)
 		"stop":
 			scatter(s, r, p, ["butts0", "butts1", "butts2", "ticket", "ticket", "receipt", "cup_flat", "cup_lie", "napkin_flat", "flyer0", "news_fold"], r.randi_range(1, 4), 0.1, 1.5)
@@ -692,11 +702,9 @@ func _around_big(s: Sheet, r: RandomNumberGenerator) -> void:
 		var key: String = s.items[i][0]
 		var p: Vector3 = (s.items[i][1] as Transform3D).origin
 		if key.begins_with("container_"):
-			if r.randf() < 0.45:
-				put(s, ["sack_black0", "sack_blue", "sack_small", "carton", "carton_flat"][r.randi() % 5], p.x + r.randf_range(-1.3, 1.3), p.z + r.randf_range(-1.3, 1.3), r.randf() * TAU, 0.24)
-			scatter(s, r, p, ["napkin", "cup_flat", "cup_lie", "carton_flat", "receipt", "d_stain1", "d_stain0", "can1_flat", "foil", "bag_white", "d_crumbs"], r.randi_range(4, 8), 0.8, 1.8)
-		elif key.begins_with("sack_") and r.randf() < 0.5:
-			scatter(s, r, p, ["napkin", "receipt", "d_stain1", "cup_flat", "foil", "d_crumbs", "can0_flat"], r.randi_range(1, 3), 0.35, 1.0)
+			if r.randf() < 0.25:
+				put(s, ["sack_black0", "sack_blue", "carton", "carton_flat"][r.randi() % 4], p.x + r.randf_range(-1.3, 1.3), p.z + r.randf_range(-1.3, 1.3), r.randf() * TAU, 0.24)
+			scatter(s, r, p, ["napkin", "cup_flat", "receipt", "d_stain1", "d_stain0", "can1_flat", "foil", "d_crumbs"], r.randi_range(1, 4), 0.8, 1.5)
 
 
 ## Nester: jemand saß hier, aß hier, feierte hier. Nah an Wand oder Bordstein, dicht in der Mitte, dünn am Rand.
@@ -710,11 +718,13 @@ func _nests(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
 		var q: Array = walls[r.randi() % walls.size()] if from_wall else curbs[r.randi() % curbs.size()]
 		var n: Vector3 = q[1] if from_wall else -(q[1] as Vector3)
 		var p: Vector3 = q[0] + n * r.randf_range(0.35, 1.0)
+		if r.randf() > dirt(p.x, p.z):
+			continue
 		var kind: Array = NESTS[r.randi() % NESTS.size()]
 		var yaw := r.randf() * TAU
 		if kind[0] != "":
 			put(s, kind[0], p.x, p.z, yaw, 0.18)
-		scatter(s, r, p, kind[1], r.randi_range(6, 13), 0.12, 1.5, n)
+		scatter(s, r, p, kind[1], r.randi_range(4, 9), 0.12, 1.3, n)
 	# Breite Plätze ohne Kante: Kaugummi, Flecken, ein Zettel hier und da
 	for i in B.PLAZA_BITS:
 		var x := (c.x + r.randf()) * B.CELL
@@ -729,14 +739,15 @@ func _gutter(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> void:
 		var p: Vector3 = q[0]
 		var n: Vector3 = q[1]
 		var v := _noise(p.x, p.z, day % 5 + 20)
+		var here := dirt(p.x, p.z)
 		var tree := ground.tree_near(p.x, p.z)
-		if tree and r.randf() < 0.55:
+		if tree and r.randf() < 0.4:
 			var o := r.randf_range(0.18, 0.26)
 			put(s, ["d_leaves0", "d_leaves1", "d_leaves2"][r.randi() % 3], p.x + n.x * o, p.z + n.z * o, r.randf() * TAU, 0.0, true, r.randf_range(0.8, 1.0), 0.5)
 			if r.randf() < 0.4:
 				put(s, "d_leaves_up", p.x - n.x * r.randf_range(0.5, 1.6), p.z - n.z * r.randf_range(0.5, 1.6), r.randf() * TAU, 0.0, false, 0.95)
 		for k in 4:
-			if r.randf() > B.GUTTER * (0.12 + 0.88 * smoothstep(0.34, 0.8, v)) * (1.0 if k == 0 else 0.6):
+			if r.randf() > B.GUTTER * here * (0.12 + 0.88 * smoothstep(0.34, 0.8, v)) * (1.0 if k == 0 else 0.6):
 				continue
 			var o := r.randf_range(0.07, 0.36)
 			var along := r.randf_range(-0.45, 0.45)
@@ -744,12 +755,12 @@ func _gutter(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> void:
 			var x := p.x + n.x * o + n.z * along
 			var z := p.z + n.z * o - n.x * along
 			put(s, key, x, z, r.randf() * TAU, 0.05, true, 0.95, 0.5 if key.begins_with("d_leaves") else 1.0)
-		if r.randf() < 0.16 * smoothstep(0.35, 0.8, v):              # was es auf den Gehweg geschafft hat
+		if r.randf() < 0.16 * here * smoothstep(0.35, 0.8, v):              # was es auf den Gehweg geschafft hat
 			var o := r.randf_range(0.3, 1.4)
 			put(s, _pick(r, GUTTER_MIX), p.x - n.x * o, p.z - n.z * o, r.randf() * TAU, 0.05, false, 0.9)
 
 
-## Hauskante: der Wind schiebt alles an die Wand, besonders in Ecken.
+## Hauskante: der Wind schiebt Loses an die Wand. In Ecken weniger als sonst: Dort lag es früher als Teppich.
 func _wall_foot(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> void:
 	for w in ground.walls.get(c, []):
 		var p: Vector3 = w[0]
@@ -757,7 +768,7 @@ func _wall_foot(s: Sheet, r: RandomNumberGenerator, c: Vector2i, day: int) -> vo
 		var v := _noise(p.x, p.z, day % 5 + 40)
 		var e: Array = ground.edges[w[2]]
 		var corner: bool = float(w[3]) < 1.2 or float(w[3]) > float(e[2]) - 1.2
-		var dens := B.WALL * (0.08 + 0.92 * smoothstep(0.36, 0.82, v)) * (1.8 if corner else 1.0)
+		var dens := B.WALL * (0.08 + 0.92 * smoothstep(0.36, 0.82, v)) * (0.6 if corner else 1.0) * dirt(p.x, p.z)
 		for k in 3:
 			if r.randf() > dens:
 				continue
@@ -783,7 +794,7 @@ func _lawn(s: Sheet, r: RandomNumberGenerator, c: Vector2i) -> void:
 		if ground.tree_near(x, z):
 			if roll < 0.6:
 				put(s, "d_leaves_up", x, z, r.randf() * TAU, 0.0, false, 0.9)
-		elif roll < B.LAWN * 8.0 and ground.near_curb(x, z, 3):
+		elif roll < B.LAWN * 2.5 and ground.near_curb(x, z, 3):
 			put(s, ["cup_lie", "bottle_brown_lie", "can2_lie", "napkin", "pizza_open", "bag_white", "news_open", "butts1"][r.randi() % 8], x, z, r.randf() * TAU, 0.1)
 
 

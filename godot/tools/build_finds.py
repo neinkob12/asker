@@ -897,6 +897,97 @@ def stange(m, at, fill=.0):
         m.lathe([(.021, max(.018, h * fill)), (0, max(.018, h * fill) + .001)], 8, (244, 238, 220), .3, m=(R, np.asarray(at, np.float32)))
 
 
+def heap(m, s, M, at, floor, inside, rim):
+    """Sack in einer Tonne: nur was über `floor` herausschaut; unter dem Rand `rim` bleibt er innerhalb von ±inside (x, z)."""
+    q = Model("t").add(s, M, at)
+    for p in q.p:
+        low = p[:, 1] < rim
+        for a, w in ((0, inside[0]), (2, inside[1])):
+            p[low, a] = np.clip(p[low, a], -w, w)
+    for p, n, c, t in zip(q.p, q.n, q.c, q.t):
+        if p[:, 1].max() > floor:
+            m.p.append(p); m.n.append(n); m.c.append(c); m.t.append(t)
+
+
+def container(m, base, lid, fill):
+    """Müllcontainer, 1100 Liter, Öffnung bei +z. fill: 0 zu, 1 schwarze Säcke drücken den Deckel hoch, 2 offen mit gelben Säcken."""
+    b, t = [(-.58, .2, .4), (.58, .2, .4), (.58, .2, -.36), (-.58, .2, -.36)], [(-.68, 1.12, .52), (.68, 1.12, .52), (.68, 1.12, -.5), (-.68, 1.12, -.5)]
+    for i in range(4):
+        j = (i + 1) % 4
+        m.quad(b[i], b[j], t[j], t[i], base, .3)
+    m.quad(b[3], b[2], b[1], b[0], base, .2)
+    if fill:                                       # Rand als Rahmen, darin die Säcke auf einem dunklen Boden
+        for c, z in (((0, 1.13, .51), (1.42, .05, .06)), ((0, 1.13, -.51), (1.42, .05, .06)), ((-.68, 1.13, 0), (.06, .05, 1.0)), ((.68, 1.13, 0), (.06, .05, 1.0))):
+            m.box(c, z, base, .3)
+        m.quad((-.66, 1.0, .5), (.66, 1.0, .5), (.66, 1.0, -.48), (-.66, 1.0, -.48), (20, 21, 23), .1)
+        col, cell = ((44, 45, 50), "film") if fill == 1 else ((255, 255, 255), "yellow")
+        for k, (x, y, z, yaw, r) in enumerate(((-.36, .96, .2, .4, (.31, .27, .27)), (.05, 1.0, .24, 1.9, (.29, .3, .25)), (.42, .95, .18, 2.9, (.28, .27, .28)), (-.2, .98, -.2, 4.0, (.31, .26, .26)), (.3, .97, -.22, 5.2, (.3, .27, .26)))):
+            heap(m, sack("t", 40 + k + fill * 7, col, cell, .8 if fill == 1 else .65, r), rot(yaw, .12 * (-1) ** k), (x, y, z), 1.0, (.64, .46), 1.16)
+        if fill == 1:                              # ein blauer dazwischen, sonst wirkt es wie ein Klumpen
+            heap(m, sack("t", 61, (50, 86, 160), "film", .75, (.25, .28, .23)), rot(.8, .3), (-.04, 1.1, -.05), 1.0, (.64, .46), 1.16)
+    else:
+        m.box((0, 1.13, 0), (1.42, .05, 1.08), base, .3)
+    hinge = np.array((0, 1.15, -.52), np.float32)
+    T = rot(0, {0: 0.0, 1: -.62, 2: -1.75}[fill], 0)
+    L = Model("t")
+    lids = [(.56, 1.15), (.3, 1.29), (-.1, 1.35), (-.52, 1.27)]
+    for k in range(3):
+        (z0, y0), (z1, y1) = lids[k], lids[k + 1]
+        L.quad((-.71, y0, z0), (.71, y0, z0), (.71, y1, z1), (-.71, y1, z1), lid, .45)
+    for q in (-1, 1):
+        side = [(q * .71, 1.14, -.52)] + [(q * .71, y, z) for z, y in lids[::-1]]
+        for k in range(1, len(side) - 1):
+            L.tri([side[0], side[k], side[k + 1]] if q > 0 else [side[0], side[k + 1], side[k]], lid, .45)
+    L.quad((-.71, 1.15, -.52), (-.71, 1.27, -.52), (.71, 1.27, -.52), (.71, 1.15, -.52), lid, .4)
+    m.add(L, T, hinge - T @ hinge)
+    for q in (-1, 1):
+        m.box((q * .74, .95, 0), (.08, .05, .5), base, .3)
+        for z in (-.3, .34):
+            m.lathe([(0, 0), (.09, 0), (.09, .05), (0, .05)], 9, (30, 30, 32), .3, m=(rot(0, 0, math.pi / 2), np.array([q * .48 + .025, .09, z], np.float32)))
+            m.box((q * .48, .17, z), (.05, .1, .07), (150, 152, 154), .5)
+    m.quad((-.2, .6, .462), (.14, .6, .462), (.14, .94, .501), (-.2, .94, .501), (255, 255, 255), .2, "plate")
+
+
+def bin240(m, lid, fill):
+    """Rolltonne, 240 Liter, Griff und Räder bei -z. fill: 0 zu, 1 schwarze Säcke, 2 gelbe Säcke, 3 Pappe."""
+    base = (48, 50, 53)
+    b, t = [(-.2, .07, .26), (.2, .07, .26), (.2, .07, -.2), (-.2, .07, -.2)], [(-.275, .98, .34), (.275, .98, .34), (.275, .98, -.32), (-.275, .98, -.32)]
+    for i in range(4):
+        j = (i + 1) % 4
+        m.quad(b[i], b[j], t[j], t[i], base, .3)
+    m.quad(b[3], b[2], b[1], b[0], base, .2)
+    for c, z in (((0, .985, .35), (.6, .05, .04)), ((0, .985, -.33), (.6, .05, .04)), ((-.285, .985, .01), (.04, .05, .68)), ((.285, .985, .01), (.04, .05, .68))):
+        m.box(c, z, base, .3)
+    m.box((0, .5, .315), (.3, .04, .02), base, .3); m.box((0, .56, .32), (.2, .1, .012), (232, 230, 222), .2)
+    if fill:
+        m.quad((-.27, .9, .33), (.27, .9, .33), (.27, .9, -.31), (-.27, .9, -.31), (20, 21, 23), .1)
+    if fill in (1, 2):
+        (ca, cb), cell, gl = (((44, 45, 50), (50, 50, 54)), "film", .8) if fill == 1 else (((255, 255, 255), (244, 246, 236)), "yellow", .65)
+        heap(m, sack("t", 69 + fill * 2, ca, cell, gl, (.25, .28, .21)), rot(.3 + fill, .1), (0, .86, .12), .9, (.26, .3), 1.01)
+        heap(m, sack("t", 70 + fill * 2, cb, cell, gl, (.24, .26, .18)), rot(2.0 + fill, -.1), (.01, .92, -.12), .9, (.26, .3), 1.01)
+    elif fill == 3:
+        m.box((-.07, 1.06, .12), (.3, .42, .2), (240, 234, 224), .05, "card", yaw=.2, tilt=.25); m.box((.12, 1.02, -.08), (.24, .4, .06), (226, 218, 206), .05, "card", yaw=-.1, tilt=-.12)
+        m.box((-.08, 1.04, -.17), (.32, .34, .03), (250, 246, 238), .05, "card", tilt=.1)
+    hinge = np.array((0, 1.02, -.36), np.float32)
+    T = rot(0, {0: 0.0, 1: -.85, 2: -.95, 3: -1.9}[fill], 0)
+    L = Model("t")
+    prof = [(.4, 1.0), (.36, 1.05), (.02, 1.09), (-.36, 1.055)]
+    for k in range(3):
+        (z0, y0), (z1, y1) = prof[k], prof[k + 1]
+        L.quad((-.31, y0, z0), (.31, y0, z0), (.31, y1, z1), (-.31, y1, z1), lid, .4)
+    for q in (-1, 1):
+        side = [(q * .31, 1.0, -.36)] + [(q * .31, y, z) for z, y in prof[::-1]]
+        for k in range(1, len(side) - 1):
+            L.tri([side[0], side[k], side[k + 1]] if q > 0 else [side[0], side[k + 1], side[k]], lid, .4)
+    L.quad((-.31, 1.0, -.36), (.31, 1.0, -.36), (.31, 1.0, .4), (-.31, 1.0, .4), tuple(int(v * .7) for v in lid), .3)
+    m.add(L, T, hinge - T @ hinge)
+    m.tube((-.24, 1.0, -.41), (.24, 1.0, -.41), .016, base, .3, 5)
+    for q in (-1, 1):
+        m.box((q * .22, .99, -.375), (.03, .04, .07), base, .3)
+        m.lathe([(0, 0), (.1, 0), (.1, .05), (0, .05)], 9, (30, 30, 32), .3, m=(rot(0, 0, math.pi / 2), np.array([q * .25 + .025, .1, -.24], np.float32)))
+    m.tube((-.25, .1, -.24), (.25, .1, -.24), .012, (130, 132, 134), .5, 4)
+
+
 def build_models():
     out = []
 
@@ -1168,33 +1259,19 @@ def build_models():
     m.tube((.44, .12, 0), (.3, 1.08, 0), .026, body, .4, 6); m.tube((.3, 1.08, -.25), (.3, 1.08, .25), .014, (50, 52, 56), .4, 5)
     m.box((.32, 1.1, 0), (.08, .06, .09), (30, 32, 34), .6); m.quad((.4, .5, .03), (.36, .76, .03), (.36, .76, -.03), (.4, .5, -.03), (250, 250, 250), .3, "plate")
     # Der Motorroller kommt fertig aus tools/build_moped.py (`FindsModels.moped_mesh`)
-    for name, base, lid in (("container_blue", (48, 50, 54), (42, 84, 176)), ("container_black", (46, 48, 50), (58, 60, 62)), ("container_green", (52, 92, 62), (62, 104, 72))):
-        m = new(name)                               # Müllcontainer, 1100 Liter
-        b, t = [(-.58, .2, .4), (.58, .2, .4), (.58, .2, -.36), (-.58, .2, -.36)], [(-.68, 1.12, .52), (.68, 1.12, .52), (.68, 1.12, -.5), (-.68, 1.12, -.5)]
-        for i in range(4):
-            j = (i + 1) % 4
-            m.quad(b[i], b[j], t[j], t[i], base, .3)
-        m.quad(b[3], b[2], b[1], b[0], base, .2)
-        m.box((0, 1.13, 0), (1.42, .05, 1.08), base, .3)
-        lids = [(.56, 1.15), (.3, 1.29), (-.1, 1.35), (-.52, 1.27)]
-        for k in range(3):
-            (z0, y0), (z1, y1) = lids[k], lids[k + 1]
-            m.quad((-.71, y0, z0), (.71, y0, z0), (.71, y1, z1), (-.71, y1, z1), lid, .45)
-        for q in (-1, 1):
-            side = [(q * .71, 1.14, -.52)] + [(q * .71, y, z) for z, y in lids[::-1]]
-            for k in range(1, len(side) - 1):
-                m.tri([side[0], side[k], side[k + 1]] if q > 0 else [side[0], side[k + 1], side[k]], lid, .45)
-            m.box((q * .74, .95, 0), (.08, .05, .5), base, .3)
-            for z in (-.3, .34):
-                m.lathe([(0, 0), (.09, 0), (.09, .05), (0, .05)], 9, (30, 30, 32), .3, m=(rot(0, 0, math.pi / 2), np.array([q * .48 + .025, .09, z], np.float32)))
-                m.box((q * .48, .17, z), (.05, .1, .07), (150, 152, 154), .5)
-        m.quad((-.71, 1.15, -.52), (-.71, 1.27, -.52), (.71, 1.27, -.52), (.71, 1.15, -.52), lid, .4)
-        m.quad((-.2, .6, .462), (.14, .6, .462), (.14, .94, .501), (-.2, .94, .501), (255, 255, 255), .2, "plate")
+    for name, base, lid, fill in (("container_blue", (48, 50, 54), (42, 84, 176), 0), ("container_black", (46, 48, 50), (58, 60, 62), 0), ("container_green", (52, 92, 62), (62, 104, 72), 0),
+                                  ("container_full0", (46, 48, 50), (58, 60, 62), 1), ("container_full1", (48, 50, 54), (196, 158, 34), 2)):
+        container(new(name), base, lid, fill)
+    for name, lid, fill in (("bin_shut0", (52, 54, 57), 0), ("bin_shut1", (206, 166, 36), 0), ("bin_shut2", (40, 82, 164), 0),
+                            ("bin_full0", (52, 54, 57), 1), ("bin_full1", (206, 166, 36), 2), ("bin_full2", (40, 82, 164), 3)):
+        bin240(new(name), lid, fill)
     m = new("chalkboard")                           # Aufsteller: Kreide auf beiden Seiten
     for q in (0, math.pi):
         R = rot(q, 0, 0)
         c = [R @ np.array(v, np.float32) for v in ((-.3, .06, .27), (.3, .06, .27), (.3, 1.06, .02), (-.3, 1.06, .02))]
         m.quad(*c, (255, 255, 255), .1, "chalkboard")
+        inner = R @ np.array((0, -.002, -.008), np.float32)          # Rückwand: ohne sie las man die Schrift von innen spiegelverkehrt
+        m.quad(*[v + inner for v in (c[1], c[0], c[3], c[2])], (86, 62, 42), .1)
         for x in (-.28, .28):
             m.tube(R @ np.array((x, 0, .285), np.float32), R @ np.array((x, 1.07, .015), np.float32), .016, (120, 84, 52), .2, 4)
     m = new("chairs_red")                           # Klappstühle, gestapelt an der Wand (Rücken bei z = 0)

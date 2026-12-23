@@ -82,6 +82,9 @@ Gründerzeit (Rahmungen mit gerader, Dreiecks- oder Bogenverdachung, Bossen, Kon
 Rollladenkästen, Loggien, Betonbalkone, Vordach), Backstein (Bögen und Stürze, Bänder), Naturstein, schlichter Altbau. Farben und Stile der
 nach Fotos festgelegten Häuser (`tools/houses.py`) gelten weiter. Kirchen, das Haus der Wohnung und die Baulücke bleiben ausgenommen.
 
+**Schräg gesehene Fenster (Auftrag 65):** In der Ferne liegt die Scheibe vorn in der Wand. An den schmalen Seiten eines Erkers spiegelte sie dann nur Himmel und sah
+aus wie ein Spalt. Wo die Laibung die Scheibe ohnehin verdeckt, behält das Fenster deshalb auch fern seine Tiefe (`zu` in `fassade.gdshader`, gilt für alle Wände).
+
 Feste Regeln: Vorsprünge nur über den Ladenfronten (3,72 m); Erker und Balkone nur, wo keine Laterne, kein Baum und kein Haus im Weg ist;
 auf Kopfhöhe steht nichts weiter als 36 cm vor.
 

@@ -17,6 +17,7 @@ const SPECS := {
 	"bottle": {"mass": 0.45, "friction": 0.35, "bounce": 0.25, "shrink": 0.95, "damp": 0.3},
 	# Auftrag 63: was ein Auto vor sich herschiebt (`FindsChunks.KNOCK`); Körper werden sie nur kurz vor dem Wagen (`ObstaclesSystem`)
 	"container": {"mass": 120.0, "friction": 0.5, "bounce": 0.02, "shrink": 0.96, "damp": 0.5},
+	"bin": {"mass": 24.0, "friction": 0.45, "bounce": 0.05, "shrink": 0.94, "damp": 0.35},
 	"barrier": {"mass": 16.0, "friction": 0.6, "bounce": 0.1, "shrink": 0.96, "damp": 0.4},
 	"sofa": {"mass": 45.0, "friction": 0.8, "bounce": 0.02, "shrink": 0.95, "damp": 0.8},
 	"mattress": {"mass": 15.0, "friction": 0.8, "bounce": 0.02, "shrink": 0.9, "damp": 1.0},
@@ -26,6 +27,16 @@ const SPECS := {
 	"board": {"mass": 9.0, "friction": 0.6, "bounce": 0.05, "shrink": 0.92, "damp": 0.6},
 	"parasol": {"mass": 22.0, "friction": 0.6, "bounce": 0.02, "shrink": 0.9, "damp": 0.5},
 }
+
+## Auftrag 65: volle Tonnen verlieren beim Umfahren Säcke: Modell danach, was herausfällt, wo die Öffnung sitzt (Höhe)
+const SPILL := {
+	"bin_full0": ["bin_shut0", ["sack_black0", "sack_black1"], 1.05], "bin_full1": ["bin_shut1", ["sack_yellow0", "sack_yellow1"], 1.05],
+	"bin_full2": ["bin_shut2", ["carton", "carton_flat"], 1.05],
+	"container_full0": ["container_black", ["sack_black0", "sack_blue", "sack_black1"], 1.25],
+	"container_full1": ["container_black", ["sack_yellow0", "sack_yellow1", "sack_yellow0"], 1.25],
+}
+const SPILL_IMPACT := 2.2                # m/s: ab diesem Stoß fällt etwas heraus …
+const SPILL_TILT := 0.75                 # … oder sobald sie so weit kippt (Hochachse · oben)
 
 var chunks: FindsChunks
 var ground: FindsGround
@@ -38,6 +49,7 @@ var bags: Array = []                     # {node, vel, spin, rest}
 var draft: CPUParticles3D
 var kicked := 0
 var torn := 0
+var spilled := 0
 var _shapes := {}
 var _mats := {}
 var _t := 0.0
@@ -221,7 +233,8 @@ func spawn(c: Vector2i, m: Dictionary) -> PhysProps.PropBody:
 	if kind in ["can", "bottle", "light"] and game.player is PhysicsBody3D:
 		b.add_collision_exception_with(game.player)      # der Fuß tritt sie weg (`_kick`), niemand stolpert über eine Dose
 	b.sleeping = true
-	chunks.hide_item(c, m)
+	if m["id"] != "":                               # was aus einer Tonne fällt, steht in keinem Netz
+		chunks.hide_item(c, m)
 	bodies.append({"body": b, "cell": c, "id": m["id"], "key": key, "kind": kind, "scale": sc, "cd": 0.0, "torn": false})
 	return b
 
@@ -243,7 +256,7 @@ func _retire(at: Vector3) -> void:
 
 func _store(e: Dictionary, keep: bool) -> void:
 	var b: PhysProps.PropBody = e["body"]
-	if keep and not e["torn"]:
+	if keep and not e["torn"] and not e.get("extra", false) and not e.get("spilled", false):
 		var xf := b.global_transform
 		xf.basis = xf.basis.scaled_local(e["scale"])
 		chunks.move_item(e["cell"], e["id"], xf)
@@ -288,9 +301,39 @@ func _watch(delta: float) -> void:
 		var b: PhysProps.PropBody = e["body"]
 		if b.sleeping:
 			continue
+		if SPILL.has(e["key"]) and not e.get("spilled", false) and (b.last_impact > SPILL_IMPACT or b.global_transform.basis.y.y < SPILL_TILT):
+			spill.call_deferred(e)
+			e["spilled"] = true
 		if e["kind"] == "sack" and not e["torn"] and b.last_impact > B.TEAR_IMPACT:
 			tear(e)
 		b.last_impact = 0.0
+
+
+## Die Tonne kippt oder bekommt einen Schlag: Deckel zu, die Säcke fliegen in Fahrtrichtung heraus und bleiben als Körper liegen.
+func spill(e: Dictionary) -> void:
+	if not is_instance_valid(e["body"]):
+		return
+	var b: PhysProps.PropBody = e["body"]
+	var how: Array = SPILL[e["key"]]
+	((b.get_node("Bild")) as MeshInstance3D).mesh = M.mesh_of(how[0])
+	audio.play_at("bag", b.global_position, 0.0)
+	var up := b.global_transform.basis.y
+	var push := b.linear_velocity.limit_length(9.0)
+	for k in (how[1] as Array).size():
+		var key: String = how[1][k]
+		var side := b.global_transform.basis.x * (k - ((how[1] as Array).size() - 1) * 0.5) * 0.45
+		var at := b.global_transform * Vector3(0, float(how[2]) + 0.05, 0) + side
+		at.y = maxf(at.y, ground.height(at.x, at.z) + 0.05)
+		var s := spawn(e["cell"], {"id": "", "key": key, "xf": Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), at), "gone": true, "loose": true})
+		for o in bodies:
+			if is_instance_valid(o["body"]) and o["body"] != s and (o["body"] == b or o.get("from") == b):
+				s.add_collision_exception_with(o["body"])
+		s.sleeping = false
+		s.linear_velocity = push * _rng.randf_range(0.6, 0.95) + up * _rng.randf_range(0.8, 1.8) + side
+		s.angular_velocity = Vector3(_rng.randf_range(-3, 3), _rng.randf_range(-2, 2), _rng.randf_range(-3, 3))
+		bodies.back()["extra"] = true
+		bodies.back()["from"] = b
+	spilled += 1
 
 
 ## Ein Sack platzt: zerrissenes Modell, Papier fliegt.
