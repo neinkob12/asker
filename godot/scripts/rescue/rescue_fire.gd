@@ -184,7 +184,9 @@ func _roll(v: float) -> void:
 		var d := e - b
 		if d.length() > 0.05:
 			pr.global_transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.z).normalized()), e + Vector3(0, 0.04, 0))
-		pr.visible = v < 0.97
+		if v >= 0.97:                                              # steckt jetzt in der Rolle und kommt nicht wieder zum Vorschein
+			job.props.erase("Strahlrohr")
+			pr.queue_free()
 	hose.visible = v < 0.995
 
 
@@ -241,7 +243,7 @@ func tick(delta: float) -> void:
 			hose.drag(hose.tip, RescueHose.SLACK, job._ground)
 		elif not job.moving("roll") and job.value("roll") <= 0.0:
 			hose.tip = Vector3(hose.tip.x, pr.global_position.y + 0.04, hose.tip.z)
-		hose.redraw(_held or job.value("roll") <= 0.0 and coil == null)
+		hose.redraw(_held)
 	if link != null and job.prop("Loescher") != null and job.prop("Loescher_Duese") != null:
 		var a: Vector3 = job.prop("Loescher").global_transform * Kit.point("Loescher", "schlauch")
 		var b: Vector3 = job.prop("Loescher_Duese").global_transform * Kit.point("Loescher_Duese", "schlauch")

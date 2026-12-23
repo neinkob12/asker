@@ -1627,6 +1627,11 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 				if tvalid and target is Pedestrian and (target as Pedestrian).state == Pedestrian.State.RAGDOLL and v.arrived \
 						and _clock - float(u.get_or_add("t_here", _clock)) < RescueB.WAIT_LAID:
 					return                                       # er fällt noch: aussteigen, sobald er liegt
+				if tvalid and v.arrived and String(u["role"]) == "fire" and _clock - float(u.get_or_add("t_here", _clock)) < RescueB.WAIT_BLAST:
+					if FireTarget.of(target).threatens(Vector3(v.pos.x, 0.0, v.pos.y), v.hl + RescueB.CREW_REACH):
+						u["t_threat"] = _clock
+				if _clock - float(u.get("t_threat", -INF)) < RescueB.AFTER_BLAST:
+					return                                       # es geht gleich hoch: So lange bleiben sie im Wagen
 				Events.send("emergency_arrived", {"kind": "ambulance" if String(u["role"]) == "ems" else "fire", "pos": Vector3(v.pos.x, 0.0, v.pos.y)})
 				_unload_crew(u, v)
 				u["state"] = "job" if _start_job(u, v, target) else "walk"

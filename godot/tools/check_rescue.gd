@@ -152,13 +152,17 @@ func _run_fire(plan: String) -> void:
 ## Einen Einsatz bis zum Ende laufen lassen und dabei Hände und Füße messen
 func _through(j, plan: String, secs := 0.0) -> void:
 	var most: float = secs if secs > 0.0 else float(TEMPO.get(plan, 120.0))
+	var left: Array = []
 	_watch(j)
 	await physics_frame
 	_runs = [j]
 	while not j.done and j.time < 300.0:
 		await process_frame
 		_look(j, root.get_process_delta_time())
+		if not j.done and j.phase() == "board":
+			left = _litter(j)
 	_runs = []
+	ok(left.is_empty(), "es bleibt kein Gerät liegen", ", ".join(left))
 	ok(j.done and j.aborted == "", "läuft bis zum Abfahren", "%.0f s, %s" % [j.time, j.aborted])
 	ok(j.time < most, "nicht zu lang", "%.0f s" % j.time)
 	ok(j.misses == 0, "die Schritte gehen auf", "%d Aussetzer %s" % [j.misses, ", ".join(j.missed_steps)])
@@ -221,6 +225,16 @@ func _look(j, dt: float) -> void:
 				f["work_t"] = float(f["work_t"]) + dt
 		f["last"] = now
 		f["pos"] = a.ped.global_position
+
+
+## Liegt beim Abfahren noch Gerät herum? (Strahlrohr, Kegel, Rucksack …)
+func _litter(j) -> Array:
+	var out: Array = []
+	for n: String in j.props:
+		var p = j.prop(n)
+		if p != null and p.visible and p.global_position.y < 0.5:
+			out.append(n)
+	return out
 
 
 func _things() -> int:
@@ -417,11 +431,20 @@ func _city(what: String) -> void:
 	here = load("res://scripts/nav_points.gd").closest(main.player.get_world_3d().navigation_map, here + (pp - here).limit_length(13.0))
 	var target: Node3D = null
 	if fire:
-		target = RLab.Wreck.new()
-		main.add_child(target)
-		target.global_position = here
-		root.get_node("Events").send("vehicle_burning", {"vehicle": target})
-		(w.incidents[-1] as Dictionary)["delay"] = 0.0
+		if opts.has("auto"):                                    # ein richtiges Auto brennt (und kann hochgehen), sonst ein stehendes Wrack
+			target = main.spawn_vehicle("kombi", Color(0.3, 0.3, 0.35), Transform3D(Basis.IDENTITY, here + Vector3(0, 0.4, 0)))
+			await physics_frame
+			target.ignite(true)
+			for k in 20:
+				await physics_frame
+		else:
+			target = RLab.Wreck.new()
+			main.add_child(target)
+			target.global_position = here
+			root.get_node("Events").send("vehicle_burning", {"vehicle": target})
+		ok(w.incidents.any(func(i: Dictionary) -> bool: return i["target"] == target), "das Feuer ist gemeldet")
+		for inc in w.incidents:
+			inc["delay"] = 0.0
 	else:
 		var next = null                                        # wer am nächsten ist, steht jetzt hier und fällt um
 		for p in get_nodes_in_group("pedestrians"):
@@ -485,7 +508,7 @@ func _city(what: String) -> void:
 	var left := get_nodes_in_group("pedestrians").filter(func(p: Node) -> bool: return p.has_meta("crew"))
 	ok(left.is_empty(), "keine Einsatzkraft bleibt zurück")
 	if fire:
-		ok(is_instance_valid(target) and not target.burning and int(w.stats["fires_out"]) == 1, "das Feuer ist aus")
+		ok((not is_instance_valid(target) or not target.burning) and get_nodes_in_group("fires").all(func(f: Node) -> bool: return f.get("owner_node") != target or f.get("state") == "out") and int(w.stats["fires_out"]) == 1, "das Feuer ist aus", "brennt %s, gelöscht %s, Feuer %s" % [target.burning if is_instance_valid(target) else "-", w.stats["fires_out"], get_nodes_in_group("fires").map(func(f: Node) -> String: return "%s %s" % [f.get("state"), f.get("owner_node") == target])])
 	elif dead:
 		ok(j.plan == "collect" and int(w.stats["removed"]) == 1, "ein zweiter Wagen holt ihn ab", str(w.stats))
 	else:

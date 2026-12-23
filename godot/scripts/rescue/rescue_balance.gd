@@ -20,6 +20,9 @@ const CAR_GAP := 0.42                    # m Abstand zum eigenen Wagen beim Heru
 
 const REACH_TIME := 0.34                 # s: so lange greift eine Hand hin
 const CONTACT := 0.045                   # m: näher als das gilt als „hat es in der Hand“
+const WAIT_BLAST := 25.0                 # s: so lange wartet die Feuerwehr im Wagen, wenn es daneben gleich knallt
+const AFTER_BLAST := 5.0                 # s danach: Die ersten Knalle folgen kurz aufeinander, und Teile fliegen noch
+const CREW_REACH := 2.0                  # m: so weit um den Wagen herum arbeiten sie
 const LOST := 3.0                        # m: bleibt jemand so weit vor seinem Platz stecken, bricht der Einsatz ab
 const ARM := 0.8                         # m: weiter weg liegendes Gerät holt sie erst nach ein paar Schritten
 const BESIDE := 0.5                      # m davor

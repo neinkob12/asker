@@ -60,6 +60,12 @@ func keep_off() -> float:
 	return float(node.call("danger_distance")) if is_finite(float(node.call("explodes_in"))) else 0.0
 
 
+## Trifft der Knall, der noch kommt, jemanden, der bis `reach` um `from` herum arbeitet?
+func threatens(from: Vector3, reach: float) -> bool:
+	var far := keep_off()
+	return far > 0.0 and Vector2(node.global_position.x - from.x, node.global_position.z - from.z).length() < far + reach
+
+
 func douse(at: Vector3, amount: float, kind: String, by: Node) -> void:
 	if not valid():
 		return
