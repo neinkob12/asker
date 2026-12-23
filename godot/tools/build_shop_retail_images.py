@@ -432,7 +432,7 @@ def chalk_bike(a, w, h, c):
 def boards():
     panel("menu_doener0", "Döner & Dürüm", [("Döner", "6,00"), ("Dürüm", "7,00"), ("Döner mit Käse", "6,80"), ("Vegetarisch", "5,50"), ("Dönerteller", "9,50"), ("Extra scharf", "0,00")], ["doener", "dueruem"], "#241512", "#f7ead2", "#c2321f")
     panel("menu_doener1", "Teller & Box", [("Dönerteller", "9,50"), ("Dönerbox", "5,50"), ("Pommes", "3,50"), ("Pommes groß", "4,50"), ("Salatteller", "6,00"), ("Lahmacun", "5,00")], ["teller", "pommes"], "#241512", "#f7ead2", "#d98a1c")
-    panel("menu_doener2", "Getränke", [("Ayran", "2,00"), ("Kola", "2,50"), ("Wasser", "1,80"), ("Tee", "1,50"), ("Limo", "2,50")], ["ayran", "dose"], "#141f2c", "#eaf3f8", "#1f7a9a")
+    panel("menu_doener2", "Getränke", [("Ayran", "2,00"), ("Brause", "2,50"), ("Wasser", "1,80"), ("Tee", "1,50"), ("Limo", "2,50")], ["ayran", "dose"], "#141f2c", "#eaf3f8", "#1f7a9a")
     panel("menu_imbiss0", "Vom Grill", [("Currywurst", "3,80"), ("Currywurst Pommes", "6,50"), ("Burger", "7,50"), ("Käseburger", "8,00"), ("Pommes rot-weiß", "4,00"), ("Frikadelle", "3,00")], ["currywurst", "burger", "pommes"], "#1c2a20", "#f5efdc", "#c8421f")
     panel("menu_imbiss1", "Pizza aus dem Ofen", [("Margherita", "8,00"), ("Salami", "9,00"), ("Funghi", "9,00"), ("Verdura", "9,50"), ("Pizzabrötchen", "4,00"), ("Limo", "2,50")], ["pizza"], "#2a1a14", "#f7ead2", "#3a7a32")
     panel("menu_nudel0", "Suppen", [("1  Nudelsuppe", "9,00"), ("2  mit Ente", "11,50"), ("3  mit Tofu", "9,50"), ("4  scharf", "10,00"), ("5  Wan-Tan", "8,50")], ["suppe"], "#2a0f10", "#f7e9c9", "#b3231f")

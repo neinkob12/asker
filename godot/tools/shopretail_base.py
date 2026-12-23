@@ -4,6 +4,8 @@ Dinge für die Wand haben ihren Ursprung hinten in der Mitte (z = 0 ist die Wand
 """
 import math
 
+import numpy as np
+
 from shopretail_kit import R, arc3, disc, mix, rot, rrect, seed
 
 OAK, WALNUT, BLACK, STEEL = "#b98d5c", "#6a4630", "#1d1e20", "#b9bdc1"
@@ -388,10 +390,11 @@ def barhocker(polst):
     p = R("barhocker" if polst else "barhocker_holz", worn=0.9)
     if polst:
         p.lathe("chrom", [(0.21, 0), (0.21, 0.006), (0.19, 0.014), (0.05, 0.03), (0.028, 0.045), (0.028, 0.40), (0.02, 0.41), (0.02, 0.68)], "#c4c8cb", seg=28)
-        ring = [(0.15 * math.sin(math.radians(a)), 0.27, 0.05 + 0.15 * math.cos(math.radians(a))) for a in range(-130, 131, 20)]
-        p.tube("chrom", ring, 0.010, "#c4c8cb", sides=8)
-        for a in (-60, 60):
-            p.tube("chrom", [(0.02 * math.sin(math.radians(a)), 0.27, 0.0), (0.15 * math.sin(math.radians(a)), 0.27, 0.05 + 0.15 * math.cos(math.radians(a)))], 0.007, "#c4c8cb", sides=6)
+        ring = np.linspace(2 * math.pi, 0, 9)                 # Fußring rundum geschlossen, vier Speichen zur Säule
+        p.lathe("chrom", [(0.17 + 0.010 * math.cos(t), 0.27 + 0.010 * math.sin(t)) for t in ring], "#c4c8cb", seg=28)
+        for a in (0, 90, 180, 270):
+            s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
+            p.tube("chrom", [(0.02 * s, 0.27, 0.02 * c), (0.17 * s, 0.27, 0.17 * c)], 0.007, "#c4c8cb", sides=6)
         p.tint = True
         c = "#8a2a26"
         p.lathe("altleder", [(0, 0.678), (0.15, 0.68), (0.180, 0.69), (0.190, 0.715), (0.186, 0.74), (0.165, 0.757), (0.11, 0.757), (0, 0.748)], c, seg=28)
@@ -482,8 +485,8 @@ def tisch_rund():
     """Bistrotisch 70 cm, Marmorplatte mit Messingrand auf Gussfuß."""
     p = R("tisch_rund", worn=0.6)
     p.lathe("marmor", [(0.0, 0.722), (0.33, 0.722), (0.345, 0.727), (0.345, 0.741), (0.337, 0.748), (0.0, 0.748)], "#dcd8d0", seg=36)
-    p.lathe("messing", [(0.346, 0.725), (0.350, 0.728), (0.350, 0.741), (0.346, 0.744)], "#a8884a", seg=36)
-    p.lathe("eisen", [(0.12, 0.722), (0.10, 0.70), (0.035, 0.66), (0.024, 0.55), (0.030, 0.42), (0.022, 0.30), (0.036, 0.16), (0.05, 0.10), (0.05, 0.07)], "#2b2c2e", seg=16)
+    p.lathe("messing", [(0.342, 0.725), (0.350, 0.728), (0.350, 0.741), (0.342, 0.7445)], "#a8884a", seg=36)
+    p.lathe("eisen", [(0.12, 0.7235), (0.10, 0.70), (0.035, 0.66), (0.024, 0.55), (0.030, 0.42), (0.022, 0.30), (0.036, 0.16), (0.05, 0.10), (0.05, 0.07)], "#2b2c2e", seg=16)
     for k in range(4):
         t = rot(k * 90 + 45)
         pts = [tuple(t @ q) for q in ((0, 0.10, 0.03), (0, 0.105, 0.12), (0, 0.06, 0.21), (0, 0.018, 0.27))]
