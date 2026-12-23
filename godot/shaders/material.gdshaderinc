@@ -26,6 +26,7 @@ const float M_NATURSTEIN = 11.0;
 const float M_SCHIEFER = 12.0;
 const float M_ZIEGEL = 13.0;
 const float M_HOLZ = 14.0;
+const float M_GRANIT = 15.0;
 
 // 1 = neue Oberflächen. Die Stufe niedrig behält die alten, billigen.
 float probe_maske() {
