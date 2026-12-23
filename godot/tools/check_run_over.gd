@@ -239,6 +239,8 @@ func _judge_pole(kind: String, speed: float, off: float, car: Node3D, vmin: floa
 		await frames(90)
 		# Nach 120 km/h kullert ein abgerissener Eimer manchmal noch: gemessen wird, wenn er liegt (höchstens 4 s)
 		for k in 150:
+			if not (e["body"] is RigidBody3D):
+				break                              # nur geknickt: das Oberteil hängt fest am Stumpf
 			if (e["body"] as RigidBody3D).linear_velocity.length() < 0.15 and (e["body"] as RigidBody3D).angular_velocity.length() < 0.3:
 				break
 			await physics_frame
