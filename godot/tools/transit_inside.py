@@ -25,13 +25,13 @@ from transit_kit import Skin, ring_rect
 
 MATS.update({"stoff_a": (STOFF_A, 0.95, 0, 0.42, 0), "stoff_b": (STOFF_B, 0.95, 0, 0.42, 0), "belag": (5, 0.55, 0, 0.7, 0), "wand": (14, 0.5, 0, 0.5, 0),
              "schale": (14, 0.42, 0, 0.35, 0), "balg": (6, 0.85, 0, 0.35, 0)})
-for _m in ("stoff_a", "stoff_b", "balg", "belag"):
+for _m in ("stoff_a", "stoff_b", "balg", "belag", "gummi"):
     if _m not in NO_EDGE:
         shopkit.NO_EDGE = (*shopkit.NO_EDGE, _m)
 
-WAND, WAND_U, DECKE, FUGE = "#e2e1da", "#c3c6c4", "#ebebe6", "#6d7274"
+WAND, WAND_U, DECKE, FUGE = "#d9d7cd", "#9aa8a9", "#ebebe6", "#6d7274"
 BODEN, BODEN_T, KANTE = "#5f686f", "#3c454b", "#e2b32c"
-GELB, STAHL, ALU, GRAPHIT, GUMMI, SCHALE = "#e0a41e", "#c3c7ca", "#b4b9bc", "#33383c", "#17191a", "#8b9499"
+GELB, STAHL, ALU, GRAPHIT, GUMMI, SCHALE = "#e0a41e", "#c3c7ca", "#b4b9bc", "#33383c", "#17191a", "#556a72"
 ROT, PULT = "#b3262b", "#2b3034"
 
 
@@ -42,13 +42,14 @@ class In(Shop):
         self.place((0, lift, 0))
 
     # ------------------------------------------------------------------------------------------ Grundformen
-    def skin(self, mat, color, sk):
-        """Netz aus dem Fahrzeug-Baukasten übernehmen (Lage und gerechnete Normalen), gleiche Ecken zusammengelegt."""
+    def skin(self, mat, color, sk, back=False):
+        """Netz aus dem Fahrzeug-Baukasten übernehmen (Lage und gerechnete Normalen), gleiche Ecken zusammengelegt. `back` = seine Rückseite."""
         for s in sk.mats.values():
             pos, nrm = np.concatenate(s["pos"]).reshape(-1, 3), np.concatenate(s["nrm"]).reshape(-1, 3)
             key = np.hstack([np.round(pos * 20000), np.round(nrm * 60)]).astype(np.int64)
             _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-            self.add(mat, pos[first], nrm[first], inv.reshape(-1, 3), color)
+            t = inv.reshape(-1, 3)
+            self.add(mat, pos[first], -nrm[first] if back else nrm[first], t[:, ::-1] if back else t, color)
 
     def tris(self, mat, color, t, angle=50):
         sk = Skin()
@@ -219,10 +220,10 @@ def window(p, side, a, b):
         x0, x1 = side * (xg - 0.004), side * (xg - 0.026)
         yk = y1 - 0.31
         za, zb = a + 0.036, b - 0.036
-        p.b("alu", x0, x1, yk, yk + 0.032, za, zb, "#5a6064", 0.006, 2)
-        p.b("alu", x0, x1, y1 - 0.060, y1 - 0.036, za + 0.02, zb - 0.02, "#5a6064", 0.005, 2)
+        p.b("schale", x0, x1, yk, yk + 0.032, za, zb, "#4b5256", 0.006, 2)
+        p.b("schale", x0, x1, y1 - 0.060, y1 - 0.036, za + 0.02, zb - 0.02, "#4b5256", 0.005, 2)
         for z in (za, zb - 0.024):
-            p.b("alu", x0, x1, yk + 0.030, y1 - 0.052, z, z + 0.024, "#5a6064", 0.005, 1)
+            p.b("schale", x0, x1, yk + 0.030, y1 - 0.052, z, z + 0.024, "#4b5256", 0.005, 1)
         for z in (a + (b - a) * 0.25, a + (b - a) * 0.75):                      # Scharniere unten
             p.b("gummi", x1, x1 - side * 0.010, yk + 0.004, yk + 0.028, z - 0.03, z + 0.03, GUMMI, 0.003)
         zc = (a + b) / 2
@@ -252,7 +253,6 @@ def door(p, side, z0, z1, k, cell):
         p.b("alu", u, u - side * 0.007, f + 0.003, f + 0.0066, z0 + 0.02, z1 - 0.02, "#c4c9cc", 0)
     p.panel(rect(min(x_in - side * 0.055, x_in), z0 + 0.0, max(x_in - side * 0.055, x_in), z1), lambda u, v: (u, f + 0.0022, v), (0, 1, 0), "belag", KANTE)
     # Verkleidung über der Tür
-    yt = vault_y(sp)
     d, y0 = 0.105, top + 0.006
     lid = [(sp.inner + 0.002, y0), (sp.inner - d + 0.020, y0), (sp.inner - d + 0.004, y0 + 0.006), (sp.inner - d, y0 + 0.020), (sp.inner - d - 0.012, sp.ceil - 0.055),
            (sp.inner - d - 0.022, sp.ceil - 0.035), (sp.inner - 0.10 - d, sp.ceil + 0.004), (sp.inner - 0.02, sp.ceil + 0.004)]
@@ -274,7 +274,6 @@ def door(p, side, z0, z1, k, cell):
     p.glow, p.tint = 1.6, True
     p.b("licht", side * (sp.inner - 0.030), side * (sp.inner - 0.075), y0 - 0.012, y0 + 0.002, zc - 0.16, zc + 0.16, "#ff9a2e", 0.004, 2)
     p.glow, p.tint = 0.0, False
-    _ = yt
 
 
 def emergency(p, side, z):
@@ -292,7 +291,7 @@ def vault_y(sp):
     return max(sp.wtop, sp.door_top) + 0.01
 
 
-def shell(p, z0, z1, doors, ads, holes=(), portal=False):
+def shell(p, z0, z1, doors, ads, holes=()):
     sp = p.sp
     f, c, xi, yv = sp.floor, sp.ceil, sp.inner, vault_y(sp)
     n = 5
@@ -364,7 +363,6 @@ def shell(p, z0, z1, doors, ads, holes=(), portal=False):
                     q = q.difference(h)
                 p.panel(q, lambda u, v: (u, f + 0.0016, v), (0, 1, 0), "alu", ALU, 1.0)
     p.panel(floor, lambda u, v: (u, f, v), (0, 1, 0), "belag", BODEN, 0.27)
-    _ = portal
 
 
 def advert(p, side, z, cell, prof, w=0.72):
@@ -389,8 +387,8 @@ def advert(p, side, z, cell, prof, w=0.72):
 
 # ------------------------------------------------------------------------------------------------ Sitze
 
-PAN = [(-0.214, 0.372), (-0.216, 0.392), (-0.204, 0.408), (-0.10, 0.410), (0.08, 0.402), (0.160, 0.405), (0.200, 0.430), (0.218, 0.50), (0.226, 0.70), (0.234, 0.92), (0.240, 1.04), (0.244, 1.105)]
-HALF = [0.176, 0.196, 0.208, 0.214, 0.214, 0.214, 0.214, 0.214, 0.213, 0.212, 0.204, 0.166]
+PAN = [(-0.214, 0.372), (-0.216, 0.392), (-0.204, 0.408), (-0.10, 0.410), (0.08, 0.402), (0.160, 0.405), (0.200, 0.430), (0.218, 0.50), (0.2245, 0.655), (0.2253, 0.672), (0.2365, 0.985), (0.2372, 1.002), (0.2395, 1.045), (0.2415, 1.075), (0.2430, 1.098), (0.2436, 1.108)]
+HALF = [0.176, 0.196, 0.208, 0.214, 0.214, 0.214, 0.214, 0.214, 0.214, 0.213, 0.213, 0.213, 0.209, 0.197, 0.172, 0.140]
 
 
 def seat(p, x, z, facing, stoff, base, legs=False):
@@ -407,7 +405,8 @@ def seat(p, x, z, facing, stoff, base, legs=False):
         lift = [0.018 if abs(u) == 1 else (0.012 if abs(u) == 0.9 else 0.0) for u in us]
         lift = [v * (0.35 if k < 2 else 1.0) for v in lift]
         rows.append([P(u * h, q + n * v) for u, v in zip(us, lift)])
-        back.append([P(u * h, q + n * (v - (0.012 if abs(u) == 1 else 0.024))) for u, v in zip(us, lift)])
+        deep = 0.009 if 0.66 < q[1] < 1.0 else 0.0                                 # hinten ein flaches Feld, damit der Rücken nicht glatt ist
+        back.append([P(u * h, q + n * (v - (0.012 if abs(u) == 1 else (0.024 if abs(u) == 0.9 else 0.026 - deep)))) for u, v in zip(us, lift)])
     front, rear = [], []
 
     def quad(out, a, b, c, e, want):
@@ -483,19 +482,16 @@ def seat_row(p, side, x_wall, x_edge, z, facing, base):
     zb, x0, x1 = z + facing * 0.232, x_edge + side * 0.050, x_edge + side * 0.21
     y = f + 1.06
     p.bar([(x0, y - 0.09, zb), (x0, y + 0.045, zb), (x0 + side * 0.012, y + 0.075, zb), (x0 + side * 0.040, y + 0.088, zb), (x1 - side * 0.040, y + 0.088, zb),
-           (x1 - side * 0.012, y + 0.075, zb), (x1, y + 0.045, zb), (x1, y - 0.09, zb)], 0.0125, sides=8)
+           (x1 - side * 0.012, y + 0.075, zb), (x1, y + 0.045, zb), (x1, y - 0.09, zb)], 0.0125, sides=7)
 
 
 # ------------------------------------------------------------------------------------------------ Stangen, Schlaufen, Windfang
 
 def clamp(p, x, y, z, axis, r=0.0165, along=0.022):
-    """Schelle: Hülse um die Stange mit zwei Schrauben."""
+    """Schelle: Hülse um die Stange."""
     d = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[axis]
     b = np.array([x, y, z]) - np.array(d) * along
-    p.turn_("alu", "#8f9599", [(0.0, r + 0.0005), (0.0, r + 0.006), (0.004, r + 0.008), (along * 2 - 0.004, r + 0.008), (along * 2, r + 0.006), (along * 2, r + 0.0005)], b, d, 10)
-    s = {"x": (0, 0, 1), "y": (1, 0, 0), "z": (1, 0, 0)}[axis]
-    for sg in (-1, 1):
-        p.turn_("chrom", "#a9adb0", [(0.0, 0.006), (0.004, 0.005), (0.004, 0.0)], np.array([x, y, z]) + np.array(s) * sg * (r + 0.007), np.array(s) * sg, 6)
+    p.turn_("alu", "#8f9599", [(0.0, r + 0.0005), (0.0, r + 0.007), (along * 2, r + 0.007), (along * 2, r + 0.0005)], b, d, 9)
 
 
 def pole(p, x, z, button, rails, knob=None):
@@ -503,7 +499,7 @@ def pole(p, x, z, button, rails, knob=None):
     y0, y1 = sp.floor, sp.ceil
     p.bar([(x, y0, z), (x, y1 + 0.004, z)], 0.0165, sides=10, caps=False)
     for y, d in ((y0, 1), (y1, -1)):
-        p.turn_("alu", "#8f9599", [(0.0, 0.046), (0.005, 0.045), (0.011, 0.026), (0.030, 0.0215), (0.032, 0.017)], (x, y + d * 0.0005, z), (0, d, 0), 12)
+        p.turn_("alu", "#8f9599", [(0.0, 0.046), (0.005, 0.045), (0.011, 0.024), (0.032, 0.0175)], (x, y + d * 0.0005, z), (0, d, 0), 10)
     for xr, a, b in rails:                                                    # Querstück zur Deckenstange
         if a < z < b and 0.02 < abs(abs(xr) - abs(x)) < 0.30 and xr * x > 0:
             y = sp.floor + 1.88
@@ -565,7 +561,7 @@ def strap(p, x, y, z, swing):
     p.tris("stoff_fein", "#3a4044", t, 0)
     p.tris("schale", "#24282a", cbox(q(0, 0.190), (0.018, 0.026, 0.040), 0.005, axis=0), 50)
     hoop = [(0.0, 0.192), (0.012, 0.196), (0.052, 0.256), (0.054, 0.268), (0.044, 0.278), (0.0, 0.280), (-0.044, 0.278), (-0.054, 0.268), (-0.052, 0.256), (-0.012, 0.196), (0.0, 0.192)]
-    p.bar([q(a, b) for a, b in hoop], 0.0085, "schale", "#24282a", 6, False)
+    p.bar([q(a, b) for a, b in hoop], 0.0085, "schale", "#24282a", 5, False)
 
 
 def screen(p, side, z, reach, bin_=None):
@@ -577,7 +573,7 @@ def screen(p, side, z, reach, bin_=None):
     p.b("wand", x0, x1 + side * 0.018, f + 0.03, y0, z - 0.012, z + 0.012, "#9da4a7", 0.004)
     p.b("alu", x0, x1 + side * 0.016, y0 - 0.006, y0 + 0.016, z - 0.015, z + 0.015, ALU, 0.004, 0)
     p.b("alu", x0, x1 + side * 0.016, f + 0.018, f + 0.036, z - 0.015, z + 0.015, ALU, 0.004, 0)
-    p.b("gummi", x0, x0 - side * 0.016, y0 + 0.014, y1 - 0.01, z - 0.010, z + 0.010, GUMMI, 0.003, 1)
+    p.b("alu", x0, x0 - side * 0.013, y0 + 0.014, y1 - 0.012, z - 0.011, z + 0.011, ALU, 0.003, 1)
     p.bar([(x0, y1, z), (x1, y1, z)], 0.0135, sides=8, caps=False)
     p.turn_("alu", "#8f9599", [(0.0, 0.032), (0.005, 0.031), (0.012, 0.018)], (x0, y1, z), (-side, 0, 0), 10)
     clamp(p, x1, y1, z, "y")
@@ -700,8 +696,8 @@ def portal(p, z, side):
 def driver_seat(p, x, z, arms=True):
     f = p.sp.floor
     p.turn_("gummi", GUMMI, [(0.0, 0.13), (0.06, 0.12), (0.08, 0.10), (0.12, 0.115), (0.16, 0.095), (0.20, 0.11), (0.24, 0.09), (0.31, 0.10), (0.34, 0.12)], (x, f, z + 0.18), (0, 1, 0), 12)
-    p.b("schale", x - 0.23, x + 0.23, f + 0.335, f + 0.395, z - 0.05, z + 0.41, GRAPHIT, 0.02)
-    p.b("schale", x - 0.215, x + 0.215, f + 0.40, f + 1.13, z + 0.425, z + 0.475, GRAPHIT, 0.02)
+    p.b("schale", x - 0.23, x + 0.23, f + 0.335, f + 0.395, z - 0.05, z + 0.445, GRAPHIT, 0.02)
+    p.b("schale", x - 0.215, x + 0.215, f + 0.380, f + 1.13, z + 0.425, z + 0.475, GRAPHIT, 0.02)
     cushion(p, "stoff_a", lambda u, v, h: np.array([x + u, f + 0.39 + h, z + 0.17 + v]), 0.225, 0.215, 0.085, 1, 0)
     cushion(p, "stoff_a", lambda u, v, h: np.array([x + u, f + 0.79 + v, z + 0.43 - h]), 0.215, 0.315, 0.060, 1, 1)
     cushion(p, "stoff_a", lambda u, v, h: np.array([x + u, f + 1.20 + v, z + 0.455 - h]), 0.13, 0.085, 0.055, 1, 1)
@@ -709,17 +705,15 @@ def driver_seat(p, x, z, arms=True):
     if arms:
         for s in (-1, 1):
             p.b("leder", x + s * 0.245, x + s * 0.295, f + 0.60, f + 0.645, z + 0.10, z + 0.40, "#22262a", 0.012)
-            p.b("blech", x + s * 0.225, x + s * 0.262, f + 0.57, f + 0.63, z + 0.38, z + 0.44, GRAPHIT, 0.004)
+            p.b("blech", x + s * 0.200, x + s * 0.262, f + 0.57, f + 0.63, z + 0.385, z + 0.445, GRAPHIT, 0.004)
 
 
 def loft(p, mat, color, prof, x0, x1, z0, f, angle=28):
     """Pult: Seitenriss (z, y) zwischen x0 und x1, geschlossen."""
     q = [np.array(v) for v in prof]
-    c = np.mean(q, axis=0)
     t = []
     for a, b in zip(q, q[1:] + q[:1]):
         r = [np.array([x0, f + a[1], z0 + a[0]]), np.array([x1, f + a[1], z0 + a[0]]), np.array([x1, f + b[1], z0 + b[0]]), np.array([x0, f + b[1], z0 + b[0]])]
-        m = (a + b) / 2 - c
         d = b - a
         n = np.array([-d[1], d[0]])
         ring = Polygon(prof)
@@ -729,13 +723,55 @@ def loft(p, mat, color, prof, x0, x1, z0, f, angle=28):
         if float(np.cross(r[1] - r[0], r[2] - r[0]) @ np.array([0, n[1], n[0]])) < 0:
             r = r[::-1]
         t += [[r[0], r[1], r[2]], [r[0], r[2], r[3]]]
-        _ = m
     p.tris(mat, color, t, angle)
     for x, s in ((x0, -1), (x1, 1)):
         p.panel(Polygon(prof), lambda u, v: (x, f + v, z0 + u), (s, 0, 0), mat, color)
 
 
-def tram_cabin(p, zp, zseat, z0, skins):
+def nose_floor(p, skins, x, z1):
+    """Boden im Bug: vorn genau an der Unterkante der Verkleidung entlang, hinten bis `z1`; dazu eine Sockelleiste aus Gummi."""
+    f = p.sp.floor
+    v = np.concatenate([np.concatenate(m["pos"]).reshape(-1, 3) for s in skins for m in s.mats.values()])
+    low = v[v[:, 1] < v[:, 1].min() + 0.03]
+    front = {}
+    for a, _, c in low.astype(float).round(4):
+        if c < z1:
+            front[a] = min(c, front.get(a, 9.0))
+    line = sorted(front.items())
+    p.panel(Polygon([(-x + 0.01, z1), *line, (x - 0.01, z1)]).buffer(0.004, join_style=2), lambda a, b: (a, f + 0.001, b), (0, 1, 0), "belag", BODEN_T)
+    t = []
+    for (xa, za), (xb, zb) in zip(line, line[1:]):
+        h = 0.045
+        q = [np.array(w) for w in ((xa, f, za + 0.006), (xb, f, zb + 0.006), (xb, f + h, zb + 0.006), (xa, f + h, za + 0.006), (xb, f + h, zb - 0.01), (xa, f + h, za - 0.01))]
+        t += [[q[1], q[0], q[3]], [q[1], q[3], q[2]], [q[2], q[3], q[5]], [q[2], q[5], q[4]]]
+    for i, r in enumerate(t):                                                 # nach innen (zum Heck) bzw. nach oben gerichtet
+        n = np.cross(r[1] - r[0], r[2] - r[0])
+        if n[2] + n[1] < 0:
+            t[i] = r[::-1]
+    p.tris("gummi", GUMMI, t, 40)
+
+
+def nose_ceiling(p, skins, z1):
+    """Decke im Bug bis an die Verkleidung (deren Schnitt auf Deckenhöhe), hinten bis `z1`."""
+    y = p.sp.ceil
+    cut = []
+    for s in skins:
+        for m in s.mats.values():
+            for tri in np.concatenate(m["pos"]).reshape(-1, 3, 3).astype(float):
+                for a, b in ((0, 1), (1, 2), (2, 0)):
+                    da, db = tri[a][1] - y, tri[b][1] - y
+                    if da * db < 0:
+                        q = tri[a] + (tri[b] - tri[a]) * da / (da - db)
+                        cut.append((round(q[0], 3), q[2]))
+    front = {}
+    for a, c in cut:
+        front[a] = min(c, front.get(a, 9.0))
+    line = [w for w in sorted(front.items()) if w[1] < z1]
+    q = Polygon([(line[0][0], z1), *line, (line[-1][0], z1)]).buffer(0.004, join_style=2)
+    p.panel(q, lambda a, b: (a, y - 0.001, b), (0, -1, 0), "wand", "#3a4247")
+
+
+def tram_cabin(p, zp, zseat, z0, skins, zs):
     """Trennwand mit Tür, Fenstern und Aushängen, dahinter Pult, Bildschirme, Fahrhebel, Sitz."""
     sp = p.sp
     x, f, c = sp.inner, sp.floor, sp.ceil
@@ -774,10 +810,9 @@ def tram_cabin(p, zp, zseat, z0, skins):
     # ------------- Fahrerraum
     p.tint = True
     for s in skins:
-        p.skin("wand", PULT, s)
-    zn = z0 + 0.35
-    q = Polygon([(-x * 0.86, zn), (x * 0.86, zn), (x - 0.01, zp), (-x + 0.01, zp)])
-    p.panel(q, lambda u, v: (u, f + 0.001, v), (0, 1, 0), "belag", BODEN_T)
+        p.skin("wand", PULT, s, True)
+    nose_floor(p, skins, x, zp)
+    nose_ceiling(p, skins, zs + 0.004)
     prof = [(0.36, 0.0), (0.62, 0.0), (0.66, 0.50), (0.86, 0.60), (0.895, 0.645), (0.885, 0.685), (0.62, 0.745), (0.545, 0.905), (0.44, 0.925), (0.36, 0.80)]
     loft(p, "wand", PULT, prof, -0.95, 0.95, z0, f)
     p.b("alu", -0.95, 0.95, f + 0.625, f + 0.665, z0 + 0.880, z0 + 0.902, "#70777a", 0.006, 0)
@@ -802,7 +837,7 @@ def tram_cabin(p, zp, zseat, z0, skins):
     p.b("schale", 0.60, 0.66, f + 0.705, f + 0.745, z0 + 0.64, z0 + 0.82, "#16191a", 0.010)                # Funkhörer
     p.bar([(0.63, f + 0.72, z0 + 0.64), (0.70, f + 0.70, z0 + 0.62), (0.78, f + 0.715, z0 + 0.66), (0.82, f + 0.70, z0 + 0.72)], 0.005, "gummi", GUMMI, 5)
     driver_seat(p, 0.0, zseat)
-    p.b("stoff_fein", -0.80, 0.80, c - 0.24, c - 0.01, z0 + 0.93, z0 + 0.945, "#3e4a4f", 0.004)             # Rollo
+    p.b("stoff_fein", -0.80, 0.80, c - 0.24, c + 0.003, z0 + 0.93, z0 + 0.945, "#3e4a4f", 0.004)             # Rollo
     p.bar([(-0.82, c - 0.24, z0 + 0.937), (0.82, c - 0.24, z0 + 0.937)], 0.010, "alu", ALU, 6)
     p.tint = False
 
@@ -811,10 +846,10 @@ def ring3(p, poly, z, d):
     """Gummiprofil um eine Scheibe in einer Querwand."""
     o, i, m = poly.buffer(0.012), poly.buffer(-0.010), poly
     p.panel(o.difference(m), lambda u, v: (u, v, z + d * 0.004), (0, 0, d), "gummi", GUMMI, 9)
-    p.panel(m.difference(i), lambda u, v: (u, v, z + d * 0.002), (0, 0, d), "gummi", "#2a2d2f", 9)
+    p.panel(m.buffer(0.008).difference(i), lambda u, v: (u, v, z + d * 0.002), (0, 0, d), "gummi", "#2a2d2f", 9)
 
 
-def bus_inside(p, z0, ze, zn, doors, axles, skins):
+def bus_inside(p, z0, ze, zn, doors, axles, skins, zs):
     sp = p.sp
     x, f, c = sp.inner, sp.floor, sp.ceil
     w = sp.door_w / 2
@@ -829,8 +864,8 @@ def bus_inside(p, z0, ze, zn, doors, axles, skins):
     p.panel(rect(-x, f, x, c).difference(back), lambda u, v: (u, v, zi), (0, 0, -1), "wand", WAND)
     p.panel(back, lambda u, v: (u, v, zi - 0.002), (0, 0, -1), "lack", "#0b0f12")
     p.panel(back.buffer(0.014).difference(back.buffer(-0.012)), lambda u, v: (u, v, zi - 0.006), (0, 0, -1), "gummi", GUMMI, 9)
-    p.b("wand", -x, x, f + pb, f + pb + 0.372, zi - 0.10, zi - 0.001, "#70787c", 0.01, 0)
-    p.b("wand", -x + 0.01, x - 0.01, f + pb, f + pb + 0.366, zi - 0.46, zi - 0.10, "#5d656a", 0.012, 0)          # Kasten unter der Bank
+    p.b("wand", -x, x, f + pb, f + pb + 0.392, zi - 0.10, zi - 0.001, "#70787c", 0.01, 0)
+    p.b("wand", -x + 0.01, x - 0.01, f + pb, f + pb + 0.389, zi - 0.46, zi - 0.10, "#5d656a", 0.012, 0)          # Kasten unter der Bank
     # Radkästen: oben weich gerundet, Belag oben
     for a in axles:
         for side in (-1, 1):
@@ -844,7 +879,7 @@ def bus_inside(p, z0, ze, zn, doors, axles, skins):
     # Fahrerplatz
     p.tint = True
     for s in skins:
-        p.skin("wand", PULT, s)
+        p.skin("wand", PULT, s, True)
     p.tint = False
     zp, xd = z0 + 2.02, -0.30
     low = rect(-x, f, xd, f + 1.25)
@@ -884,13 +919,13 @@ def bus_inside(p, z0, ze, zn, doors, axles, skins):
     p.bar(ring, 0.0155, "leder", "#17191a", 8, False)
     for a in (0.15, math.pi - 0.15, math.pi * 1.5):
         p.bar([cc - (0, 0.015, 0.0), cc + 0.226 * (math.cos(a) * u + math.sin(a) * v)], 0.011, "schale", "#22262a", 6, False)
-    p.turn_("schale", "#22262a", [(-0.035, 0.05), (0.010, 0.068), (0.020, 0.055), (0.024, 0.0)], cc, (0, 0.93, -0.35) if False else np.cross(v, u) * (1 if np.cross(v, u)[1] > 0 else -1), 12)
+    p.turn_("schale", "#22262a", [(-0.035, 0.05), (0.010, 0.068), (0.020, 0.055), (0.024, 0.0)], cc, np.cross(v, u) * (1 if np.cross(v, u)[1] > 0 else -1), 12)
     p.bar([cc - (0, 0.02, 0), (-0.72, f + 0.55, z0 + 0.52)], 0.034, "schale", "#22262a", 8, False)
     driver_seat(p, -0.72, z0 + 1.12, False)
-    p.b("stoff_fein", -1.05, -0.35, c - 0.20, c - 0.01, z0 + 0.66, z0 + 0.675, "#3e4a4f", 0.004)
+    p.b("stoff_fein", -1.05, -0.35, c - 0.20, c + 0.003, z0 + 0.66, z0 + 0.675, "#3e4a4f", 0.004)
     p.tint = False
-    q = Polygon([(-1.06, z0 + 0.22), (1.06, z0 + 0.22), (x - 0.01, zn), (-x + 0.01, zn)])
-    p.panel(q, lambda a, b: (a, f + 0.001, b), (0, 1, 0), "belag", BODEN_T)
+    nose_floor(p, skins, x, zn)
+    nose_ceiling(p, skins, zs + 0.004)
     # Anzeige „nächster Halt“
     p.b("schale", -0.54, 0.54, c - 0.275, c + 0.002, z0 + 2.085, z0 + 2.155, "#1f2325", 0.012)
     p.b("lack", -0.505, 0.505, c - 0.235, c - 0.045, z0 + 2.150, z0 + 2.161, "#050607", 0.003)
@@ -941,12 +976,11 @@ def build(name, sp, log, lift, bus=False):
         shell_top(p, z1, be - 0.34)
     if "cabin" in by:
         zp, zseat, zz = by["cabin"][0]
-        tram_cabin(p, zp, zseat, zz, skins)
+        tram_cabin(p, zp, zseat, zz, skins, z0)
     if bus:
-        bus_inside(p, b0, be, zn, doors, axles, skins)
-    for x, z, facing, _, base in by.get("seat", []):
-        prio = any(0 < (a - z if facing > 0 else z - b) < 1.35 for a, b in doors) if False else near_door(z, facing, doors, bus)
-        seat(p, x, z, facing, "stoff_b" if prio and base < 0.1 else "stoff_a", base)
+        bus_inside(p, b0, be, zn, doors, axles, skins, z0)
+    for x, z, facing, red, base in by.get("seat", []):
+        seat(p, x, z, facing, "stoff_b" if red else "stoff_a", base)
     for side, xw, xe, z, facing, base in by.get("row", []):
         seat_row(p, side, xw, xe, z, facing, base)
     for x, z, button in by.get("pole", []):
@@ -965,16 +999,10 @@ def build(name, sp, log, lift, bus=False):
     return p
 
 
-def near_door(z, facing, doors, bus):
-    """Vorrangplätze: die erste Reihe hinter einer Tür."""
-    return any(0.1 < z - b < (1.0 if bus else 0.75) for _, b in doors)
-
-
 def shell_top(p, z0, z1):
     """Decke, Rundung und Wandstreifen über der Rückbank des Busses (der Boden dort ist das Podest)."""
     sp = p.sp
     keep = p.panel
-    f = sp.floor
 
     def no_floor(poly, at, normal, mat, color, cell=0.34):
         if normal != (0, 1, 0):
@@ -982,7 +1010,6 @@ def shell_top(p, z0, z1):
     p.panel = no_floor
     shell(p, z0, z1, [], [])
     del p.panel
-    _ = f
 
 
 def extras_cab(p, by, doors):
@@ -1000,32 +1027,31 @@ def extras_cab(p, by, doors):
         for z, cell in ((a1 - 0.095, "tuerhand"), (a2 - 0.095, "tuerhand")):
             p.sign(cell, (side * xi, f + 1.62, z), (0.095, 0.095), -90 * side)
     intercom(p, -1, b2 + 0.10)
-    zz = zr
     # Felder neben dem Durchgang: links Löscher und Verbote, rechts Mülleimer und Aushang
-    p.sign("hinweis", (1.185, f + 1.42, zz), (0.265, 0.378), 180, 0, ALU)
-    bin_(p, 1.19, f + 0.62, zz, (0, 0, -1))
-    p.sign("konzert", (-1.185, f + 1.42, zz), (0.265, 0.378), 180, 0, ALU)
-    p.sign("loescher", (-1.19, f + 1.10, zz), (0.10, 0.10), 180)
-    extinguisher(p, -1.19, f + 0.42, zz - 0.075)
-    p.sign("kein_rauch", (1.26, f + 1.10, zz), (0.10, 0.10), 180)
-    p.sign("kein_essen", (1.12, f + 1.10, zz), (0.10, 0.10), 180)
+    p.sign("hinweis", (1.185, f + 1.42, zr), (0.265, 0.378), 180, 0, ALU)
+    bin_(p, 1.19, f + 0.62, zr, (0, 0, -1))
+    p.sign("konzert", (-1.185, f + 1.42, zr), (0.265, 0.378), 180, 0, ALU)
+    p.sign("loescher", (-1.19, f + 1.10, zr), (0.10, 0.10), 180)
+    extinguisher(p, -1.19, f + 0.42, zr - 0.058)
+    p.sign("kein_rauch", (1.26, f + 1.10, zr), (0.10, 0.10), 180)
+    p.sign("kein_essen", (1.12, f + 1.10, zr), (0.10, 0.10), 180)
 
 
 def extinguisher(p, x, y, z):
-    p.turn_("lack", "#c0231f", [(0.0, 0.0), (0.0, 0.052), (0.008, 0.058), (0.36, 0.058), (0.40, 0.046), (0.425, 0.022), (0.44, 0.020)], (x, y, z), (0, 1, 0), 16)
+    p.turn_("lack", "#c0231f", [(0.0, 0.0), (0.0, 0.045), (0.008, 0.050), (0.36, 0.050), (0.40, 0.040), (0.425, 0.022), (0.44, 0.020)], (x, y, z), (0, 1, 0), 16)
     p.turn_("messing", "#c9a24a", [(0.0, 0.018), (0.03, 0.018), (0.032, 0.0)], (x, y + 0.44, z), (0, 1, 0), 8)
-    p.b("matt", x - 0.012, x + 0.012, y + 0.465, y + 0.482, z - 0.075, z + 0.02, "#17191a", 0.003)
+    p.b("matt", x - 0.012, x + 0.012, y + 0.465, y + 0.482, z - 0.050, z + 0.02, "#17191a", 0.003)
     p.bar([(x + 0.018, y + 0.455, z), (x + 0.055, y + 0.44, z - 0.01), (x + 0.070, y + 0.36, z - 0.012), (x + 0.068, y + 0.16, z - 0.012)], 0.008, "gummi", GUMMI, 6)
     for yy in (0.10, 0.32):
-        p.turn_("blech", GRAPHIT, [(0.0, 0.0585), (0.0, 0.0605), (0.022, 0.0605), (0.022, 0.0585)], (x, y + yy, z), (0, 1, 0), 16)
-        p.b("blech", x - 0.03, x + 0.03, y + yy, y + yy + 0.022, z + 0.050, z + 0.077, GRAPHIT, 0)
+        p.turn_("blech", GRAPHIT, [(0.0, 0.0505), (0.0, 0.0525), (0.022, 0.0525), (0.022, 0.0505)], (x, y + yy, z), (0, 1, 0), 16)
+        p.b("blech", x - 0.03, x + 0.03, y + yy, y + yy + 0.022, z + 0.044, z + 0.060, GRAPHIT, 0)
 
 
 def extras_mid(p, by, doors):
     f, xi = p.sp.floor, p.sp.inner
     for side in (-1, 1):
         x = side * xi
-        p.b("lackholz", x, x - side * 0.15, f + 0.700, f + 0.722, -0.21, 0.21, "#8a6a48", 0.008)          # Ablage unter dem Fenster
+        p.b("lackholz", x, x - side * 0.13, f + 0.700, f + 0.722, -0.21, 0.21, "#8a6a48", 0.008)          # Ablage unter dem Fenster
         for z in (-0.15, 0.15):
             p.b("blech", x, x - side * 0.11, f + 0.655, f + 0.701, z - 0.006, z + 0.006, GRAPHIT, 0)
         bin_(p, x, f + 0.48, 0.0, (-side, 0, 0))
@@ -1038,14 +1064,11 @@ def extras_bus(p, by, doors):
     z0 = by["bus"][0][0]
     for a, b in doors[1:]:
         emergency(p, 1, b + 0.040 + 0.052)
-    p.sign("hinweis", (0, 0, 0), (0.001, 0.001), 0) if False else None
     # Schilder auf dem Streifen über den Fenstern bzw. unter der Fensterkante
     y = f + 0.52
     for side, z, cell in ((-1, z0 + 5.05, "vorrang"), (1, z0 + 3.62, "vorrang")):
         p.sign(cell, (side * xi, y, z), (0.12, 0.12), -90 * side)
-    p.sign("schild_plaetze_bus", (-(xi - 0.005) + 0.004, f + 0.52, z0 + 2.09 + 1.45), (0.17, 0.064), 90)
-    y = f + 0.875 + 0.0
-    _ = y
+    p.sign("schild_plaetze_bus", (-xi, f + 0.52, z0 + 2.09 + 1.45), (0.17, 0.064), 90)
 
 
 def bellows(sp, lift, half):
@@ -1100,6 +1123,45 @@ def bellows(sp, lift, half):
     return p
 
 
+# So viel Licht bleibt im dunkelsten Winkel, je Oberfläche (Feld): große helle Wände nur sanft, Stangen fast gar nicht
+KEEP = {MATS["wand"][0]: 0.60, MATS["blech"][0]: 0.78}
+
+
+def occlude(p, fest):
+    """Verdeckung je Ecke wie im Laden-Baukasten, aber weich: Die Strahlen starten auf einem Ring von 6 cm um die Ecke und 1,2 cm vor der
+    Fläche. Sonst zeichnet jede Leiste und jeder Fensterrand einen Stern in die Wand."""
+    import trimesh
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+    pos, nrm, tri, col, _, uv2 = fest
+    reach = p.ao
+    ray = RayMeshIntersector(trimesh.Trimesh(pos, tri, process=False))
+    n, m = 14, 5
+    k = np.arange(n) + 0.5
+    r, th = np.sqrt(k / n), math.pi * (1 + 5 ** 0.5) * k
+    dirs = np.column_stack([r * np.cos(th), r * np.sin(th), np.sqrt(1 - r * r)])
+    up = np.where(np.abs(nrm[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])
+    t = np.cross(up, nrm)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    b = np.cross(nrm, t)
+    feld = uv2[:, 0].astype(int) & 63
+    big = np.isin(feld, [MATS["wand"][0], MATS["belag"][0]])
+    total = np.zeros(len(pos))
+    for q in range(m):
+        a = 2 * math.pi * q / m
+        d = np.einsum("nk,vki->vni", dirs @ np.array([[math.cos(a), math.sin(a), 0], [-math.sin(a), math.cos(a), 0], [0, 0, 1]]), np.stack([t, b, nrm], axis=1))
+        o = pos + nrm * np.where(big, 0.012, 0.0025)[:, None] + (t * math.cos(a) + b * math.sin(a)) * np.where(big, 0.06, 0.0)[:, None]
+        o = np.repeat(o, n, axis=0)
+        hit, idx, _ = ray.intersects_location(o, d.reshape(-1, 3), multiple_hits=False)
+        occ = np.zeros(len(o))
+        occ[idx] = np.clip(1 - np.linalg.norm(hit - o[idx], axis=1) / reach, 0, 1) ** 0.8
+        total += occ.reshape(-1, n).mean(axis=1)
+    a = 1 - total / m
+    low = np.full(len(pos), 0.40)
+    for f, v in KEEP.items():
+        low[feld == f] = v
+    col[:, :3] *= np.where(col[:, 3:4] > 0.01, 1.0, (low + (1 - low) * a)[:, None])
+
+
 def primitives(p):
     """Verdeckung rechnen, freie Kanten kennzeichnen, runden: eine Fläche für den GLB-Schreiber."""
     from glb import Material
@@ -1107,6 +1169,6 @@ def primitives(p):
     if p.split:
         meshes["fest"] = shopkit._split(meshes["fest"], p.split)
     shopkit._edges(meshes)
-    shopkit._occlude(p, meshes)
+    occlude(p, meshes["fest"])
     v = meshes["fest"]
     return [shopkit._rund(Material("innen"), v[0], v[2], v[1], v[3], v[4], v[5])]

@@ -29,7 +29,7 @@ from bike_kit import turned
 from car_kit import loft, revolve, rounded, tube, unit
 from glb import Node, Writer
 from transit_kit import (BELLOW_D, BELLOW_L, BLACK, BODY, BRAKE, DARK, G, GLASS, HEAD, I_CUSH, I_CUSH2, I_DARK, I_FLOOR, I_POLE,
-                         I_SHELL, I_WALL, I_YEL, A_IN, A_LAMP, FAR_FRONT, MIRROR, ORANGE, REAR, RED, RED_D, ROOF, RUBBER, RUST, SEAM, STEEL,
+                         I_FLOOR2, I_SHELL, I_WALL, I_YEL, A_IN, A_LAMP, FAR_FRONT, MIRROR, ORANGE, REAR, RED, RED_D, ROOF, RUBBER, RUST, SEAM, STEEL,
                          UNIT, UNIT2, WHITE, Fit, Front, Skin, Spec, bus_wheel, col, door_frame, pole, rail, rail_wheel, roof_unit, row, screen,
                          seat, shell, shut_doors, side_wall, single_leaf)
 
@@ -183,6 +183,11 @@ def seams(m, sp, side, z0, z1, ys, zs, color=SEAM):
         m.panel(rect(z, sp.floor, z + 0.009, ys[0]), lambda u, v: (x, v, u), (side, 0, 0), color)
 
 
+def cush(z, behind, reach=0.75):
+    """Polsterfarbe einer Reihe: rot für die Vorrangplätze gleich hinter einer Tür (`behind` = hintere Türkanten), sonst petrol."""
+    return I_CUSH if any(0.1 < z - e < reach for e in behind) else I_CUSH2
+
+
 def tram_cab(far=False):
     m, fit = Skin(not far), Fit()
     sp = TRAM
@@ -223,16 +228,16 @@ def tram_cab(far=False):
     cabin(m, fit, sp, z0 + 2.12, z0 + 0.95, z0)
     for side in (-1, 1):
         for k, z in enumerate((2.85, 3.68)):
-            row(m, fit, sp, side, z0 + z, 1, I_CUSH if (k + (side > 0)) % 2 else I_CUSH2)
+            row(m, fit, sp, side, z0 + z, 1, cush(z0 + z, (d1 + w, d2 + w)))
         screen(m, fit, sp, side, d1 - w - 0.10)
         screen(m, fit, sp, side, d1 + w + 0.10)
         for k, z in enumerate((6.70, 7.52, 8.34)):
-            row(m, fit, sp, side, z0 + z, 1, I_CUSH if (k + (side > 0)) % 2 else I_CUSH2)
+            row(m, fit, sp, side, z0 + z, 1, cush(z0 + z, (d1 + w, d2 + w)))
         screen(m, fit, sp, side, d2 - w - 0.10)
         rail(m, sp, side * 0.52, z0 + 2.4, ze - 0.2)
         pole(m, sp, side * 0.66, d2 + w + 0.05, True)
     for k, z in enumerate((10.98, 11.78)):
-        row(m, fit, sp, 1, z0 + z, 1, I_CUSH if k else I_CUSH2)
+        row(m, fit, sp, 1, z0 + z, 1, cush(z0 + z, (d1 + w, d2 + w)))
     # Mehrzweckfläche: Lehne und Stange
     m.note("lean", -1, z0 + 10.5, z0 + 12.0)
     m.soft(-sp.inner - 0.01, -sp.inner + 0.10, sp.floor + 0.72, sp.floor + 0.92, z0 + 10.55, z0 + 11.95, I_CUSH2, 0.03, 2)
@@ -336,7 +341,7 @@ def tram_mid(far=False):
         return raised(m, under), fit
     for side in (-1, 1):
         row(m, fit, sp, side, -0.72, -1, I_CUSH2)
-        row(m, fit, sp, side, 0.72, 1, I_CUSH)
+        row(m, fit, sp, side, 0.72, 1, I_CUSH2)
         rail(m, sp, side * 0.52, -ze + 0.1, ze - 0.1, straps=False)
     fit.stands.append((0.0, 0.0))
     return raised(m, under), fit
@@ -374,7 +379,7 @@ def bellows():
     pts = [(math.cos(2 * math.pi * k / seg) * r, math.sin(2 * math.pi * k / seg) * min(r, L)) for k in range(seg)]
     disc = Polygon(pts)
     m.panel(disc.difference(disc.buffer(-0.03)), lambda u, v: (u, f + 0.003, v), (0, 1, 0), I_YEL)
-    m.panel(disc.buffer(-0.03), lambda u, v: (u, f + 0.002, v), (0, 1, 0), I_SHELL)
+    m.panel(disc.buffer(-0.03), lambda u, v: (u, f + 0.002, v), (0, 1, 0), I_FLOOR2)
     m.face([(-1.36, f - 0.012, -L), (1.36, f - 0.012, -L), (1.36, f - 0.012, L), (-1.36, f - 0.012, L)], (0, 1, 0), I_DARK, BLACK)
     return raised(m)
 
@@ -570,7 +575,7 @@ def bus_inside(m, fit, sp, z0, ze, zn, doors, axles):
     m.panel(rect(-sp.inner, fl, sp.inner, sp.wall_top), lambda u, v: (u, v, zi), (0, 0, -1), I_WALL)
     m.panel(rounded([(-0.9, 1.45), (0.9, 1.45), (0.9, 2.2), (-0.9, 2.2)], 0.08), lambda u, v: (u, v, zi - 0.01), (0, 0, -1), I_DARK)
     for k in range(5):
-        seat(m, fit, sp, -0.92 + 0.46 * k, zi - 0.32, 1, I_CUSH if k % 2 else I_CUSH2, pb)
+        seat(m, fit, sp, -0.92 + 0.46 * k, zi - 0.32, 1, I_CUSH2, pb)
     fit.solids.append((-sp.inner, sp.inner, pz - 0.02, ze))
     # Radkästen innen
     for a in axles:
@@ -614,17 +619,17 @@ def bus_inside(m, fit, sp, z0, ze, zn, doors, axles):
     fit.solids.append((-sp.inner, sp.inner, z0 - 0.5, z0 + 0.52))
     m.soft(-0.52, 0.52, sp.ceil - 0.27, sp.ceil + 0.01, z0 + 2.09, z0 + 2.16, BLACK, 0.01, 0)      # Anzeige innen
     for k, z in enumerate((3.95, 4.77)):
-        row(m, fit, sp, -1, z0 + z, 1, I_CUSH if k % 2 else I_CUSH2)
-    row(m, fit, sp, 1, z0 + 3.95, 1, I_CUSH)
-    row(m, fit, sp, 1, z0 + 4.77, 1, I_CUSH2)
+        row(m, fit, sp, -1, z0 + z, 1, cush(z0 + z, (d1 + w, d2 + w), 2.0))
+    row(m, fit, sp, 1, z0 + 3.95, 1, cush(z0 + 3.95, (d1 + w, d2 + w), 2.0))
+    row(m, fit, sp, 1, z0 + 4.77, 1, cush(z0 + 4.77, (d1 + w, d2 + w), 2.0))
     # Mehrzweckfläche gegenüber der Mitteltür: Lehne und Stange
     m.note("lean", -1, z0 + 5.3, z0 + 6.8)
     m.soft(-sp.inner - 0.01, -sp.inner + 0.10, fl + 0.72, fl + 0.92, z0 + 5.35, z0 + 6.65, I_CUSH2, 0.03, 2)
     m.tube([(-sp.inner, fl + 1.05, z0 + 5.3), (-sp.inner + 0.07, fl + 1.05, z0 + 5.35), (-sp.inner + 0.07, fl + 1.05, z0 + 6.75), (-sp.inner, fl + 1.05, z0 + 6.8)],
            0.018, I_POLE, 6, False)
     for k, z in enumerate((7.45, 9.72)):
-        row(m, fit, sp, -1, z0 + z, 1, I_CUSH if k % 2 else I_CUSH2)
-    row(m, fit, sp, 1, z0 + 7.45, 1, I_CUSH)
+        row(m, fit, sp, -1, z0 + z, 1, cush(z0 + z, (d1 + w, d2 + w), 2.0))
+    row(m, fit, sp, 1, z0 + 7.45, 1, cush(z0 + 7.45, (d1 + w, d2 + w), 2.0))
     screen(m, fit, sp, 1, d2 - w - 0.10, 0.55)
     screen(m, fit, sp, 1, d2 + w + 0.10, 0.55)
     screen(m, fit, sp, 1, d3 - w - 0.06, 0.55)

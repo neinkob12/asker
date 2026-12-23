@@ -32,10 +32,12 @@ SEAM = col(120, 122, 124)
 BELLOW_L, BELLOW_D = col(196, 194, 186), col(150, 148, 141)
 RUBBER, STEEL, ALU, RUST = col(20, 20, 22), col(120, 124, 128), col(168, 172, 176), col(92, 80, 72)
 MIRROR, ORANGE = col(150, 165, 175), col(230, 140, 20)
-I_WALL, I_CEIL = col(214, 214, 208, A_IN), col(232, 232, 228, A_IN)
-I_FLOOR, I_FLOOR2 = col(84, 88, 94, A_IN), col(108, 112, 116, A_IN)
+# Innen: der einfache Innenraum für die mittlere Entfernung; die Farben passen zum genauen aus transit_inside.py
+I_WALL, I_CEIL = col(218, 217, 210, A_IN), col(232, 232, 228, A_IN)
+I_FLOOR, I_FLOOR2 = col(86, 94, 101, A_IN), col(90, 98, 105, A_IN)
 I_DARK, I_SHELL = col(48, 50, 56, A_IN), col(150, 154, 160, A_IN)
-I_CUSH, I_CUSH2 = col(150, 28, 36, A_IN), col(38, 58, 96, A_IN)
+I_CUSH, I_CUSH2, I_SEAT = col(128, 40, 38, A_IN), col(30, 78, 86, A_IN), col(88, 106, 113, A_IN)
+I_LEAF = col(52, 58, 64, A_IN)
 I_POLE, I_YEL, I_RED = col(232, 180, 40, A_IN), col(240, 200, 40, A_IN), col(200, 30, 30, A_IN)
 LAMP, HEAD = col(255, 246, 226, A_LAMP), col(255, 246, 226, A_HEAD)
 REAR, BRAKE, DOORLAMP = col(200, 16, 16, A_REAR), col(220, 20, 16, A_BRAKE), col(255, 150, 30, A_DOOR)
@@ -519,14 +521,16 @@ def leaf(m, sp, x, side, z0, z1, rubber_at):
     hole = ring_rect(z0 + fr, z1 - fr, ys, y1 - fr, 0.05, 2)
     body = rect(z0, y0, z1, y1).difference(Polygon(hole))
     m.panel(body, lambda z, y: (xo, y, z), out, FRAME)
-    m.panel(body, lambda z, y: (xi, y, z), inn, FRAME)
+    m.panel(body, lambda z, y: (xi, y, z), inn, I_LEAF)
+    m.face([(xi - side * 0.0015, ys - 0.075, z0 + fr), (xi - side * 0.0015, ys - 0.075, z1 - fr), (xi - side * 0.0015, ys - 0.069, z1 - fr), (xi - side * 0.0015, ys - 0.069, z0 + fr)],
+           inn, I_DARK)                                        # Fuge über dem Trittblech
     m.box(xo, xi, y0, y1, z0, z1, FRAME, ("-x", "+x"))
     seal = ring_rect(z0 + fr + 0.018, z1 - fr - 0.018, ys + 0.018, y1 - fr - 0.018, 0.034, 2)
     ring_band(m, hole, xo + side * 0.002, seal, xg, RUBBER, 60, out)
     ring_band(m, hole, xi, seal, xg, RUBBER, 60, inn)
     m.panel(Polygon(seal), lambda z, y: (xg, y, z), out, G, GLASS, G)
     d = 0.028 if rubber_at > (z0 + z1) / 2 else -0.028
-    m.box(xo + side * 0.006, xi - side * 0.006, y0, y1, rubber_at - d, rubber_at, RUBBER, ("-y", "-z" if d > 0 else "+z"))
+    m.box(xo + side * 0.006, xi - side * 0.006, y0, y1, rubber_at - d, rubber_at + math.copysign(0.002, d), RUBBER, ("-y", "-z" if d > 0 else "+z"))
     zc = (z0 + z1) / 2
     ya = sp.floor + 1.18
     m.panel(rect(z0 + fr + 0.05, ya, z1 - fr - 0.05, ya + 0.10), lambda z, y: (xg + side * 0.004, y, z), out, WHITE)
@@ -534,7 +538,11 @@ def leaf(m, sp, x, side, z0, z1, rubber_at):
     zt = rubber_at - d * 1.9
     m.add(turned([(0.0, 0.050), (0.012, 0.040), (0.012, 0.0)], (xo, sp.floor + 0.97, zt), (side, 0, 0), 6), col(40, 150, 70), 30)
     xh = xi - side * 0.05
-    m.tube([(xi, sp.floor + 0.78, zc), (xh, sp.floor + 0.82, zc), (xh, sp.floor + 1.33, zc), (xi, sp.floor + 1.37, zc)], [0.014, 0.017, 0.017, 0.014], I_POLE, 4, False)
+    m.tube([(xg, sp.floor + 0.78, zc), (xh, sp.floor + 0.82, zc), (xh, sp.floor + 1.33, zc), (xg, sp.floor + 1.37, zc)], [0.014, 0.017, 0.017, 0.014], I_POLE, 7, False)
+    for y in (sp.floor + 0.78, sp.floor + 1.37):               # Teller, mit denen die Stange an der Scheibe sitzt
+        m.add(turned([(0.0, 0.0), (0.0, 0.036), (0.012, 0.034), (0.020, 0.018)], (xg - side * 0.002, y, zc), (-side, 0, 0), 9), I_SEAT, 40)
+    m.box(xi + side * 0.002, xi - side * 0.012, sp.floor + 0.91, sp.floor + 1.03, zt - 0.034, zt + 0.034, I_YEL, ("+x",) if side > 0 else ("-x",))
+    m.add(turned([(0.0, 0.026), (0.006, 0.024), (0.006, 0.0)], (xi - side * 0.012, sp.floor + 0.97, zt), (-side, 0, 0), 9), I_DARK, 30)
 
 
 def shut_doors(sp, side, zs):
@@ -578,7 +586,7 @@ def seat(m, fit, sp, x, z, facing_=1, tint=I_CUSH, base=0.0):
     f = sp.floor + base
     w = 0.43
     m.note("seat", x, z, facing_, tint is I_CUSH, base)
-    m.add(slab([(z + facing_ * a, f + b) for a, b in SEAT], x - w / 2, x + w / 2, 0.0), I_SHELL, 50)
+    m.add(slab([(z + facing_ * a, f + b) for a, b in SEAT], x - w / 2, x + w / 2, 0.0), I_SEAT, 50)
     x0, x1 = x - w / 2 + 0.03, x + w / 2 - 0.03
     pad(m, x0, x1, [(z + facing_ * a, f + b) for a, b in ((-0.205, 0.41), (-0.20, 0.445), (-0.175, 0.46), (0.18, 0.46))], tint)
     pad(m, x0, x1, [(z + facing_ * a, f + b) for a, b in ((0.212, 0.50), (0.182, 0.52), (0.18, 1.00), (0.215, 1.045))], tint)
