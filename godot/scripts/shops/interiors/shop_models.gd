@@ -182,6 +182,8 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		s = opt["scale"] if opt["scale"] is Vector3 else Vector3.ONE * float(opt["scale"])
 		basis = basis * Basis.from_scale(s)
 	var xf := _xf * Transform3D(basis, pos)
+	if not RoomKit.plan.is_empty() and _in_the_way(key, xf, opt.get("solid", false)):
+		return
 	var tint: Color = opt.get("tint", Color(0, 0, 0, 0))
 	if float(opt.get("spin", 0.0)) != 0.0:
 		_spins.append([key, xf, float(opt["spin"]), tint])
@@ -195,6 +197,28 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		solids(key, pos, yaw, s)
 	if opt.get("shadow", i.has("ground")) and i.has("foot"):
 		_shadow_of(i, xf, s)
+
+
+## Räume im echten Haus (Auftrag 65, `RoomKit.fits`): Möbel, für das kein Platz ist, oder etwas, das auf so einem Möbel läge.
+func _in_the_way(key: String, xf: Transform3D, solid: bool) -> bool:
+	if RoomKit.is_gone(xf.origin):
+		return true
+	var size := size_of(key)
+	if info(key).has("foot") and size.position.y > -0.05:      # Pflanzen und Schirme: Es zählt, was unten steht, die Blätter dürfen überstehen
+		var f: Array = info(key)["foot"]
+		size = AABB(Vector3(f[0], size.position.y, f[1]), Vector3(float(f[2]) - float(f[0]), size.size.y, float(f[3]) - float(f[1])))
+	if xf.origin.y < 0.3 and (xf * size_of(key)).end.z > RoomKit.depth(0.0) * 0.5 + 0.12:
+		return true                                              # Blätter wüchsen durch die Scheibe auf die Straße
+	var tall := size.size.y > 0.12 and xf.origin.y < 0.3
+	if not solid and not tall:
+		var hx := RoomKit.width(0.0) * 0.5 + 0.03
+		var hz := RoomKit.depth(0.0) * 0.5 + 0.03
+		return absf(xf.origin.x) > hx or absf(xf.origin.z) > hz
+	var box := xf * size
+	if RoomKit.fits(box):
+		return false
+	RoomKit.gone.append([box, key])
+	return true
 
 
 ## Nur die Körper eines Modells (`put` ruft das mit `solid`).
@@ -259,6 +283,15 @@ func _strip(edge: Vector3, along: Vector3, inward: Vector3, length: float, reach
 
 ## Hängt alles in den Raum. Muss vor `RoomBatch.commit` kommen (die Körper stehen im Batch).
 func commit(parent: Node3D) -> void:
+	if RoomKit.flipped():
+		for key: String in _puts:
+			var xs: Array = _puts[key][0]
+			for i in xs.size():
+				xs[i] = RoomKit.side_xf(xs[i])
+		for q: Array in _spins:
+			q[1] = RoomKit.side_xf(q[1])
+		for s: Array in _shade:
+			s[0] = RoomKit.side_xf(s[0])
 	if protocol != null:                              # nur Prüfung: wo steht welches Modell?
 		for key: String in _puts:
 			for x: Transform3D in _puts[key][0]:
@@ -465,7 +498,7 @@ func shell(root: Node3D, w: float, d: float, h: float, style: Dictionary, rng: R
 	var wall: Dictionary = style["wall"]
 	var trim: Color = style.get("trim", (wall["farbe1"] as Color).darkened(0.45))
 	RoomKit.shell(root, _batch, w, d, h, {"floor": [0, Color.GRAY], "wall": [0, Color.GRAY], "ceil": [0, Color.GRAY], "trim": trim}, rng)
-	var door := Vector2(float(RoomKit.plan.get("door_x", 0.0)), d * 0.5)
+	var door := Vector2(RoomKit.side(Vector3(RoomKit.door_x(), 0, 0)).x, d * 0.5)
 	var mats := {}
 	for part: String in ["floor", "wall", "ceil"]:
 		var m := ShaderMaterial.new()

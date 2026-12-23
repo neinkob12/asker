@@ -6,7 +6,7 @@ extends RefCounted
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.0)
-	var d := 5.8
+	var d := RoomKit.depth(5.8)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -45,7 +45,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("waschsessel", Vector3(-w / 2.0 + 0.78, 0.0, back + 0.56), 0.0, {"tint": chair_c, "solid": true})
 
 	# Theke
-	var cz := -2.0
+	var cz := RoomKit.from_back(-2.0, 5.8)
 	var reg := m.counter(Vector3(1.0, 0.0, cz), 2.2, "latten", [Color(0.3, 0.2, 0.14), Color(0.16, 0.26, 0.26), Color(0.34, 0.2, 0.15)][v], "marmor")
 	m.register(reg)
 	m.put("handtuchstapel", Vector3(0.15, 1.0, cz - 0.06), 0.2)

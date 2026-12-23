@@ -28,8 +28,121 @@ static var solids: Array = []              # [Maße (RoomBatch.shape_of), Transf
 
 
 ## Breite des Raums: `standard` oder die aus dem Plan.
+## Auftrag 65: Sitzt die Tür auf der Seite, auf der die Art ihre wichtigsten Möbel hat, steht der Raum seitenverkehrt (`plan["flip"]`). Gebaut wird
+## er wie immer, mit gespiegelter Tür; beim Einbauen kommt jedes Stück an die gespiegelte Stelle, bleibt selbst aber richtig herum (Schrift!).
+static func flipped() -> bool:
+	return bool(plan.get("flip", false))
+
+
+static func side(p: Vector3) -> Vector3:
+	return Vector3(-p.x, p.y, p.z) if flipped() else p
+
+
+static func side_xf(x: Transform3D) -> Transform3D:
+	if not flipped():
+		return x
+	const M := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
+	return Transform3D(M * x.basis * M, Vector3(-x.origin.x, x.origin.y, x.origin.z))
+
+
+static func add_solid(dims: Variant, x: Transform3D) -> void:
+	solids.append([dims, side_xf(x)])
+
+
+## Der Plan, wie ihn der Bau braucht: bei einem seitenverkehrten Raum mit gespiegelter Tür und gespiegelten Fenstern.
+static func mirrored(p: Dictionary) -> Dictionary:
+	if not bool(p.get("flip", false)):
+		return p
+	var q := p.duplicate()
+	q["door_x"] = -float(p["door_x"])
+	var spans := []
+	for s: Array in p["spans"]:
+		spans.push_front([-float(s[1]), -float(s[0])])
+	q["spans"] = spans
+	return q
+
+
 static func width(standard: float) -> float:
 	return float(plan["w"]) if not plan.is_empty() else standard
+
+
+static func depth(standard: float) -> float:
+	return float(plan["d"]) if not plan.is_empty() else standard
+
+
+## Lage in der Tiefe, die zur Rückwand gehört (Theke): In einem Raum, der flacher ist als `standard`, rückt sie mit der Rückwand nach vorn.
+static func from_back(z: float, standard: float) -> float:
+	return z + (standard - depth(standard)) * 0.5
+
+
+static func door_x() -> float:
+	return float(plan["door_x"]) if not plan.is_empty() else 0.0
+
+
+## Auftrag 65: Die Räume sind für ihre Standardgröße eingerichtet, im echten Haus sind sie schmaler oder breiter, und die Tür sitzt selten in
+## der Mitte. Möbel, die den Weg von der Tür zur Theke versperren oder in der Wand steckten, stellt `ShopModels.put` deshalb gar nicht erst
+## auf, was auf ihnen läge, fällt mit weg, ebenso ihr Warenfach und die Standplätze der Kunden davor.
+static var gone: Array = []                 # weggelassene Möbel: [AABB (Raum), Modell]
+const LANE_HALF := 0.5                      # halbe Breite des Wegs
+
+
+## Freizuhalten (x, z): von der Tür gerade hinein bis zum Querweg, dann bis vor die Theke (Raummitte).
+static func lanes() -> Array[Rect2]:
+	var dx := door_x()
+	var z := float(plan["lane_z"])
+	var to := clampf(float(plan.get("to_x", 0.0)), -width(0.0) * 0.5 + 0.5, width(0.0) * 0.5 - 0.5)
+	var out: Array[Rect2] = [Rect2(dx - LANE_HALF, z - 0.42, 2.0 * LANE_HALF, depth(0.0) * 0.5 - z + 0.42)]
+	if absf(dx - to) > 0.1:
+		out.append(Rect2(minf(dx, to) - 0.42, z - 0.42, absf(dx - to) + 0.84, 0.84))
+	return out
+
+
+## Darf dieser Kasten (Raumkoordinaten) hier stehen?
+static func fits(box_: AABB) -> bool:
+	if plan.is_empty():
+		return true
+	var r := Rect2(box_.position.x, box_.position.z, box_.size.x, box_.size.z)
+	if not Rect2(-width(0.0) * 0.5, -depth(0.0) * 0.5, width(0.0), depth(0.0)).grow(0.07).encloses(r):
+		return false
+	if box_.position.y > 2.0:
+		return true
+	for lane in lanes():
+		if lane.grow(-0.03).intersects(r):
+			return false
+	return true
+
+
+## Lag dieser Punkt auf oder in einem weggelassenen Möbel?
+static func is_gone(p: Vector3, slack := 0.05) -> bool:
+	for g: Array in gone:
+		var a: AABB = g[0]
+		if p.x > a.position.x - slack and p.x < a.end.x + slack and p.z > a.position.z - slack and p.z < a.end.z + slack and p.y > a.position.y - 0.05 and p.y < a.end.y + 0.45:
+			return true
+	return false
+
+
+## Ergebnis eines Raums aufräumen: Warenfächer und Standplätze, die es so nicht mehr gibt.
+static func tidy(info: Dictionary) -> void:
+	if plan.is_empty():
+		return
+	var hx := width(0.0) * 0.5
+	var hz := depth(0.0) * 0.5
+	info["stations"] = (info.get("stations", []) as Array).filter(func(s: Dictionary) -> bool:
+		var q: Vector3 = s["pos"]
+		return absf(q.x) < hx and absf(q.z) < hz and not is_gone(q, 0.12))
+	var door := lanes()[0].grow(0.1)
+	info["spots"] = (info.get("spots", []) as Array).filter(func(s: Dictionary) -> bool:
+		var q: Vector3 = s["pos"]
+		var seen := q + Vector3(sin(float(s["yaw"])), 0.6, cos(float(s["yaw"]))) * Vector3(0.8, 1.0, 0.8)
+		return absf(q.x) < hx - 0.25 and absf(q.z) < hz - 0.25 and not door.has_point(Vector2(q.x, q.z)) and not is_gone(seen, 0.1) and not is_gone(q + Vector3(0, 0.4, 0), 0.0))
+	if flipped():
+		for k: String in ["counter", "clerk"]:
+			info[k] = side(info[k])
+		info["clerk_yaw"] = -float(info["clerk_yaw"])
+		var more: Array = [info["atm"]] if info.has("atm") else []
+		for s: Dictionary in (info["stations"] as Array) + (info["spots"] as Array) + more:
+			s["pos"] = side(s["pos"])
+			s["yaw"] = -float(s["yaw"])
 
 
 static func mat(c: Color, rough := 0.9) -> ShaderMaterial:
@@ -79,14 +192,14 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, collid
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = m
-	mi.position = pos
+	mi.position = side(pos)
 	mi.layers = LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if not plan.is_empty():
 		mi.set_instance_shader_parameter("room_at", Vector4(float(plan["x"]), float(plan["y"]), float(plan["z"]), float(plan["yaw"])))
 		if collide:
-			solids.append([size, Transform3D(Basis.IDENTITY, pos)])
+			add_solid(size, Transform3D(Basis.IDENTITY, pos))
 	elif collide:
 		var sh := BoxShape3D.new()
 		sh.size = size
@@ -111,7 +224,7 @@ static func _body(parent: Node3D) -> StaticBody3D:
 
 static func lamp(parent: Node3D, pos: Vector3, color: Color, energy := 1.4, range_m := 8.0) -> OmniLight3D:
 	var l := OmniLight3D.new()
-	l.position = pos
+	l.position = side(pos)
 	l.light_color = color
 	l.light_energy = energy * ShopBalance.LIGHT_SCALE * light_factor
 	l.omni_range = range_m
@@ -131,8 +244,8 @@ static func text(parent: Node3D, txt: String, pos: Vector3, yaw: float, pixel :=
 	l.modulate = color
 	l.shaded = false
 	l.double_sided = false
-	l.position = pos
-	l.rotation.y = yaw
+	l.position = side(pos)
+	l.rotation.y = -yaw if flipped() else yaw
 	l.layers = LAYER
 	parent.add_child(l)
 	return l
@@ -182,12 +295,12 @@ static func _shell_in_house(parent: Node3D, b: RoomBatch, w: float, d: float, h:
 	var mid_z := (v - t) * 0.5
 	# Man sieht den Boden 3 cm höher, als man darauf geht: Das Pflaster läuft unter den Häusern weiter, bis zu 2,5 cm hoch, und schiene sonst durch
 	box(parent, Vector3(full, 0.2, len_z), Vector3(0, -0.07, mid_z), f)
-	solids.append([Vector3(full, 0.2, len_z), Transform3D(Basis.IDENTITY, Vector3(0, -0.1, mid_z))])
+	add_solid(Vector3(full, 0.2, len_z), Transform3D(Basis.IDENTITY, Vector3(0, -0.1, mid_z)))
 	box(parent, Vector3(full, t, len_z), Vector3(0, h + t * 0.5, mid_z), cl, true)
 	box(parent, Vector3(full, h, t), Vector3(0, h * 0.5, -d * 0.5 - t * 0.5), wl, true)
 	for s: float in [-1.0, 1.0]:
 		box(parent, Vector3(t, h, d), Vector3(s * (w + t) * 0.5, h * 0.5, 0), wl, true)
-	solids.append([Vector3(float(plan["door_w"]), 0.2, 0.8), Transform3D(Basis.IDENTITY, RoomPlan.door(plan, v + 0.35) + Vector3(0, -0.1, 0))])      # Schwelle unter der Ladenfront
+	add_solid(Vector3(float(plan["door_w"]), 0.2, 0.8), Transform3D(Basis.IDENTITY, RoomPlan.door(plan, v + 0.35) + Vector3(0, -0.1, 0)))      # Schwelle unter der Ladenfront
 	# Vorderwand: Stücke zwischen den Öffnungen
 	var sill := float(plan["sill"])
 	var head := float(plan["head"])
@@ -221,13 +334,13 @@ static func glass(parent: Node3D, size: Vector3, pos: Vector3, collide := true) 
 	quad.size = Vector2(size.x, size.y)
 	mi.mesh = quad
 	mi.material_override = glass_material()
-	mi.position = pos
+	mi.position = side(pos)
 	mi.layers = LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_to_group("shop_glass")
 	parent.add_child(mi)
 	if collide:
-		solids.append([size, Transform3D(Basis.IDENTITY, pos)])
+		add_solid(size, Transform3D(Basis.IDENTITY, pos))
 	return mi
 
 

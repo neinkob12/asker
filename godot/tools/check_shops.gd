@@ -100,6 +100,7 @@ func stand_at_door(p: Node) -> void:
 
 
 func _initialize() -> void:
+	RoomPlan.old_way = true               # prüft die alte Art mit Taste E; die Räume im Haus prüft check_shop_doors
 	GS = root.get_node("GameState")
 	EV = root.get_node("Events")
 	GS.save_path = "user://check_shops_save.json"

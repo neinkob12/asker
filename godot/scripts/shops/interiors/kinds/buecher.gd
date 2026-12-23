@@ -9,7 +9,7 @@ const FRONTS := ["buchfront_0", "buchfront_1", "buchfront_2"]
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.0)
-	var d := 5.8
+	var d := RoomKit.depth(5.8)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -26,7 +26,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var left := -w / 2.0 + 0.005
 	var right := w / 2.0 - 0.005
 	var back := -d / 2.0 + 0.005
-	var cz := -2.0
+	var cz := RoomKit.from_back(-2.0, 5.8)
 
 	# Theke mit Kasse, Lesezeichen, Bestellungen
 	var reg := m.counter(Vector3(0.2, 0.0, cz), 2.0, "holz", Color(0.42, 0.28, 0.18), "holz")

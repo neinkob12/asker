@@ -116,12 +116,21 @@ func _inner(e: Dictionary, d: float) -> void:
 		_todo.append([e, "inner", d * 0.1])
 
 
+## Der Raum dieses Ladens ist da oder weg: seine gemalte Auslage sofort nachziehen.
+func show_inner(shop: String, on: bool) -> void:
+	for e in _list:
+		if e["shop"] == shop and e["inner"] and (e["nodes"] as Dictionary).get("inner") != null:
+			_show(e["nodes"]["inner"], on)
+
+
 func _build_part(job: Array) -> void:
 	var e: Dictionary = job[0]
 	var node := fronts.part(e["key"], job[1])
 	e["nodes"][job[1]] = node            # auch null merken: Der Laden hat so etwas nicht
 	if node != null:
 		fronts.add_child(node)
+		if job[1] == "inner" and bool(system.call("room_ready", e["shop"])):
+			_show(node, false)
 
 
 ## Ein ausgeblendetes Teil hat auch keine Kollision.

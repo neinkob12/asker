@@ -1192,8 +1192,9 @@ def layout(f, w=None, door_x=None):
     return w, pil, door_x, dw, spans
 
 
-def front(f, w=None, door_x=None, inner=None) -> tuple[Mesh, dict]:
-    """Die feste Front eines Ladens. Gibt (Netz, {door_x, w}) zurück. `inner`: Netz für alles, was dem echten Raum im Weg wäre (Auftrag 62)."""
+def front(f, w=None, door_x=None, inner=None, opened=()) -> tuple[Mesh, dict]:
+    """Die feste Front eines Ladens. Gibt (Netz, {door_x, w}) zurück. `inner`: Netz für alles, was dem echten Raum im Weg wäre (Auftrag 62),
+    `opened`: die Fenster [(von, bis)], hinter denen er liegt, gemessen ab der Türmitte; die übrigen behalten Auslage und Rückwand."""
     rng = random.Random("front|" + f["key"])
     m = Mesh()
     w, pil, dx, dw, spans = layout(f, w, door_x)
@@ -1207,7 +1208,7 @@ def front(f, w=None, door_x=None, inner=None) -> tuple[Mesh, dict]:
     for a, b in spans:
         clad(m, a, b, 0.0, SILL, DEPTH, kind, col, rng)
         m.box(((a + b) / 2, SILL + 0.015, DEPTH + 0.02), (b - a, 0.03, 0.1), shade(fr, 1.1), skip="bd")
-        window(m, f["kind"], a, b, SILL + 0.03, HEAD, fr, rng, inner)
+        window(m, f["kind"], a, b, SILL + 0.03, HEAD, fr, rng, inner if any(p - 0.05 < (a + b) / 2 - dx < q + 0.05 for p, q in opened) else None)
     if dw:
         door(m, f["kind"], dx, dw, fr, rng, inner)
     side = shade(col, 0.8)

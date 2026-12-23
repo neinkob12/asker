@@ -114,6 +114,7 @@ func spot_for(ware_name: String) -> Node:
 
 
 func _initialize() -> void:
+	RoomPlan.old_way = true               # prüft die alte Art mit Taste E; die Räume im Haus prüft check_shop_doors
 	GS = root.get_node("GameState")
 	EV = root.get_node("Events")
 	RobExt = load("res://scripts/shops/shop_robbery_ext.gd")

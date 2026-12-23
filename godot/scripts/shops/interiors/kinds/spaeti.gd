@@ -21,8 +21,8 @@ static func _lights(b: RoomBatch, from: Vector3, to: Vector3, sag: float, n: int
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := 3.8
-	var d := 4.6
+	var w := RoomKit.width(3.8)
+	var d := RoomKit.depth(4.6)
 	var h := 2.8
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -41,7 +41,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var left := -w * 0.5
 	var right := w * 0.5
 	var back := -d * 0.5
-	var cz := -1.1
+	var cz := RoomKit.from_back(-1.1, 4.6)
 	var top := ShopModels.TOP
 	# Theke mit allem, was klein und teuer ist
 	m.counter(Vector3(-0.3, 0.0, cz), 2.4, "lack", lead.lightened(0.12), "nuss")
