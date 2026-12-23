@@ -43,6 +43,9 @@ const SCAN_RESERVE := 14.0            # Weg über den Bremsweg hinaus
 const OBSTACLE_GAP := 4.0             # so weit vor dem Hindernis bleibt der Zug stehen (Anfang der ersten belegten Abfrage minus das)
 const OBSTACLE_HOLD := 0.6            # nach dem Wegräumen so lange Sekunden noch stehen bleiben (kein Flackern)
 const PLAYER_CORRIDOR := 1.3          # Spieler zu Fuß: näher als das an der Gleisachse zählt als im Gleis
+const WAIT_CLEAR := 0.45              # so weit neben dem Zug muss stehen, wer am Übergang wartet (sonst hält die Bahn für ihn)
+const BELL_WAY_SPEED := 3.0           # langsamer als das (m/s) heißt die Klingel „geh zur Seite“ (Ereignis `horn`)
+const BELL_WAY_HALF := 1.25           # so weit neben der Gleismitte gilt jemand als im Weg (dazu HORN_SIDE), frei ist er ab HORN_CLEAR mehr
 const BELL_EVERY := 3.0               # Klingel alle so viele Sekunden, solange ein Hindernis im Weg steht
 const PUSH_SPEED_MIN := 0.8           # ab diesem Tempo stößt der Zug den Spieler weg
 const PUSH_DAMAGE := 14.0             # Grundschaden plus PUSH_DAMAGE_PER_MS je m/s
@@ -69,11 +72,11 @@ const LIGHT_RANGE := 160.0            # Scheinwerfer nur so nah am Spieler
 
 # --- Linien und Ziele (erfunden, kein Logo): [Nummer, Ziel Richtung Gleis 0, Ziel Richtung Gleis 1]
 const LINES := [
-	["5", "Rheinufer", "Südtor-Ring"],
-	["11", "Markt", "Dom-Allee"],
+	["15", "Chorweiler", "Ubierring"],
+	["16", "Niehl", "Bad Godesberg"],
 ]
-const STOP_NAME := "Südtor"
-const STOP_NAMES := ["Südtor", "Torwall", "Brückenplatz", "Alter Hafen", "Rheinpark", "Ziegelei", "Volksgartenring"]   # weitere Halte, falls die Welt keine Namen liefert (erfunden)
+const STOP_NAME := "Chlodwigplatz"
+const STOP_NAMES := ["Chlodwigplatz", "Ulrepforte", "Eifelplatz", "Barbarossaplatz", "Heinrich-Lübke-Ufer", "Schönhauser Straße", "Ubierring"]   # weitere Halte, falls die Welt keine Namen liefert
 const BOARD_EVERY := 1.0
 const STAIR_NOSE := 0.3               # so weit vor der untersten Stufe beginnt die Schräge über den Stufen (Tiefe einer Stufe)
 const BOARD_ROWS := 3

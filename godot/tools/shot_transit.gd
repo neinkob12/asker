@@ -107,7 +107,7 @@ func _run() -> void:
 		v.snap(xfs)
 		if _arg("werbung", "0") == "1":
 			v.set_wrap(TB.WRAP_TEXTS[0])
-		v.set_texts("5" if tram else "31", "Rheinufer" if tram else "Südtor-Ring", "Nächster Halt: Südtor")
+		v.set_texts("15" if tram else "31", "Chorweiler" if tram else "Kiesgrube", "Nächster Halt: Chlodwigplatz")
 		wagons.append(v)
 	if _arg("leute", "0") == "1":
 		var Riders = load("res://scripts/life/transit/transit_riders.gd")

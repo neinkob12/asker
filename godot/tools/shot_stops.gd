@@ -102,7 +102,7 @@ func _run() -> void:
 					var c := front - float(p["front"]) - float(p["len"]) * 0.5
 					xfs.append(Transform3D(Basis.looking_at(track.dir_at(c)), (track.pos_at(c) as Vector3) + Vector3(0, -B.RIDE_DROP, 0)))
 				v.snap(xfs)
-				v.set_texts("5", B.LINES[0][1 + h % 2], "Nächster Halt: Südtor")
+				v.set_texts("15", B.LINES[0][1 + h % 2], "Nächster Halt: Chlodwigplatz")
 				wagons.append(v)
 		var eye := Vector3(0, 1.65, 0)
 		var c0 := pos + to_track * 0.5
@@ -123,7 +123,7 @@ func _run() -> void:
 				await process_frame
 				if not before:
 					boards.refresh(cam.global_position, func(t: int, _s: int) -> Array:
-						return [["5", B.LINES[0][1 + t], 0.0], ["11", B.LINES[1][1 + t], 290.0], ["5", B.LINES[0][1 + t], 700.0]], 1.0 if night else 0.0)
+						return [["15", B.LINES[0][1 + t], 0.0], ["16", B.LINES[1][1 + t], 290.0], ["15", B.LINES[0][1 + t], 700.0]], 1.0 if night else 0.0)
 				for v in wagons:
 					v.update_visual(cam.global_position, 1.0 if night else 0.0, false, 0.016)
 			await RenderingServer.frame_post_draw

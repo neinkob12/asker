@@ -1,5 +1,5 @@
 """Sammelbild für den Innenraum von Bahn und Bus (Auftrag 65, docs/bahn.md „Innenraum“): Sitzstoffe, Aushänge, Linienplan, Werbung, Schilder,
-Anzeigen im Pult. Alles hier gezeichnet und erfunden; die vier Halte sind die des Spiels, keine echten Marken, Linien oder Personen.
+Anzeigen im Pult. Alles hier gezeichnet und erfunden; die vier Halte heißen wie in echt, sonst keine echten Marken, Linien oder Personen.
 
 Seite 0 und 1 sind kachelbare Stoffe (je 0,30 m), dahinter liegen die einzelnen Bilder. Benutzt von `transit_inside.py`.
 """
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from shopkit import CELL, SURFACES, Sheet, fit_text, seed, srgb, tile_noise
 
-STOPS = ["Alter Hafen", "Hafenring", "Südtor", "Torwall"]
+STOPS = ["Schönhauser Straße", "Ubierring", "Chlodwigplatz", "Ulrepforte"]
 PETROL, MESSING, CREME, ROT, NACHT = "#17474f", "#c99c45", "#efe8d6", "#b3262b", "#14262b"
 SCHRIFT = "#1c2427"
 
@@ -103,7 +103,7 @@ def linienplan(s):
     w, h = 1000, 112
     im, d = s.cell("linienplan", w, h, "#f4f3ee")
     d.rectangle((0, 0, 118, h), fill=_rgb(PETROL))
-    for x, t in ((12, "5"), (62, "11")):
+    for x, t in ((12, "15"), (62, "16")):
         d.rounded_rectangle((x, 20, x + 44, 62), 7, fill=_rgb(CREME))
         fit_text(d, (x + 5, 23, x + 39, 59), t, "sans", PETROL)
     fit_text(d, (8, 74, 110, 98), "Stadtbahn", "sans", CREME)
@@ -111,7 +111,7 @@ def linienplan(s):
     d.line((180, y, 950, y), fill=_rgb(PETROL), width=12)
     for i, name in enumerate(STOPS):
         x = 190 + i * 250
-        big = name == "Südtor"
+        big = name == "Chlodwigplatz"
         r = 17 if big else 13
         d.ellipse((x - r, y - r, x + r, y + r), fill=_rgb("#ffffff"), outline=_rgb(PETROL), width=6)
         x0 = min(max(x - 90, 130), w - 186)
@@ -124,9 +124,9 @@ def linienplan(s):
 def fahrplan(s):
     im, d = s.cell("fahrplan", 280, 400, "#f6f5f0")
     d.rectangle((0, 0, 280, 54), fill=_rgb(PETROL))
-    fit_text(d, (14, 8, 200, 46), "Linien 5, 11", "sans", CREME)
+    fit_text(d, (14, 8, 200, 46), "Linien 15, 16", "sans", CREME)
     d.rectangle((222, 12, 264, 42), fill=_rgb(MESSING))
-    fit_text(d, (14, 60, 266, 82), "Alter Hafen – Hafenring – Südtor – Torwall", "sans", SCHRIFT)
+    fit_text(d, (14, 60, 266, 82), "Schönhauser Straße – Ubierring – Chlodwigplatz – Ulrepforte", "sans", SCHRIFT)
     rng = seed("fahrplan")
     for k in range(15):
         y = 92 + k * 18
@@ -164,7 +164,7 @@ def hinweis(s):
         fit_text(d, (46, y, 264, y + 28), t, "sans", SCHRIFT, 20)
     d.rectangle((16, 290, 264, 292), fill=_rgb(PETROL))
     fit_text(d, (16, 300, 264, 326), "Etwas verloren?", "sans", SCHRIFT, 20)
-    fit_text(d, (16, 328, 264, 352), "Fundbüro am Südtor", "sans", PETROL, 20)
+    fit_text(d, (16, 328, 264, 352), "Fundbüro am Chlodwigplatz", "sans", PETROL, 20)
     fit_text(d, (16, 358, 264, 380), "Mo bis Fr, 9 bis 17 Uhr", "sans", "#5a6466", 16)
 
 

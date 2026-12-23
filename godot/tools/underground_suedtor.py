@@ -1,4 +1,4 @@
-"""U-Bahnhof Südtor unter dem Chlodwigplatz (Auftrag 62, Schritt 1): Treppen, ovale Halle, Rolltreppen, Aufzugschacht, Bahnsteig, Tunnel.
+"""U-Bahnhof Chlodwigplatz (Auftrag 62, Schritt 1): Treppen, ovale Halle, Rolltreppen, Aufzugschacht, Bahnsteig, Tunnel.
 
     python3 godot/tools/underground_suedtor.py            (rund eine Minute; --schnell für einen Entwurf mit gröberem Licht)
 
@@ -75,7 +75,7 @@ RUN = (HALL - PLAT) / (RISE / GOING)
 
 k = Kit(0.2 if FAST else 0.13)
 k.halo = 0.4
-meta = {"name": "Südtor", "levels": {"street": STREET, "hall": HALL, "platform": PLAT, "rail": RAIL, "pit": PIT}, "labels": [], "sounds": []}
+meta = {"name": "Chlodwigplatz", "levels": {"street": STREET, "hall": HALL, "platform": PLAT, "rail": RAIL, "pit": PIT}, "labels": [], "sounds": []}
 atlas = signs.build(ROOT / "assets/underground/schilder.png")
 
 

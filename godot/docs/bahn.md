@@ -1,8 +1,8 @@
 # Stadtbahn (Auftrag 54, Teil „Bahn“)
 
-Züge fahren nach Takt auf beiden Gleisen quer über die Karte (je 1750 m, vier Halte: „Alter Hafen“, „Hafenring“, „Südtor“, „Torwall“), halten genau am Bahnsteig, bremsen vor allem, was im Gleis
+Züge fahren nach Takt auf beiden Gleisen quer über die Karte (je 1750 m, vier Halte: „Schönhauser Straße“, „Ubierring“, „Chlodwigplatz“, „Ulrepforte“), halten genau am Bahnsteig, bremsen vor allem, was im Gleis
 steht, und die Abfahrtstafel zeigt die echten Wartezeiten. Das System heißt `tram` (`scripts/life/tram/tram_system.gd`, wird von
-`main.gd` geladen). Linien und Ziele sind erfunden (keine Logos, keine echten Linienbezeichnungen).
+`main.gd` geladen). Haltestellen und Ziele heißen wie in echt (Wunsch des Spielers, 23.12.2026), Bahnlinien 15 und 16 ebenso (unten Linie 17); Buslinien sind erfunden, kein Logo.
 
 ## Aufbau
 
@@ -37,11 +37,11 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
   Durchgangsgleise aus, bevor irgendein Werkzeug sie benutzt: gemeinsame Mittellinie, Knicke der Kartendaten geglättet (`SMOOTH`), an
   jedem Halt gerade, Achsabstand mindestens 2 × `TRACK_HALF` = 3,2 m und in Bögen mehr (vorher bis 2,7 m: zwei Bahnen wären
   ineinander gefahren). Kleinster Radius 45 m (vorher 34 m). Der Fahrdraht nimmt genau die Stützpunkte des Gleises (Abweichung 0).
-- **Neuer Halt:** Eintrag in `STOPS` (`tools/stops.py`: erfundener Name, Lage, gerade Länge, Geländer), dann die Bau-Reihenfolge aus
+- **Neuer Halt:** Eintrag in `STOPS` (`tools/stops.py`: echter Name, Lage, gerade Länge, Geländer), dann die Bau-Reihenfolge aus
   `karte.md`. Nötig sind rund 64 m, auf denen das Gleis fast gerade ist und auf beiden Seiten 3,5 m Platz bis Fahrbahn und Haus bleiben;
   der stehende Zug darf keine Kreuzung zustellen (Gleiszonen in `lanes.json`). `build_world.py` muss 0 Verstöße melden.
 - **Bahnsteig nach den Fotos:** weiße Kante, rötliches Plattenband, heller Leitstreifen aus vier Rippen, Wartehäuschen mit Glas an Rücken
-  und Seiten und dem Namen des Halts, zwei rote Automaten, Geländer zur Straße (nicht am Südtor, dort geht man vom Gehweg direkt hinauf).
+  und Seiten und dem Namen des Halts, zwei rote Automaten, Geländer zur Straße (nicht am Chlodwigplatz, dort geht man vom Gehweg direkt hinauf).
 - Je Gleis 75 m Auslauf hinter dem Kartenrand an beiden Enden (gerade verlängert): Hier erscheinen und verschwinden Züge. `s` zählt
   vom Anfang des Auslaufs; die Karte liegt zwischen `s = ext` und `s = länge − ext`.
 - Haltepunkt `stop_s` = Strecke der **Zugspitze**, wenn der Zug am Bahnsteig steht: 1 m vor dem Ende des Bahnsteigs (wie
@@ -205,8 +205,8 @@ Feuerlöscher und Mülleimer, Wellenbalg mit Riffelblech, Fahrerraum mit Pult, B
   und genauer Innenraum wandern zusammen. Rote Polster sind die Vorrangplätze gleich hinter einer Tür (`cush`).
 - **Bauen:** `python3 tools/build_transit.py`, danach `--import`. Es schreibt auch `transit_innen.glb` und `transit_innen.jpg` (vier Felder: zwei
   kachelbare Sitzstoffe, zwei Felder mit Aushängen, Schildern und Anzeigen aus `tools/transit_bilder.py`). `transit_innen.glb.import` braucht
-  `force_disable_compression`, weil UV2 eine gepackte Zahl trägt. Alle Bilder sind gezeichnet und erfunden, Halte nur Alter Hafen, Hafenring,
-  Südtor, Torwall.
+  `force_disable_compression`, weil UV2 eine gepackte Zahl trägt. Alle Bilder sind gezeichnet und erfunden, Halte nur Schönhauser Straße, Ubierring,
+  Chlodwigplatz, Ulrepforte.
 - **Shader:** wie `shop_model.gdshader`, aber die Spuren hängen am Fahrzeug (sonst schwämmen sie beim Fahren), das Licht der zwei Lichtbänder ist
   gerechnet (`baender`, nachts stärker), der Gelenkboden knickt mit (`kink`). Kennzeichen 128 in UV2.x: an Leuchtendem Türlicht (`door`), sonst Fahrerraum.
 - **Kosten** (`shot_transit.gd`, ganzes Bild samt Schattenlauf). Auf mittlere Entfernung und weit weg bleibt es bei den alten Aufrufen.

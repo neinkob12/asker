@@ -159,6 +159,16 @@ func tracks() -> Array:
 	return out
 
 
+## Steht jemand an `point` so nah am Gleis, dass eine Bahn seinetwegen hielte? (Ob gerade eine kommt, ist egal.)
+func in_clearance(point: Vector3) -> bool:
+	if not enabled:
+		return false
+	for r in rails:
+		if absf(r.project(point, 6.0).y) < _half_w + B.WAIT_CLEAR:
+			return true
+	return false
+
+
 ## Steht oder kommt innerhalb von `horizon` Sekunden ein Zug näher als `radius` Meter (vom Zugkörper aus gerechnet) an `point`?
 ## Aus der Voraussage der Simulation (ohne Hindernisse, billig). Gemessen wird von der Seite des Zuges (halbe Breite 1,55 m) und
 ## in Fahrtrichtung vor der Spitze bzw. hinter dem Ende.
@@ -408,6 +418,10 @@ func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
 			if v != null:
 				v.ring()
 				stats["bells"] += 1
+				if trn.v < B.BELL_WAY_SPEED:
+					# Die Bahn steht vor jemandem: Klingeln heißt „Platz machen“, wie die Hupe (sonst wartet er auf die Bahn und die Bahn auf ihn)
+					Events.send("horn", {"pos": track.pos_at(trn.s), "dir": track.dir_at(trn.s), "hl": 0.0, "hw": B.BELL_WAY_HALF, "speed": trn.v,
+							"who": "tram", "id": 0})
 	else:
 		trn.obs_s = INF
 
