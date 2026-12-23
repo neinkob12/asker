@@ -247,6 +247,37 @@ def addresses(frame, area, cache=CACHE, fresh=False):
     return sorted(out.values(), key=lambda a: (a["key"], a["nr"]))
 
 
+def denkmaeler(districts, addr, cache=CACHE, fresh=False, tries=4):
+    """Denkmallisten der Stadtteile aus der Wikipedia (CC BY-SA 4.0, nach der Denkmalliste der Stadt Köln): Bauzeit und Art je Adresse.
+    Übernommen werden nur diese beiden Angaben, keine Texte. Ein Stadtteil, der nicht antwortet, fehlt eben (Meldung auf stderr)."""
+    at = {(a["key"], a["nr"]): a for a in addr}
+    out = []
+    for part in districts:
+        url = "https://de.wikipedia.org/w/index.php?" + urllib.parse.urlencode({"title": f"Liste der Baudenkmäler im Kölner Stadtteil {part}", "action": "raw"})
+        try:
+            text = get(url, cache, fresh, tries).decode("utf-8")
+        except (urllib.error.URLError, OSError) as e:
+            print(f"  Denkmalliste {part}: nicht erreichbar ({e}), später noch einmal starten", file=sys.stderr)
+            continue
+        for row in re.findall(r"\{\{Denkmalliste Köln Tabellenzeile(.*?)\}\}", text, re.S):
+            d = {k.strip(): v.strip() for k, _, v in (c.partition("=") for c in row.split("|"))}
+            m = re.match(r"(.+?) (\d.*)$", d.get("Adresse", ""))
+            if not m:
+                continue
+            years = [int(y) for y in re.findall(r"\b1[0-9]\d\d\b|\b20\d\d\b", d.get("Bauzeit", ""))]
+            # „24–26“ und „13/15“ gelten für jede Hausnummer dieser Straßenseite dazwischen
+            nums = re.findall(r"(\d+)\s*([a-z]?)", m[2])
+            span = [n + b for n, b in nums]
+            if len(nums) == 2 and re.search(r"[–-]", m[2]):
+                a, b = int(nums[0][0]), int(nums[1][0])
+                span += [str(n) for n in range(a, b, 2)] if a < b < a + 30 else []
+            for nr in sorted(set(span)):
+                a = at.get((plain_street(m[1]), nr))
+                if a:
+                    out.append({"street": a["street"], "nr": a["nr"], "jahr": years[0] if years else None, "art": re.sub(r"[\[\]]", "", d.get("Bezeichnung", ""))})
+    return out
+
+
 def _commons(cache, fresh, tries=6, **q):
     """Eine Seite der Antwort nach der anderen; Geladenes bleibt im Zwischenspeicher, ein neuer Lauf macht dort weiter."""
     q = {**q, "action": "query", "format": "json", "formatversion": 2}

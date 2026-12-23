@@ -7,13 +7,22 @@ Karte gebaut wird, anhand von Street View und Google Maps und so gebaut wird.“
 | Schritt | Stand |
 | --- | --- |
 | 1 Bestandsaufnahme | fertig: `photo_index.py`, Karte und Tabelle `godot/docs/fotos-suedstadt.md`, läuft für jeden Ausschnitt. Für 387 von 1381 Straßenhäusern zeigt ein freies Foto die Front; Wikimedia drosselt, die Altstadt-Süd ist dort noch unvollständig |
-| 2 Steckbriefe | Häuser: 1445 von 1463 Straßenhäusern mit gemessener Höhe und Dachform; nach Fotos eingetragen bisher 19 Häuser der Merowingerstraße. Straßen: 72 aus OpenStreetMap |
-| 3 Probe | Merowingerstraße und Bonner Straße gebaut, wartet auf die Rückmeldung des Spielers |
-| 4 ganze Karte | offen: übrige Fotos ansehen, `STREETS = None`, Straßenprofile in `street_dress.py`, voller Weltbau mit allen Prüfungen |
+| 2 Steckbriefe | Häuser: 1445 von 1463 Straßenhäusern mit gemessener Höhe und Dachform; nach Fotos eingetragen 212 Adressen, dazu Denkmäler und Baujahre aus den Wikipedia-Listen. Straßen: 72 aus OpenStreetMap |
+| 3 Probe | Merowingerstraße und Bonner Straße, vom Spieler abgenommen |
+| 4 ganze Karte | gebaut: 1448 Straßenhäuser mit gemessener Höhe und Dachform, 212 Adressen nach Fotos, Parken, Laternen, Bügel, Bänke und Radstreifen nach OpenStreetMap (`street_known.py`) |
 
 Für die Bonner Straße gibt es keine freien Fotos auf unserer Karte: Dort stimmen Höhen, Dächer und Geschosse, Farben kennen wir nur von den Fotos des Spielers (Nr. 1 bis 12).
 
-## Ergebnis der Prüfungen (23.12.2026)
+## Wie es weitergeht
+
+Rund 1250 Straßenhäuser haben noch erfundene Farben und Fassaden. Dafür fehlen Fotos: Ein kostenloser Mapillary-Schlüssel (als Netzwerk-Geheimnis der Umgebung) oder eigene Videos des Spielers aus den Straßen helfen am meisten.
+Google Street View bleibt außen vor, auch „aus dem Gedächtnis“. Mehr dazu in `godot/docs/strassenfotos.md`.
+
+## Ergebnis der Prüfungen, ganze Karte (23.12.2026)
+
+ERGEBNIS
+
+## Ergebnis der Prüfungen, Probe (23.12.2026)
 
 Fehlerfrei: `check_facades`, `check_fronts`, `check_world`, `check_finds`, `check_home`, `check_streets.py`, `check_systems`, `check_together`, `check_shop_doors` (Standardlauf und `--nur=alle`).
 

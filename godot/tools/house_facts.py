@@ -17,6 +17,7 @@ from __future__ import annotations
 import collections
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -212,6 +213,7 @@ def collect(name, frame, area, cache):
     shapes = [(Polygon(w["line"]), w["tags"]) for w in osm["ways"] if ("building" in w["tags"] or "building:part" in w["tags"]) and len(w["line"]) > 3]
     shapes = [(s if s.is_valid else s.buffer(0), t) for s, t in shapes]
     otree = STRtree([s for s, _ in shapes])
+    listed = {(d["street"], d["nr"]): d for d in geo.denkmaeler(DISTRICTS.get(name, []), addr, cache)}
     by_house = collections.defaultdict(list)
     for a in addr:
         k = houses.part_at((a["x"], a["y"]), 3.0)
@@ -241,16 +243,23 @@ def collect(name, frame, area, cache):
             facts[key] = v
         nrs = sorted({(a["street"], a["nr"]) for a in by_house[k]})
         for street, nr in nrs:
+            if (street, nr) in listed and WOHNHAUS.search(listed[(street, nr)]["art"]):
+                facts["denkmal"] = [listed[(street, nr)]["jahr"] or 0, "kartiert", "denkmalliste"]
             hit = seen.get(f"{street} {nr}")
             if hit:
                 for key, v in hit.items():
-                    if key not in ("quelle", "notiz"):
+                    if key not in ("quelle", "notiz") and not (hit.get("teil") and key in facts and facts[key][1] == "gesehen"):      # Fotos des Spielers gehen vor
                         facts[key] = [v, "gesehen", hit["quelle"]]
         if facts:
             c = h.part.representative_point()
             out.append({"x": round(c.x, 1), "y": round(c.y, 1), "adresse": [f"{s} {n}" for s, n in nrs], "strasse": sorted(set(h.fronts.values())), **facts})
     guess_floors(out)
     return out, plans
+
+
+# Denkmallisten dieser Stadtteile; nur Wohn- und Geschäftshäuser sagen etwas über eine Fassade (keine Tore, Mauern, Alleen)
+DISTRICTS = {"suedstadt": ["Neustadt-Süd", "Altstadt-Süd"]}
+WOHNHAUS = re.compile(r"wohn|geschäft|miets|haus", re.I)
 
 
 def main():
@@ -264,7 +273,7 @@ def main():
         return
     from kiez_data import AREA
     out, plans = collect(name, geo.Frame(), AREA, opts.get("cache", geo.CACHE))
-    head = {"source": "Geobasis NRW LoD2 und Gebäudereferenzen (dl-de/zero-2-0), © OpenStreetMap-Mitwirkende (ODbL 1.0), Fotos nur angesehen (docs/strassenfotos.md)",
+    head = {"source": "Geobasis NRW LoD2 und Gebäudereferenzen (dl-de/zero-2-0), © OpenStreetMap-Mitwirkende (ODbL 1.0), Denkmallisten der Wikipedia (CC BY-SA 4.0), Fotos nur angesehen (docs/strassenfotos.md)",
             "form": "[Wert, Sicherheit, Quelle]"}
     path.write_text(json.dumps(head, ensure_ascii=False)[:-1] + ',\n"haeuser":[\n' + ",\n".join(json.dumps(h, ensure_ascii=False, separators=(",", ":")) for h in out) + "\n]}\n", encoding="utf-8")
     street = [h for h in out if h["strasse"]]

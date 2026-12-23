@@ -18,8 +18,8 @@ from shapely.strtree import STRtree
 import home_yard
 
 KIEZ = Path(__file__).resolve().parent / "kiez"
-# Straßen, deren Häuser schon nach den Steckbriefen gebaut werden. None: die ganze Karte (erst nach dem Ja des Spielers zur Probe).
-STREETS = ("Merowingerstraße", "Bonner Straße")
+# Nur diese Straßen nach Steckbrief bauen (für eine Probe). None: die ganze Karte.
+STREETS = None
 FH_MIN, FH_MAX = 2.5, 4.25           # so hoch darf ein Obergeschoss sein; sonst stimmt die Zahl der Geschosse nicht
 GH_MIN = 3.86                        # die Ladenfronten reichen bis 3,72 m
 RIDGE_MIN = 1.0
@@ -116,23 +116,31 @@ def adapt(h, facts, cover):
         ln = math.dist(p, q)
         if ln < 0.05:
             continue
-        mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        for j in range(len(old)):
+        cuts, best = [], 0.0
+        for j in range(len(old)):                       # eine neue Wand kann mehrere alte überdecken (und umgekehrt)
             a, b = old[j], old[(j + 1) % len(old)]
             la = math.dist(a, b)
             if la < 0.05:
                 continue
             u = ((b[0] - a[0]) / la, (b[1] - a[1]) / la)
-            t = (mid[0] - a[0]) * u[0] + (mid[1] - a[1]) * u[1]
-            if 0 <= t <= la and abs((mid[0] - a[0]) * u[1] - (mid[1] - a[1]) * u[0]) < 0.01 and abs((q[0] - p[0]) / ln * u[0] + (q[1] - p[1]) / ln * u[1]) > 0.99:
-                if j in h.fronts:
-                    fronts[k] = h.fronts[j]
-                off = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]
-                cut = [(max(0.0, s - off), min(ln, e - off)) for s, e in cover.get(j, [])]
-                cut = [c for c in cut if c[1] - c[0] > 0.2]
-                if cut:
-                    shops[k] = cut
-                break
+            if (q[0] - p[0]) / ln * u[0] + (q[1] - p[1]) / ln * u[1] < 0.99 or abs((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0]) > 0.01:
+                continue
+            off = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]
+            share = min(la, off + ln) - max(0.0, off)
+            if share < 0.02:
+                continue
+            if j in h.fronts and share > best:
+                fronts[k], best = h.fronts[j], share
+            cuts += [(max(0.0, s - off), min(ln, e - off)) for s, e in cover.get(j, [])]
+        cuts = sorted(c for c in cuts if c[1] - c[0] > 0.02)
+        merged = []
+        for c in cuts:                                  # an der alten Nahtstelle wieder zusammenfügen
+            if merged and c[0] - merged[-1][1] < 0.05:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], c[1]))
+            else:
+                merged.append(c)
+        if merged:
+            shops[k] = merged
     n.fronts = fronts
     return n, shops
 

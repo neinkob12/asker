@@ -222,6 +222,7 @@ def grids(f, seed_old, ln, eave_old, covered, has_door, typ):
 class Builder:
     def __init__(self, houses, plans, cover, exposed, placement, out):
         self.houses, self.plans, self.cover, self.exposed, self.out = houses, plans, cover, exposed, out
+        self.slots = placement["shop_slots"]
         spots = [(Point(e["x"], e["y"]), OBSTACLES[e["model"]]) for e in placement["props"] if e["model"] in OBSTACLES]
         spots += [(Point(e["x"], e["y"]), 0.3 * float(e.get("height", 8.0)) * 0.8) for e in placement["trees"]]
         spots += [(Point(e[0][0], e[0][1]), 0.6) for e in placement["solids"] if len(e[0]) == 8 and e[2] > 2.5]
@@ -358,6 +359,14 @@ class Builder:
         blocked = lambda t, pad=0.75: any(a - pad < t < b + pad for a, b in e.cover)  # noqa: E731
         if door >= 0 and blocked(g_off + (door + 0.5) * g_bay):
             door = -1
+        if door >= 0:                                   # eine Front kann über die Ecke auf die nächste, fast gerade Wand reichen
+            t = g_off + (door + 0.5) * g_bay
+            x, y = p[0] + e.u[0] * t, p[1] + e.u[1] * t
+            for c in self.slots:
+                dx, dy = x - c["c"][0], y - c["c"][1]
+                if abs(dx) < 8 and abs(dy) < 8 and abs(dx * c["n"][0] + dy * c["n"][1]) < 0.6 and abs(dy * c["n"][0] - dx * c["n"][1]) < c["w"] / 2 + 1.0:
+                    door = -1
+                    break
         e.door_t = g_off + (door + 0.5) * g_bay if door >= 0 else None
         erker_cols, loggia, balk = set(), 0, 0
         if e.typ == STREET:

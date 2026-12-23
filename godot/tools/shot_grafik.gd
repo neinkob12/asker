@@ -54,6 +54,12 @@ const VIEWS := {
 	"foto12": [Vector3(-130.5, 1.65, 136.5), Vector3(-141.5, 8.4, 125.5)],              # Merowingerstraße 14, 12, 10
 	"foto29": [Vector3(-119.0, 1.65, 123.5), Vector3(-113.0, 8.2, 139.0)],              # Merowingerstraße 31, 29, 27
 	"foto26": [Vector3(-240.0, 1.65, 172.5), Vector3(-223.0, 8.2, 153.0)],              # Merowingerstraße 28, 26, 24, 22
+	"elsass17": [Vector3(-42.7, 1.65, 207.5), Vector3(-49.0, 7.5, 217.0)],             # Elsaßstraße 19, 17, 15
+	"elsass3": [Vector3(-9.5, 1.65, 227.5), Vector3(-18.0, 7.5, 237.0)],               # Elsaßstraße 5, 3, 1
+	"elsass36": [Vector3(-183.0, 1.65, 127.5), Vector3(-176.0, 7.5, 117.5)],           # Elsaßstraße 38, 36, 34
+	"elsasszeile": [Vector3(-32.0, 1.7, 223.0), Vector3(-110.0, 6.0, 170.0)],
+	"ubierzeile": [Vector3(202.6, 1.65, 35.3), Vector3(190.0, 8.0, 14.0)],             # Ubierring 21, 23, 25
+	"karozeile": [Vector3(-90.6, 1.65, 52.3), Vector3(-80.0, 8.0, 38.0)],
 	"merozeile": [Vector3(-160.0, 1.7, 143.5), Vector3(-230.0, 9.0, 163.0)],
 	"bonnerzeile": [Vector3(13.0, 1.7, 122.0), Vector3(8.0, 9.0, 190.0)],
 	"bonnersued": [Vector3(38.0, 1.7, 256.0), Vector3(36.0, 9.0, 320.0)],

@@ -61,7 +61,7 @@ def _roll(h, rng, own_color):
     f.achsen, f.front_ln, f.unten, f.gauben_da, f.gaube_rgb = None, 0.0, None, None, None
     f.floors = h.floors
     bands = h.style in (BANDS, BANDS_RUST, BANDS_BLUE)
-    f.bands = bands and rng.random() < 0.6
+    f.bands = bands and rng.random() < 0.6 and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
     # Höhen: Altbauten haben hohe Geschosse, der Nachkrieg niedrige. Das Erdgeschoss trägt die Ladenfront (3,72 m).
     f.gh = {GZ: rng.uniform(4.05, 4.45), NS: rng.uniform(4.05, 4.4), AB: rng.uniform(3.9, 4.15), BS: rng.uniform(3.9, 4.3), NK: rng.uniform(3.82, 3.95)}[k]
     f.fh = {GZ: rng.uniform(3.3, 3.62), NS: rng.uniform(3.25, 3.5), AB: rng.uniform(3.0, 3.25), BS: rng.uniform(3.0, 3.35), NK: rng.uniform(2.78, 2.95)}[k]
@@ -162,7 +162,14 @@ def _known_kind(h, rng):
         return BS
     if v.get("material") == "stuck":
         return GZ
-    if h.floors < 3:
+    if "denkmal" in v and v.get("material") != "putz":            # Baujahr aus der Denkmalliste; 0 = eingetragen ohne Jahr, dann Altbau
+        year = v["denkmal"]
+        if year > 1945:
+            return NK
+        if year > 1918:
+            return BS if h.style == BRICK else AB
+        return BS if h.style == BRICK and "farbe" not in v else GZ
+    if h.floors < 3 or not hasattr(h, "known_eave"):
         return None
     fh = (h.known_eave - 4.4) / (h.floors - 1)
     if v.get("material") == "putz" or ("farbe" in v and h.style not in (BRICK, STUCCO, STONE)):
@@ -210,7 +217,13 @@ def _apply_known(f, h):
     if "gaube" in v:
         f.gaube = GAUBE.get(v["gaube"], f.gaube)
         f.gauben_da = v["gaube"] != "keine"
-    if any(k in v for k in ("erker", "balkon", "zwerch", "loggia")) or "material" in v:      # auf dem Foto: was nicht genannt ist, gibt es nicht
+    if v.get("teil"):                                   # nur ein Teil der Front war zu sehen: übernehmen, was dasteht, den Rest weiter würfeln
+        for k in ("erker", "balkon", "loggia", "zwerch"):
+            if k in v:
+                setattr(f, k, bool(v[k]))
+        if v.get("erker"):
+            f.balkon = bool(v.get("balkon"))
+    elif any(k in v for k in ("erker", "balkon", "zwerch", "loggia")) or "material" in v:      # auf dem Foto: was nicht genannt ist, gibt es nicht
         f.erker, f.balkon, f.loggia, f.zwerch = (bool(v.get(k)) for k in ("erker", "balkon", "loggia", "zwerch"))
     f.achsen = v.get("achsen")
     if "unten" in v:
@@ -227,6 +240,8 @@ def _apply_known(f, h):
 def _calm(c, keep=0.7, light=0.92):
     """Farbe vom Foto, etwas gedämpft: Sonne und Farbstimmung im Spiel machen sie wieder satter."""
     c = np.asarray(c, np.float64)
+    red = min(max((float(c[0] - max(c[1], c[2])) / max(float(c[0]), 1e-3) - 0.5) / 0.35, 0.0), 1.0)      # Rot und Rosa kippen am stärksten
+    keep, light = keep - 0.34 * red, light * (1.0 + 0.22 * red)
     return (c * keep + float(c @ (0.2126, 0.7152, 0.0722)) * (1.0 - keep)) * light
 
 

@@ -51,6 +51,7 @@ from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, str
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
 import street_dress  # noqa: E402
+import street_known  # noqa: E402
 import verges  # noqa: E402
 from stops import STOPS  # noqa: E402
 import home_yard  # noqa: E402
@@ -1214,11 +1215,7 @@ def parking_sides(road):
         return []
     need = 0 if road["class"] == "living_street" else (3.1 if road.get("oneway") else 5.2)
     depth = PARK_CURB_GAP + 2.0
-    if road["width"] - 2 * depth >= need:
-        return [1, -1]
-    if road["width"] - depth >= need:
-        return [1]
-    return []
+    return street_known.lane_sides(road, road["width"] - 2 * depth >= need, road["width"] - depth >= need)      # kartiert schlägt die Regel (Auftrag 66)
 
 
 def tidy_up(placement, track, carriage, walls):
@@ -1324,6 +1321,12 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
 
     # Laternen entlang der Straßen auf dem Gehweg.
     lamp_points = []
+    for x, y, _, _ in street_known.things("laterne"):                  # zuerst die wirklich kartierten, die Regel füllt nur die Lücken
+        spot = street_dress.beside(roads, x, y, 0.55, walk_lamp)
+        if spot and bounds.contains(Point(spot[0], spot[1])) and all(math.hypot(spot[0] - a, spot[1] - b) > 9 for a, b in lamp_points):
+            lamp_points.append(spot[:2])
+            placement["props"].append({"model": "lantern", "x": round(spot[0], 2), "y": round(spot[1], 2), "yaw": round(math.atan2(-spot[3], -spot[2]), 3)})
+    known_lamps = len(lamp_points)
     for road, line in roads:
         if road["class"] not in ("primary", "secondary", "tertiary", "residential", "living_street"):
             continue
@@ -1348,6 +1351,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                 flip = -flip
             d += step
 
+    print(f"  Laternen: {known_lamps} an kartierter Stelle, {len(lamp_points) - known_lamps} nach Regel")
     # Platz: Bänke, Mülleimer, Kübel, Fahrradbügel, Poller, Laternen aus den Plänen des Browser-Spiels.
     for s, t in plaza["bins"]:
         x, y = at(s, t)
@@ -1434,7 +1438,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
             p = Point(x, y)
             if not walk_item.contains(p) or not bounds.contains(p):
                 continue
-            if any(math.hypot(x - qx, y - qy) < 6 for qx, qy in placed + lamp_points[:0]):
+            if any(math.hypot(x - qx, y - qy) < 6 for qx, qy in placed) or any(math.hypot(x - qx, y - qy) < 1.2 for qx, qy in lamp_points):
                 continue
             if any(building_polys[k].distance(p) < 0.9 for k in btree.query(p.buffer(1.2))):
                 continue

@@ -35,6 +35,8 @@ const GROUPS := [
 			"src": "https://panoramax.fr", "lic": CC_BY_SA, "must": true},
 		{"what": "Hausfotos aus Köln-Neustadt-Süd (Wikimedia Commons)", "by": "GeorgDerReisende", "use": "nur angesehen: Farbe, Material und Aufbau einzelner Häuser, kein Bild steckt im Spiel",
 			"src": "https://commons.wikimedia.org/wiki/User:GeorgDerReisende", "lic": CC_BY_SA, "must": true},
+		{"what": "Listen der Baudenkmäler in Köln-Altstadt-Süd und Köln-Neustadt-Süd", "by": "die Mitwirkenden der Wikipedia", "use": "welche Häuser Denkmäler sind und wann sie gebaut wurden",
+			"src": "https://de.wikipedia.org/wiki/Liste_der_Baudenkmäler_im_Kölner_Stadtteil_Neustadt-Süd", "lic": CC_BY_SA, "must": true},
 	]],
 	["Schrift", [
 		{"what": "Barlow", "by": "The Barlow Project Authors", "use": "Schrift aller Anzeigen, unverändert", "src": "https://github.com/jpt/barlow", "lic": OFL, "must": true},
