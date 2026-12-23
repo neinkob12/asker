@@ -59,6 +59,9 @@ func _run() -> void:
 	var csv: FileAccess = FileAccess.open(String(opts["csv"]), FileAccess.WRITE) if opts.has("csv") else null
 	if csv != null:
 		csv.store_line(";".join(head))
+	gs.died.connect(func() -> void: print("%s: Spieler am Boden (%s)" % [scene, _pos()]))      # sonst gibt er irgendwann von selbst auf
+	gs.gave_up.connect(func(_l: float, _h: float) -> void: print("%s: aufgegeben, ab hier zählt der Lauf nicht mehr" % scene))
+	gs.arrested.connect(func(_g: int, _m: float) -> void: print("%s: festgenommen, ab hier zählt der Lauf nicht mehr" % scene))
 	var worst := {}                              # Sterne -> [größte Zahl naher Wagen, Sekunde, Sekunden mit mehr als erlaubt]
 	for s in seconds:
 		_act(s)

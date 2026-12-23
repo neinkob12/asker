@@ -88,3 +88,8 @@ geht aus, Lampenglas splittert, Funken, Metallgeräusch, das Auto bekommt eine p
 ## Berichte
 
 (Jede Session trägt hier einen kurzen Absatz ein.)
+
+**Session C „Polizei“ (23.12.2026, Themen 6 bis 8):** Fertig. Ursache der Wagen bei 2 Sternen: Sie fuhren erst ab, wenn die neue Stufe gar keine Wagen mehr
+kannte. Jetzt 14 Lagestufen als Tabelle, eine Obergrenze für alle Einsatzwagen, Abfahren bei sinkender Lage, Ersatz in Wellen, Tote und Wracks sofort von beiden
+Karten. Werte vorher und nachher in `godot/docs/fahndung.md`, „Lagestufen“. Neu: `check_wanted_stages`, `measure_wanted`, `film_wanted`. Fremde Dateien,
+klein: `life/traffic/traffic_sim.gd` (Anfahrt aus anderer Richtung), `game/markers.gd` und `game/big_map.gd` (Tote). Gesehen nur als Standbilder.

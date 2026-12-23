@@ -617,6 +617,9 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 65, Session C „Polizei“ (Godot, 23.12.2026, `godot/docs/fahndung.md`, „Lagestufen“): Hinter den fünf Sternen liegen 14 Lagestufen (`WantedBalance.STAGES`), nur daraus folgt, was kommt:
+`cars` ist die eine Obergrenze für Streifen, Mannschaftswagen, Sperren und Rettung zusammen. **Wer Einsatzwagen losschickt, fragt `police_budget()`** und legt nichts oben drauf. `Patrol.all_cops()` enthält keine Gefallenen
+(`Patrol.is_fallen`, eigene Liste `fallen`, Signal `officer_down`). Nach Änderungen `check_wanted_stages` (mit `--fixed-fps 60`), `check_wanted`, `check_emergency`; den Verlauf je Sekunde zeigt `measure_wanted.gd`.
 
 ## Architektur in Kürze
 
