@@ -15,9 +15,9 @@
 		"title": "Mitten in der Verfolgung"
 	},
 	"pos": [
-		124.55,
+		122.61,
 		0.3,
-		48.46
+		48.92
 	],
 	"regulars": {
 		"0": 7,
@@ -92,62 +92,62 @@
 				"completed": 0.0,
 				"offers": [
 					{
-						"by": "mirella",
+						"by": "bo",
 						"cid": -1.0,
-						"from": "job_bonner",
-						"id": "deal_job_349",
-						"item": "Sporttasche",
+						"from": "job_ring",
+						"id": "deal_job_32",
+						"item": "Karton",
 						"kind": "smuggle",
 						"own": false,
-						"pay": 185.0,
+						"pay": 200.0,
 						"sum": 0.0,
 						"supplier": "",
-						"text": "Eine Tasche muss von der Bonner Straße zu dem Ubierring. Auf dem geraden Weg steht eine Streife, und die Tasche riecht. Geh drum herum, bleib unauffällig.",
+						"text": "Eine Tasche muss von dem Sachsenring zu der Loreleystraße. Auf dem geraden Weg steht eine Streife, und die Tasche riecht. Geh drum herum, bleib unauffällig.",
 						"time": 0.0,
 						"title": "An der Kontrolle vorbei",
-						"to": "job_ubierring",
-						"until": 95.32305259704358,
+						"to": "job_lorelei",
+						"until": 92.84715003967064,
 						"via": ""
 					},
 					{
-						"by": "pfoertner",
+						"by": "mirella",
 						"cid": -1.0,
-						"from": "job_teutoburger",
-						"id": "deal_job_352",
-						"item": "Päckchen",
+						"from": "job_ubierring",
+						"id": "deal_job_33",
+						"item": "Rucksack",
 						"kind": "deliver",
 						"own": false,
-						"pay": 185.0,
+						"pay": 105.0,
 						"sum": 0.0,
 						"supplier": "",
-						"text": "Hol das Ding bei der Teutoburger Straße ab und bring es zu der Metzer Straße. Frag nicht, was drin ist. Es eilt.",
-						"time": 290.0,
+						"text": "Hol das Ding bei dem Ubierring ab und bring es zu der Darmstädter Straße. Frag nicht, was drin ist. Es eilt.",
+						"time": 190.0,
 						"title": "Eilsendung",
-						"to": "job_metzer",
-						"until": 96.81585283279172,
+						"to": "job_darmstaedter",
+						"until": 96.46796817779295,
 						"via": ""
 					},
 					{
-						"by": "pfoertner",
+						"by": "mirella",
 						"cid": -1.0,
-						"from": "job_bottmuehle",
-						"id": "deal_job_358",
-						"item": "Koffer",
+						"from": "job_ubierring",
+						"id": "deal_job_35",
+						"item": "Rucksack",
 						"kind": "pickup",
 						"own": false,
-						"pay": 230.0,
+						"pay": 150.0,
 						"sum": 0.0,
 						"supplier": "",
-						"text": "Zwei Sachen sind stehen geblieben: eine bei der Bottmühle, eine bei der Loreleystraße. Beides soll zu der Rolandstraße.",
-						"time": 250.0,
+						"text": "Zwei Sachen sind stehen geblieben: eine bei dem Ubierring, eine bei der Teutoburger Straße. Beides soll zu der Bottmühle.",
+						"time": 165.0,
 						"title": "Sammeltour",
-						"to": "job_roland",
-						"until": 101.65794105529528,
-						"via": "job_lorelei"
+						"to": "job_bottmuehle",
+						"until": 98.06872005462397,
+						"via": "job_teutoburger"
 					}
 				],
-				"rng": "7521772256157015197",
-				"serial": 358.0
+				"rng": "-8552485287520998134",
+				"serial": 35.0
 			},
 			"market": {
 				"heat": {
@@ -1496,7 +1496,7 @@
 						"n": 1.0,
 						"price": 16.5,
 						"reply": {
-							"in": 0.6009454938812255,
+							"in": 0.585692716103448,
 							"status": "agreed",
 							"text": "Top. ab 22:00, Elsaßstraße."
 						},
@@ -3003,13 +3003,15 @@
 					"capacity": 1500.0,
 					"items": {},
 					"name": "Versteck in der Wohnung",
-					"x": -180.8664093017578,
-					"z": 89.59012603759766
+					"x": -166.8148956298828,
+					"z": 74.28652954101563
 				}
 			}
 		},
 		"feel": {
 			"first_day": {
+				"gifts": 0,
+				"hot": false,
 				"told": 10
 			},
 			"sound": {
@@ -3027,6 +3029,7 @@
 			"day": 3,
 			"lighter": false,
 			"pfand": [],
+			"ridden": [],
 			"stubs": 0,
 			"taken": [],
 			"wallet": 0
@@ -3091,16 +3094,16 @@
 		"wanted": {
 			"description": {
 				"color_name": "schwarz",
-				"key": "veh:1769107128078",
+				"key": "veh:2183672153645",
 				"model": "limousine",
 				"on_foot": false,
 				"text": "limousine, schwarz"
 			},
 			"heat": 78.0,
 			"last_known": [
-				124.10977935791016,
+				122.16326904296875,
 				0.0,
-				46.6080436706543
+				47.06748580932617
 			],
 			"stats": {
 				"arrests": 0,
@@ -3109,6 +3112,7 @@
 				"calls_aborted": 0,
 				"cars_arrived": 0,
 				"cars_sent": 0,
+				"cops_down": 0,
 				"covered": 0,
 				"ems_sent": 0,
 				"fires_out": 0,
@@ -3116,7 +3120,8 @@
 				"officers_out": 0,
 				"removed": 0,
 				"reports": 0,
-				"revived": 0
+				"revived": 0,
+				"waves": 0
 			}
 		},
 		"world": {
@@ -3124,6 +3129,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						27.98,
 						0.15,
@@ -3134,6 +3141,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						28.9,
 						0.15,
@@ -3144,6 +3153,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						81.7,
 						0.15,
@@ -3154,6 +3165,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						82.43,
 						0.15,
@@ -3164,6 +3177,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						57.98,
 						0.15,
@@ -3174,6 +3189,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						57.25,
 						0.15,
@@ -3184,6 +3201,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						54.370000000000005,
 						0.15,
@@ -3194,6 +3213,8 @@
 				{
 					"kind": "scooter",
 					"lies": 0.0,
+					"own": false,
+					"paint": "dbdbd6",
 					"pos": [
 						55.31,
 						0.15,
@@ -3204,6 +3225,8 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						284.31,
 						0.15,
@@ -3214,12 +3237,98 @@
 				{
 					"kind": "bike",
 					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
 					"pos": [
 						95.21,
 						0.15,
 						-282.12
 					],
 					"yaw": -1.496
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-263.36,
+						0.15,
+						-282.52
+					],
+					"yaw": 2.903
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-400.14,
+						0.15,
+						157.45000000000002
+					],
+					"yaw": -0.638
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-323.58,
+						0.15,
+						-318.97
+					],
+					"yaw": -1.801
+				},
+				{
+					"kind": "bike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "29618a",
+					"pos": [
+						-481.9,
+						0.15,
+						244.78
+					],
+					"yaw": -2.121
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "8c120d",
+					"pos": [
+						29.82,
+						0.15,
+						-43.98
+					],
+					"yaw": -2.887
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "171a1f",
+					"pos": [
+						83.15,
+						0.15,
+						190.63
+					],
+					"yaw": 2.443
+				},
+				{
+					"kind": "motorbike",
+					"lies": 0.0,
+					"own": false,
+					"paint": "294d3d",
+					"pos": [
+						56.52,
+						0.15,
+						215.61
+					],
+					"yaw": 2.445
 				}
 			],
 			"chasing": true,
@@ -3238,15 +3347,26 @@
 					"lost": [],
 					"model": "limousine",
 					"paint": "171a1f",
+					"panes": {
+						"hits": [],
+						"state": [
+							0.0,
+							0.0,
+							0.0,
+							0.0,
+							0.0,
+							0.0
+						]
+					},
 					"pos": [
-						124.11,
+						122.16,
 						0.0,
-						46.61
+						47.07
 					],
 					"pull": 0.0,
 					"rear": 30.0,
 					"wrecked": false,
-					"yaw": 1.802
+					"yaw": 1.806
 				}
 			],
 			"weather": "clear",
@@ -3363,5 +3483,5 @@
 	"version": 2,
 	"weekday": 0,
 	"world_seed": 122,
-	"yaw": 1.8024898767471313
+	"yaw": 1.8059583902359009
 }
