@@ -74,6 +74,42 @@ Gemessen mit Vollbremsung ab dem Treffer (`check_koerper.gd`, drei Zufallsfolgen
 
 Zum Vergleich: Ein einfaches Rechenmodell (arXiv 0803.2402) ergibt bei 50 km/h rund 16 m und bei 30 km/h 5 bis 6 m.
 
+## Der Spieler fliegt (Auftrag 66)
+
+Früher blieb der Angefahrene stehen („man fliegt nicht, man fällt nicht auf den Boden“). Jetzt gilt für alle **ein** Ablauf: Wer steht, geht oder auf Rad,
+E-Roller, Moped oder Motorrad sitzt, bekommt denselben Stoß in Wagenform (`_fling`, `impact_plate.gd`), ob Spieler oder Passant.
+
+* **Einziger Eingang:** `ImpactSystem`, Gruppe `impact_player`: `vehicle_hits_player` (Verkehr, Bus, Bahn, Einsatzwagen), `player_crashes` (Sturz vom Zweirad),
+  `bike_hits` (der Spieler fährt jemanden mit dem Zweirad an), `car_hits_rider` (das Spielerauto trifft einen Fahrer). `traffic` und `riders` rechnen nicht mehr selbst.
+* **Körper:** `player_fall.gd` (`impact.you`) lässt eine unsichtbar vorbereitete Figur mit derselben Ragdoll wie die Passanten fliegen, im Sitzen mit der Sitzhaltung
+  (`riders/seat_pose.gd`). Der echte Spieler ist so lange ruhig gestellt und läuft unter dem Körper mit: Spielstand, Karte und Polizei sehen ihn dort, wo er liegt.
+* **Ablauf:** Flug → Liegen (je nach Wucht) → Aufstehen an einem freien Platz → Blick zurück in die eigenen Augen. Ab 80 km/h ist man tot, dann erscheint die übliche Wahl.
+* **Kamera:** zieht sich ruhig hinter den Körper, dreht mit der Maus, folgt gedämpft; „Bewegung der Hände“ auf ruhig nimmt auch hier Schwung weg.
+* **Unterbrechen:** Festnahme, Versetzen, Laden, ein geklautes Fahrzeug beenden den Sturz sauber (`_interrupted`, `cancel`).
+* **Langsam** (unter `PLAYER_FALL_FROM`, 4 m/s) wird man nur geschoben. **Schaden** 5 + 0,37 · v², genau einmal je Treffer; wer liegt, kann überrollt werden, unter der Bahn ist das tödlich.
+* **Der Wagen** bremst mit 8,5 m/s², hält kurz und fährt weiter (`traffic.brake_hit`), statt im selben Bild zu stehen.
+* **Zweirad:** fliegt getrennt weg, lässt sich danach wieder aufheben. Nach dem Treffer auf einen Fahrer bekommt das Spielerauto nur eine kleine Delle (`RIDER_DENT`).
+
+Gemessen mit demselben Kleinwagen, frontal, ein Lauf je Zelle (`measure_hits.gd`): Weite in m, Schaden, steht wieder nach s. „bleibt“ = steht nicht mehr von selbst auf.
+
+| Getroffen | 15 km/h | 30 km/h | 50 km/h | 80 km/h |
+|---|---|---|---|---|
+| **Spieler zu Fuß**, vorher | 0 m, 25, 0,1 s | 0 m, 50, 0,1 s | 0 m, 80, 0,1 s | 0 m, 80, 0,1 s |
+| nachher | 1,9 m, 11, 3,9 s | 4,8 m, 31, 5,1 s | 15,2 m, 76, 6,3 s | 30,6 m, tot |
+| **Spieler auf dem Rad**, vorher (rutscht stehend) | 2,0 m, 25, 2,6 s | 6,0 m, 50, 2,6 s | 15,4 m, 80, 2,6 s | 32,8 m, 80, 2,6 s |
+| nachher: Fahrrad | 1,6 m, 11, 3,5 s | 5,7 m, 31, 5,0 s | 16,5 m, 76, 6,5 s | 21,2 m, tot |
+| nachher: E-Roller | 1,2 m, 11, 4,3 s | 5,8 m, 31, 4,8 s | 16,4 m, 76, 6,8 s | 21,6 m, tot |
+| nachher: Moped | 1,8 m, 11, 4,2 s | 5,5 m, 31, 4,5 s | 16,3 m, 76, 6,4 s | 24,9 m, tot |
+| nachher: Motorrad | 1,6 m, 11, 4,0 s | 5,3 m, 31, 5,5 s | 16,0 m, 76, 6,3 s | 26,7 m, tot |
+| **Passant, steht** (unverändert) | 2,1 m, 24, bleibt | 6,1 m, 47, bleibt | 15,2 m, tot | 28,2 m, tot |
+| **Passant auf dem Rad**, vorher | 2,0 m, 14, 2,0 s | 3,8 m, 28, 2,4 s | 5,0 m, tot | 4,6 m, tot |
+| nachher | 1,5 m, 19, 1,7 s | 4,8 m, tot | 14,0 m, tot | 31,8 m, tot |
+
+Höhe der Hüfte im Flug: 0,9 bis 1,1 m bei 15 und 30 km/h, 1,2 bis 1,4 m bei 50, 1,8 bis 2,2 m bei 80. Der Schaden der Passanten streut um 15 %: 30 km/h liegt nahe an der
+Grenze (55), darum stirbt mal einer und mal nicht.
+
+**Prüfen:** `check_player_hit.gd` (mit `--fixed-fps 60`, auch 30 und 45), messen `measure_hits.gd`, ansehen `film_hits.gd`, Prüfstand ohne Stadt `hit_lab.gd`.
+
 ## Folgen
 
 - `vehicle_hit_ped` `{ped, by ("player" | "traffic" | "tram"), speed, damage, killed, pos, overrun?}` bei jedem Treffer und jeder Achse.

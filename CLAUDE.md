@@ -642,6 +642,10 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66, Session C „Wheelies und Anfahren“ (23.12.2026, `godot/docs/impact.md` „Der Spieler fliegt“, `zweiraeder.md`): Spieler und Passanten bekommen denselben Stoß, ob zu Fuß oder auf dem
+Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_player`: `vehicle_hits_player`, `player_crashes`), nie einen eigenen Schubs; der fliegende Körper ist `impact.you`. Strg = Wheelie
+(`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
+(auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 

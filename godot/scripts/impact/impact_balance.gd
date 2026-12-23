@@ -18,7 +18,9 @@ const SHOVE_MAX := 1.5                   # darunter: schieben, der Passant weich
 const STUMBLE_MAX := 4.0                 # bis hier: Stoß, er taumelt und fällt, wenig Schaden
 const HARD_MAX := 9.0                    # bis hier: Wurf über die Haube; darüber „tödlich“ (meist tot, siehe LETHAL_DAMAGE)
 const MIN_SPEED := 0.8                   # das Auto muss mindestens so schnell sein, damit überhaupt geprüft wird
-const KIND_FACTOR := {"car": 1.0, "bus": 1.35, "tram": 2.4}   # schwerer = wirkt wie schneller (Bus, Bahn)
+const KIND_FACTOR := {"car": 1.0, "bus": 1.35, "tram": 2.4, "police": 1.0, "ambulance": 1.0, "fire": 1.35,
+		"bike": 0.54, "scooter": 0.55, "moped": 0.69, "motorbike": 0.76}   # schwerer = wirkt wie schneller (Bus, Bahn); Zweiräder: ihr
+		# Anteil an der gemeinsamen Masse mit dem Getroffenen (m / (m + 80 kg), Fahrer eingerechnet)
 
 # --- Schaden am Passanten (Gesundheit eines Passanten: `Balance.PED_HEALTH` = 55) ---
 const STUMBLE_DAMAGE_PER_MS := 5.0       # Stoß: Schaden = Tempo * das (2 m/s → 10)
@@ -73,6 +75,7 @@ const TRAM_SIDE_THROW := 0.8             # Bahn: Wurf zur Seite (Anteil), neben 
 const PED_MASS := 80.0                   # kg; das Auto verliert Tempo nach Massenverhältnis (mal CAR_DRAG_FACTOR)
 const CAR_DRAG_FACTOR := 1.0             # größer = der Aufprall bremst das Auto spürbarer
 const CAR_DAMAGE_MIN_SPEED := 4.0        # ab so viel m/s Annäherungstempo gibt es eine Delle (`Vehicle.apply_damage`)
+const RIDER_DENT := 0.12                 # Anteil der Delle, wenn der Getroffene auf einem Zweirad saß: Leichtes hält kein Auto auf (`check_run_over`)
 const CAR_DAMAGE_PER_MS := 1.4           # Schaden am Auto je m/s darüber
 const CAR_SHAKE := 0.35                  # Kamerawackeln beim Aufprall (0 bis 1)
 
@@ -115,3 +118,23 @@ const TRAM_PLAYER_THROW := 7.0           # Wurf des Spielers zur Seite (m/s), da
 const TRAM_PLAYER_LIFT := 3.5
 const TRAM_PLAYER_PUSH := 0.4            # der Spieler fliegt zusätzlich mit so viel Anteil des Bahntempos in Fahrtrichtung
 const TRAM_PLAYER_COOLDOWN := 2.0
+
+# --- Der Spieler wird angefahren (Auftrag 66, `player_fall.gd`): derselbe Stoß wie bei jedem Passanten, eigener Schaden ---
+const PLAYER_FALL_ENABLED := true        # false = altes Verhalten (nur Schaden zu Fuß, `Riding.throw_rider` auf dem Rad)
+const PLAYER_FALL_FROM := 4.0            # ab diesem (gewichteten) Annäherungstempo fällt er um (m/s, rund 15 km/h) …
+const PLAYER_NUDGE_FROM := 3.0           # … darunter schiebt der Wagen ihn nur weg, noch langsamer passiert nichts
+const PLAYER_DAMAGE_BASE := 5.0          # Schaden (Gesundheit 100) = BASE + PER_V2 × Tempo²: 15 km/h 11, 30 km/h 31, 50 km/h 76, ab 58 km/h tot
+const PLAYER_DAMAGE_PER_V2 := 0.37
+const PLAYER_SIDE := 0.35                # Streift ihn nur die Flanke eines Wagens, zählt so viel vom Tempo
+const PLAYER_CRASH_SHARE := 0.6          # eigener Sturz (Wand, Überschlag): Anteil der Schadenskurve
+const PLAYER_LIE := Vector2(0.25, 2.2)   # so lange bleibt er liegen (s), von leichtem Sturz bis zu 60 km/h
+const LIE_MAX := 9.0                     # spätestens nach so viel Sekunden steht er auf
+const BIKE_UPRIGHT := 2.2                # Motorrad und Moped bleiben nach einem Treffer auf den Rädern, wenn sie höchstens so viel Tempo verlieren (m/s)
+const BRAKE := 8.5                       # Vollbremsung eines Wagens im Verkehr nach einem Treffer (m/s²)
+const PLAYER_HOLD := 3.0                 # so lange bleibt er danach stehen (s)
+
+# --- Kamera beim Sturz des Spielers ---
+const CAM_DIST := 3.0                    # Abstand zum Körper (m)
+const CAM_RISE := 1.15                   # so viel höher als die Körpermitte
+const OUT_TIME := 0.45                   # aus dem Kopf heraus (s)
+const BACK_TIME := 0.7                   # beim Aufstehen zurück in die Augen (s)

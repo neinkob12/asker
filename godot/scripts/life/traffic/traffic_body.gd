@@ -35,6 +35,7 @@ var _wheels: Array = []                   # {node: CarWheel, steer}
 var _brake: Node3D
 var _hazard: Node3D
 var _two: TwoWheeler
+const BIKE_LOOKS := ["", "korb", "miet", "sport", "", "weide", "sport"]          # Ausführungen der Räder im Verkehr, fest aus dem Samen
 var _last_two_speed := 0.0               # Tempo im vorigen Bild (Ausrollen erkennen)
 var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 55, System `wanted`)
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
@@ -118,7 +119,9 @@ func build(v: TrafficVeh, owner_system: Node) -> void:
 func _build_two_wheeler() -> void:
 	_two = TwoWheeler.new()
 	add_child(_two)
-	_two.setup(veh.kind, Color(0, 0, 0, 0) if veh.kind == "scooter" else veh.paint)
+	var look := String(BIKE_LOOKS[absi(veh.seed_value) % BIKE_LOOKS.size()]) if veh.kind == "bike" else ""
+	var paint := TwoWheeler.RENT_PAINT if look == "miet" else veh.paint
+	_two.setup(veh.kind, Color(0, 0, 0, 0) if veh.kind == "scooter" else paint, look)
 	# Nur als Darstellung: keine Kollision, nicht zum Aufsteigen anbieten
 	_two.collision_layer = 0
 	_two.collision_mask = 0

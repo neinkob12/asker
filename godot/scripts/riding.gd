@@ -32,8 +32,10 @@ var hint := ""
 var parked: Object                       # abgestellte Räder am Straßenrand (`nearest`, `take`), gesetzt vom System `obstacles`
 var rider_look: Dictionary = {}
 var cam: Camera3D
+var show_wheelie: WheelieShow             # Anzeige, Hinweis und Bestleistung auf dem Hinterrad (Auftrag 66)
 var _rig: Node3D
 var _cam_yaw := 0.0
+var _cam_rise := 0.0
 var _cam_orbit := Vector2.ZERO
 var _orbit_idle := 0.0
 var _cam_blend := 1.0
@@ -64,6 +66,11 @@ func setup(main_node: Node, player_node: Node3D, world_node: Node, hud_node: Nod
 	skid = SkidFx.new()
 	skid.name = "Bremsspuren"
 	add_child(skid)
+	if BikeWheelie.ENABLED:
+		show_wheelie = WheelieShow.new()
+		add_child(show_wheelie)
+		show_wheelie.setup(hud)
+		Controls.add_key("wheelie", KEY_CTRL, "Strg halten  Aufs Hinterrad, mit S aufs Vorderrad (Zweirad)")
 	_spawn_from_world()
 	# Gänge des Fahrrads (riders2): Mausrad, Bild hoch/runter oder C/X
 	if RidersBalance.GEARS_ON:
@@ -175,10 +182,10 @@ func release(w: TwoWheeler) -> void:
 		w.queue_free()
 
 
-func _make_wheeler(kind: String, t: Transform3D, color: Color = Color(0, 0, 0, 0)) -> TwoWheeler:
+func _make_wheeler(kind: String, t: Transform3D, color: Color = Color(0, 0, 0, 0), look := "") -> TwoWheeler:
 	var w := TwoWheeler.new()
 	_wheeler_root.add_child(w)
-	w.setup(kind, color)
+	w.setup(kind, color, look)
 	w.global_transform = t
 	w.crashed.connect(_on_crashed.bind(w))
 	wheelers.append(w)
@@ -349,6 +356,10 @@ func nearest_mountable() -> TwoWheeler:
 func mount(w: TwoWheeler) -> void:
 	if mounted != null:
 		return
+	if w.get_parent() is FallenBike:                  # rutscht noch als Starrkörper: erst wieder ein Rad daraus machen
+		var b := w.get_parent() as FallenBike
+		b.is_settled = true
+		b.settled.emit(b)
 	if w.rider == null:
 		w.set_rider(rider_look)
 	if w.fallen > 0.0:
@@ -366,6 +377,8 @@ func mount(w: TwoWheeler) -> void:
 	Sfx.play("cloth", -4.0)
 	_start_hum(w)
 	hint = ""
+	if show_wheelie != null:
+		show_wheelie.mounted()
 	mounted_changed.emit(w)
 
 
@@ -389,6 +402,8 @@ func dismount(stand_up_time := 0.0) -> Vector3:
 		player.begin_stand_up(stand_up_time)
 	_stop_hum()
 	Sfx.play("cloth", -6.0)
+	if show_wheelie != null:
+		show_wheelie.gone()
 	mounted_changed.emit(null)
 	return spot
 
@@ -430,9 +445,53 @@ func force_dismount() -> void:
 		dismount()
 
 
-func _on_crashed(_impact: float, collider: Object, w: TwoWheeler) -> void:
+## Der Spieler sitzt plötzlich nicht mehr drauf (Auftrag 66, `ImpactSystem`): kein Absteigen, sein Körper fliegt schon.
+func eject() -> TwoWheeler:
+	var w := mounted
+	if w == null:
+		return null
+	mounted = null
+	w.input_throttle = 0.0
+	w.input_steer = 0.0
+	w.set_mounted(false)
+	w.speed = 0.0
+	w.lean = 0.0
+	_stop_hum()
+	if show_wheelie != null:
+		show_wheelie.gone()
+	mounted_changed.emit(null)
+	return w
+
+
+## Gibt ein Rad ab, das als Starrkörper weiterfliegt (`RidersSystem.drop_bike`); `adopt` nimmt es wieder auf.
+func lend(w: TwoWheeler) -> void:
+	wheelers.erase(w)
+	if w.get_parent() != null:
+		w.get_parent().remove_child(w)
+
+
+func _on_crashed(impact: float, collider: Object, w: TwoWheeler) -> void:
 	if mounted != w:
 		return
+	var why := w.wheelie.failed
+	if show_wheelie != null:
+		show_wheelie.crashed(w)
+	# Auftrag 66: Jemanden anfahren und selbst stürzen rechnet `ImpactSystem`, gleich für alle
+	var hits := get_tree().get_first_node_in_group("impact_player")
+	if hits != null and hits.can_throw_player():
+		var lost := -1.0
+		if collider is Node3D:
+			lost = hits.bike_hits(collider, w, impact)
+		if lost >= 0.0 and lost <= ImpactBalance.BIKE_UPRIGHT and w.kind in ["motorbike", "moped"]:
+			w.speed = maxf(w.speed - lost, 0.0)               # die schwere Maschine schluckt es und wackelt nur
+			w.lean += 0.2 if randf() < 0.5 else -0.2
+			return
+		# Weggerutscht oder überschlagen (nichts im Weg) ist milder als ein Aufprall mit demselben Tempo
+		var hard := (impact if lost < 0.0 else lost + 2.0) if collider != null else minf(3.0 + impact * 0.35, 12.0)
+		if hits.player_crashes(w.travel_dir() * w.speed * (0.7 if why == "loop" else 1.0), hard):
+			if hud != null and not GameState.down:
+				hud.toast({"loop": "Nach hinten übergeschlagen.", "nose": "Über den Lenker."}.get(why, "Gestürzt."), "warn")
+			return
 	if collider is Node and (collider as Node).is_in_group("pedestrians") and collider.has_method("take_hit"):
 		var dir := w.travel_dir()
 		dir.y = 0.2
@@ -486,9 +545,12 @@ func _physics_process(delta: float) -> void:
 		w.input_steer = 0.0 if blocked else Input.get_axis("move_right", "move_left")
 		w.input_boost = (not blocked) and Input.is_action_pressed("sprint")
 		w.input_hand = (not blocked) and Input.is_action_pressed("jump")
+		w.input_wheelie = (not blocked) and show_wheelie != null and Input.is_action_pressed("wheelie")
 		w.step(delta)
 		if skid != null:
 			skid.follow(w if mounted == w else null, delta, Sfx.enabled)
+		if mounted == w and show_wheelie != null:
+			show_wheelie.follow(w, delta)
 		if mounted == w:
 			player.global_position = w.global_position        # Spielstand, Streife und Kunden sehen den Spieler am Fahrzeug
 			player.rotation.y = w.rotation.y
@@ -662,9 +724,13 @@ func _place_camera(delta: float) -> void:
 	_cam_yaw = lerp_angle(_cam_yaw, w.rotation.y - w.drift.angle * 0.65, clampf(delta * (4.0 if w.speed > 0.5 else 1.2), 0.0, 1.0))
 	var yaw := _cam_yaw + _cam_orbit.x
 	var pitch := 0.2 + _cam_orbit.y
-	var target := w.global_position + Vector3(0, CAM_HEIGHT, 0)
+	var rise := w.wheelie.share() * HandMotion.amount()             # auf dem Hinterrad: etwas tiefer und weiter weg, damit man den Winkel sieht
+	_cam_rise = lerpf(_cam_rise, rise, clampf(delta * 4.0, 0.0, 1.0))
+	pitch -= 0.09 * _cam_rise
+	yaw += 0.42 * _cam_rise                              # und etwas von der Seite: von hinten ist der Winkel nicht zu sehen
+	var target := w.global_position + Vector3(0, CAM_HEIGHT + 0.18 * _cam_rise, 0)
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
-	var dist := CAM_DIST + (0.6 + w.speed * 0.02 if w.kind == "motorbike" else 0.0)
+	var dist := CAM_DIST + (0.6 + w.speed * 0.02 if w.kind == "motorbike" else 0.0) + 0.6 * _cam_rise
 	var want := target + dir * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + 0.3, 0)
 	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(target, want, 1)

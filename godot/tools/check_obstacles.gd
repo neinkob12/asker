@@ -436,6 +436,8 @@ func _steal() -> void:
 		ok(w != null, "%-16s aufgestiegen" % kind)
 		if w == null:
 			continue
+		var look := String({"bike_black": "korb", "bike_green": "weide", "bike_rent": "miet", "bike_blue": "sport", "bike_ochre": "sport"}.get(kind, ""))
+		ok(w.look == look, "%-16s bleibt, wie es aussah (Ausführung „%s“)" % [kind, w.look])
 		ok(crimes.has("bike_theft"), "%-16s Diebstahl gemeldet" % kind)
 		ok(w.global_position.distance_to(at) < 0.4, "%-16s steht, wo es stand (%.2f m)" % [kind, w.global_position.distance_to(at)])
 		var from: Vector3 = w.global_position

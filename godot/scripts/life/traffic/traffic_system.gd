@@ -459,6 +459,21 @@ func hit_stop(v: TrafficVeh, hold := 6.0, honk := true) -> void:
 		_honk(v)
 
 
+## Wie `hit_stop`, aber glaubhaft (Auftrag 66): Der Fahrer macht eine Vollbremsung mit `decel` (m/s²) und steht erst dann.
+func brake_hit(v: TrafficVeh, hold := 6.0, honk := true, decel := 8.5) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	if v.state != "drive" or v.speed < 0.3:
+		hit_stop(v, hold, honk)
+		return
+	v.halt = decel
+	v.halt_hold = hold
+	v.hazard = true
+	_hazard_until[v] = sim.time + hold + v.speed / decel
+	if honk:
+		_honk(v)
+
+
 func _release_hazards() -> void:
 	for v in _hazard_until.keys():
 		if sim.time >= float(_hazard_until[v]):
@@ -526,14 +541,31 @@ func _check_contacts() -> void:
 			return
 		pl_pos = pl.global_position
 	var me := Vector2(pl_pos.x, pl_pos.z)
-	for v: TrafficVeh in sim.vehicles:
+	var impact: Node = get_tree().get_first_node_in_group("impact_player") if is_inside_tree() else null
+	var down: bool = impact != null and impact.player_is_down()
+	for v: TrafficVeh in sim.vehicles.duplicate():
 		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > 100.0:
 			continue
+		if down and v.halt > 0.0:
+			continue                             # der ihn gerade getroffen hat, bremst schon: kein zweiter Treffer
 		if TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, me, pl_dir, pl_hl, 0.35) > 0.05:
 			continue
 		if now < float(_hit_cd.get(v.id, 0.0)):
 			continue
 		_hit_cd[v.id] = now + HIT_COOLDOWN
+		# Auftrag 66: derselbe Stoß wie bei jedem Passanten, der Wagen bremst glaubhaft; ohne das System `impact` bleibt es beim Alten
+		if impact != null and (down or impact.can_throw_player()):
+			var dir3 := Vector3(v.dir.x, 0.0, v.dir.y)
+			var was := v.speed
+			var res: Dictionary = impact.vehicle_hits_player({"vel": dir3 * v.speed, "pos": Vector3(v.pos.x, pl_pos.y, v.pos.y), "dir": dir3,
+					"hl": v.hl, "hw": v.hw, "kind": v.kind, "car": v.node})
+			if not res.is_empty():
+				if str(res["stage"]) == "none":
+					continue
+				_after_player_hit(v, str(res["stage"]))
+				stats["run_over"] += 1
+				Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": was, "damage": res["damage"], "stage": res["stage"]})
+				continue
 		var amount := clampf(v.speed * HIT_DAMAGE_PER_MS, 8.0, 80.0)
 		var pl_node: Node = game.get("player")
 		if pl_node != null and pl_node.has_method("take_damage"):
@@ -545,6 +577,19 @@ func _check_contacts() -> void:
 		v.speed = 0.0
 		stats["run_over"] += 1
 		Events.send("traffic_hit_player", {"vehicle_kind": v.kind, "speed": hit_speed, "damage": amount})
+
+
+## Wer den Spieler getroffen hat: Autos bremsen voll und warten, ein Rad- oder Rollerfahrer stürzt selbst.
+func _after_player_hit(v: TrafficVeh, stage: String) -> void:
+	if v.kind in B.TWO_WHEELERS and stage == "fall" and bodies.has(v.id):
+		var riders := get_tree().get_first_node_in_group("riders_handler")
+		if riders != null:
+			riders.knock_off(bodies[v.id], {"cause": "crash", "impulse": Vector3(v.dir.x, 0.0, v.dir.y) * -0.3 * v.speed})
+			return
+	if stage == "nudge":
+		v.speed *= 0.4
+		return
+	brake_hit(v, ImpactBalance.PLAYER_HOLD if not v.is_emergency() else 1.0, not v.is_emergency(), ImpactBalance.BRAKE)
 
 
 ## Das Spielerauto rammt Verkehr: wer hart getroffen wird, bleibt mit Warnblinker stehen, der Fahrer steigt aus.
