@@ -27,15 +27,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var left := -w * 0.5
 	# Theke: Kasse links neben dem Spieß, rechts die Salattheke bis an die Wand
 	var salad_x := w * 0.5 - 0.72
-	var len := w - 1.44 - 0.62
-	var cx := salad_x - 0.7 - len * 0.5
-	m.counter(Vector3(cx, 0, cz), len, "kachel", tile, "stein")
+	var long := w - 1.44 - 0.62
+	var cx := salad_x - 0.7 - long * 0.5
+	m.counter(Vector3(cx, 0, cz), long, "kachel", tile, "stein")
 	m.put("salattheke", Vector3(salad_x, 0, cz), 0.0, {"tint": tile, "solid": true})
-	var reg := Vector3(cx + len * 0.5 - 0.42, ShopModels.TOP, cz)
+	var reg := Vector3(cx + long * 0.5 - 0.42, ShopModels.TOP, cz)
 	m.register(reg, 0.0, 1.0)
 	m.put("sossen", Vector3(salad_x + 0.45, 1.307, cz - 0.05), 0.05)
 	m.put("doener_fertig", Vector3(salad_x - 0.1, 1.307, cz - 0.02), 0.3)
-	m.put("servietten", Vector3(cx - len * 0.5 + 0.18, ShopModels.TOP, cz + 0.2), 0.2)
+	m.put("servietten", Vector3(cx - long * 0.5 + 0.18, ShopModels.TOP, cz + 0.2), 0.2)
 	m.put("trinkgeldglas", reg + Vector3(-0.42, 0, 0.18), 0.4)
 	m.put("karte_hand", reg + Vector3(-0.62, 0, 0.24), 0.15)
 	# Küchenzeile an der Rückwand: Spieß, Brot, Fritteuse, Spüle
@@ -62,21 +62,21 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	if x + 0.5 < w * 0.5:
 		m.put("spuelbecken", Vector3(x, 0, kz), 0.0, {"solid": true})
 		m.put("papierhandtuch", Vector3(x + 0.1, 1.62, back + 0.005))
-	m.put("dunsthaube", Vector3(left + 1.75, 1.98, back + 0.01), 0.0, {"scale": Vector3(1.6, 1, 1)})
+	m.put("dunsthaube", Vector3(left + 1.75, 1.93, back + 0.01), 0.0, {"scale": Vector3(1.6, (h - 1.93) / 1.2, 1)})
 	m.put("bord_stahl", Vector3(w * 0.5 - 0.55, 1.75, back + 0.01))
 	m.put("gewuerze", Vector3(w * 0.5 - 0.75, 1.75, back + 0.16), 0.1)
 	m.put("folie_spender", Vector3(w * 0.5 - 0.35, 1.75, back + 0.16), -0.1)
 	# Gastraum: Kühlschrank links, Stehtische rechts an der Wand entlang
 	var fz := 0.95
 	_fridge(m, b, st, sp, Vector3(left + 0.4, 0, fz), PI * 0.5, rng)
-	RoomProps2.shelf(b, st, sp, Vector3(w * 0.5 - 0.3, 0.0, 1.9), -PI / 2.0, Vector3(1.0, 1.4, 0.3), 4, rng, RoomProps.PRODUCTS, "packs", 2, true)
+	_snacks(m, st, sp, Vector3(w * 0.5 - 0.01, 0.0, 1.95), -PI * 0.5, 2)
 	for i in 2:
 		var tp := Vector3(left + 0.5, 0.0, 2.05) if i == 0 else Vector3(w * 0.5 - 0.5, 0.0, 0.75)
 		_high_table(m, b, tp, rng)
 		sp.append({"pos": tp + Vector3(0.62 if i == 0 else -0.62, 0, 0), "yaw": -PI / 2.0 if i == 0 else PI / 2.0, "act": "browse"})
 	m.put("muelleimer", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
 	# Tafel und Licht
-	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), 2.36, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
+	m.put("tafel_doener", Vector3(minf(0.55, w * 0.5 - 1.55), h - 0.57, cz - 0.42), 0.0, {"tilt": 0.1, "scale": minf(1.0, w / 4.6) * 0.92})
 	RoomProps.title_sign(root, b, title, Vector3(-w * 0.5 + 0.05, 2.38, 0.95), accent, 1.9, PI * 0.5)
 	m.lamp(root, "lampe_roehre", Vector3(0, h - 0.01, -1.35), Color(1.0, 0.93, 0.8), 1.0, 5.0)
 	m.lamp(root, "lampe_schirm", Vector3(left + 0.75, h, 1.6), Color(1.0, 0.72, 0.42), 0.9, 4.2, {"tint": tile})
@@ -101,3 +101,16 @@ static func _high_table(m: ShopModels, b: RoomBatch, at: Vector3, rng: RandomNum
 	else:
 		RoomProps.table(b, at, Vector2(0.6, 0.6), Color(0.45, 0.33, 0.22), true, true)
 	m.put("pommes_schale" if rng.randf() < 0.6 else "servietten", at + Vector3(0.05, 1.08, 0.08), rng.randf() * TAU, {"shadow": false})
+
+
+## Schmales Metallregal mit Knabberzeug und Dosen, Fach für `ware`.
+static func _snacks(m: ShopModels, st: Array, sp: Array, at: Vector3, yaw: float, ware: int) -> void:
+	m.push(at, yaw)
+	m.put("regal_metall", Vector3.ZERO, 0.0, {"solid": true})
+	var rows := [["reihe_dosen", "reihe_dosen_b"], ["reihe_chips", "reihe_chips_b"], ["reihe_chips_b", "reihe_chips"], ["reihe_limo", "reihe_wasser"]]
+	for r in 3:
+		for k in 2:
+			m.put(rows[r][k], Vector3(-0.24 + k * 0.47, [0.104, 0.664, 1.224][r], 0.22))
+	m.pop()
+	RoomProps2.station(st, at, yaw, 0.41, 1.0, 1.3, ware, 0.9)
+	RoomProps2.spot(sp, at, yaw, 0.41, 0.75)

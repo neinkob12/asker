@@ -24,15 +24,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var cz := -1.55
 	var back := -d * 0.5
 	var salad_x := -w * 0.5 + 0.72
-	var len := w - 1.44 - 0.75                                   # rechts bleibt der Durchgang hinter die Theke
-	var cx := salad_x + 0.7 + len * 0.5
+	var long := w - 1.44 - 0.75                                   # rechts bleibt der Durchgang hinter die Theke
+	var cx := salad_x + 0.7 + long * 0.5
 	m.put("salattheke", Vector3(salad_x, 0, cz), 0.0, {"tint": tile, "solid": true})
-	m.counter(Vector3(cx, 0, cz), len, "holz", Color("#8a5a34"), "stahl")
+	m.counter(Vector3(cx, 0, cz), long, "holz", Color("#8a5a34"), "stahl")
 	var reg := Vector3(cx + 0.35, ShopModels.TOP, cz)
 	m.register(reg, 0.0, 1.0)
 	m.put("sossen", Vector3(salad_x - 0.35, 1.307, cz - 0.05), 0.05)
 	m.put("doener_fertig", Vector3(salad_x + 0.1, 1.307, cz - 0.02), -0.3)
-	var px := cx - len * 0.5 + 0.35
+	var px := cx - long * 0.5 + 0.35
 	m.put("pizza_salami", Vector3(px, ShopModels.TOP, cz + 0.12), 0.4)
 	m.put("pizza_margherita", Vector3(px + 0.4, ShopModels.TOP, cz - 0.05), 1.4)
 	m.put("trinkgeldglas", reg + Vector3(0.62, 0, 0.2), 0.4)
@@ -54,7 +54,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("kanister", Vector3(x + 0.2, 0.252, kz), 0.2)
 	x += 0.82
 	m.put("fritteuse", Vector3(x, 0, kz), 0.0, {"solid": true})
-	m.put("dunsthaube", Vector3(x - 0.5, 2.0, back + 0.01), 0.0, {"scale": Vector3(1.25, 1, 1)})
+	m.put("dunsthaube", Vector3(x - 0.5, 1.95, back + 0.01), 0.0, {"scale": Vector3(1.25, (h - 1.95) / 1.2, 1)})
 	x += 0.82
 	m.put("unterschrank", Vector3(x, 0, kz), 0.0, {"solid": true})
 	m.put("kontaktgrill", Vector3(x - 0.2, 0.903, kz))
@@ -66,7 +66,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	if x + 0.5 < w * 0.5:
 		m.put("spuelbecken", Vector3(x, 0, kz), 0.0, {"solid": true})
 		m.put("papierhandtuch", Vector3(x, 1.62, back + 0.005))
-	m.put("tafel_imbiss", Vector3(-0.1, 2.42, cz - 0.42), 0.0, {"tilt": 0.1})
+	m.put("tafel_imbiss", Vector3(-0.1, h - 0.62, cz - 0.42), 0.0, {"tilt": 0.1})
 	# Gastraum
 	RoomDoener._fridge(m, b, st, sp, Vector3(w * 0.5 - 0.42, 0, 0.35), -PI * 0.5, rng)
 	st[0]["ware"] = 2

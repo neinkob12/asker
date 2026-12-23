@@ -24,12 +24,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var sp := []
 	var cz := -2.55
 	var back := -d * 0.5
-	var len := w - 0.95
-	var cx := -w * 0.5 + len * 0.5
-	m.counter(Vector3(cx, 0, cz), len, "holz", Color("#6b4228"), "nuss")
-	for i in int(ceil(len)):
-		m.put("fussstange", Vector3(-w * 0.5 + (i + 0.5) * len / ceilf(len), 0, cz + 0.47), 0.0, {"scale": Vector3(len / ceilf(len), 1, 1)})
-	var reg := Vector3(cx + len * 0.5 - 0.5, ShopModels.TOP, cz - 0.05)
+	var long := w - 0.95
+	var cx := -w * 0.5 + long * 0.5
+	m.counter(Vector3(cx, 0, cz), long, "holz", Color("#6b4228"), "nuss")
+	for i in int(ceil(long)):
+		m.put("fussstange", Vector3(-w * 0.5 + (i + 0.5) * long / ceilf(long), 0, cz + 0.44), 0.0, {"scale": Vector3(long / ceilf(long), 1, 1)})
+	var reg := Vector3(cx + long * 0.5 - 0.5, ShopModels.TOP, cz - 0.05)
 	m.put("kasse_alt", reg)
 	m.put("zapfanlage", Vector3(cx - 0.35, ShopModels.TOP, cz + 0.05))
 	m.put("glaeserspuele", Vector3(cx + 0.55, ShopModels.TOP, cz - 0.14))
@@ -41,7 +41,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for i in 5:
 		_beer(m, Vector3(-w * 0.5 + 0.55 + i * 0.62, ShopModels.TOP, cz + 0.29), rng, i != 1)
 	# Rückbuffet
-	var n := int((len - 0.1) / 1.2)
+	var n := int((long - 0.1) / 1.2)
 	for i in n:
 		var bx := -w * 0.5 + 0.65 + i * 1.2
 		var at := Vector3(bx, 0, back + 0.01)
@@ -56,7 +56,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomKit.lamp(root, Vector3(cx, 1.55, back + 1.0), Color(1.0, 0.66, 0.32), 0.9, 4.2)
 	m.put("fass", Vector3(w * 0.5 - 0.42, 0, back + 0.45), 0.3, {"solid": true})
 	m.put("kreide_kneipe", Vector3(w * 0.5 - 0.5, 1.75, back + 0.01))
-	for i in 5:
+	for i in int((w * 0.5 - 0.55 - 0.8) / 0.72) + 1:             # vor der Kasse bleibt es frei
 		m.put("barhocker_holz", Vector3(-w * 0.5 + 0.55 + i * 0.72, 0, cz + 0.9), rng.randf(), {"solid": true})
 	m.lamp(root, "lampe_billard", Vector3(cx - 1.1, h, cz + 0.15), Color(1.0, 0.8, 0.5), 1.0, 4.6)
 	m.lamp(root, "lampe_billard", Vector3(cx + 1.0, h, cz + 0.15), Color(1.0, 0.8, 0.5), 1.0, 4.6)

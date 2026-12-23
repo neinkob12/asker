@@ -302,13 +302,13 @@ def _schnaps_c(p):
 
 
 def _dose_a(p):
-    p.grad("#b3121d", "#7d0a14")
+    p.grad("#12907f", "#0a4a52")
     for k in range(-2, 9):
-        p.poly([(k * 34, 0), (k * 34 + 12, 0), (k * 34 + 52, p.h), (k * 34 + 40, p.h)], "#c4202b")
+        p.poly([(k * 34, 0), (k * 34 + 12, 0), (k * 34 + 52, p.h), (k * 34 + 40, p.h)], "#1ba38d")
     for x in (p.w * 0.25, p.w * 0.75):
         p.ell(x, 60, 48, 34, "#fdf4e3")
-        p.text(x - 42, 36, x + 42, 72, "Kolaro", "script", "#5a0a10")
-        p.text(x - 24, 74, x + 24, 86, "COLA", "round", "#b3121d")
+        p.text(x - 42, 36, x + 42, 72, "Klüngel", "round", "#083338")
+        p.text(x - 28, 74, x + 28, 86, "BRAUSE", "round", "#c0561a")
         p.text(x - 20, 108, x + 20, 120, "0,33 l", "sans", "#fdf4e3")
 
 

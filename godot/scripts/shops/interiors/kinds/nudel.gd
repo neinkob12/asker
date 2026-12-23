@@ -24,10 +24,10 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var sp := []
 	var cz := -1.95
 	var back := -d * 0.5
-	var len := w - 0.85
-	var cx := -w * 0.5 + len * 0.5
-	m.counter(Vector3(cx, 0, cz), len, "latten", Color("#6b4228"), "holz")
-	var reg := Vector3(cx + len * 0.5 - 0.65, ShopModels.TOP, cz)
+	var long := w - 0.85
+	var cx := -w * 0.5 + long * 0.5
+	m.counter(Vector3(cx, 0, cz), long, "latten", Color("#6b4228"), "holz")
+	var reg := Vector3(cx + long * 0.5 - 0.65, ShopModels.TOP, cz)
 	m.register(reg, 0.0, 1.0)
 	m.put("winkekatze", reg + Vector3(-0.42, 0, 0.12), 0.2)
 	# Küche
@@ -35,7 +35,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var x := -w * 0.5 + 0.8
 	m.put("wokherd", Vector3(x, 0, kz + 0.02), 0.0, {"solid": true})
 	RoomKit.lamp(root, Vector3(x, 1.25, kz + 0.75), Color(1.0, 0.62, 0.32), 0.7, 2.8)
-	m.put("dunsthaube", Vector3(x + 0.05, 1.98, back + 0.01), 0.0, {"scale": Vector3(1.08, 1, 1)})
+	m.put("dunsthaube", Vector3(x + 0.05, 1.95, back + 0.01), 0.0, {"scale": Vector3(1.08, (h - 1.95) / 1.2, 1)})
 	x += 1.22
 	m.put("arbeitstisch", Vector3(x, 0, kz), 0.0, {"solid": true})
 	m.put("dampfkoerbe", Vector3(x - 0.25, 0.903, kz), 0.0)
@@ -56,14 +56,14 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	for k in 2:
 		var bx := -w * 0.5 + 2.05 + k * 1.02
 		m.put("wandbord_dunkel", Vector3(bx, 1.62, back + 0.01))
-		m.put("schalen_stapel", Vector3(bx - 0.3, 1.64, back + 0.13), 0.3)
-		m.put("sojaflasche", Vector3(bx - 0.05, 1.64, back + 0.12), 0.1)
-		m.put("sojaflasche", Vector3(bx + 0.05, 1.64, back + 0.14), -0.2)
-		m.put("teekanne", Vector3(bx + 0.33, 1.64, back + 0.12), -0.3)
+		m.put("schalen_stapel", Vector3(bx - 0.3, 1.62, back + 0.13), 0.3)
+		m.put("sojaflasche", Vector3(bx - 0.05, 1.62, back + 0.12), 0.1)
+		m.put("sojaflasche", Vector3(bx + 0.05, 1.62, back + 0.14), -0.2)
+		m.put("teekanne", Vector3(bx + 0.33, 1.62, back + 0.12), -0.3)
 		m.put("nudelsieb", Vector3(bx + 0.62 - k * 0.1, 1.55, back + 0.01))
-	m.put("tafel_nudel", Vector3(0.75, 2.45, cz - 0.5), 0.0, {"tilt": 0.08})
+	m.put("tafel_nudel", Vector3(0.75, h - 0.62, cz - 0.5), 0.0, {"tilt": 0.08})
 	# Gäste am Tresen
-	var n := int((len - 1.9) / 0.72)
+	var n := int((w * 0.5 - 0.55 - 0.8) / 0.72) + 1           # vor der Kasse bleibt es frei
 	for i in n:
 		var hx := -w * 0.5 + 0.55 + i * 0.72
 		m.put("barhocker_holz", Vector3(hx, 0, cz + 0.78), rng.randf() * 0.6, {"solid": true})

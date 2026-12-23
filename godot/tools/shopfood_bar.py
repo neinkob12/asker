@@ -295,7 +295,8 @@ def fussstange():
     p = Shop("fussstange", ao=0.03)
     p.wear = 1.0
     p.rod("messing", (-0.5, 0.17, 0), (0.5, 0.17, 0), 0.019, "#b98f3c", sides=12, cap=False)
-    p.tube("messing", [(0, 0.17, 0), (0, 0.1, -0.03), (0, 0.06, -0.1)], 0.012, "#b98f3c", sides=8)
+    p.rod("messing", (0, 0.004, 0), (0, 0.17, 0), 0.012, "#b98f3c", sides=8)               # steht auf eigenen Füßen
+    p.lathe("messing", [(0.04, 0), (0.04, 0.006), (0.016, 0.016)], "#b98f3c", seg=16)
     p.lathe("messing", [(0.025, -0.012), (0.025, 0.012)], "#b98f3c", seg=14, axis="x", center=(0, 0.17, 0))
     return p
 

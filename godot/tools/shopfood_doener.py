@@ -79,7 +79,9 @@ def heap(p, c, size, base, bits, name, h=0.03, n=(8, 6), count=40, bit=(0.016, 0
         fx, fz = (u + 1) / 2 * nx, (v + 1) / 2 * nz
         ix, iz = int(fx), int(fz)
         fx, fz = fx - ix, fz - iz
-        y = (hh[iz, ix] * (1 - fx) + hh[iz, ix + 1] * fx) * (1 - fz) + (hh[iz + 1, ix] * (1 - fx) + hh[iz + 1, ix + 1] * fx) * fz - 0.0045
+        y = (hh[iz, ix] * (1 - fx) + hh[iz, ix + 1] * fx) * (1 - fz) + (hh[iz + 1, ix] * (1 - fx) + hh[iz + 1, ix + 1] * fx) * fz
+        low = min(hh[iz, ix], hh[iz, ix + 1], hh[iz + 1, ix], hh[iz + 1, ix + 1])           # nie über der geteilten Fläche schweben
+        y = low + 0.45 * (y - low) - 0.002
         yaw, tilt = rng.uniform(0, 360), rng.uniform(-28, 28)
         t = rot(yaw, tilt)
         L, up, B = bit[0] * rng.uniform(0.7, 1.3), bit[1], bit[2]
@@ -404,10 +406,10 @@ def doener_fertig():
     """Ein Döner im Papier, steht schräg angelehnt oder liegt: gefülltes Viertel, Öffnung nach oben."""
     p = Shop("doener_fertig", ao=0.04)
     rng = seed("fertig")
-    out = Polygon([(-0.082, 0.085), (0.082, 0.085), (0.052, 0.018), (0.0, 0.0), (-0.052, 0.018)]).buffer(0.008, quad_segs=2)
+    out = Polygon([(-0.082, 0.085), (0.082, 0.085), (0.048, 0.016), (-0.048, 0.016)]).buffer(0.008, quad_segs=2)
     p.plate("essen", out, -0.034, -0.012, "#d9a55e", bevel=0.006)
     p.plate("essen", out, 0.012, 0.034, "#d9a55e", bevel=0.006)
-    low = Polygon([(-0.076, 0.055), (0.076, 0.055), (0.052, 0.016), (0, -0.004), (-0.052, 0.016)]).buffer(0.012, quad_segs=2)
+    low = Polygon([(-0.076, 0.055), (0.076, 0.055), (0.046, 0.012), (-0.046, 0.012)]).buffer(0.012, quad_segs=2)
     p.plate("papier", low, -0.04, 0.04, "#efe9dc", bevel=0.008)
     p.label("doener_papier", (0, 0.034, 0.0405), (0.075, 0.05))
     cols = ["#8fbb55", "#b97a48", "#d63a24", "#eceed2", "#7c2f6c", "#9a5a30", "#c9dca0"]
