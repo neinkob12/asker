@@ -33,7 +33,9 @@ CROSS_GAP = 9.0            # näher beieinander liegt kein zweiter Übergang
 ISLAND_MIN = 60.0
 FILL_EVERY = 45.0          # an Straßen ohne Übergang in der Nähe kommt alle so viele Meter einer dazu
 BIG_PROPS = {"glasscont": 1.0, "cabinet": 0.5, "bollard": 0.12, "lantern": 0.12, "bin240": 0.4, "mailbox": 0.3, "planter": 0.6,
-             "planter2": 0.6, "hydrant": 0.2}
+             "planter2": 0.6, "hydrant": 0.2, "planterbox": 0.55, "column": 0.75}
+BOLLARDS_NEAR = 110.0      # Poller schneiden das Netz nur am Platz: 900 kleine Löcher in der ganzen Stadt machten es beim Start zu langsam,
+                           # um einzelne Pfosten geht WalkBlocks (scripts/obstacles) herum
 
 
 def ring(r):
@@ -108,7 +110,8 @@ def main():
                         + [Point(m[0], m[1]).buffer(0.15, quad_segs=1) for m in placement["stops"]["masts"]])
     # Lücken unter 2 m zwischen parkenden Autos sind zu: da passt niemand sicher durch, und das Netz bleibt klein
     cars = unary_union([bw.car_rect(c) for c in placement["cars"]]).buffer(1.0, join_style="mitre").buffer(-1.0, join_style="mitre")
-    props = unary_union([Point(p["x"], p["y"]).buffer(BIG_PROPS[p["model"]], quad_segs=1) for p in placement["props"] if p["model"] in BIG_PROPS])
+    big = [p for p in placement["props"] if p["model"] in BIG_PROPS and (p["model"] != "bollard" or math.hypot(p["x"] + 16, p["y"] + 30) < BOLLARDS_NEAR)]
+    props = unary_union([Point(p["x"], p["y"]).buffer(BIG_PROPS[p["model"]], quad_segs=1) for p in big])
     ways = streets.union(rails).buffer(0.6).buffer(-0.6)
     whole = walkable.union(ways).buffer(0.3).buffer(-0.3).intersection(area).difference(solid)
     walk = walkable.intersection(area).difference(tracks).buffer(0.01).buffer(-MARGIN, join_style="mitre").simplify(SIMPLE)
@@ -116,7 +119,7 @@ def main():
     free = whole.difference(cars).difference(props).buffer(-MARGIN, join_style="mitre").simplify(SIMPLE)
     free = unary_union(polys(free))
     # Das Vereinfachen kann eine Kante bis an einen Pfosten rücken: Wo das passiert ist, den Abstand wieder ausschneiden
-    posts = [(Point(o["x"], o["y"]), BIG_PROPS[o["model"]]) for o in placement["props"] if o["model"] in BIG_PROPS]
+    posts = [(Point(o["x"], o["y"]), BIG_PROPS[o["model"]]) for o in big]
     posts += [(Point(t["x"], t["y"]), 0.3) for t in placement["trees"]] + [(Point(m[0], m[1]), 0.15) for m in placement["stops"]["masts"]]
     both = walk.union(free)
     shapely.prepare(both)
@@ -130,7 +133,8 @@ def main():
     strip = free.intersection(ways.buffer(MARGIN + 0.25, join_style="mitre")).difference(walk)
     strip = strip.buffer(-0.12, join_style="mitre").buffer(0.17, join_style="mitre").intersection(free.union(walk))
     rest = unary_union([p for p in polys(strip) if p.area > 0.5]).union(walk)
-    found = crossings(lines, ways, walk, free, rails)
+    found = crossings(lines, ways, walk, free, rails, STRtree(
+        [Point(p["x"], p["y"]) for p in placement["props"] if p["model"] not in ("manhole", "drain")]))
     cross = unary_union([LineString([c["a"], c["b"]]).buffer(CROSS_HALF, cap_style="flat") for c in found])
     # Bahnsteige (Auftrag 63): Plattform, Rampen und Stufen gehören zu den Übergängen (Ebene 2): Wer ein Ziel hat, verfolgt oder flieht,
     # kommt hinauf, geschlendert wird dort nicht. Verbunden sind sie nur an den Rampenfüßen und Stufen, nie über die Kante.
@@ -216,7 +220,7 @@ def walk_union(triangles):
     return unary_union([shapely.set_precision(t, 0.001) for t in tris]).buffer(0.01, join_style="mitre").buffer(-0.01, join_style="mitre")
 
 
-def crossings(lines, ways, walk, free, rails):
+def crossings(lines, ways, walk, free, rails, things):
     """Übergänge: wo ein Fußweg der Karte Fahrbahn oder Gleise quert; dazu gerade hinüber, wo sonst weit und breit keiner ist."""
     out = []
     # Kein Übergang auf eine winzige Insel (Streifen neben einem Bahnsteig): wer dort ankommt, käme nicht weiter
@@ -231,7 +235,11 @@ def crossings(lines, ways, walk, free, rails):
     shapely.prepare(room)
     carriage = unary_union([ln.buffer(r["width"] / 2 - 0.2, cap_style="flat") for r, ln in lines if r["class"] in bw.VEHICLE_CLASSES])
 
-    def add(ax, ay, dx, dy, half):
+    def clear(a, b):
+        """Steht nichts im Weg, auch kein Poller, der im Netz kein Loch hat?"""
+        return not len(things.query(LineString([a, b]).buffer(0.75), predicate="intersects"))
+
+    def add(ax, ay, dx, dy, half, strict=False):
         """Gerade durch (ax, ay) in Richtung (dx, dy): das Stück zwischen den beiden nächsten Gehwegen."""
         def reach(ex, ey):
             ends = []
@@ -246,13 +254,16 @@ def crossings(lines, ways, walk, free, rails):
         # Schräge Fußwege: lieber auf dem kürzesten Weg hinüber
         for k in range(18):
             other = reach(math.cos(math.pi * k / 18), math.sin(math.pi * k / 18))
-            if other and room.contains(LineString(other)) and (best is None or math.dist(*other) < 0.75 * math.dist(*best)):
+            if other and room.contains(LineString(other)) and (best is None or not clear(*best) or math.dist(*other) < 0.75 * math.dist(*best)) \
+                    and (clear(*other) or best is None):
                 best = other
         if best is None:
             return False
         a, b = best
         seg = LineString([a, b])
         if not CROSS_MIN < seg.length < CROSS_MAX or not room.contains(seg):
+            return False
+        if strict and not clear(a, b):
             return False
         mid = seg.interpolate(0.5, normalized=True)
         if seg.length > ROAD_MAX and not seg.intersects(rails):
@@ -282,7 +293,7 @@ def crossings(lines, ways, walk, free, rails):
             p, q = ln.interpolate(s), ln.interpolate(s + 0.5)
             if all(p.distance(o["seg"]) > FILL_EVERY for o in out):
                 d = math.hypot(q.x - p.x, q.y - p.y) or 1.0
-                add(p.x, p.y, -(q.y - p.y) / d, (q.x - p.x) / d, 18.0)
+                add(p.x, p.y, -(q.y - p.y) / d, (q.x - p.x) / d, 18.0, True)
             s += 3.0
     return out
 

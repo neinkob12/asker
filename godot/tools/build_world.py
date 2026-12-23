@@ -50,6 +50,9 @@ from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
+import street_dress  # noqa: E402
+import verges  # noqa: E402
+from stops import STOPS  # noqa: E402
 import home_yard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -132,8 +135,18 @@ class Bucket:
             color = np.concatenate([np.asarray(c, np.float32).reshape(len(p), -1) for c, p in zip(cols, self.pos)])
         uv = np.concatenate(self.uv) if all(u is not None for u in self.uv) else None
         uv2 = np.concatenate(self.uv2) if all(u is not None for u in self.uv2) else None
-        return Primitive(self.material, np.concatenate(self.pos), np.concatenate(self.idx), np.concatenate(self.nrm),
+        pos = np.concatenate(self.pos)
+        return Primitive(self.material, pos, no_slivers(pos, np.concatenate(self.idx)), np.concatenate(self.nrm),
                          color, uv, uv2)
+
+
+def no_slivers(pos, idx, least=0.001):
+    """Dreiecke, die dünner als 1 mm sind, weglassen: Fast genau von der Kante gesehen liefern sie beim Zeichnen ungültige Werte, und das
+    Leuchten macht daraus einen weißen Ball (Türspalt der Korea-Küche, Auftrag 62)."""
+    tri = idx.reshape(-1, 3)
+    a, b, c = (pos[tri[:, k]].astype(np.float64) for k in range(3))
+    longest = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0)
+    return tri[np.linalg.norm(np.cross(b - a, c - a), axis=1) > least * np.maximum(longest, 1e-6)].reshape(-1)
 
 
 def polygons(geom):
@@ -239,7 +252,7 @@ def plane_trees(data, plaza):
     return out
 
 
-AVENUES = ("Ubierring", "Sachsenring", "Karolingerring", "Bonner Straße", "Alteburger Straße", "Volksgartenstraße",
+AVENUES = street_dress.STREET_TREES + ("Ubierring", "Sachsenring", "Karolingerring", "Bonner Straße", "Alteburger Straße", "Volksgartenstraße",
            "Rolandstraße", "Titusstraße", "Vorgebirgstraße", "Agrippinaufer", "Trajanstraße", "Mainzer Straße",
            "Merowingerstraße", "Bayenstraße", "Martin-Luther-Platz", "Annostraße")
 
@@ -291,6 +304,8 @@ def more_trees(data, roads, buildings_u, walk, taken, lamps):
             ux, uy = b.x - a.x, b.y - a.y
             for side in (-1, 1):
                 off = r["width"] / 2 + 1.0
+                if not broad.contains(Point((a.x + b.x) / 2 - uy * side * off, (a.y + b.y) / 2 + ux * side * off)):
+                    off += street_dress.BAY                               # hinter der Parkbucht
                 x, y = (a.x + b.x) / 2 - uy * side * off, (a.y + b.y) / 2 + ux * side * off
                 x2, y2 = x - uy * side * 2.2, y + ux * side * 2.2         # dahinter bleibt Platz zum Gehen
                 q = Point(x, y)
@@ -317,6 +332,19 @@ def taxi_bay(data):
     line, s0, width = taxi_lane(data)
     part = LineString([line.interpolate(s0 + k) for k in np.arange(0.0, TAXI_RANK * 5.6 + 1.5, 1.0)])
     return part.buffer(-(width / 2 + 2.1), single_sided=True, cap_style="flat")
+
+
+BUS_HALTS = [(-89.9, -68.8), (15.1, -160.7), (60.0, -61.2)]      # Bushaltestellen (BUS_STOPS in build_lanes.py): dort keine Buchten
+
+
+def bays_for(data, blocks, houses, green, track):
+    """Parkbuchten (Auftrag 65, street_dress.py): Flächen, Autos und Inseln. Haltestellen, Platz, Kirchplatz und Rheinufer bleiben frei."""
+    lines = {n: street_line(data, n) for n in ("Severinstraße",)}
+    keep = [track.buffer(1.0), square.stair_holes().buffer(2.0), taxi_bay(data).buffer(5.0), box(*CHURCH_SQUARE), Point(-16.2, -30.0).buffer(85.0),
+            lines["Severinstraße"].buffer(9.0), Point(*home_yard.to_data(home_yard.GATE_X, -4.4)).buffer(9.0), Point(244.0, 102.0).buffer(22.0)]
+    keep += [Point(s["at"]).buffer(46.0) for s in STOPS] + [Point(x, y).buffer(22.0) for x, y in BUS_HALTS]
+    return street_dress.parking_bays(data, blocks.difference(green), houses, unary_union(keep), parking_sides, [], BOUNDS.buffer(-6, join_style="mitre"),
+                                     CAR_MODELS, CAR_PAINTS)
 
 
 def build_ground(data, plaza, bounds):
@@ -376,6 +404,10 @@ def build_ground(data, plaza, bounds):
     # Doppelgleise (Abstand 3,1 m) werden ein Streifen: kleine Lücken zwischen den Streifen schließen.
     track = unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]).buffer(0.4).buffer(-0.4).intersection(bounds)
 
+    bays = bays_for(data, blocks, building_union, green, track)
+    BUILD_EXTRAS["bays"] = bays
+    bay_area = unary_union(bays["polys"])
+    blocks = blocks.difference(bay_area)
     walk = blocks.difference(track)
     lawn_area = walk.intersection(green)
     paving = walk.difference(green)
@@ -456,6 +488,7 @@ def build_ground(data, plaza, bounds):
     gutter_zone = gutter_zone.difference(ring)
     # Severinskirchplatz: ganz aus Kleinpflaster, die Fahrbahn dort aus Kopfsteinen
     church_square = box(*CHURCH_SQUARE).difference(building_union)
+    setts = setts.union(bay_area.difference(raised.buffer(0.02)))               # Parkbuchten in Großpflaster
     setts = setts.union(church_square.intersection(lane.buffer(4.0)).difference(raised.buffer(0.02)))
     for i, j, cell in cells():
         flat_top(bucket(i, j, gutter_m), gutter_zone.difference(setts).intersection(cell), GUTTER_H)
@@ -530,6 +563,12 @@ def build_ground(data, plaza, bounds):
                     if cell.intersects(strip):
                         flat_top(bucket(i, j, marking), strip.intersection(cell), MARK_H)
 
+    # Querstriche der Parkplätze, Wartelinien, Tempo 30 (street_dress.py)
+    paint = street_dress.marks(data["roads"], parking_sides, PARK_CURB_GAP, bounds.difference(raised_wide).difference(track_wide), BOUNDS.buffer(-1, join_style="mitre"))
+    for i, j, cell in cells():
+        if cell.intersects(paint):
+            flat_top(bucket(i, j, marking), paint.intersection(cell), MARK_H)
+
     # Zebrastreifen: wo ein Fußweg eine Nebenstraße quert (ohne Ampel), vier Balken quer über die Fahrbahn.
     # Die Furt an Hauptstraßen mit Ampel bleibt weg. Der Fußweg sagt, wo; die Richtung ergibt sich aus der Fahrbahn.
     zebra_count = 0
@@ -570,7 +609,7 @@ def build_ground(data, plaza, bounds):
     ramps = 0
     # Auftrag 56 (`wohnung`): breite Absenkung vor dem Tor zum Hinterhof, nur auf der Torseite (home_yard.py)
     elsass = [(r, ln_) for r, ln_ in road_lines if r.get("name") == "Elsaßstraße"]
-    gate_road = min(elsass, key=lambda e: e[1].distance(Point(home_yard.to_data(home_yard.GATE_X, -4.4))))
+    gate_road = min(elsass, key=lambda e: e[1].distance(Point(home_yard.to_data(home_yard.GATE_X, -6.8))))
     zebra_spots.append((*home_yard.driveway(gate_road[1]), gate_road[0]["width"] / 2 - 0.35, home_yard.DRIVE_HALF))
     for hx_, hy_, vx, vy, half, *drive in zebra_spots:
         for sgn in ((1,) if drive else (-1, 1)):
@@ -1034,22 +1073,9 @@ def build_buildings(data, skip_names, plan_only=False, without=None):
                     street = h.fronts.get(k) if ri == 0 else None
                     fronts_here = cover.get((number, k), []) if ri == 0 else []
                     seed = wall_seed(h.seed, False)
-                    home_wall = home_yard.wall_pieces(p, q, ln) if home_yard.is_house(part) else None
-                    if home_wall is None:
-                        wall_b.add(verts, tri, n3, col=col,
-                                   uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
-                                   uv2=[(style + seed, round(ln, 3))] * 4)
-                    else:
-                        assert abs(tp - tq) < 1e-6, "Hofwand der Wohnung ist keine Traufwand"
-                        # Hofwand der Wohnung: Erdgeschoss in Stücken um echte Öffnungen (Wandlänge 1 = der Shader malt keine Fenster)
-                        ends = [t for t0, t1, _, _ in home_wall for t in (t0, t1)]
-                        far = (max(ends), ln) if min(ends) < 0.1 else (0.0, min(ends))
-                        full = round(ln, 3)
-                        for t0, t1, h0, h1, wl in [(*w_, 1.0) for w_ in home_wall] + [
-                                (0.0, ln, home_yard.FLOOR_TOP, tp, full), (*far, 0.0, home_yard.FLOOR_TOP, full)]:
-                            a_, b_ = [(p[0] + dx * t / ln, p[1] + dy * t / ln) for t in (t0, t1)]
-                            wall_b.add([world(*a_, h0), world(*b_, h0), world(*b_, h1), world(*a_, h1)], tri, n3, col=col,
-                                       uv=[(t0, h0), (t1, h0), (t1, h1), (t0, h1)], uv2=[(style + seed, wl)] * 4)
+                    wall_b.add(verts, tri, n3, col=col,
+                               uv=[(u, 0), (u + ln, 0), (u + ln, tq), (u, tp)],
+                               uv2=[(style + seed, round(ln, 3))] * 4)
                     # Echte Geometrie nur an freien Außenwänden
                     if ri == 0 and ln >= 1.8 and (street is not None or exposed(part, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, nx, ny)):
                         out_g = (nx, -ny)
@@ -1372,6 +1398,16 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
         placement["cars"].append({**placement["cars"][0], "model": "taxi", "bay": True, "x": round(a.x + uy * lat, 2), "y": round(a.y - ux * lat, 2),
                                   "yaw": round(math.atan2(uy, ux), 3)})
 
+    # Parkbuchten (Auftrag 65): Autos, dazwischen Bäume und Laternen auf den Inseln
+    bays = BUILD_EXTRAS["bays"]
+    placement["cars"] += bays["cars"]
+    bay_trees, bay_lamps = street_dress.isle_things(bays["isles"], lambda name: (0, 3, 7, 0, 3)[sum(map(ord, name)) % 5])
+    bay_trees = [t for t in bay_trees if walk_tree.contains(Point(t["x"], t["y"])) and all(math.hypot(t["x"] - a, t["y"] - b) > 5.0 for a, b in lamp_points)]
+    for p in bay_lamps:
+        if walk_lamp.contains(Point(p["x"], p["y"])) and all(math.hypot(p["x"] - a, p["y"] - b) > 14 for a, b in lamp_points):
+            lamp_points.append((p["x"], p["y"]))
+            placement["props"].append(p)
+
     # Verteilte Kleinigkeiten auf dem Gehweg nahe Straßen: Mülleimer, Poller, Hydranten, Briefkästen, Bänke.
     extras = [("litter", 14, 0.5), ("bin240", 6, 0.4), ("hydrant", 6, 0.4), ("mailbox", 3, 0.4),
               ("glasscont", 2, 1.5), ("bikestand", 10, 0.6)]
@@ -1437,6 +1473,9 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                    "height": tall,
                                    "yaw": round(tree_rng.uniform(0, 6.283), 2)})
 
+    placement["trees"] += [t for t in BUILD_EXTRAS["verge_trees"] if all(math.hypot(t["x"] - a, t["y"] - b) > 2.6 for a, b in lamp_points)
+                           and all(math.hypot(t["x"] - o["x"], t["y"] - o["y"]) > 5.0 for o in placement["trees"])]
+    placement["trees"] += [t for t in bay_trees if all(math.hypot(t["x"] - o["x"], t["y"] - o["y"]) > 5.5 for o in placement["trees"])]
     extra = more_trees(data, roads, buildings_u, walk, [(t["x"], t["y"]) for t in placement["trees"]], lamp_points)
     placement["trees"] += extra
     # Bäume nicht im Turm der Bottmühle und nicht direkt davor
@@ -1465,7 +1504,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                                    or any(math.hypot(p["x"] - t["x"], p["y"] - t["y"]) < 1.3 for t in placement["trees"])))]
 
     # Nichts im Umriss der Bahn (1,535 m von der Achse) und nicht näher als 0,35 m daneben.
-    placement["props"] = [p for p in placement["props"] if all(r.distance(Point(p["x"], p["y"])) > 1.535 + 0.35
+    placement["props"] = [p for p in placement["props"] if all(r.distance(Point(p["x"], p["y"])) > 1.535 + 0.35 + (0.8 if p["model"] == "glasscont" else 0.0)
                                                               for r in rails)]
 
     # Tram als Kulisse: am Halt auf dem ersten langen Gleis, die Mitte des Zugs am Haltepunkt (Spitze vorn, Zug dahinter).
@@ -1513,9 +1552,17 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
     gcounts = place_greenery(placement, data["roads"], walkable, BOUNDS,
                              [to_poly(g) for g in data["green"]], building_polys)
     print("  Grün: " + ", ".join(f"{k} {v}" for k, v in sorted(gcounts.items())))
+    # Straßen einrichten wie am Platz (Auftrag 65, street_dress.py): Fahrradbügel, Bänke, Schilder, Automaten, Poller an den Ecken
+    road_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads if r["class"] in VEHICLE_CLASSES]
+                         + [r.buffer(BED_HALF, cap_style="flat") for r in rails] + bays["polys"])
+    placement["_taken"] = stops["taken"]
+    placement["_rails"] = unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails])
+    dcounts = street_dress.dress(placement, data, walkable, zones, road_u, buildings_u, parking_sides)
+    placement.pop("_taken"), placement.pop("_rails")
+    print("  Straßen eingerichtet: " + ", ".join(f"{k} {v}" for k, v in sorted(dcounts.items())))
     # Regeln: nichts in Türzonen, der Gehweg bleibt neben jedem Ding mindestens 1,5 m frei (zones.py).
     carriage_u = unary_union([line.buffer(r["width"] / 2, cap_style="flat") for r, line in roads
-                              if r["class"] in ("primary", "secondary", "tertiary", "residential", "living_street", "service")])
+                              if r["class"] in ("primary", "secondary", "tertiary", "residential", "living_street", "service")] + bays["polys"])
     roadside = carriage_u.union(unary_union([r.buffer(BED_HALF, cap_style="flat") for r in rails]))
     dropped = enforce(placement, zones, roadside, buildings_u, lambda m: POLES.get(m, FURN_RADIUS.get(m, 0.4)), CAR_SIZE)
     print("  Regeln (Türzone, Gehweg 1,5 m): entfernt " + ", ".join(f"{k} {v}" for k, v in dropped.items()))
@@ -1559,6 +1606,12 @@ def main():
     print("Haltestelle: Gleise gerade gezogen, " + "; ".join(f"Mitte ({x}, {y}), Richtung {a} Grad" for x, y, a in axes))
     print("Boden")
     data["green"] += riverside.lawns(data, AREA, to_poly)          # Wiesenstreifen am Rhein
+    # Grasstreifen und Baumreihen am Ufer (verges.py)
+    strips, BUILD_EXTRAS["verge_trees"] = verges.verges(
+        data, unary_union([to_poly(b) for b in data["blocks"]]).intersection(BOUNDS.buffer(-3, join_style="mitre")), unary_union([to_poly(b) for b in data["buildings"]]),
+        unary_union([LineString(list(zip(r["line"][0::2], r["line"][1::2]))).buffer(3.4) for r in data["roads"] if r["class"] == "rail"]
+                    + [Point(s["at"]).buffer(46.0) for s in STOPS] + [Point(244.0, 102.0).buffer(22.0)]))
+    data["green"] += strips
     walk, track = build_ground(data, plaza, bounds)
     print("Haltestelle")
     # Rampen und Stufen der Bahnsteige reichen auf den Gehweg, aber nie in ein Haus

@@ -9,7 +9,7 @@ const BODY := ["reihe_gesund_0", "reihe_gesund_1", "reihe_koerper_1", "reihe_koe
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(4.8)
-	var d := 5.4
+	var d := RoomKit.depth(5.4)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -25,7 +25,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.corners(w, d, h)
 	var st := []
 	var sp := []
-	var cz := -1.0
+	var cz := RoomKit.from_back(-1.0, 5.4)
 	var back := -d / 2.0 + 0.005
 	var side := -1.0 if rng.randf() < 0.5 else 1.0        # Freiwahl links (-1) oder rechts (+1), Warteecke gegenüber
 	var wx := w / 2.0 - 0.005

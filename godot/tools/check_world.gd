@@ -108,7 +108,8 @@ func _check_yard(placement: Dictionary) -> int:
 		var d: Vector2 = s[1] - Vector2(home["x"], home["y"])
 		var along := d.dot(ax)
 		var side := -d.dot(Vector2(-ax.y, ax.x))
-		if along > float(home["gate_x"]) - 4.5 and along < 22.0 and side > 0.0 and side < lot:
+		if along > float(home["gate_x"]) - 4.5 and along < 21.0 and side > 0.0 and side < lot \
+				and (along > float(home["gate_x"]) or side > float(home["gate"][0]) - 0.8 and side < float(home["gate"][1]) + 0.8):       # am Bordstein darf geparkt werden, nur nicht vor dem Tor
 			bad += 1
 			print("FEHLER im Hof der Wohnung: %s bei %s" % [s[0], s[1]])
 	print("  Hof der Wohnung: %d Bäume, Schilder oder Möbel" % bad)

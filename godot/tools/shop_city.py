@@ -20,7 +20,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.affinity import rotate, translate
 from shapely.strtree import STRtree
 
-from build_shop_rooms import open_keys
+from build_shop_rooms import open_rooms
 from check_placement import CAR_SIZE, POLES, RADIUS
 from shop_fronts import CELL, DATA, DEPTH, Mesh, far_front, far_umbrella, front, gate, joined, load_fronts, outside, rgb, write
 from zones import WALK_MIN, DoorZones
@@ -88,7 +88,7 @@ def main(placement=None) -> dict:
     placement = placement or json.loads((DATA / "placement.json").read_text())
     specs = {f["key"]: f for f in load_fronts()}
     pave = Pavement(placement)
-    rooms = open_keys()                 # Läden mit echtem Raum im Haus (Auftrag 62, tools/build_shop_rooms.py)
+    rooms = open_rooms()                 # Läden mit echtem Raum im Haus (Auftrag 62, tools/build_shop_rooms.py)
     placed, far, items, tables = [], [], [], []
     count = {"Auslage": [0, 0], "Tische und Schirme": [0, 0]}
     for s in placement["shop_slots"]:
@@ -104,7 +104,8 @@ def main(placement=None) -> dict:
         if s["side"]:
             f = {**f, "blade": None, "goods": [g for g in f["goods"] if g in ("fruit", "crates", "flowers")], **({} if s["street"] == "Chlodwigplatz" and s.get("turn") != 2 else {"umbrella": None, "tables": None})}
         inner = Mesh() if s["key"] in rooms and not s["side"] else None
-        m, _ = front(f, w, door_x, inner)
+        plan = rooms.get(s["key"])
+        m, _ = front(f, w, door_x, inner, [[q - plan["door_x"] for q in span] for span in plan["spans"]] if inner is not None else ())
         placed.append((m, x, z, yaw, cell))
         fm = far_front(f, w, door_x)
         goods, out = outside(f, w, door_x)

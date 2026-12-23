@@ -34,6 +34,31 @@ Godot-z nach Süden (Daten-y nach Norden). **Fläche x −660 … 660, z −440 
 - `shop_slots` in `data/placement.json` beschreibt jede Ladenfront (`x, y` Türmitte, `n` Richtung nach außen, `ln`, `shop`, `kiosk`, `b`, `p`, `q`,
   `seg`, `floors`, `height`, `street`, `front`). Der echte Name aus der Recherche kommt nie in diese Datei.
 
+## Straßen einrichten (Auftrag 65, `tools/street_dress.py`)
+
+Der Platz und die Severinstraße waren voll eingerichtet, die anderen Straßen fast leer: kaum Bügel, Bänke und Schilder, auf den Ringen und in
+der Merowingerstraße kein geparktes Auto. Jetzt richtet ein Regelwerk alle benannten Straßen ein. **Das ist kein Abbild der Wirklichkeit:** Lage und
+Breite der Straßen sind echt (Overture), was darauf steht, folgt Regeln. Werte je Straßentyp stehen in `PROFILES` (`laden`, `ring`, `wohn`, `ufer`,
+`gasse`), welche Straße welches Profil hat, in `PROFILE_OF`. Severinstraße, Platz und Kreisel bleiben, wie sie sind
+  (`at_plaza`): Am engen Kreisel wichen Leute neuen Möbeln bis an die Bordsteinkante aus und wurden angefahren.
+
+- **Parkbuchten** (`parking_bays`): Wo am Fahrbahnrand niemand parkt und der Gehweg breit genug ist, schneidet das Skript 2,1 m tiefe Buchten in
+  Großpflaster hinein (zwei bis drei Autos, dann eine Insel mit Baum oder Laterne). Dahinter bleiben 2,9 m Gehweg. Frei bleiben Einmündungen,
+  Zebrastreifen, Haltestellen, Platz und Kirchplatz. Autos dort tragen in `placement.json` die Marke `bay`.
+- **Möbel** (`dress`): Bügelreihen, Bänke, Pflanzkästen, Automaten, Litfaßsäulen, Briefkästen, Poller an Ecken, Schilder (P, Halteverbot, Vorfahrt
+  gewähren). Alles hält Türen und 1,6 m Gehweg frei. An gut der Hälfte der Bügel lehnt ein Rad (`BIKES_RACK` in `finds_balance.gd`).
+- **Markierungen** (`marks`): Querstriche der Parkplätze, Wartelinien vor Hauptstraßen, „30“ in Einfahrten.
+- **Bäume** auch in Seitenstraßen (`STREET_TREES`). Müllhaufen an Hauswänden: jedes 25. statt jedes fünfte Haus ohne Laden.
+
+- **Rheinufer** (`tools/verges.py`): Grasstreifen am Bordstein, grüner Mittelstreifen und Bäume alle 7,5 bis 8 m, dahinter der Weg und eine zweite
+  Reihe. Vorlage waren neun freie Straßenfotos (Panoramax, CC BY-SA 4.0), nur angesehen: nichts davon ist im Repo oder als Textur im Spiel.
+- **Wegenetz**: Poller schneiden das Netz der Leute nur am Platz (`BOLLARDS_NEAR` in `build_street_net.py`), sonst weicht `WalkBlocks` aus. Mit 900
+  kleinen Löchern mehr war das Netz beim Start zu spät fertig, und niemand fand in den ersten Sekunden einen Weg. Größe im Blick behalten: rund
+  16.000 Flächen sind in Ordnung, 20.000 waren zu viel.
+
+`python3 tools/measure_streets.py` zählt je Straße und 100 m, was dasteht. `python3 tools/check_streets.py` prüft die Mindestwerte der wichtigen
+Straßen und dass nichts in einer Bucht oder auf der Fahrbahn steht. Beide lesen nur.
+
 ## Prüfen
 
 `tools/check_map.gd`: Grenzen überall gleich, Boden ohne Löcher (Raster 7 m), sichtbarer Boden trägt, Kapseln fallen nirgends durch, jede Spur

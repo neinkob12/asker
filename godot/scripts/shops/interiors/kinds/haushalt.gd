@@ -20,7 +20,7 @@ const RIGHT := [
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(7.4)
-	var d := 7.4
+	var d := RoomKit.depth(7.4)
 	var h := 3.2
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -73,7 +73,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		RoomProps2.spot(sp, at, -s * PI / 2.0, 0.43, 0.6)
 
 	# Theke, dahinter Regale mit Kartons, darüber die Pfannenstange
-	var cz := -1.9
+	var cz := RoomKit.from_back(-1.9, 7.4)
 	var reg := m.counter(Vector3(0.0, 0.0, cz), 2.4, "latten", [Color(0.42, 0.3, 0.2), Color(0.24, 0.38, 0.38), Color(0.5, 0.28, 0.22)][v], "holz")
 	m.register(reg)
 	m.put("riegelauslage", Vector3(-0.35, 1.0, cz + 0.12))

@@ -502,9 +502,9 @@ def place(walls: list, zones, roadside, building_walls, walk, props: list, trees
                     x, y = pos((a + b) / 2, 0.0)
                     put(rng.choice(["poster_a", "poster_b", "poster_c"]), x, y, nx, ny, h=1.3, ground=False)
                     break
-            if rng.random() < 0.2:
+            if rng.random() < 0.04:                       # Auftrag 65: Säcke stehen in den Tonnen, nicht vor jedem fünften Haus
                 ground_item("trashbags")
-            elif rng.random() < 0.1:
+            elif rng.random() < 0.03:
                 ground_item("cartons")
             if rng.random() < 0.12:
                 t = 0.6 if rng.random() < 0.5 else ln - 0.6

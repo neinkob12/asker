@@ -340,7 +340,7 @@ func put_state(data: Dictionary) -> void:
 	game.day_night.running = true
 	game.world.stream.flush()
 	var home: Node = game.systems.get("home")
-	if home != null and home.root != null and home.root.global_position.distance_to(player.global_position) < 40.0:
+	if home != null and home.root != null and home.flat_dist(home.to_local(player.global_position)) < 38.0:
 		home.build_now()
 	var shops: Node = game.systems.get("shops")
 	if shops != null and (absf(player.global_position.x) > ShopBalance.OUTSIDE_LIMIT or absf(player.global_position.z) > ShopBalance.OUTSIDE_LIMIT):

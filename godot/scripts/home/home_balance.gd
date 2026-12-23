@@ -1,7 +1,7 @@
 class_name HomeBalance
 extends RefCounted
 ## Stellwerte der eigenen Wohnung (Auftrag 56, Strang `wohnung`, Beschreibung: docs/wohnung.md). Längen in Metern, Zeiten in Sekunden,
-## wenn nicht anders gesagt. Lokale Maße: x am Haus entlang vom Tor weg, z in den Hof (Haus bei z < 0), Ursprung an der Hofecke.
+## wenn nicht anders gesagt. Lokale Maße: x von der Straße durch die Durchfahrt in den Hof, z quer dazu nach rechts, Ursprung an der linken vorderen Hofecke.
 
 const ENABLED := true                    # ganzes System (false: nur die Baulücke der Karte)
 const START_AT_HOME := true              # ein echtes neues Spiel beginnt mit dem Aufwachen im Bett (Prüfläufe nur mit `--home=1`)
@@ -12,21 +12,48 @@ const HOUSE_NUMBER := "108"              # ERFUNDEN: die einzige Stelle mit eine
 const STREET := "Elsaßstraße"
 const MARKER_LABEL := "Deine Wohnung"
 
-# --- Räume (müssen zu tools/home_yard.py passen: Öffnungen, ausgehöhlter Teil) ---
+# --- Räume (müssen zu tools/home_yard.py passen: Öffnungen, HALL, FLAT). Nach einem Video des Spielers: Eingang hinten links im Hof,
+# Treppenhaus, rechts die Wohnungstür, dahinter Zimmer, Küche, Bad ---
 const FLOOR_Y := 0.16                    # Fußboden (Gehweg liegt auf 0,14)
-const HALL_H := 3.72                     # Decke im Treppenhaus
-const FLAT_H := 2.72                     # Decke in der Wohnung
-const OUT_W := 0.25                      # Dicke der Außenwand
-const HALL_X := 2.25                     # Treppenhaus: x 0,25 bis hier
-const FLAT_X0 := 2.40                    # Wohnung beginnt
-const SPLIT_X := 4.40                    # Küche, Bad und Eingang bis hier, dahinter das Zimmer
-const ROOM_X0 := 4.50
-const END_X := 8.90                      # Ende des Zimmers
-const BACK_Z := -4.85                    # Rückwand
-const BATH_Z := -1.35                    # Bad: z -0,25 bis hier
-const KITCHEN_Z0 := -1.45                # Küche
-const KITCHEN_Z1 := -3.05
-const ENTRY_Z0 := -3.15                  # Eingang
+const HALL_H := 4.36                     # Decke im Treppenhaus
+const FLAT_H := 3.26                     # Decke in Zimmer und Küche (Altbau)
+const BATH_H := 2.74                     # abgehängte Decke im Bad
+const HALL_X0 := 17.35                   # Treppenhaus
+const HALL_X1 := 20.95
+const HALL_Z0 := -6.0
+const HALL_Z1 := -0.42
+const WALL_X := 21.40                    # Wand zwischen Treppenhaus und Zimmer (Seite des Zimmers), darin die Wohnungstür (z von, bis)
+const FLAT_DOOR := Vector2(-1.85, -0.90)
+## Die Wohnung ist in eigenen Maßen gezeichnet und steht um 90° gedreht im Haus (`FLAT`): x von der Wand mit dem Bett zur Wand mit der
+## Küchentür, z von der Schrankwand zur Wand mit der Wohnungstür. Im Uhrzeigersinn: Schrank, Küchentür, Schräge mit Fenster, Wohnungstür,
+## Schreibtisch, Bett. Punkte im Haus: `HomeBalance.FLAT * punkt`.
+const FLAT := Transform3D(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(23.4, 0, -24.0))
+const ROOM_X0 := 20.00                   # Zimmer
+const SPLIT_X := 25.10
+const ROOM_Z0 := -2.60
+const ROOM_Z1 := 2.00
+const SLANT := Vector2(23.68, 2.00)      # Schräge zwischen Wohnungstür und Küchenwand: Anfang (x, z) und Länge, läuft unter 45° bis (SPLIT_X, 0.58)
+const SLANT_LEN := 2.008
+const KITCHEN_X0 := 25.25                # Küche
+const KITCHEN_X1 := 28.55
+const KITCHEN_Z0 := -2.57
+const KITCHEN_Z1 := 0.23
+const BATH_X0 := 28.70                   # Bad (gleiche Breite wie die Küche)
+const END_X := 30.35
+const KITCHEN_DOOR := Vector2(-1.67, -0.82)      # Küchentür, Badtür (z von, bis): sie liegen sich gegenüber
+const BATH_DOOR := Vector2(-1.32, -0.57)
+const CENTRE := Vector2(21.75, 0.2)      # Mitte und halbe Größe von Treppenhaus und Wohnung im Haus (x, z): Abstand fürs Laden
+const HALF := Vector2(4.5, 6.2)
+const WING_X := 22.84                    # Hofwand der Küche; davor springt der Hof bis hierher zurück
+const YARD_END := 21.05                  # Ende des Hofs, dahinter nur die offene Garage
+const GARAGE_Z := Vector2(8.5, 10.7)
+
+# --- Wege und Griffe, die auch Prüfskripte und Missionen brauchen (x, z), vom Bett zur Straße ---
+const WAY_ROOM: Array[Vector2] = [Vector2(23.5, -1.6), Vector2(22.4, -1.42)]
+const WAY_HALL: Array[Vector2] = [Vector2(20.1, -1.42), Vector2(19.25, -1.4)]
+const WAY_YARD: Array[Vector2] = [Vector2(19.25, 1.3), Vector2(18.3, 2.8), Vector2(10.0, 6.0), Vector2(-4.0, 6.3)]
+const FLAT_DOOR_AT := Vector3(21.36, 1.2, -1.42)
+const HOUSE_DOOR_AT := Vector3(19.25, 1.2, -0.4)
 
 # --- Türen ---
 const DOOR_SPEED := 2.4                  # Schwenk der Zimmertüren in rad/s
@@ -39,8 +66,8 @@ const PED_OPEN_DIST := 1.5               # Beamte auf deiner Spur und Leute im H
 
 # --- Laden nach Bedarf (Abstand des Spielers zum Haus) ---
 const OUTSIDE_REACH := 150.0             # Tor, Mauer und Hofteile werden weiter weg nicht gezeichnet
-const BUILD_DIST := 42.0                 # ab hier werden die Räume gebaut (verteilt, je Bild ein Stück)
-const SHOW_DIST := 26.0                  # Räume sichtbar
+const BUILD_DIST := 46.0                 # ab hier werden die Räume gebaut (verteilt, je Bild ein Stück)
+const SHOW_DIST := 38.0                  # Räume sichtbar
 const LIGHT_DIST := 16.0                 # Lampen der Räume an
 const YARD_LIGHT_DIST := 45.0            # Lampen im Hof an
 const FREE_DIST := 90.0                  # weiter weg werden die Räume wieder abgeräumt
@@ -82,8 +109,8 @@ const PFAND_CENT := [8, 25, 25, 8, 15, 25, 8, 8]
 
 # --- Hof ---
 const PARK_MAX := 2                      # so viele Autos im Hof merkt sich der Spielstand
-const PARK_X := Vector2(-15.5, 17.0)     # Teil des Hofs, in dem ein Auto als abgestellt gilt
-const PARK_Z := Vector2(0.4, 8.6)
+const PARK_X := Vector2(-5.0, 26.5)     # Teil des Hofs, in dem ein Auto als abgestellt gilt
+const PARK_Z := Vector2(0.4, 13.5)
 
 # --- Licht ---
 const LAMP_ROOM := 1.7                   # Stärke der Deckenlampen

@@ -104,7 +104,7 @@ static func cold_wall(m: ShopModels, pos: Vector3, yaw: float, n: int, tint: Col
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(8.0)
-	var d := 9.0
+	var d := RoomKit.depth(9.0)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -122,14 +122,15 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var right := w * 0.5
 	var back := -d * 0.5
 	# Kühlwand an der Rückwand
-	cold_wall(m, Vector3(-0.55, 0, back), 0.0, 6, lead, rng)
-	for x: float in [-2.05, 0.95, 1.95]:
+	var cold := mini(6, int(w - 1.0))
+	cold_wall(m, Vector3(maxf(-0.55, left + float(cold) * 0.5 + 0.05), 0, back), 0.0, cold, lead, rng)
+	for x: float in ([-2.05, 0.95, 1.95] if cold == 6 else [-1.9, 0.1, 1.1]):
 		RoomProps2.station(st, Vector3(x, 0.0, back + 0.4), 0.0, 0.32, 1.0, 1.4, 2, 1.0)
 		RoomProps2.spot(sp, Vector3(x, 0.0, back + 0.4), 0.0, 0.42, 0.75)
 	# Zwei Gänge: je drei Doppelfelder, davor Kartons und Klappkisten vom Einräumen
 	var z0 := -2.05
 	for g in 2:
-		var gx: float = [-2.0, 1.6][g]
+		var gx: float = ([-2.0, 1.6] if w > 7.0 else [left + 0.42, 0.9])[g]          # schmal: ein Gang, die linke Reihe steht an der Wand
 		for i in 3:
 			var z := z0 + (float(i) - 1.0)
 			stocked(m, "gondel", Vector3(gx, 0, z), -PI * 0.5, [DRY[(i + g) % 3], DRY[(i + g + 1) % 3]], rng)
@@ -143,7 +144,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("karton_zu", Vector3(-2.0, 0, -0.32), 0.12, {"solid": true})
 	m.put("klappkiste", Vector3(1.6, 0, -0.33), -0.08, {"solid": true, "tint": lead})
 	# Links an der Wand: hohe Vorratsregale
-	for i in 3:
+	for i in (3 if w > 7.0 else 0):
 		stocked(m, "gondel_hoch", Vector3(left + 0.005, 0, -2.55 + i), PI * 0.5, [DRY[i], DRY[(i + 1) % 3]], rng)
 	# Rechts: Brot, Eistruhe, Kästen, Pfand, Wagen, Körbe
 	m.put("brotregal_markt", Vector3(right - 0.255, 0, -2.85), -PI * 0.5, {"solid": true})
@@ -162,7 +163,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	RoomProps2.station(st, Vector3(2.17, 0.0, 1.25), 0.0, 0.36, 0.9, 0.5, 1, 0.75)
 	RoomProps2.spot(sp, Vector3(2.17, 0.0, 1.25), 0.0, 0.42, 0.6)
 	# Kasse
-	var till := Vector3(-2.35, 0, 1.75)
+	var till := Vector3(maxf(-2.35 - (0.12 if RoomKit.door_x() < -0.5 else 0.0), left + 1.15), 0, 1.75)
 	m.put("kassenband", till, 0.0, {"tint": lead, "solid": true})
 	var pad: Array = ShopModels.info("kassenband")["marks"]["kasse"]
 	m.put("kasse", till + Vector3(float(pad[0]), float(pad[1]), float(pad[2])))
@@ -173,7 +174,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.put("aufsteller_baecker", Vector3(-1.15, -ShopModels.size_of("aufsteller_baecker").position.y, d * 0.5 - 0.42), PI, {"solid": true})
 	# Tafeln, Schilder, Wand
 	m.put("markt_tafel_obst", Vector3(1.66, h, 1.0))
-	m.put("markt_tafel_kasse", Vector3(-2.35, h, 1.55))
+	m.put("markt_tafel_kasse", Vector3(till.x, h, 1.55))
 	m.put("markt_tafel_vorrat", Vector3(-2.0, h, -0.6))
 	m.put("markt_tafel_getraenke", Vector3(1.6, h, -0.6))
 	m.put("markt_tafel_brot", Vector3(right - 1.0, h, -2.85), -PI * 0.5)
@@ -195,4 +196,4 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.lamp(root, "lampe_schirm", Vector3(1.66, h, 1.95), Color(1.0, 0.76, 0.46), 1.3, 4.2, {"tint": lead})
 	m.commit(root)
 	b.commit(root)
-	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(-2.1, 0.0, till.z - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(till.x + 0.25, 0.0, till.z - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}

@@ -9,7 +9,7 @@ const OAK := Color("#c48e58")
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.6)
-	var d := 5.8
+	var d := RoomKit.depth(5.8)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -26,7 +26,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		"trim": wood.darkened(0.45)}, rng)
 	var st := []
 	var sp := []
-	var cz := -0.85
+	var cz := RoomKit.from_back(-0.85, 5.8)
 	var back := -d * 0.5
 	var left := -w * 0.5
 	var right := w * 0.5

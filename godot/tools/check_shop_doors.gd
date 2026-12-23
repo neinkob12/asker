@@ -1,7 +1,8 @@
 extends SceneTree
 ## Läden ohne Ladebild (Auftrag 62, Teil B): Der Spieler läuft mit den Tasten durch die offene Tür in den Raum, der wirklich im Haus steht,
 ## und wieder hinaus. Dazu Einkaufen, Klauen, Überfall, Kunden, Passanten, Kugeln, Polizei, Nacht, Regen, Licht, Speichern und die alte Art.
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_shop_doors.gd [-- --nur=laufen,handel,strasse,polizei,stand,alt]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_shop_doors.gd [-- --nur=laufen,handel,strasse,polizei,stand,alle,vorbei,alt]
+## `alle` geht durch jeden Laden mit Raum im Haus, mit `--teil=1/4` nur durch jeden vierten (vier Läufe nebeneinander).
 ## `alt` prüft die alte Art und braucht den Startparameter dazu: -- --nur=alt --laeden=alt
 
 const PILOTS := ["chlodwigplatz-9-kiosk", "chlodwigplatz-14-baeckerei", "chlodwigplatz-26-cafe"]
@@ -115,6 +116,10 @@ func _initialize() -> void:
 			await part_police()
 		if has("stand"):
 			await part_state()
+		if has("vorbei"):
+			await part_pass()
+		if has("alle"):
+			await part_all()
 	GS.delete_save()
 	print("%d Prüfungen, %d Fehler" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -180,8 +185,8 @@ func part_walk() -> void:
 	var close := 0
 	for id: String in PILOTS:
 		close += int(room(id).step != 0)
-	ok(close <= 3, "höchstens drei Räume zugleich (%d)" % close)
-	# Alle drei sind Raum im Haus, andere Läden wie bisher
+	ok(close <= ShopBalance.HOUSE_MAX, "höchstens %d Räume zugleich (%d)" % [ShopBalance.HOUSE_MAX, close])
+	# Alle sind Raum im Haus, andere Läden wie bisher
 	var other: Node = null
 	for p in sys.all_shops():
 		if not sys.has_house(p) and sys.open_now(p):
@@ -319,7 +324,7 @@ func part_street() -> void:
 		if not r._visit_of(ped).is_empty():
 			r._visit_of(ped)["t"] = 0.5
 		ok(await wait_for(func() -> bool: return is_instance_valid(ped) and not r.holds(ped.global_position, 0.5), 1500), "und kommt wieder heraus")
-		await frames(40)
+		await wait_for(func() -> bool: return is_instance_valid(ped) and not ped.has_meta("keep_live"), 240)
 		ok(is_instance_valid(ped) and not ped.has_meta("keep_live"), "danach gehört er wieder sich selbst")
 	# Wer schlendert, bleibt draußen: Zufallspunkte und nächste Punkte vor der Tür
 	var map: RID = main.get_world_3d().navigation_map
@@ -359,7 +364,7 @@ func part_street() -> void:
 	await frames(30)
 	ok(life.rain_fx.active, "vom Laden aus sieht man den Regen draußen")
 	var b: PackedVector4Array = life.rain_fx.mat.get_shader_parameter("room_b")
-	ok(b.size() == 3 and b[0].x > 1.0, "im Raum fällt keiner (Aussparung %s)" % (b[0] if b.size() > 0 else null))
+	ok(b.size() == 6 and b[0].x > 1.0, "im Raum fällt keiner (Aussparung %s)" % (b[0] if b.size() > 0 else null))
 	life.set_weather("clear")
 	# Nachts zu
 	stand_before(id, 4.0)
@@ -482,6 +487,135 @@ func part_state() -> void:
 	await frames(10)
 	ok(String(pl.focus).contains("betreten"), "dort gibt es wieder „%s“" % pl.focus)
 	houses.switch(true)
+
+
+# ------------------------------------------------------------------------------------------------ Vorbeifahren und Stufen
+
+func part_pass() -> void:
+	print("Welche Räume da sind")
+	await start_game("shops", {"nopatrol": "1"})
+	var pl = main.player
+	var r := room(PILOTS[2])
+	pl.set_physics_process(false)
+	stand_before(PILOTS[2], 20.0)
+	await wait_for(func() -> bool: return r.is_shown(), 400)
+	await frames(60)
+	ok(r.is_shown() and not r.is_up() and r.place.clerk == null, "aus 20 m sieht man hinein, Leute sind noch keine da")
+	stand_before(PILOTS[2], 5.0)
+	await wait_for(func() -> bool: return r.is_up(), 400)
+	ok(r.is_up() and r.place.clerk != null, "aus 5 m ist der Verkäufer da")
+	stand_before(PILOTS[2], 33.0)
+	await frames(40)
+	ok(r.is_shown() and not r.is_up() and r.place.clerk == null, "wieder weiter weg gehen die Leute, der Raum bleibt")
+	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(r.door_at(3.0) + Vector3(0, 1.0, 0), r.door_at(-2.0) + Vector3(0, 1.0, 0), 1))
+	ok(not hit.is_empty() and not r.holds(hit["position"], -0.1), "ohne Leute ist auch die Tür zu")
+	stand_before(PILOTS[2], 60.0)
+	await wait_for(func() -> bool: return sys.rooms.values().all(func(q: Node) -> bool: return q.step == 0 or q.door_at().distance_to(pl.global_position) < ShopBalance.HOUSE_FREE), 400)
+	ok(r.step == 0, "weit weg ist der Raum weg")
+	# Mit 14 m/s an allen Läden entlang: Es entsteht nichts Neues
+	await frames(60)
+	var a: Vector3 = r.door_at(9.0)
+	var side: Vector3 = r.global_basis.x
+	var most := 0
+	var started := 0
+	for i in 360:
+		pl.global_position = a + side * (-42.0 + 14.0 * float(i) / 60.0)
+		await physics_frame
+		var shown := 0
+		var live := 0
+		for q: Node in sys.rooms.values():
+			shown += int(q.step != 0)
+			live += int(q.step > 4)
+		if i > 30:
+			most = maxi(most, live)
+			started = maxi(started, shown)
+	ok(started == 0 and most == 0, "schnell vorbeigefahren: kein Raum entsteht (%d, mit Leuten %d)" % [started, most])
+	pl.set_physics_process(true)
+
+
+# ------------------------------------------------------------------------------------------------ Alle Läden
+
+func part_all() -> void:
+	var part := [1, 1]
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--teil="):
+			part = Array(String(a).trim_prefix("--teil=").split("/")).map(func(s: String) -> int: return int(s))
+	print("Alle Läden, Teil %d von %d" % part)
+	await start_game("shops", {"nopatrol": "1"})
+	var pl = main.player
+	var map: RID = main.get_world_3d().navigation_map
+	var i := 0
+	var slow := [0.0, ""]
+	for id: String in sys.rooms:
+		i += 1
+		if i % part[1] != part[0] % part[1]:
+			continue
+		var r := room(id)
+		var bad: Array = []
+		for h: float in [12.0, 19.0, 22.0, 9.0]:
+			set_time(h, 2, 3)
+			if sys.open_now(r.place):
+				break
+		stand_before(id, 5.0)
+		pl.set_physics_process(false)
+		if not await wait_for(func() -> bool: return r.is_up(), 500):
+			ok(false, "%s: Raum entsteht nicht" % id)
+			continue
+		pl.set_physics_process(true)
+		for s: String in r.step_ms:
+			if float(r.step_ms[s]) > float(slow[0]):
+				slow = [float(r.step_ms[s]), "%s %s" % [id, s]]
+		# Verkäufer an seinem Platz, Theke von der Tür aus zu Fuß zu erreichen
+		if not is_instance_valid(r.place.clerk) or r.to_room(r.place.clerk.global_position).distance_to(r.info["clerk"]) > 0.6:
+			bad.append("Verkäufer nicht an seinem Platz")
+		var space = main.get_world_3d().direct_space_state
+		var hz: float = float(r.plan["d"]) * 0.5
+		var counter: Vector3 = r.to_room(r.place.counter_pos)
+		var front := Vector3(float(r.plan["door_x"]), 0.1, hz - 0.6)
+		var way: PackedVector3Array = r.grid.path(space, front, Vector3(counter.x, 0.1, counter.z + 0.8), pl.global_position.y)
+		if way.is_empty() or r.to_room(way[way.size() - 1]).distance_to(counter) > 1.9:
+			bad.append("kein Weg zur Theke")
+		for st: Dictionary in r.info.get("stations", []):
+			var found := false
+			for k in 9:                                       # so weit reicht der Griff mit E, auch schräg von der Seite
+				var a: float = float(st["yaw"]) + [0.0, -0.8, 0.8][k % 3]
+				var at: Vector3 = st["pos"] + Vector3(sin(a), 0, cos(a)) * [0.7, 1.0, 1.4][floori(k / 3.0)]
+				found = found or absf(at.x) < float(r.plan["w"]) * 0.5 and absf(at.z) < hz and not r.grid.path(space, front, Vector3(at.x, 0.1, at.z), 0.0).is_empty()
+			if not found:
+				bad.append("Regal bei %s nicht zu erreichen" % (st["pos"] as Vector3).snappedf(0.1))
+		# Beamte und Fliehende: Weg von der Straße in den Raum
+		var goal: Vector3 = r.global_transform * Vector3(float(r.plan["door_x"]), 0.0, float(r.plan["lane_z"]))
+		var from_street: Vector3 = load("res://scripts/nav_points.gd").closest(map, r.door_at(5.0))
+		await wait_for(func() -> bool:                       # kurz nach dem Start hängen die Türen noch nicht am Netz
+			var w := NavigationServer3D.map_get_path(map, from_street, goal, true, 3)
+			return not w.is_empty() and w[w.size() - 1].distance_to(goal) < 0.6, 600)
+		var nav: PackedVector3Array = NavigationServer3D.map_get_path(map, from_street, goal, true, 3)
+		if nav.is_empty() or nav[nav.size() - 1].distance_to(goal) > 0.6:
+			bad.append("kein Weg für Beamte (%s)" % ("leer" if nav.is_empty() else str(r.to_room(nav[nav.size() - 1]).snappedf(0.1))))
+		# Wände dicht
+		var holes := 0
+		for k in 32:
+			var a := TAU * float(k) / 32.0
+			var from: Vector3 = r.global_transform * Vector3(0.0, 2.72 if k % 2 == 0 else 1.9, 0.0)
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(cos(a), 0, sin(a)) * 14.0, 1))
+			if hit.is_empty() or not r.holds(hit["position"], 0.4) and absf(r.to_room(hit["position"]).x - float(r.plan["door_x"])) > 6.0:
+				holes += 1
+		if holes > 4:
+			bad.append("Wände offen (%d)" % holes)
+		# hinein und hinaus mit W
+		stand_before(id, 1.7)
+		await frames(3)
+		if not await walk(func() -> bool: return r.to_room(pl.global_position).z < hz - 0.8, 150):
+			bad.append("hinein geht es nicht (bis %s)" % (r.to_room(pl.global_position) - Vector3(float(r.plan["door_x"]), 0, hz)).snappedf(0.1))
+		elif sys.current_shop() != r.place:
+			await frames(3)
+			if sys.current_shop() != r.place:
+				bad.append("drinnen, gilt aber nicht als im Laden")
+		pl.rotation.y += PI
+		if bad.is_empty() and not await walk(func() -> bool: return r.to_room(pl.global_position).z > hz + 1.1, 180):
+			bad.append("hinaus geht es nicht")
+		ok(bad.is_empty(), "%s (%.1f × %.1f m)%s" % [id, float(r.plan["w"]), float(r.plan["d"]), "" if bad.is_empty() else ": " + ", ".join(bad)])
+	print("    längster Schritt %.1f ms (%s)" % slow)
 
 
 func part_old() -> void:

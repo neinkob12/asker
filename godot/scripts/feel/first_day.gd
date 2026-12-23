@@ -174,7 +174,7 @@ func register_mission() -> bool:
 	if m == null or game.systems.get("home") == null or game.systems.get("deal") == null:
 		return false
 	var flat: Node = home()
-	var gate: Vector3 = flat.to_world(Vector3(float(flat.home["gate_x"]) - 3.0, 0.0, 2.6))
+	var gate: Vector3 = flat.to_world(Vector3(float(flat.home["gate_x"]) - 3.0, 0.0, flat.foot_z()))
 	m.add_place("buedchen", "dem Büdchen", game.respawn_point.x, game.respawn_point.z)
 	m.add_place("zuhause", "deiner Haustür", gate.x, gate.z)
 	if not m.defs.has("erster_tag"):

@@ -538,7 +538,32 @@
    "hints": [],
    "hint_categories": [],
    "interior": "",
-   "wares": [],
+   "wares": [
+    {
+     "id": "tagesgericht",
+     "name": "Tagesgericht",
+     "price": 11.5,
+     "heal": 32,
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "id": "suppe",
+     "name": "Suppe",
+     "price": 6.0,
+     "heal": 18,
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "id": "limonade",
+     "name": "Limonade",
+     "price": 3.2,
+     "heal": 6,
+     "kind": "trinken",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -675,7 +700,32 @@
    "hints": [],
    "hint_categories": [],
    "interior": "",
-   "wares": [],
+   "wares": [
+    {
+     "id": "eis_waffel",
+     "name": "Eis in der Waffel",
+     "price": 1.8,
+     "heal": 6,
+     "kind": "essen",
+     "stock": 10
+    },
+    {
+     "id": "eisbecher",
+     "name": "Eisbecher",
+     "price": 6.5,
+     "heal": 16,
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "id": "espresso",
+     "name": "Espresso",
+     "price": 2.4,
+     "heal": 6,
+     "kind": "trinken",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -853,7 +903,32 @@
    "hints": [],
    "hint_categories": [],
    "interior": "",
-   "wares": [],
+   "wares": [
+    {
+     "id": "oliven",
+     "name": "Oliven",
+     "price": 4.5,
+     "heal": 8,
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "id": "schafskaese",
+     "name": "Schafskäse",
+     "price": 5.0,
+     "heal": 14,
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "id": "fladenbrot",
+     "name": "Fladenbrot",
+     "price": 2.5,
+     "heal": 12,
+     "kind": "essen",
+     "stock": 8
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -2471,7 +2546,32 @@
    "hints": [],
    "hint_categories": [],
    "interior": "",
-   "wares": [],
+   "wares": [
+    {
+     "id": "muesliriegel",
+     "name": "Müsliriegel",
+     "price": 2.2,
+     "heal": 10,
+     "kind": "essen",
+     "stock": 8
+    },
+    {
+     "id": "kraeutertee",
+     "name": "Kräutertee",
+     "price": 3.8,
+     "heal": 8,
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "id": "pflaster",
+     "name": "Pflaster",
+     "price": 3.5,
+     "heal": 4,
+     "kind": "pflaster",
+     "stock": 8
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -2747,7 +2847,24 @@
    "hints": [],
    "hint_categories": [],
    "interior": "",
-   "wares": [],
+   "wares": [
+    {
+     "id": "handcreme",
+     "name": "Handcreme",
+     "price": 6.0,
+     "heal": 0,
+     "kind": "zubehoer",
+     "stock": 6
+    },
+    {
+     "id": "massage",
+     "name": "Kurze Massage",
+     "price": 18.0,
+     "heal": 20,
+     "kind": "dienst",
+     "stock": 99
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [

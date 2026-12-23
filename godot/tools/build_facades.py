@@ -581,8 +581,6 @@ class Builder:
         rng = f.rng
         if e.ln < 3.0:
             return
-        if home_yard.is_house(h.part):
-            return
         t = 0.3 if rng.random() < 0.5 else e.ln - 0.3
         if e.par:
             if not self.buried(h.part, e, t):
@@ -872,7 +870,7 @@ class Builder:
 def chosen(houses, plans, everything: bool) -> list[int]:
     out = []
     for k, h in enumerate(plans):
-        if home_yard.is_removed(h.part) or home_yard.is_house(h.part) or h.style == CHURCH:
+        if home_yard.is_removed(h.part) or h.style == CHURCH:
             continue
         if everything:
             out.append(k)

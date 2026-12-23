@@ -20,14 +20,14 @@ uniform vec4 lamps[6];                                 // nächste Laternen: Ort
 uniform vec3 lamp_tint : source_color = vec3(1.0, 0.78, 0.5);
 uniform float lamp_range = 8.0;
 
-uniform vec4 room_a[3];                                // Läden im Haus: Mitte (xyz) und Drehung (Auftrag 62, Teil B)
-uniform vec4 room_b[3];                                // halbe Breite, z hinten, z vorn (Hauswand), Höhe (0 = kein Raum)
+uniform vec4 room_a[6];                                // Läden im Haus: Mitte (xyz) und Drehung (Auftrag 62, Teil B)
+uniform vec4 room_b[6];                                // halbe Breite, z hinten, z vorn (Hauswand), Höhe (0 = kein Raum)
 
 varying flat vec4 v_col;
 
 // Fällt der Tropfen in einem Laden? Dann ist da ein Dach.
 bool im_raum(vec3 p) {
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 6; i++) {
 		vec3 q = p - room_a[i].xyz;
 		float cs = cos(room_a[i].w);
 		float sn = sin(room_a[i].w);

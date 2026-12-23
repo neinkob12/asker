@@ -1,7 +1,8 @@
 // Flächen der eigenen Wohnung und der Hofmauer in lokalen Metern des Netzes (das Haus steht schräg zu den Weltachsen, die Muster aus
 // room_surface.gdshader liefen sonst schräg durch die Räume). Ein Netz für alles: UV.x trägt das Muster, COLOR die Hauptfarbe,
 // UV2 = (zweite Helligkeit, Maß). Muster: 0 Putz, 1 Schachbrett, 2 Laminat, 3 Wandfliesen bis zur Höhe UV2.y, darüber Putz,
-// 4 Steinboden im Treppenhaus, 5 Wand mit Ölsockel bis UV2.y, 6 Hofpflaster, 7 Beton.
+// 4 Steinboden im Treppenhaus, 5 Wand mit Ölsockel bis UV2.y, 6 Hofpflaster, 7 Beton,
+// 8 Terrazzo.
 shader_type spatial;
 render_mode cull_back;
 
@@ -35,10 +36,10 @@ void fragment() {
 	col *= 0.95 + 0.08 * n;
 
 	if (pattern == 1 && flat_) {
-		// Schachbrett, 20 cm, abgetreten
-		vec2 g = p / 0.2;
+		// Schachbrett, 24 cm, übereck verlegt, abgetreten
+		vec2 g = vec2(p.x + p.y, p.y - p.x) * 0.70711 / 0.24;
 		vec2 cell = floor(g);
-		vec2 e = min(fract(g), 1.0 - fract(g)) * 0.2;
+		vec2 e = min(fract(g), 1.0 - fract(g)) * 0.24;
 		float chk = mod(cell.x + cell.y, 2.0);
 		vec3 dark = vec3(0.014, 0.014, 0.017);
 		vec3 light = vec3(0.68, 0.66, 0.6);
@@ -55,12 +56,12 @@ void fragment() {
 		vec2 e = vec2(min(fract(ax / 1.25), 1.0 - fract(ax / 1.25)) * 1.25, min(fract(p.y / 0.17), 1.0 - fract(p.y / 0.17)) * 0.17);
 		col *= 1.0 - 0.6 * (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine;
 		rough = 0.55;
-	} else if (pattern == 3 && !flat_) {
-		if (p.y < UV2.y) {
-			vec2 g = p / 0.15;
-			vec2 e = min(fract(g), 1.0 - fract(g)) * 0.15;
-			col = vec3(0.62, 0.66, 0.64) * (0.9 + 0.13 * hash21(floor(g)));
-			col = mix(col, vec3(0.3, 0.29, 0.26), (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine);
+	} else if (pattern == 3) {
+		if (p.y < UV2.y || flat_) {
+			vec2 g = p / 0.2;
+			vec2 e = min(fract(g), 1.0 - fract(g)) * 0.2;
+			col = lin(COLOR.rgb) * (0.94 + 0.07 * hash21(floor(g)));
+			col = mix(col, vec3(0.26, 0.255, 0.24), (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine);
 			rough = 0.25;
 		}
 	} else if (pattern == 4 && flat_) {
@@ -71,6 +72,15 @@ void fragment() {
 		col *= 0.86 + 0.2 * hash21(cell) + 0.25 * speck;
 		col *= 1.0 - 0.45 * (1.0 - smoothstep(0.003, 0.003 + max(px, 0.003), min(e.x, e.y))) * fine;
 		rough = 0.5;
+	} else if (pattern == 8) {
+		// Terrazzo: kleine Steine in drei Tönen
+		vec2 g = p * 85.0;
+		vec2 c = floor(g);
+		float r = hash21(c);
+		float korn = 1.0 - smoothstep(0.25, 0.48, length(fract(g) - 0.5 + (vec2(hash21(c + 3.0), hash21(c + 7.0)) - 0.5) * 0.4));
+		vec3 st = r < 0.4 ? vec3(0.62, 0.58, 0.5) : (r < 0.7 ? vec3(0.16, 0.14, 0.12) : vec3(0.36, 0.2, 0.14));
+		col = mix(col * 0.8, mix(col * 0.8, st, 0.75), korn * step(0.25, hash21(c + 11.0)) * (1.0 - smoothstep(0.004, 0.012, px)));
+		rough = 0.35;
 	} else if (pattern == 5 && !flat_) {
 		if (p.y < UV2.y) {
 			col = lin(COLOR.rgb) * vec3(0.33, 0.4, 0.34) * (0.92 + 0.1 * n);
@@ -93,10 +103,10 @@ void fragment() {
 		col *= 0.85 + 0.25 * vnoise(p * vec2(3.0, 0.7)) ;
 		col *= 1.0 - 0.3 * exp(-max(v_pos.y - 0.14, 0.0) * 2.5) * (flat_ ? 0.0 : 1.0);
 	}
-	if (!flat_ && pattern != 7) {
+	if (!flat_ && pattern != 7 && pattern != 3) {
 		col *= 0.8 + 0.2 * smoothstep(0.1, 0.55, v_pos.y);
 	}
-	if (pattern >= 6) {
+	if (pattern == 6 || pattern == 7) {
 		col *= 1.0 - 0.35 * wetness;
 		rough = mix(rough, 0.3, wetness * 0.7);
 	}

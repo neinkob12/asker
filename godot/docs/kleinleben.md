@@ -18,7 +18,7 @@ scripts/finds/
   finds_audio.gd     Töne (assets/audio/finds/)
   finds_system.gd    Hinweis, Pfand, Geldbörse, Stummel, Testmenü, Spielstand (Abschnitt `finds`)
 shaders/finds*.gdshader
-tools/build_finds.py         baut Atlas und Modelle (143 Stück) in einem Lauf (Blender-Python)
+tools/build_finds.py         baut Atlas und Modelle (150 Stück) in einem Lauf (Blender-Python)
 tools/build_finds_audio.py   baut die Töne (numpy)
 tools/check_finds.gd         Prüfung; `-- --zahlen=1` druckt die Mengen
 ```
@@ -46,8 +46,13 @@ Karte, wächst das Kleinleben mit. `finds_plan.gd` legt daraus:
 Die Müllsäcke der Ladenfronten (Bestand, aus Quadern) bekommen beim Start dasselbe Sackmodell (`_dress_shopfront`), ihr Ort und ihre
 Physik bleiben.
 
-**Müllabfuhr:** Jeder Bezirk von 96 m hat seinen Wochentag (`collection_day`). Am Abend davor und am Tag selbst stehen Sackhaufen am
-Bordstein, sonst nur vereinzelte. Möbel und Graffiti bleiben immer, abgestellte Räder wechseln alle drei Tage, Müll jeden Tag.
+**Müllabfuhr:** Jeder Bezirk von 96 m hat seinen Wochentag (`collection_day`). Am Abend davor und am Tag selbst stehen volle Tonnen
+einzeln oder zu zweit am Bordstein (selten ein Sack daneben), sonst nur ein paar am Hauseingang; welche Sorte, wechselt mit der Woche. Möbel und Graffiti bleiben immer, abgestellte Räder wechseln alle drei Tage, Müll jeden Tag.
+
+**Weniger loser Müll (Auftrag 65):** Rund 41 000 statt 157 000 Dinge je Tag auf der ganzen Karte. `dirt(x, z)` im Plan sagt, wo Müll glaubhaft ist
+(um Büdchen, Kneipe, Haltestelle, Container bis `DIRT_NEAR`/`DIRT_FAR` m), überall sonst bleibt `DIRT_BASE` übrig. Münzen und Pfand sind gleich geblieben.
+Dafür gibt es Tonnen und Rollcontainer, aus denen Säcke schauen (`bin_full0..2`, `container_full0..1`). Kippen sie oder trifft sie ein Auto, fallen die
+Säcke heraus (`FindsBodies.spill`, Tabelle `SPILL`), die Tonne bleibt leer liegen und verschwindet, sobald man weit weg ist.
 
 Frei bleiben Fahrbahn, Gleise (2,1 m), Türen (0,75 m, große Dinge 1,6 m), Hausgrundrisse und alles, was schon als Möbel dasteht.
 

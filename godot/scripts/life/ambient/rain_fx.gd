@@ -128,9 +128,9 @@ func _update_rooms(cam: Vector3) -> void:
 	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
-	a.resize(3)
-	b.resize(3)
-	for i in mini(near.size(), 3):
+	a.resize(6)
+	b.resize(6)
+	for i in mini(near.size(), 6):
 		var plan: Dictionary = near[i][1]
 		var o: Vector3 = near[i][2]
 		a[i] = Vector4(o.x, o.y, o.z, float(plan["yaw"]))

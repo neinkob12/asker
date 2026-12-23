@@ -605,10 +605,12 @@ Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-un
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt
 `WorldDepth.apart(a, b)`**, sonst trifft er durch die Decke; tiefer als −3 m darf man nur in der Station sein. Prüfung `check_underground`.
-Teil B (Läden ohne Ladebild, 23.12.2026, `godot/docs/laeden.md`): Probe mit drei Läden am Platz (`tools/build_shop_rooms.py`, `RoomPlan`, `ShopRoom`): Der Raum steht im Haus, man läuft
-durch die Tür hinein; alle anderen gehen wie bisher mit E, `-- --laeden=alt` schaltet zurück. Wer im Laden etwas rechnet, nimmt die Lage des Raums (`room.global_transform`), nie `ROOM_ORIGIN`.
-**In einem Thread nie einen Shader mit `load` holen** (hängt nur mit echtem Bild, headless nicht), sondern `preload`. `build_shop_rooms.py` läuft nach `build_shops.py` und vor
-`shop_city.py` und `build_facades.py --alles`. Prüfung `check_shop_doors`.
+Teil B (Läden ohne Ladebild, 23.12.2026, `godot/docs/laeden.md`): 114 von 119 betretbaren Läden (bis 100 m alle) stehen als echter Raum im Haus, man läuft durch die Tür hinein
+(`tools/build_shop_rooms.py`, `RoomPlan`, `ShopRoom`); fünf in zu engen Häusern gehen weiter mit E, `-- --laeden=alt` schaltet alle zurück. **Maße kommen je Laden aus der Hausform**, manche Räume stehen
+spiegelverkehrt: im Raum immer `RoomKit.width/depth/from_back` nehmen, nie feste Zahlen, und die Lage aus `room.global_transform`, nie aus `ROOM_ORIGIN`. Räume entstehen und verschwinden nach
+Abstand, Blick und Tempo (`ShopSystem._pick_rooms`, Werte `HOUSE_*`): Ein Laden kann also zu sehen sein, ohne dass jemand darin steht. **In einem Thread nie einen Shader mit `load` holen** (hängt nur
+mit echtem Bild, headless nicht), sondern `preload`. `build_shop_rooms.py` und danach `plan_shops.gd -- --aus=<datei> --eintragen` laufen nach `build_shops.py` und vor `shop_city.py` und
+`build_facades.py --alles`. Prüfung `check_shop_doors` (`--nur=alle --teil=1/3` geht durch jeden Laden).
 Auftrag 64 (Godot: Läden von innen, 23.12.2026, `docs/auftraege/64-godot-laeden-innen.md`, `godot/docs/laeden-innen.md`, Mitarbeiter `laeden-mitarbeiter.md`): Alle Räume neu aus echten Modellen: `ShopModels`
 (`put`, `counter`, `register`, `shell`, `lamp`) setzt Stücke aus `assets/shops/essen.glb` (`tools/build_shop_food.py`, Teile `shopfood_*.py`) und `handel.glb`, Baukasten `tools/shopkit.py`, danach `--import`. Modellnamen
 müssen über beide Dateien eindeutig sein. **Nach jeder Änderung an Modell oder Raum** `tools/check_shop_joints.py essen|handel` (lose Teile im Modell) und `check_shop_models` (nichts schwebt, Maße, Budget) laufen lassen und das
@@ -617,6 +619,9 @@ Auftrag 64, „Handel und Dienste“ (Läden innen, 23.12.2026, `godot/docs/laed
 Modelle aus `tools/build_shop_retail.py` (`shopretail_*.py`, danach `--import`; `handel.glb` nie mischen, sondern neu bauen), Kleidung `ClerkLook`, Handgriffe an der Theke `ClerkWork`. Maßstab des Spielers: benutzt,
 aber geputzt, nie viele Flecken. Prüfungen `check_shop_retail`, `check_clerks` (**mit `--fixed-fps 60`**, sonst scheinbar zu schnelle Hände), `check_shop_joints.py handel`. Auf der Theke vor dem Mitarbeiter 40 cm frei lassen.
 Kunden stehen neben der Mitte eines Fachs. Offen: nur Standbilder gesehen, keine Bildrate.
+Startzuhause neu (Godot, 23.12.2026, `godot/docs/wohnung.md`): Der ganze Häuserblock mit Vorderhaus, Durchfahrt, Hof, Treppenhaus und Wohnung ist nach einem Video des Spielers gebaut
+(`tools/build_home_block.py` → `data/home_block.bin`, Einrichtung `home_rooms.gd`, Grundriss `home_balance.gd`; Küchentür und Badtür liegen sich parallel gegenüber; im Zimmer im Uhrzeigersinn Schrank, Küchentür, Schräge mit Fenster, Wohnungstür, PC, Bett; die Wohnung steht gedreht im Haus, umrechnen mit `HomeBalance.FLAT`). Hausnummer und Laden sind erfunden,
+aus dem Video steht nichts Persönliches im Repo. Hausteile des Blocks stehen in `home_yard.BLOCK`: Fehlt dort einer, steht im Hof eine unsichtbare Wand. Schnelle Bilder ohne Stadt mit `shot_block.gd`.
 Auftrag 65, Session B „Waffen“ (23.12.2026, `godot/docs/waffen.md`, „Schussgefühl“): Rückstoß im Blick in `GunRecoil` (Werte je Waffe in `DATA`, Pausenmenü „Rückstoß“), Mündungsfeuer `MuzzleFx`,
 Rauch, Staub, Funken, Löcher und Hülsen in `GunFx` (`GunFx.current`, kann null sein), Material eines Treffers `ShotSurface.of(hit)`, Hall je Ort `GunPlace`. Der Blick wandert wirklich, also auch die Kugeln: **Wer den
 Rückstoß erhöht, lässt `check_arms_all` laufen** (sonst schießt Dauerfeuer über alle Köpfe). Prüfung `check_gunfeel`, Filme `film_ego.gd` (`--sek=`, `--material=`), im Spiel `shot_gunfeel.gd`. Ein Feld des
@@ -633,6 +638,10 @@ Auftrag 65, Session E „Bahn und Straßendinge“ (23.12.2026, `godot/docs/hind
 `check_run_over`. Unter Jolt reicht eine passende Maske: Ein leichter Körper mit Maske 4 stößt das Auto, auch wenn dessen Maske ihn nicht kennt. Leertaste auf dem Zweirad = Hinterradbremse mit Drift und Burnout (`riders/bike_drift.gd`,
 `skid_fx.gd`, Prüfung `check_drift`); die Fahrtrichtung ist `TwoWheeler.travel_dir()`, nicht die Nase. Innenraum von Bahn und Bus aus gemeinsamen Teilen, Prüfung `check_transit_inside`.
 Bilder ohne Stadt: `shot_wreck.gd`, `film_drift.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.
+Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straßen einrichten“): Loser Müll auf ein Viertel, dafür Tonnen und Container mit Säcken. Alle Straßen eingerichtet nach
+Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
+Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
+(`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
 
 ## Architektur in Kürze
 

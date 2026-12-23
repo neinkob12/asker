@@ -45,9 +45,18 @@ func _warm() -> void:
 	if root == null:
 		return
 	for ch in root.get_children():
-		var kind := String(ch.name).get_slice("_", 0)
+		var kind := _kind_of(String(ch.name))
 		if ch is MultiMeshInstance3D and B.BREAK.has(kind) and not _parts.has(kind):
 			_parts[kind] = _cut(kind, (ch as MultiMeshInstance3D).multimesh.mesh)
+
+
+## Art zu einem Knotennamen der Welt (`lantern_3`, `sign_round_12`): der längste Eintrag in `BREAK`, der passt.
+static func _kind_of(node_name: String) -> String:
+	var best := ""
+	for k: String in B.BREAK:
+		if (node_name == k or node_name.begins_with(k + "_")) and k.length() > best.length():
+			best = k
+	return best
 
 
 ## Zerlegt ein Netz für alle Stufen.
@@ -456,7 +465,7 @@ static func _shapes(body: Node3D, kind: String, box: AABB, cut: float) -> void:
 		head.shape = hb
 		head.position = WorldBuilder.LAMP_HEAD + Vector3(0, 0.1, -0.35)
 		body.add_child(head)
-	elif kind == "sign":
+	elif kind.begins_with("sign"):
 		var rod := CapsuleShape3D.new()
 		rod.radius = 0.06
 		rod.height = h

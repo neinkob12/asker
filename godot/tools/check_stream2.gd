@@ -29,6 +29,7 @@ func ok(cond: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	RoomPlan.old_way = true               # prüft die alte Art mit Taste E; die Räume im Haus prüft check_shop_doors
 	PedClass = load("res://scripts/pedestrian.gd")
 	for a in OS.get_cmdline_user_args():
 		if String(a) == "--aus=1":

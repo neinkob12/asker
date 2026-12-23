@@ -6,7 +6,7 @@ extends RefCounted
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(5.0)
-	var d := 5.4
+	var d := RoomKit.depth(5.4)
 	var h := 2.9
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -20,7 +20,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	m.corners(w, d, h)
 	var st := []
 	var sp := []
-	var cz := -1.7
+	var cz := RoomKit.from_back(-1.7, 5.4)
 	var back := -d / 2.0 + 0.005
 	var wx := w / 2.0 - 0.005
 

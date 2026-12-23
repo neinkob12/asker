@@ -338,22 +338,9 @@ func way_start() -> void:
 	for q in [["bett", home.spot_pos("bed")]]:
 		await use(q[1])
 		await key(KEY_ESCAPE)
-	var w := func(x: float, z: float) -> Vector2:
-		var v: Vector3 = home.to_world(Vector3(x, 0, z))
-		return Vector2(v.x, v.z)
-	var gx := float(home.home["gate_x"])
-	await follow(PackedVector2Array([w.call(5.6, -3.6), w.call(5.0, -3.75), w.call(3.4, -3.7)]), 0.4, 15.0, false)
-	await use(home.to_world(Vector3(2.33, 1.2, -3.67)))
-	await hold(1.2)
-	await follow(PackedVector2Array([w.call(1.75, -3.7), w.call(1.65, -1.0)]), 0.35, 15.0, false)
-	await use(home.to_world(Vector3(1.62, 1.2, -0.1)))
-	await hold(1.2)
-	await follow(PackedVector2Array([w.call(1.62, 1.4)]), 0.4, 15.0, false)
+	await flat_to_yard(home)
 	await shot("hof")
-	await follow(PackedVector2Array([w.call(-1.0, 2.6), w.call(gx + 1.3, 2.6)]), 0.5, 25.0, false)
-	await use(home.to_world(Vector3(gx, 1.2, 2.6)))
-	await hold(1.5)
-	await follow(PackedVector2Array([w.call(gx - 2.0, 2.6)]), 0.5, 15.0, false)
+	await yard_to_street(home)
 	await shot("strasse")
 	await travel(main.respawn_point, 2.0, 150.0)
 	await shot("buedchen")
@@ -551,23 +538,33 @@ func flat_way(pts: Array) -> PackedVector2Array:
 	return out
 
 
+func flat_to_yard(home: Node) -> void:
+	await follow(flat_way(home.B.WAY_ROOM), 0.4, 20.0, false)
+	await use(home.to_world(home.B.FLAT_DOOR_AT))
+	await hold(1.2)
+	await follow(flat_way(home.B.WAY_HALL), 0.35, 15.0, false)
+	await use(home.to_world(home.B.HOUSE_DOOR_AT))
+	await hold(1.2)
+	await follow(flat_way([home.B.WAY_YARD[0]]), 0.4, 15.0, false)
+
+
+func yard_to_street(home: Node) -> void:
+	var gx := float(home.home["gate_x"])
+	var z: float = home.foot_z()
+	await follow(flat_way(home.B.WAY_YARD + ([Vector2(gx + 1.3, z)] as Array[Vector2])), 0.5, 40.0, false)
+	await use(home.to_world(Vector3(gx, 1.2, z)))
+	await hold(1.5)
+	await follow(flat_way([Vector2(gx - 2.0, z)]), 0.5, 15.0, false)
+
+
 func out_of_flat() -> void:
 	var home: Node = main.systems["home"]
-	var gx := float(home.home["gate_x"])
 	if main.menus.is_open():
 		await key(KEY_ESCAPE)
 	while main.busy_scene:
 		await step()
-	await follow(flat_way([Vector2(5.6, -3.6), Vector2(5.0, -3.75), Vector2(3.4, -3.7)]), 0.4, 15.0, false)
-	await use(home.to_world(Vector3(2.33, 1.2, -3.67)))
-	await hold(1.2)
-	await follow(flat_way([Vector2(1.75, -3.7), Vector2(1.65, -1.0)]), 0.35, 15.0, false)
-	await use(home.to_world(Vector3(1.62, 1.2, -0.1)))
-	await hold(1.2)
-	await follow(flat_way([Vector2(1.62, 1.4), Vector2(-1.0, 2.6), Vector2(gx + 1.3, 2.6)]), 0.5, 25.0, false)
-	await use(home.to_world(Vector3(gx, 1.2, 2.6)))
-	await hold(1.5)
-	await follow(flat_way([Vector2(gx - 2.0, 2.6)]), 0.5, 15.0, false)
+	await flat_to_yard(home)
+	await yard_to_street(home)
 	want(0, "aus der Wohnung")
 
 
@@ -801,16 +798,19 @@ func go_home() -> void:
 	if String(opts.get("fall", "")) == "ohneauto" and goal_pos() == Vector3.INF:
 		await hold(1.0)
 	want(9, "vor der Tür")
-	await follow(flat_way([Vector2(gx - 1.6, 2.6)]), 0.5, 15.0, false)
-	await use(home.to_world(Vector3(gx, 1.2, 2.6)))
+	var z: float = home.foot_z()
+	var yard: Array = home.B.WAY_YARD.duplicate()
+	yard.reverse()
+	await follow(flat_way([Vector2(gx - 1.6, z)]), 0.5, 15.0, false)
+	await use(home.to_world(Vector3(gx, 1.2, z)))
 	await hold(1.5)
-	await follow(flat_way([Vector2(gx + 1.3, 2.6), Vector2(-1.0, 2.6), Vector2(1.62, 1.4)]), 0.5, 25.0, false)
-	await use(home.to_world(Vector3(1.62, 1.2, -0.1)))
+	await follow(flat_way([Vector2(gx + 1.3, z)] + yard), 0.5, 40.0, false)
+	await use(home.to_world(home.B.HOUSE_DOOR_AT))
 	await hold(1.2)
-	await follow(flat_way([Vector2(1.65, -1.2), Vector2(1.75, -3.7)]), 0.35, 15.0, false)
-	await use(home.to_world(Vector3(2.33, 1.2, -3.67)))
+	await follow(flat_way([home.B.WAY_HALL[1], home.B.WAY_HALL[0]]), 0.35, 15.0, false)
+	await use(home.to_world(home.B.FLAT_DOOR_AT))
 	await hold(1.2)
-	await follow(flat_way([Vector2(3.4, -3.7)]), 0.4, 15.0, false)
+	await follow(flat_way([Vector2(22.4, -1.42)]), 0.4, 15.0, false)
 	await hold(1.0)
 	want(10, "in der Wohnung")
 

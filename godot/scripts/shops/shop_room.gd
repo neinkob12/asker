@@ -1,15 +1,17 @@
 class_name ShopRoom
 extends Node3D
 ## Ein Laden, dessen Raum wirklich im Haus steht (Auftrag 62, Teil B, docs/laeden.md). Dieser Knoten liegt in der Raummitte, seine Achsen
-## sind die Raumkoordinaten (`RoomPlan`). Er lebt immer, der Raum selbst nur in der Nähe des Spielers und solange der Laden offen ist:
+## sind die Raumkoordinaten (`RoomPlan`). Er lebt immer, der Raum selbst nur in der Nähe des Spielers und solange der Laden offen ist (wer
+## wann dran ist, entscheidet `ShopSystem._tick_house`):
 ##   leer      Stopfen in der Öffnung, die Ladenfront zeigt ihre gemalte Auslage (`inner`)
 ##   Rohbau    ein Thread baut Möbel und Wände (`Rooms.build`), das Bild läuft weiter
-##   Einzug    je Bild ein Schritt: Netze, Körper, Verkäufer, Regale, Kunden, Tür
+##   Blick     Netze, Licht und Türblätter stehen, man sieht hinein; Leute und Körper fehlen noch, der Stopfen steckt
+##   Einzug    je Bild ein Schritt: Körper, Verkäufer, Regale, Kunden (erst, wenn der Spieler nah ist)
 ##   fertig    Stopfen weg, Tür geht vor jedem auf, der hinein oder hinaus will
 ## Was im Raum geschieht (Kunden, Diebstahl, Kauf), machen dieselben Klassen wie in den alten Räumen; `ShopSystem` merkt, wann der Spieler
 ## über die Schwelle tritt.
 
-enum Step { EMPTY, RAW, MESH, BODY, CLERK_BODY, CLERK, SHELVES, LIFE, READY }
+enum Step { EMPTY, RAW, MESH, DOOR, VIEW, BODY, CLERK_BODY, CLERK, SHELVES, LIFE, READY }
 
 var system: Node
 var game: Node
@@ -17,6 +19,7 @@ var place: ShopPlace
 var plan: Dictionary = {}
 var step := Step.EMPTY
 var root: Node3D = null                   # der Innenraum
+var life: Node3D = null                   # darin alles, was nur in der Nähe da ist: Körper, Verkäufer, Regale, Kunden
 var info: Dictionary = {}
 var grid: ShopGrid = null
 var customers: ShopCustomers = null
@@ -67,10 +70,16 @@ func setup(sys: Node, g: Node, p: ShopPlace, room_plan: Dictionary) -> void:
 	_plug.add_child(cs)
 	add_child(_plug)
 	place.counter_pos = transform * Vector3(0.0, 1.0, 0.0)
+	set_process(false)
 
 
 func is_up() -> bool:
 	return step == Step.READY
+
+
+## Kann man schon hineinschauen (und die gemalte Auslage weicht)?
+func is_shown() -> bool:
+	return step >= Step.VIEW
 
 
 func to_room(p: Vector3) -> Vector3:
@@ -91,9 +100,9 @@ func holds(p: Vector3, slack := 0.0) -> bool:
 
 # ------------------------------------------------------------------------------------------------ Aufbau
 
-## Ein Schritt je Bild. Gibt true zurück, solange noch etwas zu tun ist.
-func advance() -> bool:
-	if step == Step.READY:
+## Ein Schritt je Bild. Gibt true zurück, solange noch etwas zu tun ist. Ohne `full` ist nach dem Blick hinein Schluss.
+func advance(full := true) -> bool:
+	if step == Step.READY or (step == Step.VIEW and not full):
 		return false
 	var t0 := Time.get_ticks_usec()
 	var was: String = Step.keys()[step]
@@ -115,6 +124,14 @@ func advance() -> bool:
 			add_child(root)
 			_find_lamps(root)
 			_tick_lamps()
+			step = Step.DOOR
+		Step.DOOR:
+			_make_door()
+			step = Step.VIEW
+		Step.VIEW:
+			life = Node3D.new()
+			life.name = "Leben"
+			root.add_child(life)
 			step = Step.BODY
 		Step.BODY:
 			_mount_bodies()
@@ -128,18 +145,18 @@ func advance() -> bool:
 			if _body_stage == 3:
 				step = Step.CLERK
 		Step.CLERK:
-			system.call("make_clerk", place, root, info)
+			system.call("make_clerk", place, life, info)
 			step = Step.SHELVES
 		Step.SHELVES:
-			system.call("make_shelves", place, root, info)
-			_make_door()
+			system.call("make_shelves", place, life, info)
 			step = Step.LIFE
 		Step.LIFE:
-			var made: Array = system.call("make_life", place, root, info, grid)
+			var made: Array = system.call("make_life", place, life, info, grid)
 			customers = made[0]
 			theft = made[1]
 			_visit_in = _rng.randf_range(ShopBalance.VISITOR_EVERY.x, ShopBalance.VISITOR_EVERY.y) * 0.5
 			step = Step.READY
+			set_process(true)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	build_ms = maxf(build_ms, ms)
 	step_ms[was] = maxf(float(step_ms.get(was, 0.0)), ms)
@@ -180,7 +197,7 @@ static func lock_builder() -> void:
 func _make() -> void:
 	RoomKit.lock.lock()
 	RoomKit.plan_thread = OS.get_thread_caller_id()
-	RoomKit.plan = plan
+	RoomKit.plan = RoomKit.mirrored(plan)
 	RoomKit.solids = []
 	var node := Node3D.new()
 	var rng := RandomNumberGenerator.new()
@@ -204,8 +221,35 @@ func _mount_bodies() -> void:
 		cs.shape = RoomBatch.shape_of(s[0])
 		cs.transform = s[1]
 		body.add_child(cs)
-	root.add_child(body)                  # erst mit allen Formen in die Welt: So baut die Physik den Körper nur einmal
-	_made = {}
+	life.add_child(body)                  # erst mit allen Formen in die Welt: So baut die Physik den Körper nur einmal
+
+
+## Zurück zum bloßen Blick hinein: Leute, Regale und Körper gehen, Möbel und Licht bleiben.
+func settle_down() -> void:
+	if step <= Step.VIEW:
+		return
+	_end_life()
+	if life != null:
+		life.queue_free()
+	life = null
+	step = Step.VIEW
+
+
+func _end_life() -> void:
+	set_process(false)
+	for v: Dictionary in visitors.duplicate():
+		_release(v)
+	visitors.clear()
+	_inside_peds.clear()
+	grid = null
+	customers = null
+	theft = null
+	place.clerk = null
+	door_open = 0.0
+	for l: Array in _leaves:
+		(l[0] as Node3D).position.x = float(l[4])
+		(l[0] as Node3D).rotation.y = 0.0
+	_plug.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func free_room() -> void:
@@ -215,9 +259,7 @@ func free_room() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		root = _made["root"]
-	for v: Dictionary in visitors.duplicate():
-		_release(v)
-	visitors.clear()
+	_end_life()
 	_made = {}
 	if root != null:
 		if root.is_inside_tree():
@@ -225,15 +267,10 @@ func free_room() -> void:
 		else:
 			root.free()
 	root = null
+	life = null
 	info = {}
-	grid = null
-	customers = null
-	theft = null
-	place.clerk = null
 	_leaves.clear()
 	_lamps.clear()
-	door_open = 0.0
-	_plug.process_mode = Node.PROCESS_MODE_INHERIT
 	step = Step.EMPTY
 
 
@@ -344,6 +381,12 @@ func _process(delta: float) -> void:
 func _find_lamps(n: Node) -> void:
 	for l in n.find_children("*", "OmniLight3D", true, false):
 		_lamps.append(l)
+	_lamps.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool: return a.omni_range > b.omni_range)
+	for i in range(1, _lamps.size()):          # von weitem genügt die mit der größten Reichweite
+		var l: OmniLight3D = _lamps[i]
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = ShopBalance.HOUSE_LAMP_NEAR
+		l.distance_fade_length = 5.0
 
 
 func _tick_lamps() -> void:

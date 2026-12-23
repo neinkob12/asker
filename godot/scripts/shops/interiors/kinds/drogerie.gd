@@ -21,7 +21,7 @@ static func _rows(goods: Array, n: int) -> Array:
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
 	var w := RoomKit.width(7.0)
-	var d := 7.2
+	var d := RoomKit.depth(7.2)
 	var h := ShopBalance.ROOM_HEIGHT
 	var b := RoomBatch.new()
 	var m := ShopModels.new(b)
@@ -72,7 +72,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		m.put(["haenge_pflege", "haenge_gesund"][c], Vector3(gx, h, 0.75))
 
 	# Kasse mit Laufband, davor Riegel
-	var cz := -1.75
+	var cz := RoomKit.from_back(-1.75, 7.2)
 	var reg := m.counter(Vector3(0.2, 0.0, cz), 2.6, "lack", PALE.lerp(head, 0.75), "stein")
 	m.register(reg)
 	m.put("laufband", Vector3(-0.35, 1.0, cz), 0.0)
@@ -101,7 +101,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	# Eingang: Aktionskorb, Einkaufskörbe, Prospekte
 	var ax := -side * (w / 2.0 - 1.0)
 	m.put("aktionskorb", Vector3(ax, 0.0, 2.85), -side * 0.08, {"solid": true})
-	RoomProps2.station(st, Vector3(ax, 0.0, 2.85), 0.0, 0.32, 0.9, 0.9, 0, 0.75)
+	RoomProps2.station(st, Vector3(ax, 0.0, 2.85), PI, 0.32, 0.9, 0.9, 0, 0.75)
 	RoomProps2.spot(sp, Vector3(ax, 0.0, 2.85), PI, 0.32, 0.6)
 	m.put("prospektstaender", Vector3(side * (wx - 0.25), 0.0, 3.05), -side * PI / 2.0, {"solid": true})
 	m.put("korb", Vector3(side * (w / 2.0 - 1.15), 0.0, 3.05), 0.1, {"solid": true})

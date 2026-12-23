@@ -3,7 +3,7 @@ extends Node
 ## und im Hof der Wohnung steht eine Person aus der Nachbarschaft. Es entsteht niemand neu: Übernommen wird immer ein ferner Passant, den
 ## gerade keiner sieht, und nach dem Verlassen des Hofs geht er wieder unter die Leute. `rec` und Pool bleiben, wie sie sind.
 
-const YARD := [Vector3(-4.7, 0.0, 4.2), Vector3(-3.0, 0.0, 4.4), Vector3(4.6, 0.0, 4.6), Vector3(7.0, 0.0, 3.4)]     # lokale Plätze im Hof, abseits des Wegs vom Tor zur Haustür
+const YARD := [Vector3(-3.4, 0.0, 9.2), Vector3(0.6, 0.0, 10.8), Vector3(6.5, 0.0, 9.6), Vector3(12.0, 0.0, 9.0)]     # lokale Plätze im Hof, abseits des Wegs vom Tor zur Haustür
 
 var sys: Node
 var game: Node
@@ -154,7 +154,7 @@ func _yard(here: Vector3) -> void:
 		return
 	if neighbour != null and (not is_instance_valid(neighbour) or neighbour.is_queued_for_deletion()):
 		neighbour = null
-	var centre: Vector3 = home.to_world(Vector3(-1.0, 0.0, 3.0))
+	var centre: Vector3 = home.to_world(Vector3(3.0, 0.0, 7.0))
 	var d := here.distance_to(centre)
 	if neighbour == null:
 		if d < 45.0 and not home.in_yard and sys.stars() == 0 and not GameState.down:

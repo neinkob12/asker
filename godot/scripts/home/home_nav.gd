@@ -11,14 +11,16 @@ const EDGE := 0.4                # Die Navigationskarte rastert Ecken auf 0,25 m
 static func rects(home: Dictionary) -> Array:
 	var gx := float(home["gate_x"])
 	return [
-		[gx + 0.5, -5.86, 0.7, 7.5],             # Einfahrt (Tonnen bleiben frei)
-		[-5.86, 3.32, 0.7, 4.9],                 # Hof vor dem Haus
-		[3.32, 12.4, 1.6, 4.9],                  # hinter der Matratze
-		[1.5, 1.9, -4.4, 0.7],                   # Haustür und Treppenhaus neben der Treppe
-		[1.9, 4.9, -3.9, -3.45],                 # Wohnungstür, Eingang, Durchgang ins Zimmer
-		[2.9, 3.32, -3.45, -0.75],               # Küche und Bad
-		[4.9, 6.4, -3.9, -2.5],                  # Zimmer
-		[6.4, 7.3, -3.0, -2.5],
+		[gx + 0.5, -5.2, 5.9, 7.7],              # Durchfahrt
+		[-5.2, 16.0, 2.0, 9.6],                  # Hof (Räder und Tonnen bleiben frei)
+		[0.0, 20.4, 5.9, 12.4],                  # hinten bis zur Garage
+		[16.0, 19.0, 2.0, 5.9],                  # vor der Haustür
+		[17.7, 19.5, 1.0, 2.0],
+		[19.0, 19.5, -4.9, 1.0],                 # Haustür und Treppenhaus
+		[19.0, 22.6, -1.6, -1.15],               # Wohnungstür
+		[22.6, 24.0, -2.4, -0.4],                # Zimmer
+		[24.0, 24.9, -1.6, -1.15],
+		[24.45, 24.9, -1.6, 5.4],                # Küchentür, Küche zwischen Zeile und Tisch, geradeaus ins Bad
 	]
 
 
@@ -68,7 +70,7 @@ static func build(root: Node3D, home: Dictionary, map: RID) -> NavigationRegion3
 	root.add_child(region)
 	var link := NavigationLink3D.new()
 	link.name = "Torweg"
-	var z := float(home["gate"][0]) + HomeBuilder.FOOT_LEAF * 0.5
+	var z := float(home["gate"][0]) + 0.09 + HomeBuilder.FOOT_LEAF * 0.5
 	var street := NavPoints.closest(map, root.global_transform * Vector3(float(home["gate_x"]) - 1.3, HomeBuilder.GROUND, z))
 	link.start_position = root.global_transform.affine_inverse() * street
 	link.end_position = Vector3(float(home["gate_x"]) + 0.9, HomeBuilder.GROUND, z)

@@ -11,7 +11,8 @@ const MOPED_PAINTS := [Color(0.30, 0.47, 0.50), Color(0.52, 0.06, 0.05), Color(0
 ## Dinge, die aus der Ferne zählen (eigenes Netz mit Schatten); alles andere ist Kleinkram oder Auflage (`d_…`, `w_…`).
 const BIG := ["sack_black0", "sack_black1", "sack_blue", "sack_yellow0", "sack_yellow1", "sack_small", "sack_torn", "carton", "carton_open",
 		"carton_flat", "free_box", "mattress", "sofa", "old_tv", "shelf", "chair_broken", "cart", "umbrella", "crate_empty", "bikewreck",
-		"container_blue", "container_black", "container_green", "bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped",
+		"container_blue", "container_black", "container_green", "container_full0", "container_full1", "bin_shut0", "bin_shut1", "bin_shut2",
+		"bin_full0", "bin_full1", "bin_full2", "bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped",
 		"chalkboard", "chairs_red", "parasol_shut", "barrier", "switchbox"]
 enum { LAYER_BIG, LAYER_SMALL, LAYER_DECAL }
 

@@ -195,22 +195,41 @@ Nahe der Tür (`FLEE_EXIT_DIST`) gilt er als hinaus; hängt er an einer Möbelka
 ## Läden ohne Ladebild (Auftrag 62, Teil B)
 
 Bei diesen Läden steht der Raum wirklich im Haus, hinter der eigenen Front: Man läuft durch die Tür, ohne Taste und ohne Schwarzbild, sieht
-durchs Fenster den echten Raum und von innen die Straße. **Zurzeit die Probe mit drei Läden am Platz** (Kiosk Nr. 9, Bäckerei Nr. 14, Café
-Nr. 26), alle anderen gehen wie bisher mit E. `-- --laeden=alt` bringt überall die alte Art zurück; mit den alten Häusern gilt sie auch.
+durchs Fenster den echten Raum und von innen die Straße. Das gilt für **114 von 119 betretbaren Läden** rund um den Platz, bis 100 m für alle.
+Fünf bleiben bei E, weil ihr Haus zu klein oder zu schmal ist: `chlodwigplatz-5-blumen`, `chlodwigplatz-2-kiosk`, `severinstr-28-kneipe`,
+`severinstr-28-pizzeria`, `annostr-1-kneipe`. `-- --laeden=alt` bringt überall die alte Art zurück; mit den alten Häusern gilt sie auch.
+
+**Jeder Raum richtet sich nach seinem Haus.** `build_shop_rooms.py` sucht je Laden Breite, Tiefe und Türseite, die ins Haus passen und dem Muster der
+Art (`KINDS`) am nächsten kommen. Liegt die Tür auf der falschen Seite (`DOOR_BEST`), wird der Raum gespiegelt gebaut (`flip`): Möbel tauschen die
+Seite, Schrift und Modelle bleiben richtig herum. Ein Fenster ist entweder ganz offen oder behält seine gemalte Auslage, dann steht die Wand dahinter.
+In den Räumen heißt das: Maße immer über `RoomKit.width/depth/from_back` holen, nie fest eintragen. Was in der Laufgasse von der Tür zur Theke oder in
+der Wand stünde, fällt von selbst weg, samt Warenfach und Kundenplatz (`RoomKit.fits`, `tidy`). Grundrisse ansehen: `tools/plan_shops.gd`, dann `plan_shops.py`.
+
+Bis 100 m sind neun Läden dazugekommen, deren Art keinen eigenen Raum hat (`NEAR_ROOMS` in `build_shops.py`): fünf Restaurants, Eisdiele, Feinkost,
+Reformhaus, Kosmetikstudio. Nicht betretbar bleiben dort zwei Metzger (keine Fleischtheke), zwei Reisebüros (keine Schreibtische) und die Bühne (Saal).
 
 | Datei | Aufgabe |
 |---|---|
-| `tools/build_shop_rooms.py` | Liste `ROOMS` (Maße, Tür, Laufweg), prüft den Grundriss, schreibt `data/shop_rooms.json` und `data/fassaden_loecher.json` |
+| `tools/build_shop_rooms.py` | rechnet je Laden Maße, Türseite, Fenster und Spiegelung aus der Hausform (`--liste`, `--bis=<m>`), schreibt `data/shop_rooms.json` und `data/fassaden_loecher.json` |
 | `scripts/shops/room_plan.gd` | liest die Pläne: Lage, Umriss, Tür, Laufweg; nennt absichtlich weder `Fassaden` noch Autoloads |
 | `scripts/shops/shop_room.gd` | ein Raum: Aufbau in Schritten, Tür, Licht der Figuren, Passanten als Besucher |
 | `scripts/shops/shop_system.gd` | wann welcher Raum entsteht, Schwelle (`_come_in`, `_leave_house`), Wege, Ladenschluss, Kunden auf der Straße |
-| `tools/check_shop_doors.gd` | Prüfung, in Teilen mit `--nur=laufen,handel,strasse,polizei,stand` und `--nur=alt --laeden=alt` |
+| `tools/check_shop_doors.gd` | Prüfung, in Teilen mit `--nur=laufen,handel,strasse,polizei,stand,vorbei`, `--nur=alt --laeden=alt` und `--nur=alle --teil=1/3` (jeder Laden: hinein, Theke, Regale, Beamte, hinaus) |
+| `tools/plan_shops.gd`, `.py` | Grundrisse aller Räume als JSON und Bild; `--eintragen` misst den freien Querweg (`lane_x`) und schreibt ihn in die Pläne |
 
-**Bauen:** `build_shops.py`, `build_shop_rooms.py`, `shop_city.py`, `build_facades.py --alles`, `build_occluders.py`, `--import`.
+**Bauen:** `build_shops.py`, `build_shop_rooms.py`, `plan_shops.gd -- --aus=/tmp/plaene.json --eintragen` (sonst fehlt `lane_x`), `shop_city.py`, `build_facades.py --alles`, `build_occluders.py`, `--import`.
 
-**Ablauf:** Unter 24 m (`HOUSE_BUILD`) baut ein Thread den Raum, danach kommt je Bild ein Schritt (Netze, Körper, Verkäufer, Regale, Leben).
-Über 34 m verschwindet er wieder, höchstens drei zugleich. Solange er fehlt oder der Laden zu hat, steht ein unsichtbarer Stopfen in der Öffnung,
-und die Front zeigt ihre gemalte Auslage (Teil `inner`).
+**Welche Räume da sind** (`ShopSystem._pick_rooms`, viermal je Sekunde; Werte `HOUSE_*`):
+
+| Abstand zur Tür | Was da ist |
+|---|---|
+| über 26 m | die gemalte Auslage der Front (Teil `inner`) |
+| unter 26 m, Front von hier zu sehen | Raum zum Hineinschauen: Möbel, Licht, Türblätter; höchstens sechs (`HOUSE_MAX`), weg ab 36 m |
+| unter 15 m | dazu Körper, Verkäufer, Regale, Kunden; höchstens drei Läden (`HOUSE_LIVE_MAX`), wieder weg ab 30 m |
+
+Wer schneller als 9 m/s vorbeifährt, sieht nur gemalte Auslagen: Es entsteht nichts Neues. Läden hinter dem Rücken kommen zuletzt. Den Raum baut ein
+Thread, danach kommt höchstens **ein** Schritt je Bild (Netze, Tür, Körper, Verkäufer, Regale, Leben), für alle Räume zusammen. Weiter weg als 13 m leuchtet nur
+eine Lampe je Raum. Solange man nicht hindurch kann, steckt ein unsichtbarer Stopfen in der Öffnung.
 
 Regeln, die Zeit gekostet haben:
 - **Im Thread nie `load` eines Shaders.** Er wartet dort auf den Hauptthread; wartet der seinerseits auf den Thread, steht das Spiel. Headless
@@ -220,12 +239,27 @@ Regeln, die Zeit gekostet haben:
 - Sonne, Mond und Laternen lassen die Ebene der Räume (20) aus, die Lampen der Räume die Straße. Figuren wechseln die Ebene an der Tür.
 - Wege: Der Laufweg im Raum hat nur `NAV_STREET`. Wer ein Ziel hat (Polizei, Flucht), kommt hinein, wer schlendert, bleibt draußen.
 - Für die Fahndung ist so ein Laden kein Versteck, und von der Straße aus gezielt beginnt kein Überfall.
-- Regen: Der Shader lässt Tropfen in den drei nächsten Räumen weg (`room_a`, `room_b`).
+- Regen: Der Shader lässt Tropfen in den sechs nächsten Räumen weg (`room_a`, `room_b`).
 
-Gemessen (headless, ohne Grafikkarte): Beim Herankommen dauert der längste Schritt auf dem Hauptthread 4 bis 11 ms (vorher bis 25 ms, seit der
-Körper des Verkäufers in Stufen entsteht). `perf_stress --lagen=ruhig` alt 10,9 und 9,2 ms, neu 10,6 und 9,0 ms; `census` rund 300 Knoten mehr.
+Gemessen (headless, nur Rechenzeit des Hauptfadens, keine Bildrate): `perf_stress --lagen=bummel,vorbei` führt an den Läden am Platz entlang.
 
-Grenzen: Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`).
+| ms je Bild | alte Art | mit Räumen |
+|---|---|---|
+| `bummel`, 5 m/s, vier Läufe: Mittel | 5,8 / 5,9 / 5,2 / 5,3 | 8,0 / 7,9 / 5,7 / 5,6 |
+| `bummel`: größter Wert | 24 bis 30 | 26 bis 37 |
+| `vorbei`, 15 m/s, ein Lauf: Mittel, größter Wert | 6,8 und 25,8 | 6,5 und 25,0 |
+
+Langsam vorbeigehen kostet also etwas mehr, meist rund 0,4 ms, in zwei Läufen rund 2 ms (Ursache der Streuung nicht untersucht).
+
+`census` am Punkt „Laeden am Platz“: 26 statt 8 Lichter an, 0,92 statt 0,77 Mio. Dreiecke im Bild, 224 Knoten mehr, Zeichenaufrufe gleich. Der längste
+Bauschritt ist der Verkäufer (6 bis 9 ms). Was das eine Grafikkarte kostet, hat niemand gemessen.
+
+- `check_shops`, `check_shops2`, `check_shops_edge` und `check_stream2` prüfen die alte Art (`RoomPlan.old_way = true`), sie gilt für fünf Läden und als Rückfall.
+- Wer im Laden „vor dem Verkäufer“ rechnet, dreht mit dem Raum (`shops.rooms[id].global_basis`), nie entlang der Weltachsen.
+- Innen darf kein Zentimeter Hauswand in den Raum ragen, er steht als heller Streifen da (`CLEAR` in `build_shop_rooms.py`).
+
+Grenzen: Eisdiele und zwei Restaurants nutzen den Raum des Cafés, drei Restaurants die Kneipe, das Kosmetikstudio den Friseur (samt Barbierstange): eigene Räume gibt es
+dafür noch nicht. Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`).
 
 ## Schnittstelle für andere Systeme
 
