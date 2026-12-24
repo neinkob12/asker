@@ -374,6 +374,11 @@ func solid(size: Vector3, pos: Vector3) -> void:
 	_solids.append([size, Transform3D(_xf.basis, _xf * pos)])
 
 
+## Fester Körper an einer Stelle des Raums, unabhängig von der Verschiebung.
+func solid_at(size: Vector3, xf: Transform3D) -> void:
+	_solids.append([size, xf])
+
+
 func solid_cyl(radius: float, height: float, pos: Vector3) -> void:
 	_solids.append([Vector2(radius, height), Transform3D(_xf.basis, _xf * pos)])
 

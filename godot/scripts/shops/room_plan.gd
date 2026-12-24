@@ -75,6 +75,16 @@ static func nav_rects(plan: Dictionary) -> Array[Rect2]:
 	return out
 
 
+## Das Ende des Wegs: der Platz vor der Kasse (Raumkoordinaten).
+static func way_end(plan: Dictionary) -> Vector3:
+	var from := Vector2(float(plan["door_x"]), float(plan["d"]) * 0.5)
+	var best := Vector2(from.x, from.y - 1.0)
+	for r in nav_rects(plan):
+		if r.get_center().distance_to(from) > best.distance_to(from) and r.get_center().y < from.y:
+			best = r.get_center()
+	return Vector3(best.x, 0.0, best.y)
+
+
 ## Ein Punkt, der sicher drin ist: gleich hinter der Tür (die Raummitte liegt bei einem L-förmigen Laden vielleicht im Nachbarhaus).
 static func inside(plan: Dictionary) -> Vector2:
 	var p := xf(plan) * door(plan, -0.5)

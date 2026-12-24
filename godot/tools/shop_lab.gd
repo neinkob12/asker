@@ -146,6 +146,28 @@ static func faults(r: Dictionary, plan: Dictionary) -> Array[String]:
 			var s: Array = shapes[i]
 			if float(s[1]) < 1.7 and float(s[2]) > 0.14 and not s[3] and overlap(s[0], lane) > 0.01:
 				say.call("%s steht im Weg zur Theke" % r["puts"][i][0])
+	# Die festen Körper: nichts im Weg, und alles wirklich zu Fuß zu erreichen (gleiches Raster wie `ShopGrid`)
+	var hard: Array = []
+	for q: Array in r["solids"]:
+		var f := _solid(q)
+		if f[2] > 0.4 and f[1] < 1.5:
+			hard.append(f[0])
+	for q: Rect2 in rects(info["path"], plan):
+		var lane := PackedVector2Array([q.position, Vector2(q.end.x, q.position.y), q.end, Vector2(q.position.x, q.end.y)])
+		for f: PackedVector2Array in hard:
+			if overlap(f, lane) > 0.01:
+				say.call("fester Körper im Weg zur Theke")
+	var open := grid(hard, plan)
+	for st: Dictionary in info["stations"]:
+		if not near(open, plan, st["pos"], float(st["yaw"])):
+			say.call("Fach %d nicht zu erreichen" % int(st.get("ware", -1)))
+	var cl: Vector3 = info["clerk"]
+	if not open_at(open, plan, Vector2(cl.x, cl.z)):
+		say.call("Mitarbeiter ist eingesperrt")
+	for sp: Dictionary in info["spots"]:
+		var p: Vector3 = sp["pos"]
+		if String(sp.get("act", "")) != "chair" and not open_at(open, plan, Vector2(p.x, p.z)):
+			say.call("Kundenplatz nicht zu erreichen")
 	for p: String in info["problems"]:
 		if p.begins_with("Mitarbeiter") or p.begins_with("Kasse"):
 			say.call(p)
@@ -156,6 +178,79 @@ static func faults(r: Dictionary, plan: Dictionary) -> Array[String]:
 		if out_by(poly, PackedVector2Array([at])) > 0.0 or l.position.y > h - 0.05:
 			say.call("Schrift „%s“ liegt nicht im Raum" % l.text.left(20))
 	return bad
+
+
+## Fester Körper als [Umriss von oben, Unterkante, Oberkante].
+static func _solid(q: Array) -> Array:
+	var xf: Transform3D = q[1]
+	var pts := PackedVector2Array()
+	var lo := INF
+	var hi := -INF
+	if q[0] is PackedVector3Array:
+		for v: Vector3 in q[0]:
+			var p := xf * v
+			pts.append(Vector2(p.x, p.z))
+			lo = minf(lo, p.y)
+			hi = maxf(hi, p.y)
+		return [Geometry2D.convex_hull(pts).slice(1), lo, hi]
+	var s: Vector3 = q[0] if q[0] is Vector3 else Vector3((q[0] as Vector2).x * 2.0, (q[0] as Vector2).y, (q[0] as Vector2).x * 2.0)
+	for c: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		var p := xf * Vector3(c.x * s.x, 0, c.y * s.z)
+		pts.append(Vector2(p.x, p.z))
+	return [pts, xf.origin.y - s.y * 0.5, xf.origin.y + s.y * 0.5]
+
+
+const CELL := 0.3
+const BODY := 0.5
+
+
+## Begehbare Zellen von der Tür aus.
+static func grid(hard: Array, plan: Dictionary) -> Dictionary:
+	var w := float(plan["w"])
+	var d := float(plan["d"])
+	var shut := {}
+	var h := BODY * 0.5
+	for f: PackedVector2Array in hard:
+		var box := Rect2(f[0], Vector2.ZERO)
+		for p in f:
+			box = box.expand(p)
+		box = box.grow(h)
+		for x in range(int(floor((box.position.x + w * 0.5) / CELL)), int(floor((box.end.x + w * 0.5) / CELL)) + 1):
+			for z in range(int(floor((box.position.y + d * 0.5) / CELL)), int(floor((box.end.y + d * 0.5) / CELL)) + 1):
+				var c := Vector2((x + 0.5) * CELL - w * 0.5, (z + 0.5) * CELL - d * 0.5)
+				if not shut.has(Vector2i(x, z)) and overlap(f, PackedVector2Array([c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h)])) > 0.0005:
+					shut[Vector2i(x, z)] = true
+	var start := Vector2i(int(floor((float(plan["door_x"]) + w * 0.5) / CELL)), int(floor((d - 0.6) / CELL)))
+	var seen := {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for s: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + s
+			if seen.has(n) or shut.has(n) or not Geometry2D.is_point_in_polygon(Vector2((n.x + 0.5) * CELL - w * 0.5, (n.y + 0.5) * CELL - d * 0.5), plan["poly2"]):
+				continue
+			seen[n] = true
+			todo.append(n)
+	return seen
+
+
+## Ist an dieser Stelle (oder gleich daneben) Platz, zu dem man hinkommt?
+static func open_at(open: Dictionary, plan: Dictionary, p: Vector2) -> bool:
+	var c := Vector2i(int(floor((p.x + float(plan["w"]) * 0.5) / CELL)), int(floor((p.y + float(plan["d"]) * 0.5) / CELL)))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			if open.has(c + Vector2i(x, z)):
+				return true
+	return false
+
+
+## So weit reicht der Griff ins Fach (wie in check_shop_doors.gd).
+static func near(open: Dictionary, plan: Dictionary, p: Vector3, yaw: float) -> bool:
+	for k in 9:
+		var a: float = yaw + [0.0, -0.8, 0.8][k % 3]
+		if open_at(open, plan, Vector2(p.x, p.z) + Vector2(sin(a), cos(a)) * [0.7, 1.0, 1.4][floori(k / 3.0)]):
+			return true
+	return false
 
 
 ## Laufwege als Rechtecke, die sich an ganzen Kanten berühren (für das Wegenetz): Vereinigung der Streifen entlang `path`, an allen Kanten zerteilt.

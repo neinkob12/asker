@@ -171,7 +171,7 @@ func part_walk() -> void:
 		var holes := 0
 		for k in 48:
 			var a := TAU * float(k) / 48.0
-			var from: Vector3 = r.global_transform * Vector3(0.0, 2.72 if k % 2 == 0 else 1.9, 0.0)
+			var from: Vector3 = r.global_transform * Vector3((r.info["middle"] as Vector2).x, 2.72 if k % 2 == 0 else 1.9, (r.info["middle"] as Vector2).y)
 			var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(cos(a), 0, sin(a)) * 12.0, 1)
 			var hit: Dictionary = space.intersect_ray(q)
 			if hit.is_empty() or not (r.holds(hit["position"], 0.4) or absf(r.to_room(hit["position"]).x - r.plan["door_x"]) < 6.0):
@@ -402,7 +402,7 @@ func part_police() -> void:
 		main.patrol.reset()
 		set_time(12.0, 2, 3)
 		await go_in(id)
-		pl.global_position = r.global_transform * Vector3(float(r.plan["lane_x"][0]) + 0.5, 0.1, float(r.plan["lane_z"]))
+		pl.global_position = r.global_transform * (RoomPlan.way_end(r.plan) + Vector3(0, 0.1, 0))
 		pl.set_physics_process(false)
 		GS.set_attention(70.0)
 		main.patrol.start_chase()
@@ -548,7 +548,10 @@ func part_all() -> void:
 	var map: RID = main.get_world_3d().navigation_map
 	var i := 0
 	var slow := [0.0, ""]
+	var pick := OS.get_environment("LADEN")                     # nur Läden, deren Kennung das enthält
 	for id: String in sys.rooms:
+		if pick != "" and not Array(pick.split(",")).any(func(q: String) -> bool: return id.contains(q)):
+			continue
 		i += 1
 		if i % part[1] != part[0] % part[1]:
 			continue
@@ -574,19 +577,21 @@ func part_all() -> void:
 		var hz: float = float(r.plan["d"]) * 0.5
 		var counter: Vector3 = r.to_room(r.place.counter_pos)
 		var front := Vector3(float(r.plan["door_x"]), 0.1, hz - 0.6)
-		var way: PackedVector3Array = r.grid.path(space, front, Vector3(counter.x, 0.1, counter.z + 0.8), pl.global_position.y)
+		var way: PackedVector3Array = r.grid.path(space, front, Vector3(counter.x, 0.1, counter.z) + Vector3(sin(r.info["counter_yaw"]), 0, cos(r.info["counter_yaw"])) * 0.8, pl.global_position.y)
 		if way.is_empty() or r.to_room(way[way.size() - 1]).distance_to(counter) > 1.9:
 			bad.append("kein Weg zur Theke")
+		if OS.has_environment("RASTER"):
+			_print_grid(r)
 		for st: Dictionary in r.info.get("stations", []):
 			var found := false
 			for k in 9:                                       # so weit reicht der Griff mit E, auch schräg von der Seite
 				var a: float = float(st["yaw"]) + [0.0, -0.8, 0.8][k % 3]
 				var at: Vector3 = st["pos"] + Vector3(sin(a), 0, cos(a)) * [0.7, 1.0, 1.4][floori(k / 3.0)]
-				found = found or absf(at.x) < float(r.plan["w"]) * 0.5 and absf(at.z) < hz and not r.grid.path(space, front, Vector3(at.x, 0.1, at.z), 0.0).is_empty()
+				found = found or RoomPlan.contains(r.plan, at.x, at.z) and not r.grid.path(space, front, Vector3(at.x, 0.1, at.z), 0.0).is_empty()
 			if not found:
 				bad.append("Regal bei %s nicht zu erreichen" % (st["pos"] as Vector3).snappedf(0.1))
 		# Beamte und Fliehende: Weg von der Straße in den Raum
-		var goal: Vector3 = r.global_transform * Vector3(float(r.plan["door_x"]), 0.0, float(r.plan["lane_z"]))
+		var goal: Vector3 = r.global_transform * RoomPlan.way_end(r.plan)
 		var from_street: Vector3 = load("res://scripts/nav_points.gd").closest(map, r.door_at(5.0))
 		await wait_for(func() -> bool:                       # kurz nach dem Start hängen die Türen noch nicht am Netz
 			var w := NavigationServer3D.map_get_path(map, from_street, goal, true, 3)
@@ -598,7 +603,7 @@ func part_all() -> void:
 		var holes := 0
 		for k in 32:
 			var a := TAU * float(k) / 32.0
-			var from: Vector3 = r.global_transform * Vector3(0.0, 2.72 if k % 2 == 0 else 1.9, 0.0)
+			var from: Vector3 = r.global_transform * Vector3((r.info["middle"] as Vector2).x, 2.72 if k % 2 == 0 else 1.9, (r.info["middle"] as Vector2).y)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(cos(a), 0, sin(a)) * 14.0, 1))
 			if hit.is_empty() or not r.holds(hit["position"], 0.4) and absf(r.to_room(hit["position"]).x - float(r.plan["door_x"])) > 6.0:
 				holes += 1
@@ -609,6 +614,12 @@ func part_all() -> void:
 		await frames(3)
 		if not await walk(func() -> bool: return r.to_room(pl.global_position).z < hz - 0.8, 150):
 			bad.append("hinein geht es nicht (bis %s)" % (r.to_room(pl.global_position) - Vector3(float(r.plan["door_x"]), 0, hz)).snappedf(0.1))
+			for k in pl.get_slide_collision_count():
+				var sc: KinematicCollision3D = pl.get_slide_collision(k)
+				var own: Node3D = sc.get_collider_shape() as Node3D
+				print("    stößt an %s bei %s, Form %s" % [sc.get_collider(), r.to_room(sc.get_position()).snappedf(0.01), r.to_room(own.global_position).snappedf(0.01) if own != null else ""])
+			for q in _touching(space, pl):
+				print("    dort (Höhe %.2f): " % (pl.global_position.y - r.global_position.y), q)
 		elif sys.current_shop() != r.place:
 			await frames(3)
 			if sys.current_shop() != r.place:
@@ -618,6 +629,31 @@ func part_all() -> void:
 			bad.append("hinaus geht es nicht")
 		ok(bad.is_empty(), "%s (%.1f × %.1f m)%s" % [id, float(r.plan["w"]), float(r.plan["d"]), "" if bad.is_empty() else ": " + ", ".join(bad)])
 	print("    längster Schritt %.1f ms (%s)" % slow)
+
+
+## Raster des Raums als Text (Umgebungsvariable RASTER=1): # gesperrt, . frei, T Tür.
+func _print_grid(r: Node) -> void:
+	var g = r.grid
+	var reg: Rect2i = g._astar.region
+	print("    Boden %.2f, Gehweg %.2f, Tür %.2f breit bei %.2f" % [r.plan["y"], r.place.door_pos.y - 0.1, r.plan["door_w"], r.plan["door_x"]])
+	for z in reg.size.y:
+		var line := "    "
+		for x in reg.size.x:
+			var c := Vector2i(x, z)
+			line += "#" if g._astar.is_point_solid(c) else ("T" if z == reg.size.y - 1 and absf(g._center(c).x - float(r.plan["door_x"])) < 0.5 else ".")
+		print(line)
+
+
+## Was den Spieler gerade berührt (für die Meldung, wenn er nicht hineinkommt).
+func _touching(space: PhysicsDirectSpaceState3D, pl: Node3D) -> Array:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := CapsuleShape3D.new()
+	ball.radius = 0.45
+	ball.height = 1.5
+	q.shape = ball
+	q.transform = Transform3D(Basis(), pl.global_position + Vector3(0, 1.0, 0) - pl.global_basis.z * 0.1)
+	q.exclude = [(pl as CollisionObject3D).get_rid()]
+	return space.intersect_shape(q).map(func(h: Dictionary) -> String: return "%s (%s)" % [(h["collider"] as Node).get_path(), (h["collider"] as CollisionObject3D).shape_owner_get_owner((h["collider"] as CollisionObject3D).shape_find_owner(h["shape"]))])
 
 
 func part_old() -> void:

@@ -26,18 +26,19 @@ func _build(shop: Dictionary, body: int) -> void:
 	interior = ShopKinds.interior(shop, ShopKinds.def_of(shop))
 	RoomKit.plan_thread = OS.get_thread_caller_id()
 	if RoomPlan.all().has(id):
-		RoomKit.plan = RoomKit.mirrored(RoomPlan.of(id)).duplicate()
+		RoomKit.plan = RoomPlan.of(id).duplicate()
 		for k: String in ["x", "y", "z", "yaw"]:
 			RoomKit.plan[k] = 0.0
 	room = Node3D.new()
 	tree.root.add_child(room)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(id)
+	rng.seed = hash(id) + int(RoomPlan.of(id).get("salt", 0))
 	var accent := Color(String((ShopKinds.def_of(shop)["sign"] as Dictionary)["bg"]))
 	info = (load("res://scripts/shops/interiors/rooms.gd") as GDScript).build(interior, room, String(shop.get("title", "")), rng, accent)
 	RoomKit.plan = {}
 	_floor()
 	grid = ShopGrid.new(float(info["w"]), float(info["d"]), room.global_transform)
+	grid.outline = RoomPlan.of(id).get("poly2", PackedVector2Array())
 	clerk = Pedestrian.new()
 	room.add_child(clerk)
 	var outfit := ClerkLook.outfit(interior, id, accent).duplicate(true)

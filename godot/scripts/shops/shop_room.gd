@@ -137,6 +137,7 @@ func advance(full := true) -> bool:
 			_mount_bodies()
 			_plug.process_mode = Node.PROCESS_MODE_DISABLED      # vor den Leuten: Er drückte sie sonst durch die Rückwand
 			grid = ShopGrid.new(float(info["w"]), float(info["d"]), transform)
+			grid.outline = plan["poly2"]
 			step = Step.CLERK_BODY
 			_body_stage = 0
 		Step.CLERK_BODY:

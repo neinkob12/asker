@@ -17,6 +17,10 @@ FILE = HERE / "data/shop_rooms.json"
 def main():
     only = [a for a in sys.argv[1:] if a.startswith("--nur=") or a.startswith("--wuerfe=")]
     with tempfile.TemporaryDirectory() as tmp:
+        # erst schauen, ob alles übersetzt: Ein Skriptfehler ließe Godot sonst stumm stehen
+        test = subprocess.run(["timeout", "60", "godot", "--headless", "--path", str(HERE), "--check-only", "--script", "tools/plan_shops.gd"], capture_output=True, text=True)
+        if "Failed to compile" in test.stdout + test.stderr or "Parse Error" in test.stdout + test.stderr:
+            sys.exit((test.stdout + test.stderr)[:3000])
         jobs = [subprocess.Popen(["timeout", "600", "godot", "--headless", "--path", str(HERE), "--script", "tools/plan_shops.gd", "--", f"--aus={tmp}/{i}.json", f"--teil={i}/4", *only],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for i in range(1, 5)]
         logs = [j.communicate()[0] for j in jobs]

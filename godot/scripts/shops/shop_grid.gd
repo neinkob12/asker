@@ -10,6 +10,7 @@ var _built := false
 var _w := 0.0
 var _d := 0.0
 var xf := Transform3D.IDENTITY            # Raum → Welt
+var outline := PackedVector2Array()       # Grundriss (Raumkoordinaten x, z): Was außerhalb liegt, ist gesperrt. Leer = Rechteck
 
 
 func _init(w: float, d: float, room_xf := Transform3D(Basis.IDENTITY, ShopBalance.ROOM_ORIGIN)) -> void:
@@ -44,6 +45,9 @@ func build(space: PhysicsDirectSpaceState3D) -> void:
 		for z in nz:
 			var c := Vector2i(x, z)
 			var p := _center(c)
+			if not outline.is_empty() and not Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), outline):
+				_astar.set_point_solid(c, true)
+				continue
 			var q := PhysicsShapeQueryParameters3D.new()
 			q.shape = box
 			q.transform = xf * Transform3D(Basis(), Vector3(p.x, 0.95, p.z))
