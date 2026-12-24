@@ -58,10 +58,11 @@ def _roll(h, rng, own_color):
     f = SimpleNamespace()
     known = _known_kind(h, rng) if hasattr(h, "known") else None
     f.kind = k = kind_of(h, rng) if known is None else known
+    f.ziegel = known is not None and h.known.get("material") == "klinker"       # sichtbarer Ziegel, auch am Nachkriegsbau und unter Stuck
     f.achsen, f.front_ln, f.unten, f.gauben_da, f.gaube_rgb = None, 0.0, None, None, None
     f.floors = h.floors
     bands = h.style in (BANDS, BANDS_RUST, BANDS_BLUE)
-    f.bands = bands and rng.random() < 0.6 and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
+    f.bands = bands and rng.random() < 0.6 and k == NK or getattr(h, "known", {}).get("fenster") == "band" and k == NK       # Fensterbänder gibt es nur am Nachkriegsbau, auch wenn das alte Modell dort welche hatte
     # Höhen: Altbauten haben hohe Geschosse, der Nachkrieg niedrige. Das Erdgeschoss trägt die Ladenfront (3,72 m).
     f.gh = {GZ: rng.uniform(4.05, 4.45), NS: rng.uniform(4.05, 4.4), AB: rng.uniform(3.9, 4.15), BS: rng.uniform(3.9, 4.3), NK: rng.uniform(3.82, 3.95)}[k]
     f.fh = {GZ: rng.uniform(3.3, 3.62), NS: rng.uniform(3.25, 3.5), AB: rng.uniform(3.0, 3.25), BS: rng.uniform(3.0, 3.35), NK: rng.uniform(2.78, 2.95)}[k]
@@ -108,7 +109,9 @@ def _roll(h, rng, own_color):
     if own_color is not None:
         f.wall = np.asarray(own_color, np.float64)
         if hasattr(h, "known"):
-            f.wall = _brick(f.wall) if k == BS else _calm(f.wall)
+            f.wall = _brick(f.wall) if k == BS or f.ziegel else _calm(f.wall)
+            if f.ziegel:
+                f.mat = 1 if float(f.wall.mean()) > 0.2 else 0 if rng.random() < 0.5 else 2        # gelbe Steine bekommen die helle Ziegelkarte
     elif k == BS:
         f.wall = srgb(rng.choice(KLINKER)) * rng.uniform(0.92, 1.08)
     elif k == NS:
@@ -145,12 +148,14 @@ def _roll(h, rng, own_color):
     f.gaube = {GZ: rng.choice(["g_giebel", "g_rund"]), NS: "g_rund", BS: "g_giebel", AB: rng.choice(["g_giebel", "g_schlepp"]), NK: "g_schlepp"}[k]
     f.seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0
     f.rng = rng
+    f.mat = getattr(f, "mat", int(f.seed * 97) % 3)
     if hasattr(h, "known"):
         _apply_known(f, h)
     return f
 
 
-FENSTER = {"oberlicht": 0, "zwei": 1, "ungleich": 2, "eine": 3, "sprossen": 4}
+FENSTER = {"oberlicht": 0, "zwei": 1, "ungleich": 2, "eine": 3, "sprossen": 4, "band": 5}
+BAU = {"altbau": GZ, "nachkrieg": NK, "klinker": BS, "naturstein": NS, "schlicht": AB}
 STURZ = {"gerade": 0, "bogen": 1, "rund": 2}
 GAUBE = {"rund": "g_rund", "giebel": "g_giebel", "schlepp": "g_schlepp"}
 
@@ -158,6 +163,10 @@ GAUBE = {"rund": "g_rund", "giebel": "g_giebel", "schlepp": "g_schlepp"}
 def _known_kind(h, rng):
     """Haustyp aus dem, was bekannt ist: Material vom Foto, sonst die gemessene Geschosshöhe (hoch = Altbau, niedrig = Nachkrieg)."""
     v = h.known
+    if v.get("bau") in BAU:                                       # auf dem Foto erkannt
+        if v["bau"] == "klinker" and v.get("sturz") == "gerade" and v.get("gurt") == 2 and "schmuck" in v and h.floors >= 3:
+            return GZ                                             # Ziegelwand mit Rahmungen und Gesimsen aus Stuck: Gründerzeit, die Wand bleibt Ziegel
+        return BAU[v["bau"]]
     if v.get("material") == "klinker":
         return BS
     if v.get("material") == "stuck":
@@ -201,7 +210,7 @@ def _apply_known(f, h):
     if "rahmen" in v:
         f.rahmen = srgb(RAHMEN[v["rahmen"]])
     if "fenster" in v:
-        f.teilung = FENSTER[v["fenster"]]
+        f.teilung = FENSTER[v["fenster"]] if v["fenster"] != "band" or f.bands else 3
     if "sturz" in v:
         f.sturz = STURZ[v["sturz"]]
         if f.kind == BS:
@@ -229,6 +238,7 @@ def _apply_known(f, h):
     if "unten" in v:
         eg, floors, *up = v["unten"]
         f.unten = (_calm(srgb(_hex(eg))), floors, _calm(srgb(_hex(up[0] if up else eg))))
+        f.vor = max(f.vor, 0.06)                          # nur mit einem Absatz über dem Erdgeschoss gibt es zwei Wandflächen
     if "dachfarbe" in v:
         f.gaube_rgb = _calm(srgb(_hex(v["dachfarbe"])), 0.6, 1.5)       # Gauben sind verschiefert wie das Dach
     if "sockel" in v:
@@ -246,8 +256,9 @@ def _calm(c, keep=0.7, light=0.92):
 
 
 def _brick(c):
-    """Eine auf dem Foto gesehene Ziegelfarbe als Grundfarbe der Wand: Die Ziegelkarte im Shader macht sie wieder heller und satter."""
-    return _calm(c, 0.68, 0.72)
+    """Eine auf dem Foto gesehene Ziegelfarbe als Grundfarbe der Wand: Helle Steine macht die Ziegelkarte heller und satter, dunkle rote dunkler."""
+    dark = min(max((0.3 - float(np.mean(c))) / 0.2, 0.0), 1.0)
+    return _calm(c, 0.68, 0.72 + 0.42 * dark)
 
 
 def _hex(c):

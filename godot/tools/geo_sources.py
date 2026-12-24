@@ -1,6 +1,7 @@
 """Offene Geodaten für einen beliebigen Ausschnitt von Köln laden (Auftrag 66, docs/strassenfotos.md).
 
   photos(...)     Panoramax: Straßenfotos, nur Metadaten (Ort, Blickrichtung, Bildwinkel, Datum), CC BY-SA 4.0
+  mapillary(...)  Mapillary: Straßenfotos, nur Metadaten samt berechneter Lage und Drehung der Kamera, CC BY-SA 4.0 (braucht einen Schlüssel, siehe dort)
   buildings(...)  Geobasis NRW, 3D-Gebäude LoD2 über ogc-api.nrw.de: echte Grundrisse, Höhen, Dachflächen, Datenlizenz Deutschland Zero 2.0
   addresses(...)  Geobasis NRW, Gebäudereferenzen: amtliche Hausnummern mit Lage, Datenlizenz Deutschland Zero 2.0
   commons(...)    Wikimedia Commons: Hausfotos, deren Dateiname die Adresse nennt („Elsaßstraße 9, 1, Neustadt-Süd, Köln“), Lizenz je Bild
@@ -16,6 +17,7 @@ import concurrent.futures as cf
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -34,6 +36,7 @@ LOD2 = "https://ogc-api.nrw.de/3dg/v1/collections/building/items"
 ADDR = "https://ogc-api.nrw.de/gebref/v1/collections/gebref/items"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 OSM = "https://api.openstreetmap.org/api/0.6/map.json"
+MAPILLARY = "https://graph.mapillary.com"
 PAUSE = 10.0                         # Sekunden zwischen zwei Abfragen an Wikimedia
 PAGE = 1000                          # mehr liefert die Fotosuche nie auf einmal
 
@@ -58,13 +61,18 @@ class Frame:
         return (*self.to_deg(area[0], area[1]), *self.to_deg(area[2], area[3]))
 
 
+def _headers(url):
+    token = os.environ.get("MAPILLARY_TOKEN") if url.startswith(MAPILLARY) else None
+    return {"User-Agent": AGENT, **({"Authorization": f"OAuth {token}"} if token else {})}
+
+
 def get(url, cache, fresh=False, tries=4):
     path = Path(cache) / (hashlib.sha1(url.encode()).hexdigest() + ".bin")
     if path.exists() and not fresh:
         return path.read_bytes()
     for k in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=90) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=_headers(url)), timeout=90) as r:
                 body = r.read()
             break
         except urllib.error.HTTPError as e:
@@ -141,6 +149,27 @@ def photos(frame, area, cache=CACHE, fresh=False):
                         "date": p["datetime"][:10], "seq": f["collection"], "by": p.get("geovisio:producer") or "", "license": p.get("license"),
                         "acc": p.get("quality:horizontal_accuracy"), "url": f["assets"]["sd"]["href"], "hd": f["assets"]["hd"]["href"]}
     return sorted(out.values(), key=lambda p: (p["date"], p["seq"], p["id"]))
+
+
+def mapillary(frame, area, cache=CACHE, fresh=False):
+    """Alle Mapillary-Fotos im Ausschnitt, nur Metadaten. Der Schlüssel steht nie im Code: In der Cloud setzt ihn der Zugang der Umgebung ein
+    (Netzwerk-Geheimnis für graph.mapillary.com), sonst kommt er aus der Umgebungsvariable MAPILLARY_TOKEN."""
+    fields = "id,captured_at,computed_compass_angle,compass_angle,geometry,computed_geometry,computed_rotation,camera_type,camera_parameters,is_pano,sequence"
+
+    def tile(b):
+        d = json.loads(get(f"{MAPILLARY}/images?limit=2000&fields={fields}&bbox={fmt(b)}", cache, fresh))["data"]
+        return d if len(d) < 2000 else [f for q in split(b) for f in tile(q)]
+
+    out = {}
+    for d in [d for part in each(tile, tiles(frame.bbox(area), 0.0016, 0.0009), 6) for d in part]:
+        x, y = frame.to_m(*(d.get("computed_geometry") or d["geometry"])["coordinates"][:2])
+        cam = d.get("camera_parameters") or []
+        pano = bool(d.get("is_pano"))
+        fov = 360.0 if pano else math.degrees(2 * math.atan(0.5 / cam[0])) if cam and cam[0] else 60.0
+        out[d["id"]] = {"id": d["id"], "x": x, "y": y, "az": d.get("computed_compass_angle", d.get("compass_angle")), "fov": fov, "pano": pano,
+                        "rot": d.get("computed_rotation"), "cam": cam, "type": d.get("camera_type"), "seq": d["sequence"], "t": d["captured_at"] / 1000,
+                        "date": time.strftime("%Y-%m-%d", time.gmtime(d["captured_at"] / 1000))}
+    return sorted(out.values(), key=lambda p: (p["seq"], p["t"], p["id"]))
 
 
 # -------------------------------------------------------------------------------------------------------------- Gebäude (LoD2)
