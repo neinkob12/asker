@@ -72,7 +72,6 @@ func build(trn, tk, ry: float, with_riders := true, night := false) -> void:
 			cs.shape = box
 			cs.position = Vector3(0, B.BODY_HEIGHT * 0.5, 0)
 			body.add_child(cs)
-			add_child(body)
 			parts.append({"model": lp["model"], "front": off + float(lp["front"]), "len": plen, "bogie": plen * B.BOGIE_FRAC,
 				"half_w": hw, "wagon": w, "body": body, "mesh": veh.mesh_of(i)})
 		off += float(veh.lay["len"])
@@ -84,6 +83,16 @@ func build(trn, tk, ry: float, with_riders := true, night := false) -> void:
 	_tf.resize(parts.size())
 	_build_lights()
 	_build_audio()
+	# Erst hinstellen, dann in die Welt: Sonst liegen die Körper für einen Schritt am Nullpunkt der Karte und erfassen dort den Spieler (Auftrag 67)
+	var at := global_transform.affine_inverse()
+	var k := 0
+	for w in wagons.size():
+		wagons[w].snap(_wagon_tf(w, train.s))
+		for xf in wagons[w].phys:
+			var body: Node3D = parts[k]["body"]
+			body.transform = at * xf
+			add_child(body)
+			k += 1
 	resnap()
 
 

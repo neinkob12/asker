@@ -15,6 +15,7 @@ const TRAFFIC_KINDS := ["car", "bus", "police", "ambulance", "fire"]       # Zwe
 
 var game: Node
 var stats := {"hits": 0, "kills": 0, "overruns": 0, "player_car": 0, "traffic": 0, "tram": 0, "player_tram": 0, "player_hits": 0, "player_nudges": 0, "player_overruns": 0}
+var _fright: Dictionary = {}              # Kennung einer Person -> {at, from}: erschrocken, rennt gleich los
 var last_hit: Dictionary = {}              # der letzte Treffer (für Prüfskripte): `vehicle_hit_ped` samt `stage`
 
 var _rng := RandomNumberGenerator.new()
@@ -67,6 +68,8 @@ func _physics_process(delta: float) -> void:
 	_player_tram_cd = maxf(0.0, _player_tram_cd - delta)
 	_step_carry()
 	_step_plates(delta)
+	if not _fright.is_empty():
+		_step_fright()
 	var car := game.get("current_vehicle") as Node3D
 	var need_car := B.PLAYER_CAR_ENABLED and car != null
 	if car == null and not _ghosts.is_empty():
@@ -1007,9 +1010,22 @@ func _scare(pos: Vector3, victim: Pedestrian) -> void:
 		if other == victim or _down[i]:
 			continue
 		var d := (_pos[i] as Vector3).distance_to(pos)
-		if d > B.PANIC_RADIUS:
+		if d > B.PANIC_RADIUS or _fright.has(other.get_instance_id()):
 			continue
-		other.panic(pos)
+		var own := float(absi(hash("schreck:%d" % int(other.look.get("seed", 1)))) % 1000) / 1000.0      # die einen sind schneller als die anderen
+		_fright[other.get_instance_id()] = {"at": _clock + B.FRIGHT_DELAY.x + d * B.FRIGHT_DELAY.y + own * B.FRIGHT_DELAY.z, "from": pos}
+
+
+## Wer erschrocken ist, rennt nach seiner Reaktionszeit los (über die Kennung: Die Figur kann inzwischen weg sein).
+func _step_fright() -> void:
+	for id: int in _fright.keys():
+		var f: Dictionary = _fright[id]
+		if _clock < float(f["at"]):
+			continue
+		_fright.erase(id)
+		var ped := instance_from_id(id) as Pedestrian
+		if ped != null and ped.is_inside_tree():
+			ped.panic(f["from"])
 
 
 # ====================================================================================================== Überrollen
