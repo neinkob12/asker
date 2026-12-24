@@ -135,8 +135,26 @@ func _on_cell_ready(c: Vector2i) -> void:
 	var list: Array = []
 	for m: Dictionary in chunks.cells[c]["standing"]:
 		if not m["gone"]:
-			list.append(WalkBlocks.from_box(m["xf"], FindsModels.parts[m["key"]]["aabb"], FindsChunks.SOLID[m["key"]]))
+			list.append(WalkBlocks.from_box(m["xf"], _walk_box(m["key"])))
 	WalkBlocks.put(c, list)
+
+
+static var _walk_boxes := {}
+
+
+## Worum Leute herumgehen: der Stoßkasten (`SOLID`) und dazu alles, was am Boden darüber hinausragt. Die Füße einer Absperrung stehen 17 cm weiter
+## heraus als ihr Kasten, und genau dort bleibt man hängen.
+static func _walk_box(key: String) -> AABB:
+	if not _walk_boxes.has(key):
+		var part: Dictionary = FindsModels.parts[key]
+		var full: AABB = part["aabb"]
+		var size: Vector3 = full.size * FindsChunks.SOLID[key]
+		var box := AABB(full.get_center() - size * 0.5, size)
+		for v: Vector3 in part.get("pos", PackedVector3Array()):
+			if v.y - full.position.y < B.FOOT_HEIGHT:
+				box = box.expand(v)
+		_walk_boxes[key] = box
+	return _walk_boxes[key]
 
 
 func _on_cell_freed(c: Vector2i) -> void:

@@ -367,6 +367,23 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 
 func _walkers() -> void:
 	print("\nPassant gegen alles (Abstand = kleinster Abstand der Körpermitte zur Hülle)")
+	# Der Umriss, um den Leute herumgehen, muss alles decken, was am Boden gezeichnet ist (Füße, Ecken, Räder)
+	var models = load("res://scripts/finds/finds_models.gd")
+	var obs = main.systems["obstacles"].get_script()
+	var out := 0.0
+	var worst := ""
+	for kind: String in load("res://scripts/finds/finds_chunks.gd").SOLID:
+		if not models.parts.has(kind) or not models.parts[kind].has("pos"):
+			continue
+		var e: PackedFloat32Array = load("res://scripts/obstacles/walk_blocks.gd").from_box(Transform3D.IDENTITY, obs._walk_box(kind))
+		var low: float = models.parts[kind]["aabb"].position.y + 0.3
+		for v: Vector3 in models.parts[kind]["pos"]:
+			if v.y < low:
+				var gap := Geometry2D.get_closest_point_to_segment(Vector2(v.x, v.z), Vector2(e[0], e[1]), Vector2(e[2], e[3])).distance_to(Vector2(v.x, v.z)) - e[4]
+				if gap > out:
+					out = gap
+					worst = kind
+	ok(out <= 0.05, "am Boden ragt nichts über den Umriss hinaus, um den Leute gehen (höchstens %.2f m, %s)" % [out, worst])
 	for kind in many(wanted_kinds()):
 		var p: Array = await find_place(kind, 5.0, 0.35, 4.5)
 		while not p.is_empty() and not way_past((p[0] as Transform3D) * (p[1] as AABB).get_center() * Vector3(1, 0, 1) + Vector3(0, (p[0] as Transform3D).origin.y, 0), p[2]):

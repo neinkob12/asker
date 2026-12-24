@@ -11,6 +11,8 @@ const LOOSE_SIDE := 0.7                  # m neben dem Wagen
 const LOOSE_BACK := 9.0                  # m: blieb es unberührt und ist das Auto so weit weg, wird es wieder Bild
 const LOOSE_MAX := 24                    # so viele wartende Körper zugleich
 
+const FOOT_HEIGHT := 0.3                 # so hoch (m) über dem Boden zählt an Kleinleben alles als Fuß, um den Leute herumgehen
+
 # --- Masten: Delle, Knick, Abriss (Auftrag 65) ---
 ## Je nach Tempo (m/s): ab `dent` verbeult und schief, ab `kink` knickt er am Fuß und hängt am Stumpf, ab `tear` reißt er ab. Darunter hält er.
 ## `soft`: hält niemanden auf; wer langsam dagegen drückt, drückt ihn um. `mass`: Gewicht des Stücks. `keep_kink`, `keep`: Anteil des Tempos, der bleibt.

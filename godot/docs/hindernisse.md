@@ -100,3 +100,13 @@ hinausgeschoben, und der Wagen fuhr mit 87 bis 93 km/h weiter.
   streifen selten einen Pfosten (12 bis 22 cm). Deshalb wirft der Verkehr auf dem Gehweg nichts um: Er kommt dort nicht hin.
 
 Prüfung `tools/check_poles.gd`: `--teil=1/2`, `--teil=2/2` (sechs Modelle, 30/60/100/140 km/h, mittig und Ecke), `--teil=verkehr`.
+
+## Füße und enge Lücken (24.12.2026)
+
+`check_obstacles` war auf dem Sammelzweig rot, weil jemand die Absperrung streifte. Eine Probe an 21 Absperrungen aus allen freien Richtungen fand zwei Ursachen:
+
+- **Der Bogen kannte die Füße nicht.** Leute gingen um den Stoßkasten herum (`FindsChunks.SOLID`, bei der Absperrung 40 % der Tiefe), ihre Füße stehen aber 17 cm weiter heraus. Es blieben 13 cm Luft, an einer Bordsteinkante
+  keine mehr. `_walk_box` nimmt jetzt alles dazu, was bis `FOOT_HEIGHT` über dem Boden steht, für jede Art. Der Stoßkasten für Autos ist unverändert.
+- **Der Fühler nach Wänden hörte zu früh auf.** `_walled` fragte nur bis zum Ende des Dings, nicht bis man daran vorbei ist. Wer zwischen Absperrung und Hauswand geriet, blieb dort stehen.
+
+Offen: Bei drei im Winkel stehenden Absperrungen (331, 128) laufen Leute aus manchen Richtungen länger als 15 s hin und her, bis sie außen herum finden. Das war vorher auch so.
