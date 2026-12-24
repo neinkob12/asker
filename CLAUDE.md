@@ -688,6 +688,9 @@ sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein
 `check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
 Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
 ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
+Auftrag 67, Session B (Godot: Wohnung neu modelliert, 24.12.2026, `godot/docs/wohnung.md`, „Modelle“): Wohnung, Treppenhaus und Tor bestehen aus echten Modellen nach dem Video des Spielers (`tools/build_home_models.py bau|zimmer|kueche`,
+danach `--import`; aufgestellt in `home_zimmer.gd`, `home_kueche.gd`, `home_bad.gd`, `home_bau.gd`, Treppe `home_stairs.gd` mit denselben Maßen wie `tools/home_bau.py`). Nach jeder Änderung `check_home_models` und `check_shop_joints.py` laufen lassen.
+**Kein `TIME` im `vertex()` von `shop_model.gdshader`** (sonst zeichnet jede Schattenlampe alle Möbel in jedem Bild neu), Drehendes nimmt `shop_model_dreh.gdshader`. Offen: nur Standbilder gesehen, keine Bildrate.
 
 ## Architektur in Kürze
 

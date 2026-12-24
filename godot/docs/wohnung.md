@@ -14,8 +14,11 @@ Die Hausnummer ist erfunden und steht nur in `HomeBalance.HOUSE_NUMBER`.
 | `scripts/home/home_balance.gd` | alle Stellwerte (Maße, Abstände, Schlaf, Kleidung, Lager) |
 | `scripts/home/home_builder.gd` | Tor, Körper und Türen (`outside`, steht immer), Hülle der Räume (`shell`, `trim`, `windows`) |
 | `scripts/home/home_block.gd`, `shaders/home_block.gdshader`, `data/home_block.bin` | der Häuserblock (Vorderhaus, Hof, Räder, Garagen), gebaut mit `tools/build_home_block.py` |
-| `scripts/home/home_rooms.gd` | Einrichtung; `SPOTS` = benutzbare Dinge mit Größe und Ort |
-| `scripts/home/home_shell.gd`, `shaders/home_surface.gdshader` | Wände, Böden, Decken mit Mustern (Schachbrett, Dielen, Fliesen, Ölsockel, Pflaster) in einem Netz |
+| `scripts/home/home_rooms.gd` | baut die Räume zusammen (`make`), Lampen, Lichtbögen, Sonden; `SPOTS` = benutzbare Dinge mit Größe und Ort |
+| `scripts/home/home_zimmer.gd`, `home_kueche.gd`, `home_bad.gd`, `home_bau.gd` | was wo steht: Zimmer, Küche, Bad, Ausbau (Türen, Rahmen, Leisten, Tor, Treppenhaus) |
+| `scripts/home/home_stairs.gd` | gebogene Treppe: Wände, Untersicht, Körper |
+| `tools/build_home_models.py`, `home_bau.py`, `home_zimmer*.py`, `home_kueche.py`, `home_bad.py` | bauen `assets/home/bau.glb`, `zimmer.glb`, `kueche.glb` (siehe „Modelle“) |
+| `scripts/home/home_shell.gd`, `shaders/home_surface.gdshader` | Wände, Böden, Decken mit Mustern (Putz, Schachbrett, Schiffsboden, Fliesen, Kunststein, Ölsockel) in einem Netz |
 | `scripts/home/home_door.gd`, `home_spot.gd` | Drehtür, benutzbares Ding |
 | `scripts/home/home_nav.gd` | Wegenetz von Hof und Wohnung mit Übergang durchs Tor |
 | `scripts/home/home_pc.gd`, `home_audio.gd` | Computer-Fenster, Klänge |
@@ -43,6 +46,32 @@ Schräge und Küche ein Rücksprung in der Ecke des Hofs (`home_yard.WING`).
 Die Wohnung ist in eigenen Maßen gezeichnet und steht um 90° gedreht im Haus: `HomeBalance.FLAT * punkt` rechnet um (auch für `SPOTS` und
 `BOTTLES`), die Schräge hat ihre eigene Lage (`HomeBuilder.slant_frame`), die Küche innerhalb der Wohnung `HomeRooms.at_kitchen`. Zwischen offener Tür, Tisch und
 Zeile bleiben überall mindestens 80 cm frei, sonst bleibt der Spieler (68 cm breit) hängen; `check_home --nur=weg` läuft alles ab.
+
+## Modelle (Auftrag 67)
+
+Seit dem 24.12.2026 besteht alles in der Wohnung und im Treppenhaus aus echten Modellen, Stück für Stück mit dem Video des Spielers verglichen
+(Schrankwand, Klappstühle, Korblampe, schwarzer Kühlschrank, Zeile, Dusche, gebogene Treppe, Milchglas-Haustür, Tor). Bilder oder Texte aus dem Video
+stehen nirgends, Schriften sind erfunden oder unlesbar.
+
+- **Bauen:** `python3 tools/build_home_models.py bau|zimmer|kueche` (Bad steckt in `kueche`), danach `--import`. Baukasten ist `tools/shopkit.py`, aufgestellt
+  wird mit `ShopModels` wie in den Läden (`docs/laeden-innen.md`). Vorsilben: `bau_`, `wz_` Zimmer, `wk_` Küche, `wb_` Bad. Modellnamen gelten über alle Dateien.
+- **Körper** kommen mit `{"solid": true}` aus dem Modell. `m.home` sagt `ShopModels`, dass der Batch die Lage der Wohnung schon trägt.
+- **Treppe:** Die Maße stehen zweimal, in `tools/home_bau.py` (`T_…`) und in `HomeStairs`. Immer beide ändern, `check_home_models` vergleicht sie.
+- **Lampen** zeichnen nur Dinge mit der Marke `HOME_SHADOW` als Schatten (`HomeRooms.cast_home`), sonst käme je Lampe sechsmal der ganze Block dazu. Es werfen
+  nie mehr als zwei Lampen Schatten: drinnen Zimmer und Küche, draußen das Treppenhaus. **`shop_model.gdshader` darf im `vertex()` kein `TIME` benutzen**, sonst
+  gelten alle Möbel als bewegt und werden in jedem Bild neu in die Schatten gezeichnet; was sich dreht, nimmt `shop_model_dreh.gdshader`.
+- **Prüfen:** `check_home_models.gd` (Maße, nichts schwebt oder ragt durch eine Wand, Körper am Modell, Treppe, Budget; `-- --kreuzt=1` listet, was ineinander
+  steckt), `check_shop_joints.py bau|zimmer|kueche` (lose Teile), `check_home.gd` (läuft auch die Treppe hoch). Ansehen mit `shot_block.gd -- --nur=zimmer_schrank`
+  (Anfang des Namens genügt) oder `--frei=x:y:z>x:y:z>winkel`.
+
+| Raum | Dreiecke vorher | jetzt |
+| --- | --- | --- |
+| Zimmer | 12 208 | rund 110 000 |
+| Küche | 7 704 | rund 96 000 |
+| Bad | 3 844 | rund 34 000 |
+
+Frei ergänzt, weil im Video nicht zu erkennen: Bett, Kleiderständer neben der Küchentür. Der Spiegel im Bad zeigt ein festes Bild. Das Küchenfenster steht nicht
+gekippt.
 
 ## Weltbau
 
@@ -91,7 +120,7 @@ Hinein: `game_ready`, `player_bloody`, `wanted_level`, `cheats_collect`. Abschni
 ## Leistung
 
 Weit weg stehen nur Block, Tor und drei Türen. Ab `BUILD_DIST` füllt ein Thread die Zahlenlisten der Räume, danach entsteht je Bild ein
-Netz. Die Räume sind nur nahe sichtbar, Lampen brennen erst ab `LIGHT_DIST`, zwei davon werfen Schatten (Zimmer, Küche). Gemessen mit
+Netz. Die Räume sind nur nahe sichtbar, Lampen brennen erst ab `LIGHT_DIST`, höchstens zwei davon werfen Schatten. Gemessen mit
 `tools/perf_home.gd`:
 
 | Lage | Mittel je Bild | schlimmstes Bild |
@@ -105,6 +134,7 @@ auf dem andere Läufe mitliefen.
 
 ## Grenzen
 
+- Die Modelle sind nur an Standbildern beurteilt, Bewegung und Bildrate hat niemand gesehen.
 - Das Wegenetz der Stadt endet am Bordstein (auch ohne die Wohnung): Beamte finden vom eigenen Häuserblock in den Hof, von der anderen
   Straßenseite nur über die Übergänge.
 - Über Bildrate und Spielgefühl sagen die Messungen nichts; geprüft sind Rechenzeit, Wege und Standbilder.
