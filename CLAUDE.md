@@ -691,6 +691,9 @@ ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüf
 Auftrag 67, Session B (Godot: Wohnung neu modelliert, 24.12.2026, `godot/docs/wohnung.md`, „Modelle“): Wohnung, Treppenhaus und Tor bestehen aus echten Modellen nach dem Video des Spielers (`tools/build_home_models.py bau|zimmer|kueche`,
 danach `--import`; aufgestellt in `home_zimmer.gd`, `home_kueche.gd`, `home_bad.gd`, `home_bau.gd`, Treppe `home_stairs.gd` mit denselben Maßen wie `tools/home_bau.py`). Nach jeder Änderung `check_home_models` und `check_shop_joints.py` laufen lassen.
 **Kein `TIME` im `vertex()` von `shop_model.gdshader`** (sonst zeichnet jede Schattenlampe alle Möbel in jedem Bild neu), Drehendes nimmt `shop_model_dreh.gdshader`. Offen: nur Standbilder gesehen, keine Bildrate.
+Auftrag 67, Session D „Wiesen“ (Godot, 24.12.2026, `godot/docs/wiesen.md`): Alle Grasflächen aus Fotos (CC0) mit Parkwegen, Laub und Trittstellen, nah am Spieler Halme im Wind, die sich unter Füßen, Reifen und
+Liegenden biegen (`scripts/wiese/`, Drücken mit `Halme.press`), Hecken als Kästen, Bäume im Park ohne Steinring. **Nach jedem Neubau der Welt `tools/build_wiese.py` laufen lassen** (vor `--import`), sonst stehen Halme auf dem Weg
+(`check_wiesen`). `Halme.share` und `menge` in `halm.gdshader` immer zusammen ändern. Wind kommt aus dem globalen Shaderwert `wind` (`Wiese.set_wind`). Offen: nur Standbilder gesehen, keine Bildrate.
 
 ## Architektur in Kürze
 
