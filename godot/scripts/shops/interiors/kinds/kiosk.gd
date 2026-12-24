@@ -40,7 +40,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, _acce
 	var fridge := "kuehlschrank_getraenke" if v % 2 == 0 else "kuehlschrank_getraenke_b"
 	L.walls_with([
 		L.piece(fridge, {"must": true, "ware": 1, "look": 0.7, "sh": 1.4, "front": 0.8, "run": Vector2i(1, 2), "max": 2, "w": 1.6, "name": "kuehlschrank"}),
-		L.piece("zeitungswand", {"must": true, "look": 0.66, "max": 1}),
+		L.piece("zeitungswand", {"w": 3.0, "look": 0.66, "max": 1}),
 		L.piece("kuehltruhe", {"max": 1, "w": 2.0, "look": 0.62}),
 		L.piece("regal_holz", {"rows": spirits, "w": 1.2, "max": 3, "run": Vector2i(1, 2), "look": 0.62}),
 		L.piece("gondel", {"rows": [["reihe_chips", "reihe_chips_b"], ["reihe_keks", "reihe_chips"]], "w": 1.6, "max": 3, "run": Vector2i(1, 2), "look": 0.62}),

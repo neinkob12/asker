@@ -44,7 +44,7 @@ func _run() -> void:
 				best = {"salt": salt, "cost": cost, "bad": bad, "missing": info.get("missing", []), "problems": info.get("problems", []), "fill": snappedf(fill, 0.01), "ms": snappedf(r["ms"], 0.1), "kind": plan["kind"],
 						"nav": Lab.rects(info["path"], plan).map(func(q: Rect2) -> Array: return [snappedf(q.position.x, 0.001), snappedf(q.position.y, 0.001), snappedf(q.size.x, 0.001), snappedf(q.size.y, 0.001)]) if info.has("path") else []}
 			(r["node"] as Node).free()
-			if bad.is_empty() and (info["missing"] as Array).is_empty() and (info["problems"] as Array).is_empty() and salt >= 2:
+			if bad.is_empty() and (info["missing"] as Array).is_empty() and (info["problems"] as Array).is_empty() and salt >= (2 if fill > 0.5 else 5):
 				break
 		out[id] = best
 	var f := FileAccess.open(_arg("aus", "user://plaene.json"), FileAccess.WRITE)

@@ -351,6 +351,11 @@ def sheet(rooms, path):
 
 def main():
     rooms, why = plan()
+    before = open_rooms()                                     # Wurf und Laufweg (tools/plan_shops.py) bleiben, solange sich am Raum nichts ändert
+    for r in rooms:
+        was = before.get(r["id"], {})
+        if "nav" in was and all(json.dumps(r[k]) == json.dumps(was.get(k)) for k in ("kind", "poly", "var", "door_x", "spans", "columns")):
+            r["salt"], r["nav"] = was["salt"], was["nav"]
     holes = [{"von": r["hole"][0], "bis": r["hole"][1], "y0": 0.0, "y1": round(HOLE_TOP, 2)} for r in rooms]
     text = ",\n".join("  " + json.dumps({k: v for k, v in r.items() if k != "hole"}, ensure_ascii=False) for r in rooms)
     (DATA / "shop_rooms.json").write_text(f'{{"wall": {WALL}, "side": {SIDE}, "rooms": [\n{text}\n]}}\n', encoding="utf-8")
