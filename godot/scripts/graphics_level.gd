@@ -29,6 +29,7 @@ const FAST_WINDOWS := 5                     # so viele mit viel Luft: hinauf
 const RETRY := 180.0
 
 static var current: GraphicsLevel = null
+static var look: Node = null                # Auftrag 68: Licht des Vorzeige-Platzes, setzt nach jeder Stufe seine Werte dazu
 static var _recent := PackedFloat32Array()  # Bildzeiten der letzten Sekunden in ms (Ring, für F3)
 static var _recent_at := 0
 
@@ -101,6 +102,7 @@ func apply(i: int) -> void:
 	var l: Dictionary = LADDER[i]
 	var vp := get_viewport()
 	vp.msaa_3d = l["msaa"]
+	vp.use_taa = false
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if float(l["scale"]) >= 1.0 else Viewport.SCALING_3D_MODE_FSR
 	vp.scaling_3d_scale = l["scale"]
 	RenderingServer.directional_shadow_atlas_set_size(l["atlas"], true)
@@ -123,6 +125,8 @@ func apply(i: int) -> void:
 	ItemLook.level_changed(int(l["guete"]))
 	if main.world != null and main.world.lamp_budget != null:
 		main.world.lamp_budget.budget = l["lamps"]
+	if look != null:
+		look.level(l, vp)
 
 
 func _process(delta: float) -> void:
