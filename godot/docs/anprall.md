@@ -89,3 +89,10 @@ Offen: Rammschutz aus Beton vor Läden, die zweimal getroffen wurden; ein Zettel
 
 Testmenü, Gruppe „Gegenfahren“: Baum fällen, Alarm auslösen, Explosion, absperren, alles flicken. Prüfung `check_anprall` (`--nur=wand,baum,auto,strasse,scheibe,trupp`), Bilder `shot_anprall.gd`.
 Schäden stehen nicht im Spielstand: Nach dem Laden ist die Stadt heil. Nur weggeschobene Autos bleiben, wo sie sind, sie sind ja echte Fahrzeuge.
+
+## Offen und ehrlich
+
+- Rollgitter, Garagentor, Bauzaun, Oberleitungsmast und das Gestell der Wartehäuschen bekommen nur Spuren, sie verbiegen sich nicht. Gartenzäune und ein eigenes Markisengestänge gibt es als Ding nicht.
+- Der umkippende Glascontainer ist gemessen, aber nicht als Bild gesehen (vor ihm steht eine Pollerreihe). Der fallende Baum und die Arbeiter sind nur als Standbild gesehen, nicht in Bewegung.
+- Ware, die beim Anprall aus der Ladenfront fliegt, Vögel, Schimpfen der Arbeiter und Leute unter dem fallenden Baum haben keine eigene Prüfung.
+- Klänge hat niemand gehört, eine Bildrate auf einer echten Grafikkarte hat niemand gemessen.
