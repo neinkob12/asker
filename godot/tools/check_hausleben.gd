@@ -273,15 +273,14 @@ func _auslagen(part: Node) -> void:
 	ok(await until(func() -> bool: return part.stats["out"] > 0, 100.0), "Morgens geht sie hinaus (Öffnung %.1f, getragen %d)" % [h, part.stats["out"]])
 	# Mitten in der Arbeit bricht der Umbau ab (Spieler fährt weg): Wer trägt, darf nicht auf freigegebene Ware zugreifen
 	hour(12.0)
-	await frames(10)
-	hour(h - 0.1)
-	await frames(30)
-	hour(h + 0.06)
-	await until(func() -> bool: return sys.part("helfer").crew.any(func(c: Dictionary) -> bool: return c.get("piece") is Dictionary), 60.0)
-	var held: bool = sys.part("helfer").crew.any(func(c: Dictionary) -> bool: return c.get("piece") is Dictionary)
+	await until(func() -> bool: return sys.part("helfer").crew.is_empty(), 60.0)        # sonst sind alle drei noch bei anderen Läden
+	part._begin(s)
+	front.update_all()
+	var mine := func(c: Dictionary) -> bool: return c.get("piece") is Dictionary and (s["pieces"] as Array).has(c["piece"])
+	var held: bool = await until(func() -> bool: return sys.part("helfer").crew.any(mine), 60.0)
 	part._finish(s)
 	await frames(240)
-	ok(held and (s["pieces"] as Array).is_empty(), "Abbruch beim Tragen räumt auf")
+	ok(held and (s["pieces"] as Array).is_empty(), "Abbruch beim Tragen räumt auf (getragen: %s)" % held)
 	# Am Vorzeige-Platz haben Auslagen eine neue Form (Auftrag 68): Getragen wird dieselbe, die dann dort steht
 	hour(12.0)
 	put(Vector3(-3, 0.3, 18))
