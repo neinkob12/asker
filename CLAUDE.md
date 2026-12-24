@@ -681,6 +681,9 @@ sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein
 `check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
 Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
 ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
+Auftrag 67 (Godot: Leistung, 24.12.2026, `godot/docs/leistung.md`, Teil G): Ruckler bei Explosion, Polizei und Flucht. **Karosserie nach einem Schaden nur mit `CarDamage.show_on(body_mi)` zeigen**, nie `mesh` direkt zuweisen (verteilt
+auf mehrere Bilder). **Aufträge im Hintergrund, die Netze oder Texturen anlegen, starten mit `PoolWait.add`**, sonst friert das Spiel beim Wechsel der Grafikstufe für immer ein. System `messfahrt`: Bildrate auf dem Rechner des Spielers messen
+(Pausenmenü, `-- --messfahrt`). Messen mit `perf_stress.gd` (Lagen, `--ausreisser=`), immer allein und abwechselnd gegen main. Offen: nur Rechenzeit gemessen, keine Bildrate; Speicher und Ladezeit unverändert.
 
 ## Architektur in Kürze
 
