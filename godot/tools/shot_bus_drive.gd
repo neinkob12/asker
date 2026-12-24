@@ -1,7 +1,8 @@
 extends "res://tools/check_bus_drive.gd"
 ## Bilder vom Bus als Tatort und Beute in der Stadt (Auftrag 67), eins nach dem anderen aus einem Ablauf:
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 960x540x24" godot --path godot --rendering-driver vulkan \
-##     --resolution 960x540 --fixed-fps 60 --script tools/shot_bus_drive.gd -- --aus=<Ordner> [--stunde=15]
+##     --resolution 960x540 --fixed-fps 60 --script tools/shot_bus_drive.gd -- --aus=<Ordner> [--stunde=15] [--nur=schaden]
+## `--nur=schaden` lässt Tatort und Fahrt weg und zeigt nur Beulen, Scheiben, Innenraum und Brand.
 
 var out := ""
 var cam: Camera3D
@@ -33,6 +34,11 @@ func _run() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	root.add_child(cam)
+	if _arg("nur") == "schaden":
+		await _damage(await own_bus())
+		gs.delete_save()
+		quit()
+		return
 	var bus = await bus_on_road(110.0, 5.0)
 	var t = bus.node.transit
 	shoot(t._driver, 500.0)
@@ -60,6 +66,13 @@ func _run() -> void:
 	b.test_input = Vector2(0, 0)
 	b.test_brake = 1.0
 	await wait(2.5)
+	await _damage(b)
+	gs.delete_save()
+	quit()
+
+
+func _damage(b) -> void:
+	var t = b.cabin
 	var mid: Vector3 = b.global_transform * Vector3(1.27, 1.7, -2.0)
 	for i in 3:
 		b.glass_hit(mid + b.global_transform.basis.z * (1.6 * i), -b.global_transform.basis.x)
@@ -68,12 +81,16 @@ func _run() -> void:
 	b.take_hit(13.0, b.global_transform * Vector3(0.5, 1.2, -6.0), null)
 	await wait(0.6)
 	await shot("8_schaden", t, Vector3(6.0, 2.0, -4.0), Vector3(0.6, 1.4, 3.0))
+	await shot("8b_scheiben", t, Vector3(3.6, 1.8, 5.0), Vector3(1.2, 1.7, 5.0))
+	await shot("8c_front", t, Vector3(1.8, 1.7, -3.6), Vector3(0.3, 1.2, 0.0))
 	await shot("9_innen_fahrbar", t, Vector3(0.0, 2.2, 8.0), Vector3(0.0, 1.2, 0.0))
-	b.become_fire().ignite(true)
-	await wait(5.0)
-	await shot("10_feuer", null, b.global_position if is_instance_valid(b) else own_start.origin)
-	gs.delete_save()
-	quit()
+	var fire: Node3D = b.become_fire()
+	fire.ignite(true)
+	await wait(4.0)
+	cam.global_position = fire.global_transform * Vector3(8.0, 3.0, 9.0)
+	cam.look_at(fire.global_position + Vector3(0, 1.4, 0))
+	cam.make_current()
+	await shot("10_feuer")
 
 
 ## `at` und `look` im Gang des Wagens (x rechts, d hinter der Nase); ohne Wagen gilt die Kamera des Spiels.

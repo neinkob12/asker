@@ -137,6 +137,12 @@ func _shoot(b: TrafficCarBody, from: Vector3, seat := 0, aim := Vector3.ZERO, sc
 
 
 func _part_hits() -> void:
+	var models = load("res://scripts/car_models.gd")
+	var stale := PackedStringArray()
+	for n: String in models.NAMES:
+		if (models.parts(n)["body"] as ArrayMesh).shadow_mesh != null:
+			stale.append(n)
+	ok(stale.is_empty(), "kein altes Schattennetz an den Karosserien (sonst fehlen im Bild die Scheiben) %s" % ", ".join(stale))
 	for model: String in ["limousine", "klein", "suv", "coupe", "minivan", "van", "taxi", "kombi"]:
 		var hail := "rueber" if model == "kombi" else ""
 		for side: String in ["links", "rechts", "vorn", "hinten", "tuer"]:

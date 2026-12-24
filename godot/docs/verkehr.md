@@ -329,3 +329,31 @@ sie trotzdem. Brennt ein Auto mit einem Toten darin aus, liegt danach keine Leic
 
 Prüfung `check_car_people` (`-- --nur=treffer|rollen|raub|flucht|polizei|gast|messer`), Bilder ohne Stadt `shot_car_people.gd`
 (`--tot=seite --zeit=0.25,0.5,1.7`).
+
+## Bus klauen und fahren (Auftrag 67)
+
+**Alarm im Linienbus** (`traffic_bus_alarm.gd`, ein Knoten „Alarm“ je Buskörper). Auslöser: ein Treffer auf Fahrgast oder Fahrer, ein Schuss im Wagen
+oder ein Loch in seinem Blech. Der Bus bremst, macht den Warnblinker an und öffnet die Türen, auch mitten auf der Strecke; alle Lebenden rennen hinaus
+und fliehen draußen als gewöhnliche Passanten (`traffic_bus_pax.fled`, höchstens `MAX_FLED`).
+
+| Fahrer | Was dann kommt |
+|---|---|
+| lebt | wartet `BUS_ALARM_WAIT` (25 s), schließt die Türen, fährt weiter; Tote bleiben an Bord |
+| verletzt | hält an, steigt aus und flieht (`driver_state.gone`, `TrafficVeh.no_driver`) |
+| tot | der Bus rollt mit `BUS_ROLL_OUT` aus, Türen auf, Zustand `wreck`; er wird geräumt, aber nie mit dem Spieler an Bord |
+
+**Übernehmen.** Von draußen an der vorderen Tür des stehenden Busses: „E  Bus übernehmen“ ohne Fahrer, „E  Fahrer herausziehen“, wenn einer darin
+sitzt (nur bei geschlossenen Türen oder mit der Waffe in der Hand, sonst ist E das gewöhnliche Einsteigen); ob er flieht oder sich wehrt, entscheidet
+`carjack`. Vom Gang aus vorn: „E  Fahrer hinauswerfen“, danach „E  Bus übernehmen“. Beides endet in `TrafficSystem.take_bus(body)`, gemeldet wird
+`vehicle_entered` mit `source: "traffic"` (Autodiebstahl wie bei jedem Auto).
+
+**Der fahrbare Bus** (`bus_vehicle.gd`, Modell `bus_solo` in `CarModels.SPECS`) ist ein `Vehicle`. Gezeichnet wird das begehbare Fahrzeug aus dem
+Verkehr: Es zieht mit Innenraum, Türen, Fahrgästen und Toten um. Karosserie und Glas kommen aus `body_mi` (`transit_vehicle.set_body`), deshalb sieht
+man Beulen und zerschossene Scheiben (`bus_damage.gd`, `bus_glass.gd`, Shader `busglas`). Abfallen kann nichts.
+
+- **O** öffnet und schließt die Türen, am Steuer und im Gang. Ab `DOOR_SHUT_SPEED` schließen sie von selbst.
+- Aussteigen neben der vorderen Tür (`exit_spots`), wieder hinein mit E am Bus oder zu Fuß durch die offenen Türen und vorn „E  Ans Steuer“.
+- Brennt der Bus oder stirbt der Heckmotor, nimmt `BurningBus` seine Stelle ein (`become_fire`), der Spieler steht dann draußen.
+- Der Spielstand merkt sich Lage, Schaden, Scheiben und Türen. Wer tot darin lag, ist nach dem Laden weg.
+
+Prüfung: `check_bus_drive` (`--fixed-fps 60`, `--nur=fahrgast,fahrer,raeumen,aussen,innen,fahren,folgen`), Bilder `shot_bus_drive.gd`.

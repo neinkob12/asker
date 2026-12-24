@@ -365,6 +365,8 @@ static func map_panes(mesh: ArrayMesh) -> void:
 		var last := mesh.get_surface_count() - 1
 		mesh.surface_set_name(last, "glass")
 		mesh.surface_set_material(last, mat)
+		# Das vereinfachte Netz für Tiefe und Schatten aus dem Import gehört zu den alten Flächen: Bliebe es, zeichnete Vulkan die Scheiben nicht
+		mesh.shadow_mesh = null
 		return
 
 
