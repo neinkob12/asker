@@ -41,7 +41,7 @@ wie früher die unsichtbare Wand am Ufer und niemand kommt ins Wasser.
 ## Prüfen und ansehen
 ```bash
 godot --headless --path godot --fixed-fps 60 --script tools/check_water.gd -- --nur=ufer,spieler
-#   Teile: ufer, spieler, auto, leute, dinge, pfuetzen; auf Wunsch beamte (lädt die Fahndung mit); --spur druckt den Verlauf
+#   Teile: ufer, spieler, auto, leute, dinge, pfuetzen; beamte nur allein starten (lädt Fahndung und Wetter mit, die stören die übrigen Teile); --spur druckt den Verlauf
 … --rendering-driver vulkan --resolution 640x360 --script tools/shot_water.gd -- --aus=/abs/ordner --was=schwimmen,raus,auto,leute,dinge,pfuetze
 ```
 `tools/shot_puddle.gd -- --aus=…` zeigt den Reifen in der Pfütze ohne Stadt (eine Minute).

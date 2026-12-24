@@ -256,7 +256,7 @@ func _side(at: Vector3, out: Vector3, speed: float, carry: Vector3, length: floa
 	_fan_data.append({"xf": Transform3D(Basis(x * over, Vector3.UP, z), at - x * length * 0.5), "t": 0.0, "k": k, "r": _rng.randf(),
 		"lag": minf(over / maxf(Vector2(carry.x, carry.z).length(), 1.0), 0.16)})
 	var dir := (z * (1.3 + 3.0 * k) + x * 0.4 + Vector3(0, 1.0 + 2.3 * k, 0)).normalized()
-	_burst("side", at + z * 0.12 + Vector3(0, 0.06, 0), dir, 13.0, 1.4 + 1.6 * k, 2.2 + 3.4 * k, 0.6, Vector3(0.3, 0.01, 0.3), 0.6 + 0.5 * k)
+	_burst("side", at + z * 0.12 + Vector3(0, 0.06, 0), dir, 14.0, 1.6 + 1.9 * k, 2.6 + 4.2 * k, 0.65, Vector3(0.3, 0.01, 0.3), 0.6 + 0.5 * k)
 	if k > 0.8 and DetailsSystem.level() < 3 and _rng.randf() < 0.4:
 		_burst("haze", at + z * 0.3 + Vector3(0, 0.15, 0), dir, 16.0, 0.8, 2.4, 0.4, Vector3(0.2, 0, 0.2), 1.0)
 

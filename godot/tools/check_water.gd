@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path godot --fixed-fps 60 --script tools/check_water.gd -- --nur=ufer,spieler,auto,leute,dinge,pfuetzen [--spur]
 ## ufer: Fläche, Strömung, Ausstiege, Geländer trägt · spieler: hineinspringen, treiben, überall wieder heraus, Rand, Speichern
 ## auto: durchs Geländer, sinken, aussteigen · leute: schwimmen, klettern, Tote · dinge: was treibt, was sinkt, Räder · pfuetzen: Spritzer, nasse Leute
-## beamte (nur auf Wunsch, braucht Fahndung und Verkehr): bleiben am Ufer, solange der Spieler schwimmt
+## beamte (nur allein starten, braucht Fahndung und Verkehr): bleiben am Ufer, solange der Spieler schwimmt
 ## Ausgang 1 bei Fehlern.
 
 const B := preload("res://scripts/details/water/water_balance.gd")

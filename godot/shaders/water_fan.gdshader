@@ -20,7 +20,7 @@ void vertex() {
 	t = clamp(t, 0.0, LIFE);
 	float rag = vnoise(vec2(UV.x * 6.0 + v_seed, 3.0)) * 0.55 + vnoise(vec2(UV.x * 17.0 + v_seed, 9.0)) * 0.45;      // Zungen am oberen Rand
 	float tip = UV.y * (0.62 + 0.7 * rag);
-	vec3 v = vec3(-0.5 * k * tip, (0.8 + 2.9 * k) * tip, (1.0 + 2.5 * k) * (0.3 + 0.7 * tip));          // +x Fahrt, +y hoch, +z außen
+	vec3 v = vec3(-0.5 * k * tip, (1.0 + 3.9 * k) * tip, (1.2 + 3.1 * k) * (0.3 + 0.7 * tip));          // +x Fahrt, +y hoch, +z außen
 	vec3 at = vec3(VERTEX.x, 0.0, 0.0) + v * t;
 	at.y = max(at.y - 4.9 * t * t * (0.4 + 0.6 * tip), 0.0) + 0.015;
 	VERTEX = at;
