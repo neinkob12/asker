@@ -71,3 +71,55 @@ const STAFF := {
 	"privat": {"any": true, "stock": 2},
 	"amt": {"top": "polo", "top_c": Color(0.60, 0.70, 0.80), "bottom": "trousers", "bottom_c": Color(0.09, 0.11, 0.18), "layer": "", "hats": ["cap"], "hat_c": Color(0.09, 0.11, 0.18), "grime": 0.0, "stock": 1},
 }
+
+
+# --- Bahn ---
+const TRAM_NEAR := 95.0                  # m: so nah müssen Züge sein, damit am Draht etwas passiert
+const SPARK_DRY := 0.05                  # Funken je Sekunde und Zug bei Tempo …
+const SPARK_WET := 0.45                  # … bei Nässe, dazu nachts das Doppelte
+const HUM_AT := 7.0                      # m vom Gleis: hier hört man das Summen vor dem Zug
+const HUM_AHEAD := 85.0                  # m: so weit läuft es ihm voraus
+
+# --- Himmel ---
+## Was am Himmel vorbeikommt: Skript-Art, Stunden, Pause in Sekunden, höchster Regen, Monatsneutral. `night`: nur dann (1) oder nur am Tag (0), −1 egal
+const SKY := {
+	"plane": {"hours": Vector2(5.5, 24.0), "gap": Vector2(50.0, 130.0), "rain": 0.25},
+	"geese": {"hours": Vector2(7.0, 19.0), "gap": Vector2(200.0, 420.0), "rain": 0.3},
+	"starlings": {"hours": Vector2(18.2, 20.6), "gap": Vector2(20.0, 60.0), "rain": 0.2},
+	"heli": {"hours": Vector2(0.0, 24.0), "gap": Vector2(260.0, 600.0), "rain": 0.7},
+	"balloon": {"hours": Vector2(17.5, 20.8), "gap": Vector2(240.0, 500.0), "rain": 0.05},
+}
+
+# --- Stadtklang ---
+## Ferne und halbferne Klänge: Datei, Stunden, Wochentage ([] = alle), Pause in Sekunden, Lautstärke, Entfernung (m), Höhe (m); `from`: "river", "window", "any";
+## `time`: Dauer einer Schleife in Sekunden, `lp`: Dämpfung ab dieser Frequenz
+const SOUNDS := {
+	"sirene": {"file": "sirene_fern", "hours": Vector2(0, 24), "days": [], "gap": Vector2(110, 300), "db": -13.0, "dist": Vector2(220, 330), "up": 6.0, "from": "any", "time": 16.0, "move": 14.0, "lp": 1400.0},
+	"hupe": {"file": "hupe_fern", "hours": Vector2(6.5, 22), "days": [0, 1, 2, 3, 4, 5], "gap": Vector2(35, 110), "db": -9.0, "dist": Vector2(110, 190), "up": 2.0, "from": "any", "lp": 1800.0},
+	"schiff": {"file": "schiffshorn", "hours": Vector2(5, 23), "days": [], "gap": Vector2(150, 380), "db": 0.0, "dist": Vector2(0, 0), "up": 5.0, "from": "river", "lp": 1500.0},
+	"klavier": {"file": "klavier", "hours": Vector2(14.5, 19.5), "days": [], "gap": Vector2(70, 200), "db": -6.0, "dist": Vector2(12, 34), "up": 0.0, "from": "window", "lp": 2600.0},
+	"frau": {"file": "feel/voice_f_1", "hours": Vector2(9, 22.5), "days": [], "gap": Vector2(45, 120), "db": -11.0, "dist": Vector2(8, 26), "up": 0.0, "from": "window", "lp": 1500.0},
+	"mann": {"file": "feel/voice_m_2", "hours": Vector2(9, 23.5), "days": [], "gap": Vector2(45, 120), "db": -11.0, "dist": Vector2(8, 26), "up": 0.0, "from": "window", "lp": 1300.0},
+	"geschirr": {"file": "handleCoins2", "hours": Vector2(11.5, 14), "days": [], "gap": Vector2(30, 90), "db": -14.0, "dist": Vector2(8, 22), "up": 0.0, "from": "window", "lp": 5000.0},
+}
+const PUB_KINDS := ["kneipe", "bar", "club"]
+const PUB_HOURS := Vector2(18.0, 26.0)   # bis 2 Uhr
+const PUB_REACH := 34.0
+
+# --- Tage und Feste ---
+## Verkehr und Leute je Wochentag (0 = Montag): Abschnitte [ab Stunde, Autos, Leute]. 1 = ein normaler Tag
+const DAYS := {
+	"werktag": [[0.0, 0.8, 0.45], [6.0, 1.0, 1.0], [23.0, 0.9, 0.7]],
+	"freitag": [[0.0, 0.8, 0.45], [6.0, 1.0, 1.0], [15.0, 1.12, 1.0], [23.9, 1.05, 1.0]],
+	"samstag": [[0.0, 1.1, 1.0], [3.0, 0.7, 0.5], [9.0, 1.0, 1.0], [23.9, 1.1, 1.0]],
+	"sonntag": [[0.0, 1.1, 0.9], [4.0, 0.5, 0.35], [11.0, 0.55, 0.65], [14.0, 0.7, 1.0], [20.0, 0.6, 0.6]],
+}
+const WEEK := ["werktag", "werktag", "werktag", "werktag", "freitag", "samstag", "sonntag"]
+const DAY_BLEND := 0.75                  # Stunden: so lange dauert der Übergang zwischen zwei Abschnitten
+## Feste: Wochentag, Stunden der Stimmung, Anpfiff und Abpfiff, Anteil Leute mit Schal und Autos mit Fähnchen, Farben (erfundener Verein). `on` = false: nur vorbereitet
+const FESTIVALS := {
+	"spieltag": {"on": true, "day": 5, "every": 2, "hours": Vector2(12.0, 22.5), "game": Vector2(15.5, 17.3), "scarf": 0.42, "flags": 0.22, "colors": [Color(0.0, 0.42, 0.40), Color(0.93, 0.74, 0.22)], "name": "SV Südtor"},
+	"karneval": {"on": false, "day": 3, "every": 52, "hours": Vector2(11.18, 26.0), "scarf": 0.0, "flags": 0.0, "colors": [Color(0.8, 0.1, 0.1), Color(0.95, 0.95, 0.95)], "name": "Karneval"},
+}
+const SCARVES_MAX := 14
+const FLAGS_MAX := 6

@@ -280,6 +280,26 @@ def pfuetze():
     return band(noise(len(t), 50), 700, 6000) * np.exp(-t / .07) + .5 * np.sin(2 * np.pi * (600 + 900 * t / .4) * t) * np.exp(-((t - .12) / .03) ** 2)
 
 
+def klavier():
+    """Jemand übt „Für Elise“ (gemeinfrei) hinter dem Fenster, verspielt sich, setzt neu an und kommt wieder nur bis zur selben Stelle."""
+    e5, ds5, b4, d5, c5, a4, c4, e4, gs4 = 659.3, 622.3, 493.9, 587.3, 523.3, 440.0, 261.6, 329.6, 415.3
+    lauf = [(e5, 1), (ds5, 1), (e5, 1), (ds5, 1), (e5, 1), (b4, 1), (d5, 1), (c5, 1), (a4, 3), (c4, 1), (e4, 1), (a4, 1), (b4, 3)]
+    noten = lauf + [(e4, 1), (gs4, 1), (b4, 1), (466.2, 2), (0, 5)] + lauf[:8] + [(a4, 3), (c4, 1), (e4, 1), (a4, 1), (b4, 3), (e4, 1), (gs4, 1), (466.2, 1), (466.2, 1), (b4, 4), (0, 3)]
+    rng = np.random.default_rng(61)
+    at, plan = 0.1, []
+    for f, n in noten:
+        if f:
+            plan.append((at, f, rng.uniform(.7, 1)))
+        at += n * .235 * rng.uniform(.94, 1.1)
+    t = T(at + 1.5)
+    x = np.zeros_like(t)
+    for s, f, a in plan:
+        i = int(s * SR)
+        tt = t[:min(len(t) - i, int(1.6 * SR))]
+        x[i:i + len(tt)] += a * sum(np.sin(2 * np.pi * f * k * (1 + .0004 * k * k) * tt) * np.exp(-tt * (2.0 + 1.1 * k)) / k ** 1.3 for k in range(1, 7)) * (1 - np.exp(-tt / .003))
+    return x + .25 * np.roll(x, int(.045 * SR))
+
+
 PEAK = {"knopf": -14, "scanner": -14, "funken": -8, "flugzeug": -8, "drucker": -14}
 
 

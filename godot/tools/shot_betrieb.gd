@@ -177,7 +177,7 @@ func _sheet(out: String) -> void:
 			mi.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z)
 			h.scale = Vector3.ONE * s
 			h.rotation.y = float(opts.get("dreh", "145")) * RAD
-			h.position = Vector3((i % cols - (cols - 1) * 0.5) * 2.1, 0.0, (i / cols) * 2.6)
+			h.position = Vector3((i % cols - (cols - 1) * 0.5) * 2.1, 0.0, floorf(i / float(cols)) * 2.6)
 			var lab := Label3D.new()
 			lab.text = some[i]
 			lab.font_size = 44

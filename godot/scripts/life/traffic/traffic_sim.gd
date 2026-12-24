@@ -27,6 +27,7 @@ var viewer := Vector2(1.0e6, 1.0e6)       # wo der Spieler ist (nichts Sichtbare
 var window := 0.0                         # > 0: Verkehr nur in diesem Umkreis des Betrachters (Auftrag 56); 0 = ganze Karte (Prüfungen)
 var tram_probe := Callable()              # (point: Vector3, radius: float, horizon: float) -> bool
 var enabled_density := 1.0
+var day_factor := 1.0                    # Wochentag und Uhrzeit (Auftrag 69, betrieb/rhythm.gd): Sonntag leer, Freitagnachmittag voll
 var speed_scale := 1.0                    # Tempo aller Fahrzeuge mal diesem Faktor (Wetter: Regen und Nebel bremsen; Strang life)
 var stats := {
 	"spawned": 0, "crossed": 0, "removed_stuck": 0, "removed_wreck": 0, "blocked_by_check": 0, "stops_served": {},
@@ -72,8 +73,8 @@ func density(h: float) -> Vector2:
 			var a: Array = tab[i - 1]
 			var b: Array = tab[i]
 			var f := (h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001)
-			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f)) * enabled_density
-	return Vector2(tab[tab.size() - 1][1], tab[tab.size() - 1][2]) * enabled_density
+			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f)) * enabled_density * day_factor
+	return Vector2(tab[tab.size() - 1][1], tab[tab.size() - 1][2]) * enabled_density * day_factor
 
 
 func count_kind(kinds: Array) -> int:

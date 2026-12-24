@@ -66,7 +66,8 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var only: PackedStringArray = String(opts.get("nur", "muell,paket,laden,kehren,bau,amt,schlepp,autos,bahn,licht,himmel,klang,woche")).split(",")
-	await start("traffic,finds,obstacles,feel,tram,betrieb", "8")
+	var extra := ",life" if Array(only).any(func(n: String) -> bool: return n in ["bahn", "licht", "himmel", "klang", "woche"]) else ""
+	await start("traffic,finds,obstacles,feel,tram,betrieb" + extra, "8")
 	for n in only:
 		if has_method("_" + n):
 			print("== ", n)
@@ -241,7 +242,7 @@ func _bau() -> void:
 	sys.parts["service"].auto = false
 	await until(func() -> bool: return not w.sites.is_empty(), 5.0)
 	var cars: int = main.world.parked.size()
-	ok(w.sites.size() == 3, "drei Baustellen auf der Karte: %s" % [w.sites.map(func(s: RefCounted) -> Vector3: return s.root.global_position.snapped(Vector3.ONE))])
+	ok(w.sites.size() == 3, "drei Baustellen auf der Karte: %s" % [w.sites.map(func(q: RefCounted) -> Vector3: return q.root.global_position.snapped(Vector3.ONE))])
 	if w.sites.is_empty():
 		return
 	var s: RefCounted = w.sites[0]
@@ -397,14 +398,14 @@ func _autos() -> void:
 		var out: Array = []
 		for go in int(opts.get("mal", "1")):
 			await real(func() -> bool: return sys.staff.has_ready("privat", 1), 30.0)
-			var sent := false
+			var off := false
 			for i in 8:
-				sent = service.send(kind, true)
-				if sent:
+				off = service.send(kind, true)
+				if off:
 					break
 				await secs(1.0)
-			ok(sent, "%s: losgeschickt" % kind)
-			if not sent:
+			ok(off, "%s: losgeschickt" % kind)
+			if not off:
 				continue
 			await _watch_car(kind, service.rounds[-1], out)
 		for l: String in out:
@@ -415,12 +416,10 @@ func _autos() -> void:
 
 
 func _watch_car(kind: String, r: RefCounted, out: Array) -> void:
-	var sim: TrafficSim = main.systems["traffic"].sim
 	var worst := INF
 	var jump := 0.0
 	var turn := 0.0
 	var log_t := 0.0
-	var home: Vector3 = Vector3.INF
 	var was := Vector2.INF
 	var was_dir := Vector2.ZERO
 	var signal_ := false
@@ -456,3 +455,198 @@ func _watch_car(kind: String, r: RefCounted, out: Array) -> void:
 
 func service_has(r: RefCounted) -> bool:
 	return sys.parts["service"].rounds.has(r)
+
+
+# ------------------------------------------------------------------------------------------------------ Bahn, Licht, Himmel, Klang, Woche
+
+func _cost(key: String) -> void:
+	print("     Kosten %.0f µs im Mittel, Spitze %.0f µs" % [sys.cost[key], sys.peak[key]])
+
+
+func _hour(h: float) -> void:
+	gs.hour = h
+	main.day_night.advance_hours(0.0)
+	main.day_night.hour = h
+	main.day_night.target_hour = h
+	main.day_night.apply()
+
+
+func _bahn() -> void:
+	var t: Node = sys.parts["tram"]
+	var tram: Node = main.systems["tram"]
+	ok(await until(func() -> bool: return tram.sim.trains.any(func(q: Variant) -> bool: return q.v > 4.0), 40.0), "eine Bahn fährt")
+	var trn: Variant = null
+	for q: Variant in tram.sim.trains:
+		if q.v > 4.0:
+			trn = q
+	if trn == null:
+		return
+	var rail: Variant = tram.rails[trn.track]
+	var ahead: float = minf(trn.s + 70.0, rail.length - 5.0)
+	var side: Vector3 = (rail.dir_at(ahead) as Vector3).cross(Vector3.UP)
+	main.player.global_position = rail.pos_at(ahead) + side * 4.0 + Vector3(0, 0.6, 0)
+	var top := 0.0
+	var early := 0.0
+	for i in 60 * 70:
+		await physics_frame
+		main.player.global_position = rail.pos_at(ahead) + side * 4.0 + Vector3(0, 0.6, 0)
+		if trn.s < ahead - 25.0:
+			early = maxf(early, t.stats["hum"])
+		top = maxf(top, t.stats["hum"])
+		if trn.s > ahead + 20.0:
+			break
+	ok(early > 0.05 and top > early, "die Schiene summt schon vor dem Zug (%.2f, beim Zug %.2f)" % [early, top])
+	var n: int = t.stats["sparks"]
+	t.spark(trn)
+	ok(t.stats["sparks"] == n + 1, "es funkt")
+	var f: Dictionary = t._fx.filter(func(q: Dictionary) -> bool: return q["node"].visible)[0]
+	var at: Vector3 = f["node"].global_position
+	print("     Funke %.2f m hoch, %.1f m hinter der Zugspitze" % [at.y, at.distance_to(rail.pos_at(trn.s))])
+	ok(at.y > 5.0 and at.y < 6.0, "am Fahrdraht")
+	await secs(2.0)
+	ok(not f["node"].visible, "und ist wieder aus")
+	_cost("tram")
+
+
+func _licht() -> void:
+	var l: Node = sys.parts["lamps"]
+	main.player.global_position = Vector3(20, 0.6, 20)
+	_hour(14.0)
+	await secs(1.5)
+	var budget: Node = main.day_night.lamp_budget
+	var seen: Array = []
+	var level := 0.0
+	for i in 60:
+		level = float(i) / 60.0 * 0.62
+		var on := 0
+		for q: Dictionary in budget.lamps:
+			on += 1 if l.gate(q["pos"], level, 1.0) >= 1.0 else 0
+		seen.append(on)
+	var steps := 0
+	for i in range(1, seen.size()):
+		steps += 1 if seen[i] > seen[i - 1] else 0
+	ok(seen[0] == 0 and seen[-1] == budget.lamps.size() and steps > 12, "die Laternen gehen nacheinander an (%d Stufen bis alle %d brennen)" % [steps, budget.lamps.size()])
+	var bad: Array = budget.lamps.filter(func(q: Dictionary) -> bool: return l.is_broken(q["pos"]))
+	ok(bad.size() > 0 and bad.size() < budget.lamps.size() / 15.0, "%d von %d sind kaputt" % [bad.size(), budget.lamps.size()])
+	_hour(23.0)
+	if not bad.is_empty():
+		main.player.global_position = (bad[0]["pos"] as Vector3) * Vector3(1, 0, 1) + Vector3(2, 0.6, 2)
+	await secs(3.0)
+	var lo := INF
+	var hi := 0.0
+	for i in 60 * 14:
+		await physics_frame
+		if not bad.is_empty():
+			var e: float = bad[0]["light"].light_energy
+			lo = minf(lo, e)
+			hi = maxf(hi, e)
+	ok(hi > 0.5 and lo < hi * 0.3, "die kaputte flackert (%.2f bis %.2f)" % [lo, hi])
+	ok(l._moths.visible, "Motten kreisen")
+	_cost("lamps")
+
+
+func _himmel() -> void:
+	var sky: Node = sys.parts["sky"]
+	main.player.global_position = Vector3(20, 0.6, 20)
+	_hour(19.0)
+	await secs(0.5)
+	for k: String in ["plane", "geese", "starlings", "heli", "balloon"]:
+		sky.clear()
+		var th: Dictionary = sky.send(k)
+		var last := Vector3.INF
+		var jump := 0.0
+		var high := INF
+		for i in 240:
+			await process_frame
+			if not is_instance_valid(th["node"]):
+				break
+			var at: Vector3 = th["node"].global_position
+			if last != Vector3.INF:
+				jump = maxf(jump, at.distance_to(last))
+			last = at
+			high = minf(high, at.y)
+		ok(high > 35.0 and jump < 2.0 and jump > 0.001, "%s fliegt ruhig (%.0f m hoch, %.2f m je Bild)" % [k, high, jump])
+	for th: Dictionary in sky.things:
+		th["t"] = 1000.0
+	await secs(0.2)
+	ok(sky.things.is_empty(), "alles fliegt weg und räumt sich ab")
+	_cost("sky")
+
+
+func _klang() -> void:
+	var s: Node = sys.parts["sound"]
+	var c: Node = sys.parts["cellars"]
+	_hour(21.0)
+	main.player.global_position = Vector3(134, 0.6, 150)
+	await secs(9.0)
+	print("     Kellerfenster: %d geprüft, %d zu sehen, %d mit Licht" % [c.spots.size(), c.stats["shown"], c.stats["lit"]])
+	ok(c.stats["shown"] > 0, "Kellerfenster stehen an den Häusern")
+	var got := 0
+	for k: String in ["sirene", "hupe", "schiff", "klavier", "frau", "mann", "geschirr"]:
+		s.clear()
+		var played: bool = s.play_far(k)
+		got += 1 if played else 0
+		if not played:
+			print("     nicht gespielt: ", k)
+	ok(got == 7, "ferne Klänge: %d von 7" % got)
+	if not s._pubs.is_empty():
+		var q: Vector3 = s._pubs[0]
+		main.player.global_position = q + Vector3(6, -0.8, 6)
+		await secs(1.0)
+		ok(s.stats["pub"] > 0.3, "Bass vor der Kneipe (%.2f)" % s.stats["pub"])
+	# Durchfahrt zum Hof der eigenen Wohnung
+	main.player.global_position = Vector3(134, 0.6, 150)
+	await secs(1.5)
+	var free: float = s.stats["hall"]
+	var room := StaticBody3D.new()
+	for b: Array in [[Vector3(6, 0.3, 14), Vector3(0, 3.6, 0)], [Vector3(0.3, 4, 14), Vector3(-1.8, 1.8, 0)], [Vector3(0.3, 4, 14), Vector3(1.8, 1.8, 0)]]:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = b[0]
+		cs.shape = box
+		cs.position = b[1]
+		room.add_child(cs)
+	root.add_child(room)
+	room.global_position = main.player.global_position - Vector3(0, 0.6, 0)
+	await secs(1.5)
+	ok(free < 0.1 and s.stats["hall"] > 0.5, "in der Durchfahrt hallt es (%.2f, im Freien %.2f)" % [s.stats["hall"], free])
+	room.queue_free()
+	_cost("sound")
+	_cost("cellars")
+
+
+func _woche() -> void:
+	var r: Node = sys.parts["rhythm"]
+	var sim: TrafficSim = main.systems["traffic"].sim
+	var sun: Vector2 = r.level(6, 9.0)
+	var fri: Vector2 = r.level(4, 18.0)
+	ok(sun.x < 0.6 and sun.y < 0.5 and fri.x > 1.05 and fri.y >= 1.0, "Sonntag früh leer %s, Freitagabend voll %s" % [sun, fri])
+	var worst := 0.0
+	for d in 7:
+		for i in 240:
+			var a: Vector2 = r.level(d, i * 0.1)
+			var b: Vector2 = r.level(d, i * 0.1 + 0.1) if i < 239 else r.level(d + 1, 0.0)
+			worst = maxf(worst, (a - b).length())
+	ok(worst < 0.13, "ohne Sprünge über die ganze Woche (%.3f je sechs Minuten)" % worst)
+	gs.weekday = 6
+	_hour(9.0)
+	await secs(1.0)
+	ok(sim.day_factor < 0.7 and main.peds.crowd < 0.5, "kommt im Verkehr und bei den Leuten an (%.2f, %.2f)" % [sim.day_factor, main.peds.crowd])
+	r.peal()
+	await secs(3.0)
+	ok(r._bell.playing, "es läutet")
+	main.player.global_position = Vector3(20, 0.6, 20)
+	gs.weekday = 5
+	r.forced = "spieltag"
+	_hour(14.5)
+	await secs(14.0)
+	print("     Schals %d, Fähnchen %d, Leute nah %d" % [r.stats["scarves"], r.stats["flags"], main.peds.peds.size()])
+	ok(r.stats["scarves"] > 0, "Leute tragen Schals")
+	r.goal(0)
+	ok(r.stats["goals"] == 1, "Tor")
+	r.forced = ""
+	gs.weekday = 1
+	await secs(1.5)
+	ok(r._scarves.is_empty() and r._flags.is_empty(), "nach dem Fest ist alles weg")
+	_cost("rhythm")
+	_cost("cars")
