@@ -54,7 +54,8 @@ Im eigenen Zweig ohne Teil A gemessen, gleicher Blick, einmal mit `platz 0` und 
 | Severinstraße, 13 Uhr | 1,30 Mio. | 1,73 Mio. | 1295 | 1350 |
 
 Texturspeicher: 347 MB vor diesem Teil, 554 MB danach. Ist das neue Bild einmal geladen, bleibt der Speicher auch nach dem Ausschalten belegt.
-Neue Dateien: rund 52 MB, die größte 24 MB. Mit dem Licht aus Teil A meldet dieselbe Messung 5,2 GB Texturen; das kommt nicht aus diesem Teil.
+Neue Dateien: rund 52 MB, die größte 24 MB. Zusammen mit dem Licht aus Teil A (Stand b5d5b7d2) sind es
+880 MB, am Platz 1,64 Mio. Dreiecke, in der Severinstraße 1,80 Mio.
 
 ## Was noch nach Spiel aussieht
 
