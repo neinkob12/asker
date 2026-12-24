@@ -28,7 +28,7 @@ const GROUPS := {
 	"verkehr": ["wird umgefahren", "Sturz", "Delle, Hupen", "Totalschaden", "Schaden", "Loch, Fahrer flieht", "brennt"],
 	"bahn": ["wird umgefahren", "Sturz", "Schaden, Bahn hält", "Schaden, Bahn hält", "hält an", "Scheibe bricht", "Scheiben brechen"],
 	"person": ["Rempeln", "Sturz", "stolpert, fällt", "wird weggeschleudert", "wird weggeschleudert", "Treffer", "wird weggeschleudert"],
-	"wasser": ["schwimmt nicht, zurück ans Ufer", "zurück ans Ufer", "Auto versinkt", "Auto versinkt", "nicht erreichbar", "spritzt", "nichts"],
+	"wasser": ["Geländer hält, man kann hinüberklettern und schwimmen", "Geländer hält", "Geländer hält", "bricht ab 14 km/h durchs Geländer, treibt und versinkt", "Bus wie Auto", "spritzt", "nichts"],
 	"kante": ["Stufe", "holpert", "holpert", "Stoß in die Federn", "fährt nicht darüber", "Loch", "bleibt"],
 }
 

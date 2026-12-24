@@ -424,7 +424,7 @@ func _trupp() -> void:
 	while (crew.cases[0]["site"] as Dictionary).is_empty() and n < 300:
 		await physics_frame
 		n += 1
-	await frames(60)
+	await frames(150)                                 # die Arbeiter kommen einzeln, im Abstand von einer halben Sekunde
 	var site: Dictionary = crew.cases[0]["site"]
 	ok(not site.is_empty() and (site["cones"] as Array).size() == 4, "Hütchen und Band stehen (%d Hütchen)" % (site.get("cones", []) as Array).size())
 	ok((site.get("peds", []) as Array).size() == 2, "zwei Arbeiter")

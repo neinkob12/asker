@@ -33,7 +33,7 @@ hat oder die Tabelle veraltet ist.
 | Hausfenster | fest, einschlagen geht | Sturz | bleibt ganz | zerspringt | zerspringt | bricht | zerspringt |
 | Bahnsteig | Stufen und Rampen | Sturz | Kratzer und Lack | Putz platzt ab, ab 40 km/h liegen Ziegel frei | Bus wie Auto | Loch, Staub | bleibt |
 | Bordstein | Stufe | holpert | holpert | Stoß in die Federn | fährt nicht darüber | Loch | bleibt |
-| Rhein | schwimmt nicht, zurück ans Ufer | zurück ans Ufer | Auto versinkt | Auto versinkt | nicht erreichbar | spritzt | nichts |
+| Rhein | Geländer hält, man kann hinüberklettern und schwimmen | Geländer hält | Geländer hält | bricht ab 14 km/h durchs Geländer, treibt und versinkt | Bus wie Auto | spritzt | nichts |
 | Oberleitungsmast | fest | Sturz | Kratzer und Lack | hält, Delle im Auto, Funken | Bus wie Auto | Loch, Funken | bleibt |
 | Wartehäuschen, Scheibe | fest, einschlagen geht | Sturz | zerspringt | zerspringt, Krümel bleiben liegen | zerspringt | bricht | zerspringt |
 | Baum | fest | Sturz | Krone schwankt, Laub fällt | Äste brechen, Rinde ist ab | wie Auto | Loch im Holz | schwankt, Laub fällt |
