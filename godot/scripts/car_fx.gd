@@ -344,9 +344,7 @@ static func tire_crash(v: Vehicle, impact: float, local_pt: Vector3) -> void:
 static func burst_tire(v: Vehicle, idx: int) -> void:
 	if idx < 0 or idx >= v.wheels.size() or v.wheel_flat[idx]:
 		return
-	v.wheel_flat[idx] = true
-	v.wheel_views[idx].squash(PhysicsBalance.TIRE_FLAT_SQUASH)
-	v.wheels[idx].suspension_stiffness *= 0.78
+	v.set_flat(idx)
 	Sfx.play_at("thud", v.wheels[idx].global_position, 3.0)
 	Events.send("tire_burst", {"vehicle": v, "wheel": idx, "pos": v.wheels[idx].global_position})
 

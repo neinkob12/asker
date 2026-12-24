@@ -107,6 +107,9 @@ var wheel_views: Array[CarWheel] = []        # die Räder im Bild
 var _wheel_rate: Array[float] = [0.0, 0.0, 0.0, 0.0]     # Drehtempo je Rad (rad/s, positiv = vorwärts)
 var _wheel_ground: Array[float] = [1.0, 1.0, 1.0, 1.0]   # geglättete Haftung je Rad (Prüfzahlen)
 var wheel_slip: Array[float] = [0.0, 0.0, 0.0, 0.0]      # so stark radiert der Reifen (0..1): Spur, Rauch, Quietschen (Auftrag 67, `details/car_marks.gd`)
+var _sag := Vector3.ZERO             # Neigung des Aufbaus über platten Reifen (`CarSag`)
+var _sag_goal := Vector3.ZERO
+var _flat_pace := 1.0                # platte Reifen drücken die Höchstgeschwindigkeit
 var _decel := 0.0                    # geglättete Verzögerung (m/s²)
 
 # --- Unfallfolgen (Auftrag 55) ---
@@ -557,7 +560,7 @@ func _steer_limit(speed: float) -> float:
 func _engine(v: float, reverse := false) -> float:
 	if wrecked:
 		return 0.0
-	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / top_speed, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
+	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / (top_speed * _flat_pace), 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
 	if not PhysicsBalance.GEARBOX_ENABLED:
 		return base
 	if reverse:
@@ -758,6 +761,17 @@ func _apply_forces(_delta: float, throttle: float) -> void:
 			apply_torque(axis * t)
 
 
+## Rad `idx` ist platt, ohne Knall (`CarFx.burst_tire` ruft das mit): weiche Feder, breitgedrückter Reifen, und die Ecke sackt ab (Auftrag 67).
+func set_flat(idx: int) -> void:
+	if wheel_flat[idx]:
+		return
+	wheel_flat[idx] = true
+	wheel_views[idx].squash(PhysicsBalance.TIRE_FLAT_SQUASH, PhysicsBalance.TIRE_FLAT_WIDE)
+	wheels[idx].suspension_stiffness *= 0.78
+	_flat_pace = pow(PhysicsBalance.TIRE_FLAT_PACE, wheel_flat.count(true))
+	_sag_goal = CarSag.tilt(wheel_specs, range(wheels.size()).filter(func(i: int) -> bool: return wheel_flat[i]))
+
+
 ## Platter Vorderreifen zieht das Auto zur Seite (rad, Lenkversatz).
 func _flat_pull() -> float:
 	var p := 0.0
@@ -787,9 +801,15 @@ func _update_body_motion(delta: float) -> void:
 	_vis_v += ((target - _vis) * w * w - _vis_v * 2.0 * 0.62 * w) * delta
 	_vis += _vis_v * delta
 	_vis = _vis.clamp(Vector3(-mx, -0.09, -mx), Vector3(mx, 0.09, mx))
+	if _sag != _sag_goal:
+		_sag = _sag.lerp(_sag_goal, clampf(delta * 3.0, 0.0, 1.0))
+		if _sag.distance_squared_to(_sag_goal) < 0.0000001:
+			_sag = _sag_goal
 	var pivot := Vector3(0, 0.45, 0)
 	var rot := Basis.from_euler(Vector3(_vis.x, 0.0, _vis.z))
 	body_mi.transform = Transform3D(rot, pivot - rot * pivot + Vector3(0, _vis.y, 0))
+	if _sag != Vector3.ZERO:
+		body_mi.transform = body_mi.transform * CarSag.pose(_sag)
 
 
 ## Etwas rumpelt unter dem Wagen durch: Der Aufbau federt kurz (m/s Heben, rad/s Nicken und Wanken). Nur Bild, die Fahrt bleibt ruhig.
@@ -1004,6 +1024,8 @@ func repair() -> void:
 		wreck.undo(self)
 	wreck = null
 	burn = null
+	_sag_goal = Vector3.ZERO
+	_flat_pace = 1.0
 	for i in wheels.size():
 		if wheel_flat[i]:
 			wheel_flat[i] = false

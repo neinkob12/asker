@@ -133,9 +133,12 @@ const TIRE_BURST_ENABLED := true
 const TIRE_BURST_IMPACT := 14.0        # ab hier kann ein Reifen platzen (Seite des Aufpralls)
 const TIRE_BURST_CHANCE := 0.55        # Wahrscheinlichkeit (fest gewürfelt aus Auto und Wurf)
 const TIRE_FLAT_GRIP := 0.42           # Haftung eines platten Rades
-const TIRE_FLAT_DRAG := 0.012          # zusätzliche Bremskraft je kg
+const TIRE_FLAT_DRAG := 0.03          # zusätzliche Bremskraft je kg
+const TIRE_FLAT_PACE := 0.80           # Höchstgeschwindigkeit je plattem Reifen (malgenommen)
 const TIRE_FLAT_PULL := 0.05           # Lenkversatz (rad), mit dem ein platter Vorderreifen das Auto zur Seite zieht
 const TIRE_FLAT_SQUASH := 0.78         # Höhe des platten Rades (Anteil, nur Bild)
+const TIRE_FLAT_WIDE := 1.14           # über 1: mit Gummi, der unten breit quillt (`CarWheel.squash`)
+const TIRE_FLAT_BULGE := 0.035         # m je Seite
 
 ## Druckwelle, Hitze und Löschen: `scripts/carfire/fire_balance.gd` (Auftrag 66).
 const FIRE_ENABLED := true

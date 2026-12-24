@@ -7,6 +7,18 @@ extends SceneTree
 
 const PAINT := {"klein": Color(0.72, 0.12, 0.1), "kompakt": Color(0.06, 0.24, 0.58), "coupe": Color(0.75, 0.32, 0.03), "kombi": Color(0.14, 0.26, 0.42),
 	"limousine": Color(0.54, 0.56, 0.59), "suv": Color(0.18, 0.29, 0.23), "van": Color(0.85, 0.85, 0.83), "taxi": Color(0.93, 0.78, 0.18)}
+
+
+## Ersatz für das System `details`, wenn kein Spiel läuft.
+class FakeSys extends Node:
+	var game: Node
+	var vehicles: Node
+	var world: Node
+	var systems := {}
+	func player_pos() -> Vector3:
+		return get_viewport().get_camera_3d().global_position
+
+
 var opts := {}
 var cam: Camera3D
 var shots: Array[Image] = []
@@ -168,5 +180,40 @@ func _mode_marks(model: String) -> void:
 	_look(v.global_position + Vector3(0, 26, 18), v.global_position + Vector3(0, 0, 6))
 	await _snap()
 	print("Spur %.0f m, %d Vierecke" % [marks.length, marks.used])
+	v.queue_free()
+	await process_frame
+
+
+func _mode_flat(model: String) -> void:
+	var tires: Node = load("res://scripts/details/tires.gd").new()
+	root.add_child(tires)
+	var fake := FakeSys.new()
+	fake.game = fake
+	fake.vehicles = root
+	root.add_child(fake)
+	tires.setup(fake)
+	var v := _car(model, Vector3(0, 0, 100))
+	v.set_driver(true)
+	await _drive(v, 40)
+	v.set_flat(0)
+	v.set_flat(2)
+	await _drive(v, 90)
+	var left := signf(v.wheels[0].position.x)
+	_look(v.global_position + Vector3(0.5, 0.8, -4.4), v.global_position + Vector3(0, 0.6, 0))
+	await _snap()
+	_look(v.global_position + Vector3(left * 4.6, 0.7, -2.2), v.global_position + Vector3(0, 0.55, -0.3))
+	await _snap()
+	var w: Vector3 = v.to_global(v.wheels[0].position)
+	_look(w + Vector3(left * 1.7, 0.25, -0.5), w + Vector3(0, -0.05, 0))
+	await _snap()
+	await _drive(v, 200, 1.0)
+	for i in 30:
+		await physics_frame
+		tires.tick(1.0 / 60.0)
+	var b := v.global_transform.basis
+	_look(v.global_position + b.x * left * 3.2 + b.z * 4.6 + Vector3(0, 0.9, 0), v.global_position + b.x * left * 0.8 + Vector3(0, 0.3, 0))
+	await _snap()
+	print("Funken %d, Tempo %.1f" % [tires.sparking, v.linear_velocity.length()])
+	tires.queue_free()
 	v.queue_free()
 	await process_frame

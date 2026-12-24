@@ -67,10 +67,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	v.body_mi.mesh = v.car_damage.mesh
 	for i: Variant in (e["flat"] if e.get("flat") is Array else []):
 		var w := int(i)
-		if w >= 0 and w < v.wheels.size() and not v.wheel_flat[w]:      # wie `CarFx.burst_tire`, ohne Knall
-			v.wheel_flat[w] = true
-			v.wheel_views[w].squash(PhysicsBalance.TIRE_FLAT_SQUASH)
-			v.wheels[w].suspension_stiffness *= 0.78
+		if w >= 0 and w < v.wheels.size():
+			v.set_flat(w)
 	if bool(e.get("wrecked", false)):
 		v.wrecked = true                                 # Totalschaden, aber er brennt nicht noch einmal
 		v._doused = true

@@ -155,8 +155,103 @@ func _traffic_mark(m: Node) -> void:
 	ok(m.length > 4.0, "Verkehr: Vollbremsung hinterlässt Spuren (%.0f m)" % m.length)
 
 
+## Schuss auf ein Rad, so wie `Shot.apply_world` ihn meldet.
+func _shoot(node: Node3D, at: Vector3, weapon := "Pistole", holes := true) -> void:
+	root.get_node("Events").send("vehicle_shot", {"node": node, "pos": node.to_global(at), "dir": Vector3.RIGHT, "weapon": weapon, "scale": 1.0, "holes": holes, "claimed": false})
+
+
+func _wheel(model: String, i: int, out := 0.12) -> Vector3:
+	var w: Dictionary = load("res://scripts/car_models.gd").parts(model)["wheels"][i]
+	var p: Vector3 = w["pos"]
+	return p + Vector3(signf(p.x) * out, 0.05, 0.0)
+
+
 func _tires() -> void:
-	pass
+	var t: Node = details.parts["tires"]
+	# fahrbar
+	var v := _car("limousine", 0.0, 380.0, 14.0)
+	await _drive(v, 30, 0.5)
+	_shoot(v, _wheel("limousine", 0) + Vector3(0, 0.75, 0))
+	_shoot(v, _wheel("limousine", 0), "Schläger", false)
+	ok(not v.wheel_flat.has(true), "Schuss in die Tür und Hieb gegen das Rad lassen den Reifen heil")
+	_shoot(v, _wheel("limousine", 0))
+	ok(v.wheel_flat[0] and not v.wheel_flat[1], "Schuss ins Vorderrad: genau dieser Reifen ist platt")
+	await _drive(v, 60, 0.6)
+	var dir: float = v.global_transform.basis.x.y
+	ok(absf(v._sag.z) > 0.012 and signf(v._sag.z) == -signf(v._sag.x) * signf(v.wheels[0].position.x) * signf(v.wheels[0].position.z), "die Ecke sackt ab (Wanken %.1f°, Nicken %.1f°, Neigung %.3f)" % [rad_to_deg(v._sag.z), rad_to_deg(v._sag.x), dir])
+	var corner: Vector3 = v._sag_goal
+	var drop: float = (load("res://scripts/details/car_sag.gd").pose(corner) * v.wheels[0].position).y - v.wheels[0].position.y
+	ok(drop < -0.03 and drop > -0.12, "um %.0f mm über dem platten Rad" % (drop * -1000.0))
+	ok(t.sparking == 1 and t._rim.playing, "die Felge schlägt Funken und schleift")
+	var x0: float = v.global_position.x
+	await _drive(v, 100, 0.6)
+	ok(absf(v.global_position.x - x0) > 0.4, "der Wagen zieht zur Seite (%.1f m)" % (v.global_position.x - x0))
+	_shoot(v, _wheel("limousine", 2), "Messer", false)
+	ok(v.wheel_flat[2], "ein Stich mit dem Messer reicht auch")
+	v.repair()
+	await _drive(v, 60, 0.3)
+	ok(not v.wheel_flat.has(true) and v._sag.length() < 0.002, "repariert: steht wieder gerade")
+	v.queue_free()
+	# Tempo mit und ohne
+	var fast := [0.0, 0.0]
+	for k in 2:
+		var c := _car("kombi", 0.0, 420.0, 18.0)
+		if k == 1:
+			_shoot(c, _wheel("kombi", 3))
+			_shoot(c, _wheel("kombi", 2))
+		await _drive(c, 300, 1.0)
+		fast[k] = c.linear_velocity.length()
+		c.queue_free()
+		await frames(2)
+	ok(fast[1] < fast[0] * 0.85, "zwei platte Hinterreifen bremsen (%.0f statt %.0f km/h)" % [fast[1] * 3.6, fast[0] * 3.6])
+	# geparkt
+	var spot: StaticBody3D = null
+	for b: StaticBody3D in main.world.parked:
+		if is_instance_valid(b):
+			spot = b
+			break
+	var info: Dictionary = spot.get_meta("parked_car")
+	main.player.global_position = spot.global_position + Vector3(0, 3, 0)
+	_shoot(spot, _wheel(info["model"], 1))
+	var sag: Vector3 = spot.get_meta("sag", Vector3.ZERO)
+	ok(absf(sag.z) > 0.012, "geparktes Auto neigt sich über den platten Reifen (%.1f°)" % rad_to_deg(sag.z))
+	var where := spot.global_position
+	main.player.global_position = where + Vector3(0, 3, 0)
+	var stolen: Node3D = main.enter_vehicle_from(spot) if main.has_method("enter_vehicle_from") else null
+	if stolen == null:
+		main.world.take_parked(spot)
+		stolen = main.spawn_vehicle(info["model"], info["paint"], Transform3D(Basis.IDENTITY, where))
+		root.get_node("Events").send("vehicle_entered", {"vehicle": stolen, "source": "parked", "first_time": true, "info": {}})
+	ok(stolen.wheel_flat[1], "geklaut bleibt der Reifen platt")
+	stolen.queue_free()
+	# Verkehr
+	var traffic: Node = main.systems["traffic"]
+	var found: Node3D = null
+	for tries in 900:
+		await physics_frame
+		for b: Node3D in traffic.bodies.values():
+			if b.veh.kind == "car" and b.veh.state == "drive" and b.veh.speed > 7.0:
+				found = b
+				break
+		if found != null:
+			break
+	ok(found != null, "ein fahrendes Auto im Verkehr gefunden")
+	if found == null:
+		return
+	var veh = found.veh
+	main.player.global_position = found.global_position + Vector3(9, 0.3, 0)
+	var before: float = traffic.sim._cruise(veh)
+	_shoot(found, _wheel(veh.model, 0))
+	ok(traffic.sim._cruise(veh) < before * 0.5, "Verkehr: danach nur noch %.0f statt %.0f km/h" % [traffic.sim._cruise(veh) * 3.6, before * 3.6])
+	await frames(200)
+	ok(veh.speed < 1.0, "der Fahrer rollt aus (%.1f m/s)" % veh.speed)
+	veh.kind = "police"
+	veh.pace = 1.0
+	before = traffic.sim._cruise(veh)
+	t.flats.clear()
+	_shoot(found, _wheel(veh.model, 0))
+	ok(traffic.sim._cruise(veh) < before * 0.6, "Streife fällt zurück (%.0f statt %.0f km/h)" % [traffic.sim._cruise(veh) * 3.6, before * 3.6])
+	veh.kind = "car"
 
 
 func _panels() -> void:
