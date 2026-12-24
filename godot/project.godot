@@ -49,6 +49,10 @@ wetter_regen={
 "type": "float",
 "value": 0.0
 }
+wind={
+"type": "vec3",
+"value": Vector3(0.93, 0.37, 0.12)
+}
 probe_an={
 "type": "float",
 "value": 1.0

@@ -13,6 +13,8 @@ const TURNS: Array[float] = [0.3, 0.6, 0.9, 1.2, 1.5, 1.9, 2.3, 2.7]
 const SIDE_HOLD := 900                   # ms: so lange bleibt eine Figur bei ihrer Seite
 const STUCK_TIME := 500                  # ms ohne Fortschritt (auf dieser Seite steht eine Wand): dann andersherum …
 const STUCK_STEP := 0.25                 # … gemessen an so vielen Metern
+const WALLS := 1 | 4                     # Hauswände und parkende Autos: Sie stehen nicht im Raster, bei der Wahl der Seite fragt ein Strahl danach
+const WALL_Y := 0.6
 const FLIP_HOLD := 3000                  # ms: so lange gilt die andere Seite mindestens
 
 static var enabled := true
@@ -139,9 +141,16 @@ static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 			who.set_meta("walk_from_at", now_ms + FLIP_HOLD)
 			who.set_meta("walk_side_until", now_ms + FLIP_HOLD)
 			who.set_meta("walk_side", side)
+	var sides: Array[int] = [side]
+	if side == 0:
+		# zwischen Ding und Hauswand liefe sie in eine Ecke: Ist nur eine Seite offen, nimmt sie die
+		sides = [1, -1]
+		var shut := [_walled(who, p, d, 1, near), _walled(who, p, d, -1, near)]
+		if shut[0] != shut[1]:
+			sides.remove_at(0 if shut[0] else 1)
 	var best := Vector2.ZERO
 	for t in TURNS:
-		for s: int in ([side] if side != 0 else [1, -1]):
+		for s: int in sides:
 			var v := d.rotated(t * s)
 			if _free(p, v, LOOK, near):
 				best = v
@@ -158,6 +167,39 @@ static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 	elif out != Vector2.ZERO:
 		best = (best + out * 0.8).normalized()
 	return _flat(best)
+
+
+## Versperrt auf dieser Seite eine Wand oder ein parkendes Auto den Bogen um das, was im Weg steht? Gerechnet wird, wie weit man zur Seite muss (steht
+## daneben gleich das Nächste, entsprechend weiter), gefragt mit zwei Strahlen: dorthin und daran entlang. Nur bei der Wahl der Seite, nicht in jedem Bild.
+static func _walled(who: Node3D, p: Vector2, d: Vector2, side: int, near: Array) -> bool:
+	if not who.is_inside_tree():
+		return false
+	var s := d.rotated(PI * 0.5 * side)
+	var off := 0.0
+	var from := LOOK
+	var to := 0.0
+	var grew := true
+	while grew:
+		grew = false
+		for n: Array in near:
+			var e: PackedFloat32Array = n[0]
+			var a := Vector2(e[0], e[1]) - p
+			var b := Vector2(e[2], e[3]) - p
+			var r := e[4] + BODY
+			if maxf(a.dot(d), b.dot(d)) + r < 0.0 or minf(a.dot(s), b.dot(s)) - r > off or maxf(a.dot(s), b.dot(s)) + r <= off + 0.01:
+				continue
+			off = maxf(a.dot(s), b.dot(s)) + r
+			from = minf(from, maxf(minf(a.dot(d), b.dot(d)) - r, 0.0))
+			to = maxf(to, maxf(a.dot(d), b.dot(d)))
+			grew = true
+	off += BODY                              # auch die Schulter auf der anderen Seite braucht Platz
+	var space := who.get_world_3d().direct_space_state
+	var up := Vector3(0, who.global_position.y + WALL_Y, 0)
+	var path: Array[Vector2] = [p, p + d * from + s * off, p + d * maxf(to, from) + s * off]
+	for i in 2:
+		if not path[i].is_equal_approx(path[i + 1]) and not space.intersect_ray(PhysicsRayQueryParameters3D.create(_flat(path[i]) + up, _flat(path[i + 1]) + up, WALLS)).is_empty():
+			return true
+	return false
 
 
 static func _flat(v: Vector2) -> Vector3:

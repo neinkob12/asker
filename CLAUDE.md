@@ -692,6 +692,9 @@ Auftrag 67, Session E „Details“ (Godot, 24.12.2026, `docs/auftraege/67-godot
 `tick`, `clear`, Obergrenzen und eigener Grafikstufe; Neues ist eine Zeile in den Daten (`KINDS`, `PUFFS`, `SHIPS`, `BREAK`). Fenster trifft man über `ShotSurface.windows()`. **Autos kleidet `CarScreen.dress` beim Laden ein** (Wischer, Glas und
 Kunststoff als `ShaderMaterial`, UV2 am Kunststoff): Material von Autoteilen nie als `StandardMaterial3D` voraussetzen. Wer im Vertex-Shader selbst in den Kameraraum rechnet, braucht `skip_vertex_transform`; nur `POSITION` zu setzen lässt Licht
 und Abstand falsch rechnen. Prüfung `check_details` (`--nur=glas|strom|luft|autos`), Bilder `shot_details.gd`. Offen: nur Standbilder gesehen, keine Bildrate, Klang nicht gehört.
+Auftrag 67, Session D „Wiesen“ (Godot, 24.12.2026, `godot/docs/wiesen.md`): Alle Grasflächen aus Fotos (CC0) mit Parkwegen, Laub und Trittstellen, nah am Spieler Halme im Wind, die sich unter Füßen, Reifen und
+Liegenden biegen (`scripts/wiese/`, Drücken mit `Halme.press`), Hecken als Kästen, Bäume im Park ohne Steinring. **Nach jedem Neubau der Welt `tools/build_wiese.py` laufen lassen** (vor `--import`), sonst stehen Halme auf dem Weg
+(`check_wiesen`). `Halme.share` und `menge` in `halm.gdshader` immer zusammen ändern. Wind kommt aus dem globalen Shaderwert `wind` (`Wiese.set_wind`). Offen: nur Standbilder gesehen, keine Bildrate.
 
 ## Architektur in Kürze
 

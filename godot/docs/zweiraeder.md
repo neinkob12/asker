@@ -232,3 +232,13 @@ beim Bremsen und beim Ausrollen (Freilauf).
 **Gefühl:** Bremsquietschen beim Fahrrad (`RidersBalance.SQUEAL_ON`, ab 25 km/h beim kräftigen Bremsen, 0,42 s, im Code erzeugt, leise); kein
 Bremslicht an Fahrrädern. Der Lenkeinschlag nimmt mit dem Tempo ab (1 + 0,035 v²); ein Sturz kommt nur bei Zusammenstoß (`CRASH_SPEED`), nie vom
 Lenken allein (geprüft).
+
+## Loskommen und leere Räder (24.12.2026)
+
+Zwei Fehler im Spiel, gefunden an roten Fällen von `check_riders`:
+
+- **Zwischen Laterne und Nachbar gefangen.** Das festgefahrene Rad wählte seine Drehrichtung in jedem Bild neu aus der letzten Berührung. Stand neben der Laterne noch ein Wagen, kehrte sich die Richtung ständig um, und das Rad
+  zitterte auf der Stelle. Jetzt wählt `_open_side` die Seite einmal: Es probiert die gedrehte Lage links und rechts aus und nimmt die mit weniger Hindernissen. Kommt es in `TURN_BACK` nicht frei, dreht es andersherum.
+- **Unsichtbarer Mensch über leeren Rädern.** Die obere Kapsel reichte auch ohne Fahrer bis 1,7 m und fing Schüsse ab. Jetzt endet sie ohne Fahrer am Lenker (`UPPER_EMPTY`), mit Fahrer bleibt sie, wie sie war.
+
+`check_riders` prüft beides mit: Wand links und rechts neben der Laterne, Schüsse in vier Höhen quer über ein leeres Rad.

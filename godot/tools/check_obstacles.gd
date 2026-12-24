@@ -1,7 +1,8 @@
 extends SceneTree
 ## Nichts ist mehr Luft (Auftrag 63, docs/hindernisse.md): fährt mit dem Auto und geht mit einem Passanten gegen jede Art von Straßenmöbel und
 ## gegen jede Art abgestelltes Rad. Gemessen wird, ob das Ding im Inneren des Autos bzw. des Passanten war, ohne sich zu bewegen.
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -- [--teil=auto|leute|klauen|poller] [--art=lantern] [--nur_messen]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -- [--teil=auto|leute|klauen|poller] [--art=lantern] [--orte=8] [--nur_messen]
+## `--orte=8`: acht verschiedene Standorte je Art statt einem (dauert entsprechend länger, findet enge Stellen).
 ## Ausgang 1 bei Fehlern; `--nur_messen` druckt nur die Tabelle (Vergleich mit einem alten Stand).
 
 const SLOW := 5.0                    # m/s: langsames Auto (18 km/h)
@@ -50,6 +51,8 @@ func _initialize() -> void:
 		for v in tr.bodies.values():
 			if is_instance_valid(v):
 				v.collision_layer = 0
+		for v in tr.sim.vehicles:
+			v.speed = 0.0                      # `impact` fragt die Rechnung des Verkehrs: Mit Tempo träfe ein stehen gebliebener Wagen weiter Leute
 	for p in get_nodes_in_group("pedestrians"):
 		p.queue_free()
 	await frames(20)
@@ -84,6 +87,14 @@ func wanted_kinds() -> Array:
 				out.append(all[i])
 		return out
 	return all
+
+
+func many(kinds: Array) -> Array:
+	var out: Array = []
+	for k: String in kinds:
+		for i in int(opts.get("orte", "1")):
+			out.append(k)
+	return out
 
 
 ## Alle Standorte einer Art: [Transform3D, Hülle]. Kleinleben nur in der Nähe von ein paar Orten (es entsteht erst dort).
@@ -171,7 +182,8 @@ func go(at: Vector3) -> void:
 var used := {}
 
 
-func find_place(kind: String, run: float, half: float, beyond := 0.0) -> Array:
+## `alone`: Aus Reichweite davor (1,5 m) darf kein anderes Zweirad näher stehen; im dichten Ständer nähme E sonst mit Recht das Nachbarrad.
+func find_place(kind: String, run: float, half: float, beyond := 0.0, alone := false) -> Array:
 	var spots: Array = [Vector3(-4, 0, 31), Vector3(12, 0, 100), Vector3(-88, 0, 181), Vector3(60, 0, 150), Vector3(-150, 0, 60), Vector3(120, 0, 40), Vector3(-60, 0, -60), Vector3(200, 0, 120), Vector3(-200, 0, 150)] if kind in FINDS_KINDS else [Vector3.INF]
 	for s: Vector3 in spots:
 		if s != Vector3.INF:
@@ -194,8 +206,32 @@ func find_place(kind: String, run: float, half: float, beyond := 0.0) -> Array:
 			if d != Vector3.ZERO:
 				used[at.round()] = true
 				await go(at - d * (run + 6.0))
+				if not at_home(kind, at) or alone and _other_bike(at, at - d * 1.5):
+					continue
 				return [e[0], e[1], d]
 	return []
+
+
+## Steht das bewegliche Möbel noch, wo die Welt es hingestellt hat? Ein früherer Lauf kann den Nachbarn mitgenommen haben (Pflanzkübel in einer Reihe);
+## dann führe der Wagen durch die leere Stelle, und die Prüfung hielte das für ein Ding, das im Wagen steckt.
+func at_home(kind: String, at: Vector3) -> bool:
+	for e in main.physprops.entries:
+		if e["kind"] == kind and not e["dead"]:
+			var now: Vector3 = e["body"].global_position if e["body"] != null and is_instance_valid(e["body"]) else (e["xf"] as Transform3D).origin
+			if Vector2(now.x - at.x, now.z - at.z).length() < 0.1:
+				return true
+	return not main.physprops.is_physical(kind) or kind == "veh_bike"      # die Räder der Welt hält das System `obstacles`
+
+
+func _other_bike(at: Vector3, from: Vector3) -> bool:
+	var reach := Vector2(at.x - from.x, at.z - from.z).length() + 0.1
+	var ch: Node = main.systems["finds"].chunks
+	for c in ch.cells:
+		for m in ch.cells[c].get("standing", []):
+			var o: Vector3 = (m["xf"] as Transform3D).origin
+			if not m["gone"] and ch.TWO.has(m["key"]) and o.distance_to(at) > 0.05 and Vector2(o.x - from.x, o.z - from.z).length() < reach:
+				return true
+	return main.riding.wheelers.any(func(w: Node3D) -> bool: return is_instance_valid(w) and w.global_position.distance_to(from) < reach)
 
 
 ## Wo das Ding jetzt ist (es kann umgefallen oder weggeflogen sein).
@@ -219,7 +255,7 @@ func thing_now(kind: String, home: Vector3) -> Vector3:
 
 func _cars() -> void:
 	print("\nAuto gegen alles (Tiefe = so weit steckte das Ding unverrückt im Wagen)")
-	for kind in wanted_kinds():
+	for kind in many(wanted_kinds()):
 		var speeds: Array = [SLOW, FAST] if not opts.has("tempo") else [float(opts["tempo"]) / 3.6]
 		for speed: float in speeds:
 			var run := 7.0 if speed == SLOW else 11.0
@@ -331,8 +367,11 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 
 func _walkers() -> void:
 	print("\nPassant gegen alles (Abstand = kleinster Abstand der Körpermitte zur Hülle)")
-	for kind in wanted_kinds():
+	for kind in many(wanted_kinds()):
 		var p: Array = await find_place(kind, 5.0, 0.35, 4.5)
+		while not p.is_empty() and not way_past((p[0] as Transform3D) * (p[1] as AABB).get_center() * Vector3(1, 0, 1) + Vector3(0, (p[0] as Transform3D).origin.y, 0), p[2]):
+			print("  ?      %-16s bei %s steht mit anderem quer vor einer Wand: niemand passt vorbei" % [kind, (p[0] as Transform3D).origin.snapped(Vector3.ONE * 0.1)])
+			p = await find_place(kind, 5.0, 0.35, 4.5)
 		if p.is_empty():
 			print("  ?      %-16s kein Ort mit freiem Weg" % kind)
 			continue
@@ -376,12 +415,67 @@ func _walk_run(kind: String, xf: Transform3D, box: AABB, d: Vector3) -> void:
 		near = minf(near, dist)
 	var left := Vector2(ped.global_position.x - (home + d * 4.0).x, ped.global_position.z - (home + d * 4.0).z).length()
 	ok(near > 0.05, "%-16s Abstand %.2f m, am Ziel bis auf %.1f m nach %.1f s" % [kind, near, left, i / 60.0])
+	if opts.has("spur") and (left >= 1.0 or near <= 0.05):
+		_draw_map(home, d)
 	if left >= 1.0:
+		print("         Zustand ", ped.State.keys()[ped.state], " nach ", i, " Schritten, still ", still, " Ding bei ", home, " neben dem Ding ", what_is_at(home, 1.6, []))
 		print("         steht bei ", ped.global_position - home, " Richtung ", d, " neben ", what_is_at(ped.global_position, 0.8, [ped.get_rid()]))
 	if not opts.has("nur_messen"):
 		ok(left < 1.0, "%-16s kommt vorbei" % kind)
 	ped.queue_free()
 	await frames(3)
+
+
+## Lageplan als Text (`--spur`): 25-cm-Raster um das Ding, Laufrichtung nach oben. H = Wand oder festes Ding der Physik, o = `WalkBlocks`, X = beides, * = Ziel.
+func _draw_map(home: Vector3, d: Vector3) -> void:
+	var wb = load("res://scripts/obstacles/walk_blocks.gd")
+	var side := Vector3(-d.z, 0, d.x)
+	var ball := CylinderShape3D.new()
+	ball.radius = 0.24
+	ball.height = 1.0
+	for row in range(18, -23, -1):
+		var line := ""
+		for col in range(-14, 15):
+			var p: Vector3 = home + d * row * 0.25 + side * col * 0.25
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = ball
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, home.y + 0.85, p.z))
+			q.collision_mask = 1 | 4 | 32
+			var wall: bool = not main.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+			var block := false
+			var at := Vector2(p.x, p.z)
+			var cell := Vector2i(floori(p.x / wb.CELL), floori(p.z / wb.CELL))
+			for e in wb._fixed.get(cell, []) + wb._moving.get(cell, []):
+				block = block or wb._gap(at, at, e) < e[4] + wb.BODY
+			line += "*" if row == 16 and col == 0 else ("X" if wall and block else ("H" if wall else ("o" if block else "·")))
+		print("         ", line)
+
+
+## Passt überhaupt jemand vorbei? Flutet ein 20-cm-Raster vom Start zum Ziel, gefragt wird nur die Physik (eine Figur mit 24 cm Radius). Steht das Ding
+## mit anderem zusammen quer in einer Gasse, sagt der Ort nichts über das Lenken; der Lauf meldet ihn dann als zu eng.
+func way_past(home: Vector3, d: Vector3) -> bool:
+	const STEP := 0.2
+	var side := Vector3(-d.z, 0, d.x)
+	var ball := CylinderShape3D.new()
+	ball.radius = 0.24
+	ball.height = 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1 | 4 | 32
+	var seen := {Vector2i(0, -25): true}
+	var open: Array = [Vector2i(0, -25)]
+	while not open.is_empty():
+		var c: Vector2i = open.pop_back()
+		if c == Vector2i(0, 20):
+			return true
+		for n: Vector2i in [c + Vector2i.DOWN, c + Vector2i.UP, c + Vector2i.LEFT, c + Vector2i.RIGHT]:
+			if seen.has(n) or absi(n.x) > 18 or n.y < -26 or n.y > 21:
+				continue
+			seen[n] = true
+			q.transform = Transform3D(Basis.IDENTITY, home + d * n.y * STEP + side * n.x * STEP + Vector3(0, 0.85, 0))
+			if space.intersect_shape(q, 1).is_empty():
+				open.append(n)
+	return false
 
 
 func what_is_at(p: Vector3, r: float, skip: Array[RID]) -> String:
@@ -419,7 +513,7 @@ func _steal() -> void:
 	var ev: Node = root.get_node("Events")
 	ev.on("crime", func(d: Dictionary) -> void: crimes.append(d["kind"]))
 	for kind: String in ["bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped"]:
-		var p: Array = await find_place(kind, 2.0, 0.4)
+		var p: Array = await find_place(kind, 2.0, 0.4, 0.0, true)
 		if p.is_empty():
 			print("  ?      %-16s kein Ort" % kind)
 			continue
