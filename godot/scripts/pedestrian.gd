@@ -597,6 +597,8 @@ func _catch_fall() -> void:
 
 
 func _do_pause(delta: float) -> void:
+	if _go_home(delta):
+		return
 	steps.halt(5.0, delta)
 	_apply_gravity(delta)
 	_slide()
@@ -650,6 +652,48 @@ func _curb_help(from_pos: Vector3, wanted: Vector3, delta: float) -> void:
 		return                                   # auch angehoben im Weg: eine echte Wand
 	global_position += up + step_dir * 0.2
 	velocity.y = 0.0
+
+
+var _wall_t := 0.0                        # so lange drückt er schon gegen etwas (s)
+var _wall_press := 0.0
+var _wall_side := 1.0                     # auf dieser Seite geht er daran entlang (1 oder -1)
+var _wall_left := 0.0                     # noch so lange (s)
+var _wall_try := 0
+var _wall_n := Vector3.ZERO
+var _wall_from := Vector3.ZERO
+
+
+## Steht etwas im Weg, das das Wegenetz nicht kennt (Bank, Kasten, Aufsteller, eine zu knapp genommene Ecke), geht er daran entlang, statt auf
+## der Stelle zu laufen: zuerst zu der Seite, auf der sein Ziel liegt, danach zur anderen. Kostet nur etwas, wenn er wirklich an einer Wand hängt.
+func _along_wall(want: Vector3, delta: float) -> Vector3:
+	var speed := Vector2(want.x, want.z).length()
+	if speed < 0.3:
+		return want
+	if _wall_t > 0.0 and _flat_dist(global_position, _wall_from) > ActorBalance.WALL_FREE:
+		_wall_t = 0.0                                     # er ist wieder unterwegs
+		_wall_try = 0
+	if is_on_wall():
+		var n := get_wall_normal()
+		n.y = 0.0
+		if n.length() > 0.1:
+			_wall_n = n.normalized()
+	var along := Vector3(-_wall_n.z, 0.0, _wall_n.x)
+	if _wall_left > 0.0:
+		_wall_left -= delta
+		_wall_t += delta
+		return (along * _wall_side + _wall_n * 0.25).normalized() * speed
+	if not is_on_wall() or speed_now > speed * 0.4:
+		return want
+	if _wall_t == 0.0:
+		_wall_from = global_position
+	_wall_t += delta
+	_wall_press += delta
+	if _wall_press > ActorBalance.WALL_AFTER:
+		_wall_press = 0.0
+		_wall_try += 1
+		_wall_side = -_wall_side if _wall_try > 1 else (1.0 if along.dot(want) >= 0.0 else -1.0)
+		_wall_left = ActorBalance.WALL_ALONG * _wall_try          # zurück an der Stelle vorbei dauert es länger
+	return want
 
 
 ## Fortschrittswache der Flucht: Kommt ein Fliehender 0,5 s nicht voran, sucht er ein neues Ziel (ohne Ausweichen); nach 1,5 s macht er einen kurzen
@@ -765,6 +809,103 @@ func _keep_off_rail() -> void:
 		agent.target_position = global_position
 
 
+var _home := Vector3.INF                 # dorthin geht zurück, wer schlendert und auf der Straße steht (INF = alles gut)
+var _home_t := 0.0
+var _stay_t := 0.0
+var _stay_turn := 0.0                    # so weit dreht `_stay_on_walk` gerade ab (rad), NAN = stehen bleiben
+
+
+## Wer kein Ziel hat, hat auf der Straße nichts verloren: Hat ihn jemand hinuntergedrängt, ist er dorthin geflohen oder ausgewichen, geht
+## er auf kürzestem Weg zurück auf den Gehweg, bevor er irgendetwas anderes tut. Ebenso tritt zurück, wer zu nah am Gleis steht, wenn die Bahn kommt.
+func _go_home(delta: float) -> bool:
+	if role not in ["civil", "customer"] or cross.get("phase", "go") != "go":
+		return false
+	_home_t -= delta
+	if _home_t <= 0.0:
+		_home_t = ActorBalance.STAY_EVERY if detail < 2 else ActorBalance.STAY_FAR
+		_home = _find_home()
+	if _home == Vector3.INF:
+		return false
+	var way := _home - global_position
+	way.y = 0.0
+	var v := way.normalized() * ActorBalance.STAY_SPEED * (1.0 - 0.4 * limp)
+	_steer(v, 6.0, delta, false)
+	_apply_gravity(delta)
+	var was := global_position
+	_slide()
+	_curb_help(was, v, delta)
+	speed_now = Vector2(velocity.x, velocity.z).length()
+	if speed_now > 0.2 and not steps.on:
+		_turn_to(atan2(-velocity.x, -velocity.z) + PI, delta)
+	_set_move_anim(speed_now)
+	return true
+
+
+## Ein Schaulustiger oder jemand, der nach dem Ausweichen stehen geblieben ist, steht auf der Fahrbahn. Wen ein anderes System hält, den geht das nichts an.
+func _stands_in_road(delta: float) -> bool:
+	if role != "civil" or state_time < 2.0 or get_parent().name != &"Passanten" or has_meta("keep_live") or has_meta("crew") or is_in_group("life_people") or is_protected():
+		return false
+	_home_t -= delta
+	if _home_t > 0.0:
+		return false
+	_home_t = ActorBalance.STAY_FAR
+	return NavPoints.ready_for(get_world_3d().navigation_map) and NavPoints.on_road(global_position)
+
+
+func _find_home() -> Vector3:
+	var map := get_world_3d().navigation_map
+	if not NavPoints.ready_for(map):
+		return Vector3.INF
+	var guard := Crossings.active
+	var train := guard != null and guard.train_near(global_position)
+	if not train and not NavPoints.on_road(global_position):
+		return Vector3.INF
+	var p := NavPoints.closest(map, global_position)
+	if train and guard.in_clearance(p):
+		# der nächste Gehwegpunkt liegt selbst am Gleis: der nächste mit Abstand
+		var best := INF
+		for k in 24:
+			var q := NavPoints.closest(map, global_position + Vector3(1.0 + 0.8 * floorf(k / 8.0), 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0))
+			var d := _flat_dist(q, global_position)
+			if d < best and not guard.in_clearance(q):
+				best = d
+				p = q
+		if best == INF:
+			return Vector3.INF
+	# Dazwischen kann ein Bahnsteig oder eine Mauer liegen: dem Wegenetz folgen, nicht der Luftlinie
+	var goal := p
+	for q in NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL):
+		if _flat_dist(q, global_position) > 0.45:
+			goal = q
+			break
+	var way := goal - global_position
+	way.y = 0.0
+	return goal + way.normalized() * 0.3        # ein Stück über den Rand hinaus
+
+
+## Ein Schlendernder verlässt den Gehweg nicht, auch wenn ihn die anderen zur Seite drängen: Führte der nächste Schritt auf die Fahrbahn,
+## dreht er so weit ab, dass er oben bleibt. Vor dem Gleis wartet er, wenn eine Bahn kommt.
+func _stay_on_walk(v: Vector3) -> Vector3:
+	if v.length_squared() < 0.01 or role not in ["civil", "customer"]:
+		return v
+	_stay_t -= _step_dt
+	if _stay_t <= 0.0:
+		_stay_t = ActorBalance.STAY_EVERY if detail < 2 else ActorBalance.STAY_FAR
+		_stay_turn = 0.0
+		var dir := v.normalized()
+		if Crossings.active != null and Crossings.active.rail_wait(global_position, dir):
+			_stay_turn = NAN
+		elif NavPoints.on_road(global_position + dir * ActorBalance.STAY_LOOK):
+			_stay_turn = NAN
+			for a: float in [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+				if not NavPoints.on_road(global_position + dir.rotated(Vector3.UP, a) * ActorBalance.STAY_LOOK):
+					_stay_turn = a
+					break
+	if is_nan(_stay_turn):
+		return Vector3.ZERO
+	return v.rotated(Vector3.UP, _stay_turn) if _stay_turn != 0.0 else v
+
+
 ## Auftrag 56: ab und zu zum nächsten Übergang und hinüber (Anteil `ActorBalance.CROSS_SHARE`).
 func _begin_cross() -> bool:
 	if role != "civil" or Crossings.active == null or rng.randf() >= ActorBalance.CROSS_SHARE:
@@ -792,6 +933,9 @@ func _do_cross(delta: float) -> void:
 	var from: Vector3 = cross["from"]
 	var to: Vector3 = cross["to"]
 	cross["t"] = float(cross["t"]) + delta
+	if cross["phase"] != "go" and _flat_dist(global_position, to) > _flat_dist(from, to) + ActorBalance.CROSS_ASTRAY:
+		_leave_cross()                               # versetzt oder weggestoßen: Dieser Übergang ist nicht mehr seiner
+		return
 	match String(cross["phase"]):
 		"go":
 			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
@@ -832,7 +976,7 @@ func _do_cross(delta: float) -> void:
 					_prog_stuck = 0.0
 				elif float(cross["t"]) > float(cross["look"]) + ActorBalance.CROSS_WISH:
 					Crossings.active.wish(self, global_position, to, int(cross["i"]))
-			if float(cross["t"]) > ActorBalance.CROSS_GIVE_UP:
+			if float(cross["t"]) > ActorBalance.CROSS_GIVE_UP * (ActorBalance.CROSS_RAIL_PATIENCE if cross["rail"] else 1.0):
 				Crossings.active.stats["gave_up"] += 1
 				_leave_cross()
 		"over":
@@ -944,6 +1088,8 @@ func _wander_angle(map: RID, dist: float) -> float:
 
 
 func _do_move(delta: float, speed: float) -> void:
+	if state == State.WANDER and _go_home(delta):
+		return
 	wander_time += delta
 	_repick_cd -= delta
 	if state == State.FLEE:
@@ -970,6 +1116,18 @@ func _do_move(delta: float, speed: float) -> void:
 	var sp := speed * (walk_factor if state == State.WANDER else 1.0)
 	dir = WalkBlocks.steer(self, dir, next)          # um Tonnen, Räder und Masten herum (Auftrag 63)
 	var target_vel := _avoid(dir * sp)
+	if state == State.WANDER:
+		target_vel = _along_wall(_stay_on_walk(target_vel), delta)
+		if _wall_t > ActorBalance.WALL_GIVE_UP:
+			_wall_t = 0.0                                 # hier geht es nicht weiter: umdrehen und woanders hin
+			if not cross.is_empty():
+				Crossings.active.stats["gave_up"] += 1
+				cross = {}
+			_wall_left = 0.0
+			_wall_try = 0
+			state = State.PAUSE
+			pause_time = rng.randf_range(0.2, 0.8)
+			return
 	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
 		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
 	_steer(target_vel, 5.0, delta, state == State.WANDER)
@@ -1291,6 +1449,12 @@ func stand_still(with_phone := false) -> void:
 
 
 func _do_stand(delta: float) -> void:
+	if _stands_in_road(delta):
+		_clear_act()
+		watch_player = false
+		state = State.PAUSE                  # `_go_home` führt ihn von der Fahrbahn
+		pause_time = rng.randf_range(0.5, 2.0)
+		return
 	steps.halt(10.0, delta, 0.7)
 	_apply_gravity(delta)
 	_slide()
@@ -1312,6 +1476,11 @@ func _do_stand(delta: float) -> void:
 	if act_pending != "":
 		var pending := act_pending
 		act_pending = ""
+		# Kam er gar nicht an (Weg versperrt, Zeit um, versetzt), glitte er sonst quer durch die Stadt auf den Platz
+		var goal: Vector3 = seat.get("pos", global_position) if pending == "sit" else (lean_wall.get("feet", global_position) if pending == "lean" else global_position)
+		if _flat_dist(goal, global_position) > Balance.ACT_REACHED:
+			_free_seat()
+			pending = "idle"
 		if pending == "sit" and not seat.is_empty():
 			_begin_sit()
 			return
@@ -1370,7 +1539,8 @@ func _do_order(delta: float) -> void:
 		return
 	var dir := to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	dir = WalkBlocks.steer(self, dir, next)
-	var tv := dir * order_speed if own else _avoid(dir * order_speed)       # eigener Weg: ohne Ausweichrechnung des Netzes
+	var pace := order_speed if own else _corner_pace(order_speed)
+	var tv := dir * pace if own else _avoid(dir * pace)       # eigener Weg: ohne Ausweichrechnung des Netzes
 	if not own and _must_wait(dir, delta):
 		tv = Vector3.ZERO                    # am Bordstein oder vor dem Gleis (Auftrag 56)
 	elif not own:
@@ -1385,6 +1555,27 @@ func _do_order(delta: float) -> void:
 	if flat.length() > 0.2 and not steps.on:
 		_turn_to(atan2(-flat.x, -flat.y) + PI, delta)
 	_set_move_anim(speed_now)
+
+
+## Wer rennt, bremst vor einer engen Ecke seines Weges ab, statt darüber hinauszuschießen und zurückzumüssen (dort steht oft ein Automat oder Mast).
+func _corner_pace(speed: float) -> float:
+	if speed <= ActorBalance.CORNER_PACE:
+		return speed
+	var path := agent.get_current_navigation_path()
+	var i := agent.get_current_navigation_path_index()
+	if i + 1 >= path.size():
+		return speed
+	var leg := path[i + 1] - path[i]
+	var to := path[i] - global_position
+	leg.y = 0.0
+	to.y = 0.0
+	if leg.length() < 0.3 or to.length() < 0.05:
+		return speed
+	var turn := absf(to.signed_angle_to(leg, Vector3.UP)) / PI      # 0 = geradeaus, 1 = zurück
+	if turn < 0.2:
+		return speed
+	var slow := lerpf(speed, ActorBalance.CORNER_PACE, minf(turn * 2.0, 1.0))
+	return minf(speed, sqrt(slow * slow + 2.0 * ActorBalance.CORNER_BRAKE * maxf(to.length() - 0.5, 0.0)))
 
 
 ## Kommt jemand mit Ziel nicht vom Fleck (Pfosten, Mülltonne, parkendes Auto genau in der Linie), geht er kurz schräg daran vorbei.

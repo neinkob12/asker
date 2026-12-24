@@ -107,7 +107,7 @@ func _on_horn(d: Dictionary) -> void:
 
 ## Auf die Hupe hört, wer auf den Beinen ist und kein Beamter und kein Händler (die bleiben, wo sie sind), kein Verkäufer hinter dem Tresen.
 func _hears(ped: Pedestrian) -> bool:
-	return ped.role in ["civil", "customer"] and not ped.dead and ped.detail < 2 and not ped.has_meta("crew") and not ped.is_in_group("clerks") \
+	return ped.role in ["civil", "customer"] and not ped.dead and not ped.has_meta("crew") and not ped.is_in_group("clerks") \
 			and not ped.is_protected()
 
 

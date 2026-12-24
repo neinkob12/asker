@@ -48,10 +48,24 @@ const CROSS_NEAR := 45.0                 # so weit (m) geht er dafür höchstens
 const CROSS_SPEED := 1.75                # hinüber geht es zügig (m/s)
 const CROSS_LOOK := [0.9, 1.9]           # so lange steht er vorher am Rand und schaut (s, von bis)
 const CROSS_WISH := 2.5                  # nach so vielen Sekunden am Rand halten die Autos, die noch können
+const WISH_TIME := 7.0                   # … höchstens so lange; dann fahren sie weiter
 const CROSS_GIVE_UP := 25.0              # kommt er so lange nicht hinüber, lässt er es
+const CORNER_PACE := 2.6                # wer rennt, nimmt eine Ecke im rechten Winkel höchstens so schnell (m/s) …
+const CORNER_BRAKE := 7.0               # … und bremst davor so stark (m/s²)
+const CROSS_RAIL_PATIENCE := 1.6         # … über die Gleise so viel länger (er sieht ja, warum: die Bahn steht noch da)
+# Wer beim Schlendern gegen etwas läuft, das das Wegenetz nicht kennt (`Pedestrian._along_wall`)
+const WALL_AFTER := 0.35               # so lange (s) drückt er dagegen, bevor er daran entlanggeht
+const WALL_ALONG := 0.9                # so lange (s) geht er beim ersten Versuch daran entlang, danach zur anderen Seite länger
+const WALL_FREE := 1.5                 # so weit (m) weg gilt er als vorbei
+const WALL_GIVE_UP := 5.0              # nach so vielen Sekunden an derselben Stelle sucht er ein anderes Ziel
+const CROSS_ASTRAY := 5.0               # so weit (m) vom Übergang weg gilt die Querung als abgebrochen
 const CROSS_REST := 7.0                  # Pause (s) nach einer Querung, bis die nächste Gruppe Autos anhalten darf (sonst stünde der Verkehr)
 const YIELD_RANGE := 110.0               # so nah am Betrachter hält der Verkehr für sie (`TrafficSystem.HOLD_RANGE`); weiter weg nur in echte Lücken
 const STROLL_MAX := 2.3                  # wer mit Ziel langsamer geht, schaut am Bordstein auch; Laufende (Polizei, Verfolger) nicht
+const STAY_EVERY := 0.1                  # so oft (s) sieht ein Schlendernder nach, ob er auf dem Gehweg bleibt (fern: `STAY_FAR`)
+const STAY_FAR := 0.4
+const STAY_LOOK := 0.4                   # so weit voraus (m)
+const STAY_SPEED := 1.9                  # so eilig (m/s) geht zurück, wer auf der Fahrbahn oder vor der Bahn steht
 const RAIL_AHEAD := 3.5                  # kommt binnen so vieler Sekunden eine Bahn, wartet jeder mit Ziel vor dem Gleis
 
 # --- Ragdoll-Budget und Liegende ---
