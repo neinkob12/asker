@@ -4,6 +4,7 @@ extends RefCounted
 ##   `level`: bis zu dieser Grafikstufe an (1 = nur hoch, 2 = auch mittel, 3 = auch niedrig).
 const PARTS := {
 	"markisen": {"file": "res://scripts/hausleben/markisen.gd", "level": 3},
+	"gitter": {"file": "res://scripts/hausleben/rollgitter.gd", "level": 3},
 }
 
 const JUMP_HOURS := 0.25                 # springt die Uhr in einem Bild so weit, steht danach gleich alles richtig
@@ -36,3 +37,15 @@ const AWN_PATCH_HOURS := 20.0            # danach ist das Loch geflickt
 const AWN_POUR := 0.35                   # ab so viel Wasser im Stoff platscht es beim Einfahren herunter
 const AWN_LOOPS := 3                     # so viele Markisen hört man zugleich fahren
 const AWN_ROOF_RANGE := 26.0             # m: so nah hält eine ausgefahrene Markise den Regen ab (Ereignis `rain_roofs`)
+
+# --- Rollgitter ----------------------------------------------------------------------------------------------------------------------
+
+const GATE_SEEN := 60.0                  # m: weiter weg stellen sie sich ohne Fahrt um
+const GATE_MOTOR := 9.0                  # s für den ganzen Weg mit Motor
+const GATE_HAND_SHARE := 0.4             # dieser Teil wird von Hand hochgeschoben und heruntergezogen
+const GATE_HALF := 0.72                  # so weit offen steht ein „halbes“ Gitter: Man kommt gerade noch durch
+const GATE_HALF_SHARE := 0.55            # so viele lassen es kurz vor Schluss schon halb herunter
+const GATE_LAST := 0.3                   # Stunden vor Ladenschluss
+const GATE_EARLY := 0.35                 # Stunden vor der Öffnung ist jemand da
+const GATE_WAIT := 2.5                   # s Pause, wenn jemand darunter steht
+const GATE_LOOPS := 3

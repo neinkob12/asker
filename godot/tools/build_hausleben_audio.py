@@ -5,10 +5,14 @@
   markise_halt                       Gelenkarme rasten, Rohr klappert
   markise_guss                       Regenwasser schwappt vom Tuch aufs Pflaster
   tuch_riss_0..2                     Schuss durchs Tuch
+  gitter_motor, gitter_hand          Schleifen: Rollgitter mit Motor; von Hand geschoben (Lamelle für Lamelle)
+  gitter_schlag, gitter_halt         schlägt unten auf; ruckt in den Kasten
+  gitter_scheppern_0..2              Stoß, Schuss oder Böe gegen das Blech
 
 Aufruf `python3 godot/tools/build_hausleben_audio.py`, danach `godot --headless --path godot --import`.
 """
 import os
+import sys
 import wave
 
 import numpy as np
@@ -141,6 +145,71 @@ def tuch_riss():
     return out
 
 
+def slat(r, g=1.0):
+    """Eine Lamelle schlägt an die nächste: dünnes Blech, viele dichte, kurz klingende Töne."""
+    return ring(r, [(r.uniform(420, 620), 0.6), (r.uniform(900, 1300), 0.6), (r.uniform(1700, 2600), 0.5), (r.uniform(3000, 4600), 0.35), (r.uniform(5000, 7500), 0.2)], 0.12, 0.022) * g
+
+
+@job
+def gitter_motor():
+    r = np.random.default_rng(6920)
+    n = SR * 3
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for f, g in ((50, 0.5), (100, 0.7), (150, 0.35), (200, 0.3), (440, 0.12), (881, 0.08)):
+        x += g * np.sin(2 * np.pi * round(f * 3) / 3 * t + r.uniform(0, 6))
+    x = x * 0.55 + band(r, n, 150, 1500, -0.4) * 0.08
+    for k in range(3 * 4):                                   # Lamellen laufen über die Umlenkung
+        add(x, k / 4 + r.uniform(0, 0.03), slat(r, r.uniform(0.35, 0.8)), True)
+        add(x, k / 4 + r.uniform(0.08, 0.16), slat(r, r.uniform(0.1, 0.3)), True)
+    return norm(x, 0.55)
+
+
+@job
+def gitter_hand():
+    r = np.random.default_rng(6921)
+    n = SR * 2
+    x = band(r, n, 500, 5000, -0.3) * 0.05
+    for k in range(2 * 17):
+        add(x, k / 17 + r.uniform(0, 0.02), slat(r, r.uniform(0.4, 1.0)), True)
+    return norm(x, 0.65)
+
+
+@job
+def gitter_schlag():
+    r = np.random.default_rng(6922)
+    x = np.zeros(int(1.3 * SR))
+    n = int(0.35 * SR)
+    add(x, 0, fade(band(r, n, 60, 500)) * np.exp(-np.arange(n) / (0.05 * SR)) * 1.1)
+    for at, g in ((0.0, 1.6), (0.012, 1.0), (0.05, 0.9), (0.09, 0.7), (0.15, 0.6), (0.22, 0.4), (0.31, 0.3), (0.42, 0.2), (0.56, 0.12)):
+        add(x, at, slat(r, g))
+    return norm(fade(x), 0.85)
+
+
+@job
+def gitter_halt():
+    r = np.random.default_rng(6923)
+    x = np.zeros(int(0.6 * SR))
+    n = int(0.2 * SR)
+    add(x, 0, fade(band(r, n, 80, 700)) * np.exp(-np.arange(n) / (0.03 * SR)) * 0.8)
+    for at, g in ((0.0, 0.8), (0.04, 0.5), (0.11, 0.25)):
+        add(x, at, slat(r, g))
+    return norm(fade(x), 0.6)
+
+
+@job
+def gitter_scheppern():
+    out = []
+    for s in range(3):
+        r = np.random.default_rng(6930 + s)
+        x = np.zeros(int(1.0 * SR))
+        for k in range(16):
+            at = abs(r.normal(0, 0.16))
+            add(x, min(at, 0.85), slat(r, np.exp(-at / 0.14)))
+        out.append(norm(fade(x), 0.75))
+    return out
+
+
 def write(name, x):
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1)
@@ -151,7 +220,10 @@ def write(name, x):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]                                      # nur diese Klänge
     for name, f in JOBS.items():
+        if only and name not in only:
+            continue
         x = f()
         if isinstance(x, list):
             for k, y in enumerate(x):

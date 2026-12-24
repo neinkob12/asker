@@ -20,6 +20,30 @@ class FakePlayer extends CharacterBody3D:
 	var active := true
 
 
+## So viel vom System der Läden, wie Gitter und Auslagen brauchen: `closed` sagt, ob alles zu hat.
+class FakeShops extends Node3D:
+	var front: Node
+	var kinds := {}
+	var closed := false
+	var rooms := {}
+	func setup(g: Node) -> void:
+		front = load("res://scripts/shops/shop_front.gd").new()
+		add_child(front)
+		front.setup(self, g)
+	func current_shop() -> Variant:
+		return null
+	func all_shops() -> Array:
+		return []
+	func is_holiday(_d: int) -> bool:
+		return false
+	func open_def(_d: Dictionary) -> bool:
+		return not closed
+	func room_ready(_s: String) -> bool:
+		return false
+	func shop_by_id(_s: String) -> Node:
+		return null
+
+
 class FakeGame extends Node3D:
 	var day_night: Node
 	var player: Node3D
@@ -29,6 +53,8 @@ class FakeGame extends Node3D:
 	var peds: Node = null
 	var world: Node = null
 	var patrol: Node = null
+	func player_mode() -> String:
+		return ""
 	func player_pos() -> Vector3:
 		return player.global_position
 
@@ -90,6 +116,24 @@ func _scene() -> void:
 	load("res://scripts/mats.gd").set_night(game.day_night.night)
 	RenderingServer.global_shader_parameter_set("wetter_regen", float(opts.get("regen", "0")))
 	RenderingServer.global_shader_parameter_set("wind", Vector3(0.93, 0.37, float(opts.get("wind", "0.15"))))
+	var kinds := {}
+	for d: Dictionary in load("res://scripts/shops/shop_kinds.gd").shops():
+		kinds[String(d["id"])] = load("res://scripts/shops/shop_kinds.gd").def_of(d)
+	var shops := FakeShops.new()
+	shops.kinds = kinds
+	game.add_child(shops)
+	game.systems["shops"] = shops
+	shops.setup(game)
+	if opts.has("platz"):
+		var platz := Node.new()
+		game.add_child(platz)
+		game.systems["platz"] = platz
+		load("res://scripts/platz/platz_look.gd").push()
+		var pf: Node = load("res://scripts/platz/strasse/fronten.gd").new()
+		platz.add_child(pf)
+		pf.setup(null)
+		pf.apply(true)
+		pf.finish()
 	cam = Camera3D.new()
 	cam.fov = 60.0
 	cam.near = 0.05
@@ -122,7 +166,7 @@ func _ground(xf: Transform3D) -> void:
 
 func _view(xf: Transform3D, a: float, b: float) -> void:
 	var mid := (a + b) * 0.5
-	var v: Array = {"vorn": [Vector3(mid - 2.2, 1.7, 7.5), Vector3(mid, 1.9, 0)], "seite": [Vector3(b + 2.6, 1.7, 3.4), Vector3(mid + 0.6, 2.0, 0.6)],
+	var v: Array = {"halb": [Vector3(b + 0.6, 1.65, 3.6), Vector3(mid + 0.2, 1.5, 0.2)], "vorn": [Vector3(mid - 2.2, 1.7, 7.5), Vector3(mid, 1.9, 0)], "seite": [Vector3(b + 2.6, 1.7, 3.4), Vector3(mid + 0.6, 2.0, 0.6)],
 			"unten": [Vector3(mid + 0.8, 1.55, 1.9), Vector3(mid - 1.2, 2.75, 0.4)], "nah": [Vector3(b - 0.9, 1.75, 2.9), Vector3(b - 0.7, 2.35, 0.6)], "weit": [Vector3(mid - 9.0, 1.7, 26.0), Vector3(mid, 3.0, 0)],
 			"ende": [Vector3(b + 1.2, 2.5, 1.9), Vector3(b - 0.8, 2.5, 0.5)], "kurbel": [Vector3(b + 1.9, 1.6, 2.6), Vector3(b - 0.1, 1.6, 0.5)]}[opts.get("blick", "vorn")]
 	cam.look_at_from_position(xf * (v[0] as Vector3), xf * (v[1] as Vector3))
@@ -192,3 +236,27 @@ func _markise() -> void:
 			_view(m.xf, m.a, m.b))
 		return
 	await _strip("markise_" + String(opts.get("blick", "vorn")), int(opts.get("bilder", "9")), float(opts.get("schritt", "1.6")))
+
+
+## Rollgitter: `--von=0|1` steht es am Anfang, `--nach=0|1` dahin läuft es.
+func _gitter() -> void:
+	var g: Node = sys.part("gitter")
+	var key := String(opts.get("laden", "bonnerstr-13-cafe"))
+	var e: Dictionary = g._front._list.filter(func(q: Dictionary) -> bool: return q["key"] == key)[0]
+	var it: Dictionary = g._front.fronts.item(key)
+	var xf := Transform3D(Basis(Vector3.UP, float(it["yaw"])), Vector3(float(it["x"]), 0, float(it["z"])))
+	_ground(xf)
+	_view(xf, -float(it["w"]) * 0.5, float(it["w"]) * 0.5)
+	root.get_node("Fronten").load_near(xf.origin)
+	game.systems["shops"].closed = true
+	g._front.update_all()
+	g._front.finish()
+	await _wait(1.0)
+	var s: Dictionary = g.states[key]
+	s["by_hand"] = opts.has("hand")
+	s["open"] = float(opts.get("von", "0"))
+	s["goal"] = float(opts.get("nach", "1"))
+	g.moving.append(s)
+	print("Gitter ", key, " ", e["kind_def"].get("open", ""))
+	await _strip("gitter", int(opts.get("bilder", "6")), float(opts.get("schritt", "1.5")))
+	print("Stand ", s["open"], " ", s["shake"])

@@ -29,6 +29,8 @@ var _by_player: Markise = null
 var _drops: MultiMeshInstance3D
 var _drop_mat: ShaderMaterial
 var _drop_t := 0.0
+var _platz := {}                         # Netz der neuen Fronten am Platz (Auftrag 68) -> Ecken der festen Markisen, leer = erledigt
+var _platz_t := 0.0
 
 
 func setup(sys: HauslebenSystem) -> void:
@@ -64,6 +66,7 @@ func _read() -> bool:
 		push_warning("Markisen: hausleben_markisen.bin gehört zu anderen Ladenfronten, tools/build_markisen.py laufen lassen")
 		return false
 	_letters = raw.slice(4 + n)
+	_platz = head.get("platz", {})
 	var defs := {}
 	for s in ShopKinds.shops():
 		defs[String(s["id"])] = ShopKinds.def_of(s)
@@ -101,6 +104,30 @@ func _read() -> bool:
 	return true
 
 
+## Die neuen Fronten am Platz kommen verzögert aus dem Hintergrund und bringen eigene feste Markisen mit: Sobald sie stehen, fallen deren Ecken
+## auf einen Punkt zusammen. An den Dateien des Platzes ändert das nichts.
+func _tick_platz(delta: float) -> void:
+	_platz_t -= delta
+	if _platz_t > 0.0:
+		return
+	_platz_t = 1.0
+	var p: Node = _sys.game.systems.get("platz")
+	if p == null:
+		return
+	for f: Node in p.find_children("*", "PlatzFronten", true, false):
+		if not bool(f.get("ready_to_show")):
+			continue
+		for net: String in _platz:
+			var mi := f.get_node_or_null(net) as MeshInstance3D
+			if mi != null:
+				for r: Array in _platz[net]:
+					var none := PackedByteArray()
+					none.resize(int(r[1]) * 12)
+					RenderingServer.mesh_surface_update_vertex_region(mi.mesh.get_rid(), 0, int(r[0]) * 12, none)
+		_platz = {}
+		return
+
+
 func _far_nodes() -> void:
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -135,6 +162,8 @@ func tick(delta: float) -> void:
 		return
 	if _sys.jumped:
 		settle()
+	if not _platz.is_empty():
+		_tick_platz(delta)
 	_decide(delta)
 	_tick_loading()
 	_tick_player()

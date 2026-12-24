@@ -8,6 +8,9 @@ steht hier je Markise: Lage und Maße in Laden-Koordinaten, Farben, der Schriftz
 (nah und fern), die dafür verschwinden. Gesucht wird nach Ort, Farbe und Normale der Flächen, die `awning` in shop_fronts.py baut:
 Passt etwas nicht zusammen, bricht das Werkzeug ab statt Löcher in Fronten zu schneiden.
 
+Am Vorzeige-Platz (Auftrag 68) stehen neue Fronten mit eigenen festen Markisen (data/platz_fronten.bin). Auch deren Ecken stehen hier, je Netz
+unter "platz"; gefunden mit derselben Funktion, die sie gebaut hat (tools/platz/build_fronten.py). Nach dessen Lauf also auch dieses neu starten.
+
 Dateiform: 4 Byte Länge, JSON {"summe": Länge der shop_fronts.bin, "markisen": [{"key", "shop", "kind", "x", "z", "yaw", "a", "b", "top", "corner",
 "farben", "zelle", "nah": [[erste, Anzahl]], "fern": […], "schrift": [von, Ecken]}]}, dann float32 x, y je Schrift-Ecke (Dreiecke).
 """
@@ -17,7 +20,9 @@ import json
 import math
 import random
 import struct
+import sys
 from collections import defaultdict
+from pathlib import Path
 
 import brotli
 import numpy as np
@@ -79,6 +84,47 @@ def placed(mesh, x, z, yaw, cell):
     return np.stack([v[:, 0] * c + v[:, 2] * s + x - (cell[0] + 0.5) * CELL, v[:, 1], -v[:, 0] * s + v[:, 2] * c + z - (cell[1] + 0.5) * CELL], 1)
 
 
+def platz():
+    """Netz der neuen Fronten am Platz -> Ecken der festen Markisen."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "platz"))
+    import build_fronten as bf
+    from scipy.spatial import cKDTree
+    raw = (DATA / "platz_fronten.bin").read_bytes()
+    n = struct.unpack_from("<I", raw)[0]
+    head = json.loads(raw[4:4 + n])
+    body = brotli.decompress(raw[4 + n:])
+    nets = {d["name"]: d for d in head["netze"]}
+    info = json.loads((DATA / "platz_fronten.json").read_text())["fronten"]
+    known = {f["key"] for f in info}
+    specs = {f["key"]: f for f in load_fronts()}
+    found, lost = defaultdict(set), 0
+    for s in json.loads((DATA / "placement.json").read_text())["shop_slots"]:
+        key = s["key"] + (("-seite-" + s["corner"] + ("2" if s.get("turn") == 2 else "")) if s["side"] else "")
+        f = {**specs[s["key"]], "corner": s["corner"]}
+        if key not in known or not f["awning"] or f["awning"][0] != "drop":
+            continue
+        x, z = s["c"][0], -s["c"][1]
+        m = bf.Rich()
+        bf.awning(m, f, s["w"], bf.sign(bf.Rich(), f, s["w"], random.Random("x")), None)
+        m.sync()
+        v, _n, _uv, uv2, col, _f = bf.turned(bf.pack_mesh(m), s["yaw"])
+        cell = (math.floor(x / bf.CELL), math.floor(z / bf.CELL))
+        name = f"wand_{cell[0]}_{cell[1]}"
+        d = nets[name]
+        pos = np.frombuffer(body, np.float32, d["n"] * 3, d["von"]).reshape(-1, 3)
+        have = np.frombuffer(body, np.uint8, d["n"] * 4, d["von"] + d["n"] * 40).reshape(-1, 4)
+        mat = np.frombuffer(body, np.float32, d["n"] * 2, d["von"] + d["n"] * 32).reshape(-1, 2)
+        want = v + np.array([x - (cell[0] + 0.5) * bf.CELL, 0, z - (cell[1] + 0.5) * bf.CELL])
+        for i, near in enumerate(cKDTree(pos).query_ball_point(want, 0.0015)):
+            hit = [k for k in near if (have[k] == col[i]).all() and abs(mat[k, 0] - uv2[i, 0]) < 0.01]
+            lost += not hit
+            found[name].update(hit)
+    if lost:
+        raise SystemExit(f"{lost} Ecken der Markisen am Platz nicht gefunden: platz_fronten.bin passt nicht zu build_fronten.py")
+    print(f"Platz: {len(found)} Netze, {sum(map(len, found.values()))} Ecken in {sum(len(runs(q)) for q in found.values())} Stücken")
+    return {k: runs(q) for k, q in found.items()}
+
+
 def main():
     head, raw, base = read_fronts()
     cells = {(round(c["x"] / CELL - 0.5), round(c["z"] / CELL - 0.5)): i for i, c in enumerate(head["cells"])}
@@ -132,7 +178,7 @@ def main():
                     "streifen": stripes, "hell": dark, "zelle": cells[cell], "nah": hits["near"], "fern": hits["far"], "schrift": [start, len(letters) - start]})
     if missing:
         raise SystemExit(f"{missing} Ecken nicht gefunden: shop_fronts.bin passt nicht zu shop_fronts.py")
-    h = json.dumps({"summe": len(raw), "markisen": out}, ensure_ascii=False, separators=(",", ":")).encode()
+    h = json.dumps({"summe": len(raw), "platz": platz(), "markisen": out}, ensure_ascii=False, separators=(",", ":")).encode()
     h += b" " * (-len(h) % 4)
     OUT.write_bytes(struct.pack("<I", len(h)) + h + np.asarray(letters, np.float32).tobytes())
     print(f"{len(out)} Markisen, {sum(len(q['nah']) for q in out)} Stücke, {len(letters)} Schrift-Ecken, {OUT.stat().st_size // 1024} KB")

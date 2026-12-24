@@ -153,3 +153,49 @@ func _markisen(part: Node) -> void:
 	part.load_state(keep_state)
 	ok(c.force >= 0.0, "Laden: die verstellte Markise ist wieder da")
 	part.clear()
+
+
+func _gitter(part: Node) -> void:
+	hour(12.0)
+	var front: Node = part._front
+	ok(front != null and front.mover == part, "Die Ladenfront gibt ihre Gitter ab")
+	var e: Dictionary = front._list.filter(func(q: Dictionary) -> bool: return q["kind_def"].get("open_on_holiday", false) == false and not part._sys.open_at(q["kind_def"], 10.0))[0]
+	put((e["pos"] as Vector3) + Vector3(0, 0.3, 0) + Vector3(3, 0, 3))
+	hour(12.0)
+	await frames(40)
+	var s: Dictionary = part.states[e["key"]]
+	ok(s["open"] == 1.0 and front.part_of(e["key"], "gate") == null, "Offen: kein Gitter")
+	var h := 12.0
+	while part._sys.open_at(e["kind_def"], h - 12.0) and h < 26.0:
+		h += 0.02
+	hour(h - 0.4)
+	await frames(40)
+	hour(h - 0.22)
+	await frames(40)
+	hour(h - 0.02)
+	await frames(60 * 12)
+	print("  schließt um ", snappedf(h, 0.01), ", Stand davor ", s["open"])
+	hour(h + 0.02)
+	var seen: Array = []
+	for i in 60 * 22:
+		await process_frame
+		if i % 60 == 0:
+			seen.append(snappedf(s["open"], 0.01))
+	ok(s["open"] == 0.0 and front.part_of(e["key"], "gate") != null, "Nach Ladenschluss ist es unten")
+	ok(seen.filter(func(v: float) -> bool: return v > 0.0 and v < 1.0).size() >= 2, "Es fährt sichtbar herunter %s" % str(seen.slice(0, 8)))
+	var node: MeshInstance3D = s["node"]
+	ok(node.material_override == part._mat and part._mat.shader.code.contains("gitter.x"), "Eigener Shader hängt daran")
+	var mid := node.global_transform * Vector3(node.get_aabb().get_center().x, 1.0, 0.24)
+	var out := node.global_basis.z
+	ev.send("weapon_fired", {"pos": mid + out * 5.0, "dir": -out, "weapon": "pistol", "by": "player"})
+	ok(float(s["shake"]) > 0.005, "Ein Schuss lässt das Blech scheppern")
+	await frames(120)
+	ok(float(s["shake"]) < 0.001 and part.moving.is_empty(), "und es beruhigt sich wieder")
+	s["open"] = 1.0
+	s["goal"] = 0.0
+	part.moving.append(s)
+	put(node.global_transform * Vector3(node.get_aabb().get_center().x, 0.3, 0.5))
+	main.player.global_position = node.global_transform * Vector3(node.get_aabb().get_center().x, 0.15, 0.3)
+	var was: int = part.stats["blocked"]
+	await frames(20)
+	ok(part.stats["blocked"] > was, "Steht jemand darunter, wartet es")
