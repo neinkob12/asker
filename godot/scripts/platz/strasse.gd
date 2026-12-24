@@ -31,4 +31,8 @@ func check() -> Array[String]:
 	var out: Array[String] = []
 	for n in pieces:
 		out.append_array(n.call("check"))
+	if Fassaden.current != null:
+		var edges := Fassaden.current.edges_ok()
+		if edges != "":
+			out.append(edges)
 	return out

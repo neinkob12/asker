@@ -137,9 +137,11 @@ def main():
         if not near.any():
             return 0
         d, sharp = edges(tri.astype(np.float64))
+        idx, d = idx.reshape(-1, 3)[:, ::-1].reshape(-1), d[:, ::-1]      # glTF wickelt andersherum als Godot; der Abstand wandert mit seiner Ecke
         head["netze"].append({"name": name, "von": at, "n": len(tri) * 3})
         push(pos[idx].astype(np.float32))
         push(np.round(np.clip(col[idx], 0, 1) * 255).astype(np.uint8))
+        push(glb.get(a["NORMAL"])[idx].astype(np.float32))      # der Schattenabstand der Lichter rechnet mit ihnen
         half = np.zeros((len(tri) * 3, 4), np.float16)
         half[:, :3] = d.reshape(-1, 3)
         half[:, 3] = 2.0                                 # Merkmal: dieses Netz kennt seine Kanten

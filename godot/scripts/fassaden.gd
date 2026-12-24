@@ -173,8 +173,34 @@ func _edge_arrays(key: String) -> Array:
 	for i in n:
 		colors[i] = Color.hex(raw.decode_u8(at + n * 12 + i * 4) << 24 | raw.decode_u8(at + n * 12 + i * 4 + 1) << 16 | raw.decode_u8(at + n * 12 + i * 4 + 2) << 8 | raw.decode_u8(at + n * 12 + i * 4 + 3))
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_CUSTOM0] = raw.slice(at + n * 16, at + n * 24)
+	arrays[Mesh.ARRAY_CUSTOM0] = raw.slice(at + n * 28, at + n * 36)
+	arrays[Mesh.ARRAY_NORMAL] = raw.slice(at + n * 16, at + n * 28).to_vector3_array()
 	return arrays
+
+
+## Prüfung: Schauen die Dreiecke nach außen wie ihre Normalen (Anteil 0 bis 1), und haben die Kacheln mit Kanten noch alle Materialien?
+func edges_ok() -> String:
+	_read_edges()
+	var good := 0
+	var all := 0
+	for key: String in _kanten:
+		var a := _edge_arrays(key)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i in range(0, v.size(), 33):
+			var out := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+			if nr[i].length_squared() > 0.5 and out.length_squared() > 1e-12:
+				all += 1
+				good += int(out.dot(nr[i]) > 0.0)
+	_kanten.clear()
+	if all == 0 or good < all * 0.97:
+		return "Hauskanten: nur %d von %d Dreiecken schauen nach außen (build_kanten.py)" % [good, all]
+	for t in find_children("*", "MeshInstance3D", true, false):
+		var m := (t as MeshInstance3D).mesh
+		for s in m.get_surface_count() if m != null and m.resource_path == "" else 0:
+			if m.surface_get_material(s) == null or (t.get_parent().name == "Neu" and m.surface_get_material(s) is StandardMaterial3D and m.surface_get_material(s).resource_name in ["dach", "roof", "zier"]):
+				return "Hauskanten: %s hat eine Fläche ohne richtiges Material" % t.name
+	return ""
 
 
 const EDGE_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
@@ -211,6 +237,7 @@ func _new_houses() -> void:
 		if mi == null:
 			continue
 		var mesh := mi.mesh as ArrayMesh
+		var trim := -1
 		for s in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(s)
 			var key := mat.resource_name if mat else ""
@@ -218,7 +245,9 @@ func _new_houses() -> void:
 			if use:
 				mesh.surface_set_material(s, use)
 			if key == "zier":
-				mi.mesh = _with_edges(mesh, String(mi.name), s)
+				trim = s
+		if trim >= 0:                       # erst, wenn alle Flächen ihr Material haben
+			mi.mesh = _with_edges(mesh, String(mi.name), trim)
 		scene.remove_child(mi)
 		mi.owner = null
 		mi.visible = on
