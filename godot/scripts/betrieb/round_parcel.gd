@@ -40,9 +40,9 @@ func _side(sx: float, z: float) -> Dictionary:
 ## Haustüren ohne Laden, in deren Nähe man halten kann
 func find_target(from: Vector2) -> Dictionary:
 	var list: Array = []
-	for d: Array in service.doors:
+	for d: Array in service.doors_near(from, 90.0):
 		var far := (d[0] as Vector2).distance_to(from)
-		if far > 14.0 and far < 130.0 and not service.done.has(d[2]):
+		if far > 14.0 and far < 90.0 and not service.done.has(d[2]):
 			list.append([absf(far - 45.0), d[0], d[1], d[2]])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for e: Array in list.slice(0, 5):

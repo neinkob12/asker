@@ -13,6 +13,7 @@ var _fx: Array = []                      # {node, light, parts, t}
 var _hum: AudioStreamPlayer3D
 var _wind: GPUParticles3D
 var _birds := 0.0
+var _beat := 0
 var _parts: Array = []                   # Abstand der Stromabnehmer von der Zugspitze
 var _next := 0
 
@@ -160,6 +161,10 @@ func tick(delta: float) -> void:
 	var hum_at := Vector3.ZERO
 	var gust: Dictionary = {}
 	_birds -= delta
+	_beat = (_beat + 1) % 3                              # Summen und Fahrtwind genügen in jedem dritten Bild, Funken werfen jedes Mal
+	if _beat != 0:
+		return
+	delta *= 3.0
 	for trn: Variant in _tram.sim.trains:
 		var rail: Variant = _tram.rails[trn.track]
 		var nose: Vector3 = rail.pos_at(trn.s)

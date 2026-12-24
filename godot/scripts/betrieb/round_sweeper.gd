@@ -44,6 +44,13 @@ func begin() -> void:
 	set_phase("roam")                                    # sie hat kein Ziel, sie kehrt ihren Weg entlang
 
 
+## Schon auf der Ladeseite, siehe `service.gd`.
+static func warm() -> void:
+	_make_spray()
+	_wet()
+	Kit.beacon("kehrmaschine").free()
+
+
 static func _make_spray() -> void:
 	if _drop != null:
 		return

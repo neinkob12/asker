@@ -48,16 +48,12 @@ static func path_of(net: TrafficNet, b: Node3D, near_: Array) -> Dictionary:
 ## Parkende Autos um `from`, die in Frage kommen: [[Wertung, Körper], …], dazu alle in der Nähe.
 func parked_near(from: Vector2, lo: float, hi: float, best: float) -> Array:
 	var list: Array = []
-	var all: Array = []
-	for b: Variant in sys.game.world.parked:
-		if not is_instance_valid(b):
-			continue
-		var p: Vector3 = (b as Node3D).global_position
+	var all := Rows.near(sys.game.world, from, hi + 12.0)
+	for b: Node3D in all:
+		var p := b.global_position
 		var d := Vector2(p.x, p.z).distance_to(from)
-		if d < hi + 12.0:
-			all.append(b)
-			if d > lo and d < hi and Rows.usable(b) and not service.done.has(b):
-				list.append([absf(d - best) + _rng.randf() * 12.0, b])
+		if d > lo and d < hi and not service.done.has(b):
+			list.append([absf(d - best) + _rng.randf() * 12.0, b])
 	list.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
 	return [list, all]
 
@@ -127,7 +123,7 @@ func _side(p: Vector3, look: Vector3) -> Dictionary:
 func house_near(at: Vector3, hidden := false) -> Vector3:
 	var best := Vector3.INF
 	var score := INF
-	for d: Array in service.doors:
+	for d: Array in service.doors_near(Vector2(at.x, at.z), 34.0):
 		var p: Vector2 = d[0]
 		var far := p.distance_to(Vector2(at.x, at.z))
 		if far > 34.0:

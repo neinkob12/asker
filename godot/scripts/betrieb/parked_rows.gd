@@ -5,6 +5,13 @@ extends RefCounted
 const DOWN := Vector3(0, -400.0, 0)
 const AWAY := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0))
 
+const CELL := 16.0
+const GAP := 8.2                         # m: weiter auseinander ist es keine Reihe mehr
+
+static var _world := 0
+static var _count := 0
+static var _cells := {}
+static var _next := {}                   # Instanz-ID -> das Auto davor
 static var _held := {}                   # Instanz-ID des Körpers -> {body, xf, world}
 
 
@@ -46,34 +53,60 @@ static func draw(body: Node3D, at: Transform3D) -> void:
 			(m as MultiMeshInstance3D).multimesh.set_instance_transform(int(info["mm_index"]), at if at == AWAY else (m as Node3D).global_transform.affine_inverse() * at)
 
 
-## Reihen aus `count` Autos hintereinander in einer Flucht: [[Körper, …], …], von hinten nach vorn (Fahrtrichtung −Z des ersten).
-static func rows(world: Node, count: int, gap := 8.2) -> Array:
-	var cells := {}
+## Alle geparkten Autos nach Feldern und wer vor wem steht, einmal beim Laden gerechnet (975 Autos kosten rund 9 ms). Parkende Autos rühren sich nicht; was
+## inzwischen weg ist, sortiert `usable` aus.
+static func index(world: Node) -> void:
+	if _world == world.get_instance_id() and (world.parked as Array).size() <= _count:
+		return
+	_world = world.get_instance_id()
+	_count = (world.parked as Array).size()
+	_cells = {}
+	_next = {}
 	for b: Variant in world.parked:
-		if usable(b):
+		if is_instance_valid(b) and (b as Node).has_meta("parked_car"):
 			var p := (b as Node3D).global_position
-			var c := Vector2i(floori(p.x / 16.0), floori(p.z / 16.0))
-			if not cells.has(c):
-				cells[c] = []
-			cells[c].append(b)
-	var next := {}
-	for c: Vector2i in cells:
-		for b: Node3D in cells[c]:
+			(_cells.get_or_add(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []) as Array).append(b)
+	for c: Vector2i in _cells:
+		for b: Node3D in _cells[c]:
 			var f := -b.global_basis.z
-			var best := gap
+			var best := GAP
 			for dx in range(-1, 2):
 				for dz in range(-1, 2):
-					for o: Node3D in cells.get(c + Vector2i(dx, dz), []):
+					for o: Node3D in _cells.get(c + Vector2i(dx, dz), []):
 						var to := o.global_position - b.global_position
 						var along := to.dot(f)
 						if o != b and along > 3.5 and along < best and absf(to.dot(b.global_basis.x)) < 0.45 and absf((-o.global_basis.z).dot(f)) > 0.995:
 							best = along
-							next[b] = o
+							_next[b.get_instance_id()] = o
+
+
+## Geparkte Autos im Umkreis, nur was noch steht.
+static func near(world: Node, at: Vector2, r: float) -> Array:
+	index(world)
 	var out: Array = []
-	for b: Node3D in next:
+	for x in range(floori((at.x - r) / CELL), floori((at.x + r) / CELL) + 1):
+		for z in range(floori((at.y - r) / CELL), floori((at.y + r) / CELL) + 1):
+			for b: Variant in _cells.get(Vector2i(x, z), []):
+				if usable(b):
+					var p := (b as Node3D).global_position
+					if Vector2(p.x, p.z).distance_squared_to(at) < r * r:
+						out.append(b)
+	return out
+
+
+## Reihen aus `count` Autos hintereinander in einer Flucht: [[Körper, …], …], von hinten nach vorn (Fahrtrichtung −Z des ersten).
+static func rows(world: Node, count: int, from: Array = []) -> Array:
+	index(world)
+	var out: Array = []
+	for b: Variant in (from if not from.is_empty() else world.parked):
+		if not usable(b):
+			continue
 		var row: Array = [b]
-		while row.size() < count and next.has(row[-1]):
-			row.append(next[row[-1]])
+		while row.size() < count:
+			var n: Variant = _next.get((row[-1] as Node).get_instance_id())
+			if not usable(n) or row.has(n):
+				break
+			row.append(n)
 		if row.size() == count:
 			out.append(row)
 	return out

@@ -23,6 +23,10 @@ func setup(s: BetriebSystem) -> void:
 	for k: String in B.SKY:
 		stats[k] = 0
 		_wait[k] = randf_range(5.0, float(B.SKY[k]["gap"].x))
+	for tint: Color in [Color(1, 0.15, 0.1), Color(0.2, 1, 0.3), Color(1, 1, 1)]:
+		_glow(tint)
+	for f: Callable in [_plane_mesh, _heli_mesh, _bird_mesh, _balloon_mesh]:
+		f.call()                                         # Netze auf der Ladeseite, nicht mitten im Spiel
 	for f: String in ["flugzeug", "hubschrauber"]:
 		sys.stream(f, true)
 
@@ -81,16 +85,20 @@ func _part(mesh: Mesh, mat: Material, root: Node3D) -> MeshInstance3D:
 	return mi
 
 
-func _lamp(tint: Color, size: float, at: Vector3, root: Node3D) -> MeshInstance3D:
+func _glow(tint: Color) -> ShaderMaterial:
 	if not _glow_mats.has(tint):
 		var m := ShaderMaterial.new()
 		m.shader = GLOW
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("power", 2.2)
 		_glow_mats[tint] = m
+	return _glow_mats[tint]
+
+
+func _lamp(tint: Color, size: float, at: Vector3, root: Node3D) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
-	var mi := _part(q, _glow_mats[tint], root)
+	var mi := _part(q, _glow(tint), root)
 	mi.position = at
 	return mi
 
@@ -204,7 +212,8 @@ func _flock(count: int) -> MultiMesh:
 	mm.mesh = _bird_mesh()
 	mm.instance_count = count
 	for i in count:
-		mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0, 0))
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), float(i), float(count), 0))
 	return mm
 
 
@@ -239,9 +248,10 @@ func send(kind: String) -> Dictionary:
 			p.max_db = -8.0
 			th["sound"] = p
 		"geese", "starlings":
-			var n := 17 if kind == "geese" else 70
+			var n := 17 if kind == "geese" else 260
 			var m := _mat(2)
 			m.set_shader_parameter("tempo", 0.55 if kind == "geese" else 1.6)
+			m.set_shader_parameter("schwarm", 1 if kind == "geese" else 2)      # Platz im Keil oder Schwarm rechnet der Shader
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = _flock(n)
 			mmi.material_override = m
@@ -324,13 +334,7 @@ func _fly_geese(th: Dictionary, _eye: Vector3, _delta: float) -> bool:
 		return false
 	var b := Basis(Vector3.UP, float(th["yaw"]) + 0.1 * sin(t * 0.13))
 	(th["node"] as Node3D).global_transform = Transform3D(b, (th["from"] as Vector3) + b * Vector3(th["side"], 62.0 + 3.0 * sin(t * 0.2), -s))
-	var mm: MultiMesh = th["mm"]
-	for i in mm.instance_count:                      # Keil: ein Arm länger, jeder schwingt etwas hinterher
-		var arm := 1.0 if i % 3 != 0 else -1.0
-		var third := floorf(i / 3.0)
-		var k := float(i) - third if arm > 0.0 else third
-		var lag := sin(t * 0.8 - k * 0.45 + arm) * 0.35 * sqrt(k)
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.FORWARD, lag * 0.12), Vector3(arm * k * 1.7 + lag, lag * 0.5, k * 1.9)))
+	(th["mats"][0] as ShaderMaterial).set_shader_parameter("zeit", t)
 	return true
 
 
@@ -340,19 +344,10 @@ func _fly_starlings(th: Dictionary, eye: Vector3, _delta: float) -> bool:
 		return false
 	var fade := minf(clampf(t / 6.0, 0.0, 1.0), clampf((75.0 - t) / 6.0, 0.0, 1.0))
 	var b := Basis(Vector3.UP, th["yaw"])
-	var mid := (th["from"] as Vector3) + b * Vector3(sin(t * 0.21) * 60.0, 48.0 + 12.0 * sin(t * 0.33) + (1.0 - fade) * 40.0, -90.0 + 40.0 * sin(t * 0.17))
+	var mid := (th["from"] as Vector3) + b * Vector3(sin(t * 0.21) * 60.0, 48.0 + 12.0 * sin(t * 0.33) + (1.0 - fade) * 40.0, -72.0 + 30.0 * sin(t * 0.17))
 	(th["node"] as Node3D).global_transform = Transform3D(Basis.IDENTITY, mid)
 	(th["mats"][0] as ShaderMaterial).set_shader_parameter("deckung", fade * clampf((420.0 - mid.distance_to(eye)) / 100.0, 0.0, 1.0))
-	var mm: MultiMesh = th["mm"]
-	var half := int(Engine.get_process_frames()) % 2     # je Bild die Hälfte: Schwarm aus zusammengehörenden Wellen
-	for i in range(half, mm.instance_count, 2):
-		var g := float(i) * 2.39996
-		var r := 3.0 + 9.0 * sqrt(float(i) / mm.instance_count)
-		var w := t * 1.15 + float(i % 7) * 0.11
-		var q := 0.65 + 0.35 * sin(t * 0.6 + g)
-		var at := Vector3(cos(g + w * 0.6) * r * 1.6 * q, sin(g * 1.7 + w) * r * 0.45 * (1.3 - q), sin(g + w * 0.6) * r * q)
-		var dir := Vector3(-sin(g + w * 0.6), 0.35 * cos(g * 1.7 + w), cos(g + w * 0.6))
-		mm.set_instance_transform(i, Transform3D(Basis.looking_at(dir, Vector3.UP).scaled(Vector3.ONE * 0.42), at))
+	(th["mats"][0] as ShaderMaterial).set_shader_parameter("zeit", t)
 	return true
 
 

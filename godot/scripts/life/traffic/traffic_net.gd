@@ -45,6 +45,9 @@ var _to_cache := {}
 var _pred: Array = []               # je Spur: Straßenspuren, aus denen man hierher kommt (mit Bogen): Array[[Spur, Bogen]]
 ## Probepunkte auf allen Straßenspuren, alle `PROBE_STEP` Meter: damit findet man Spuren in der Nähe, ohne das ganze Netz abzutasten.
 const PROBE_STEP := 12.0
+const PROBE_CELL := 48.0
+const NO_PROBES: Array = []
+var _probe_cells := {}              # Feld -> Nummern der Probepunkte
 var probe_pos := PackedVector2Array()
 var probe_dir := PackedVector2Array()
 var probe_lane := PackedInt32Array()
@@ -159,6 +162,7 @@ func _make_probes() -> void:
 		for k in n:
 			var s := (float(k) + 0.5) * length[i] / float(n)
 			probe_pos.append(pos_at(i, s))
+			(_probe_cells.get_or_add(Vector2i((probe_pos[-1] / PROBE_CELL).floor()), []) as Array).append(probe_pos.size() - 1)
 			probe_dir.append(dir_at(i, s))
 			probe_lane.append(i)
 			probe_s.append(s)
@@ -167,12 +171,21 @@ func _make_probes() -> void:
 ## Probepunkte (Nummern) mit Abstand `r0` bis `r1` von `c`.
 func probes_in(c: Vector2, r0: float, r1: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
+	if r1 > 1500.0:                                   # fast die ganze Karte: ohne Felder
+		for i in probe_pos.size():
+			var d := probe_pos[i].distance_to(c)
+			if d >= r0 and d <= r1:
+				out.append(i)
+		return out
 	var a := r0 * r0
 	var b := r1 * r1
-	for i in probe_pos.size():
-		var d := probe_pos[i].distance_squared_to(c)
-		if d >= a and d <= b:
-			out.append(i)
+	for x in range(floori((c.x - r1) / PROBE_CELL), floori((c.x + r1) / PROBE_CELL) + 1):
+		for y in range(floori((c.y - r1) / PROBE_CELL), floori((c.y + r1) / PROBE_CELL) + 1):
+			for i: int in _probe_cells.get(Vector2i(x, y), NO_PROBES):
+				var d := probe_pos[i].distance_squared_to(c)
+				if d >= a and d <= b:
+					out.append(i)
+	out.sort()                                        # dieselbe Reihenfolge wie ohne Felder: Der Verkehr würfelt darauf
 	return out
 
 
@@ -220,6 +233,35 @@ func dir_at(lane: int, s: float) -> Vector2:
 		var p: PackedVector2Array = pts[lane]
 		d = p[p.size() - 1] - p[0]
 	return d.normalized()
+
+
+## Ort und Richtung zugleich, dasselbe wie `pos_at` und `dir_at`, aber nur einmal gesucht (der Verkehr fragt das für jeden Wagen in jedem Schritt).
+func frame_at(lane: int, s: float) -> PackedVector2Array:
+	var p: PackedVector2Array = pts[lane]
+	var c: PackedFloat32Array = cum[lane]
+	var last := c.size() - 1
+	if s <= 0.7 or s >= c[last] - 0.7:
+		return PackedVector2Array([pos_at(lane, s), dir_at(lane, s)])
+	var lo := 0
+	var hi := last
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if c[mid] <= s:
+			lo = mid
+		else:
+			hi = mid
+	var at := p[lo].lerp(p[hi], (s - c[lo]) / maxf(c[hi] - c[lo], 0.000001))
+	var i := lo
+	while c[i] > s - 0.7:
+		i -= 1
+	var a := p[i].lerp(p[i + 1], (s - 0.7 - c[i]) / maxf(c[i + 1] - c[i], 0.000001))
+	i = lo
+	while c[i + 1] <= s + 0.7:
+		i += 1
+	var d := p[i].lerp(p[i + 1], (s + 0.7 - c[i]) / maxf(c[i + 1] - c[i], 0.000001)) - a
+	if d.length_squared() < 0.0001:
+		d = p[last] - p[0]
+	return PackedVector2Array([at, d.normalized()])
 
 
 ## Kurventempo mit Bremsweg (Auftrag 63): je Spur und Meter das Tempo, bei dem eine bequeme Bremsung für den Rest der Spur noch reicht.

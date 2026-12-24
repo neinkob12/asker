@@ -438,6 +438,7 @@ func route_end(v: TrafficVeh) -> float:
 ## diese Bögen jetzt regulär frei gegeben werden, sonst wird es nicht eingesetzt (false).
 func _add(v: TrafficVeh) -> bool:
 	vehicles.append(v)
+	_near.clear()
 	lane_veh[v.lane].append(v)
 	var fr := v.front()
 	var j := v.ri
@@ -449,6 +450,7 @@ func _add(v: TrafficVeh) -> bool:
 			var dfa := line_pos - B.STOP_BEHIND_LINE - fr
 			if dfa < v.speed * v.speed / (2.0 * minf(B.REQUEST_BRAKE, v.comfort * 1.4)) + 1.0 and not _try_grant(v, j):
 				vehicles.erase(v)
+				_near.clear()
 				lane_veh[v.lane].erase(v)
 				for g in v.granted:
 					users[v.route[g]].erase(v)
@@ -474,6 +476,7 @@ func remove_vehicle(v: TrafficVeh, reason := "") -> void:
 	if idx < 0:
 		return
 	vehicles.remove_at(idx)
+	_near.clear()
 	lane_veh[v.lane].erase(v)
 	for j in v.granted:
 		var arc: int = v.route[j]
@@ -754,8 +757,9 @@ func _pose(v: TrafficVeh) -> void:
 ## Mitte des Fahrzeugs auf seinem Weg samt Seitenversatz; gibt die Richtung des Weges dort zurück. An der Naht zweier Wegstücke zählen
 ## beide, sonst spränge ein versetztes Fahrzeug dort zur Seite.
 func _center(v: TrafficVeh) -> Vector2:
-	v.pos = net.pos_at(v.lane, v.s)
-	var t := net.dir_at(v.lane, v.s)
+	var frame := net.frame_at(v.lane, v.s)
+	v.pos = frame[0]
+	var t := frame[1]
 	if v.s < 0.7 and v.ri > 0:
 		var pl: int = v.route[v.ri - 1]
 		t = (net.pos_at(v.lane, v.s + 0.7) - net.pos_at(pl, net.length[pl] + v.s - 0.7)).normalized()
@@ -844,8 +848,35 @@ func begin_step(dt: float = B.STEP) -> void:
 	_spawn_tick(dt)
 	_prepass()
 	pursuit.collect_intruders()
+	_find_near()
 	_work = vehicles.duplicate()
 	_work_i = 0
+
+
+## Wer in diesem Schritt überhaupt jemandem nahe kommen kann (`_hits` prüft 20 m, hier 26 m: Niemand fährt in einem Schritt weiter). Reihenfolge wie in
+## `vehicles`. Kommt oder geht mitten im Schritt jemand, ist die Liste leer und `_hits` nimmt wieder alle.
+var _near := {}
+
+
+func _find_near() -> void:
+	_near.clear()
+	var n := vehicles.size()
+	var at := PackedVector2Array()
+	at.resize(n)
+	var lists: Array = []
+	for i in n:
+		at[i] = vehicles[i].pos
+		var l: Array[TrafficVeh] = []
+		lists.append(l)
+	for i in n:
+		var p := at[i]
+		var mine: Array = lists[i]
+		for k in range(i + 1, n):
+			if at[k].distance_squared_to(p) < 676.0:
+				mine.append(vehicles[k])
+				(lists[k] as Array).append(vehicles[i])
+	for i in n:
+		_near[vehicles[i]] = lists[i]
 
 
 func is_stepping() -> bool:
@@ -857,6 +888,7 @@ func work_left() -> int:
 
 
 func drive_some(n: int) -> void:
+	_pack_obstacles()
 	var end := mini(_work_i + n, _work.size())
 	while _work_i < end:
 		var v := _work[_work_i]
@@ -1102,6 +1134,7 @@ func _prepass() -> void:
 		v.next_df = INF
 		var j2 := v.ri
 		var fr := v.front()
+		var far := fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
 		while j2 < v.route.size():
 			var lane: int = v.route[j2]
 			if net.is_arc[lane] and not v.granted.has(j2):
@@ -1114,7 +1147,7 @@ func _prepass() -> void:
 					waiting[arc] = []
 				waiting[arc].append(v)
 				break
-			if v.rstart[j2] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
+			if v.rstart[j2] > far:
 				break
 			j2 += 1
 
@@ -1222,6 +1255,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	var j := v.ri
 	var arc_blocked := false
 	var side_speed := 99.0
+	var far := fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
 	var aim := _lat_aim(v)                       # dorthin will es quer zur Spur
 	while j < v.route.size():
 		var lane: int = v.route[j]
@@ -1307,7 +1341,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 					break
 		if arc_blocked:
 			break
-		if base + net.length[lane] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
+		if base + net.length[lane] > far:
 			break
 		j += 1
 	v.lead_gap = lead_gap
@@ -1555,7 +1589,8 @@ func _react_to_horn(v: TrafficVeh, dt: float) -> void:
 ## Käme `v` mit der neuen Lage einem anderen näher, als es darf? (`old`: Lage vor dem Schritt; wer sich löst, darf immer)
 func _hits(v: TrafficVeh, old: Dictionary) -> bool:
 	_hit = null
-	for o in vehicles:
+	var around: Array[TrafficVeh] = _near.get(v, vehicles)
+	for o in around:
 		if o == v or o.pos.distance_squared_to(v.pos) > 400.0:
 			continue
 		var gn := obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
@@ -2005,6 +2040,21 @@ func _yields(v: TrafficVeh, o: Dictionary) -> bool:
 
 
 ## (Tempo, Grund: 0 Passant, 1 Spieler zu Fuß, 2 ein Auto) für das nächste Hindernis im Korridor vor dem Fahrzeug.
+## Ort und Größe der Hindernisse als flache Listen: Jeder Wagen siebt alle Leute ringsum, das kostete als Wörterbuch mehr als das Fahren selbst.
+var _ob_at := PackedVector2Array()
+var _ob_size := PackedFloat32Array()
+
+
+func _pack_obstacles() -> void:
+	var n := obstacles.size()
+	_ob_at.resize(n)
+	_ob_size.resize(n)
+	for i in n:
+		var o: Dictionary = obstacles[i]
+		_ob_at[i] = o["pos"]
+		_ob_size[i] = maxf(float(o["hl"]), float(o["hw"])) * 1.5
+
+
 func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var near: Array = []
 	var look := maxf(B.OBSTACLE_REACH, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
@@ -2014,16 +2064,19 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	# Krümmung einer Spur ab; die vielen Leute auf dem Gehweg neben und hinter dem Wagen fallen so vor der teuren Rechnung weg.
 	var fan := not net.is_arc[v.lane] and net.length[v.lane] - v.s > look
 	var side_room := v.hw + v.hl + B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN + absf(v.lat) + 1.0
-	for o in obstacles:
-		var off: Vector2 = (o["pos"] as Vector2) - v.pos
+	var me := v.pos
+	var ahead := v.dir
+	var back := v.hl + 1.0
+	for i in _ob_at.size():
+		var off := _ob_at[i] - me
 		if off.length_squared() >= reach_sq:
 			continue
 		if fan:
-			var fwd := off.dot(v.dir)
-			var size := maxf(float(o["hl"]), float(o["hw"])) * 1.5
-			if fwd < -(v.hl + size + 1.0) or absf(off.cross(v.dir)) > maxf(fwd, 0.0) + side_room + size:
+			var fwd := off.dot(ahead)
+			var size := _ob_size[i]
+			if fwd < -(back + size) or absf(off.cross(ahead)) > maxf(fwd, 0.0) + side_room + size:
 				continue
-		near.append(o)
+		near.append(obstacles[i])
 	if near.is_empty():
 		return Vector2(99.0, 0.0)
 	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
@@ -2034,6 +2087,7 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			near.remove_at(i)
 	var best_d := INF
 	var best_player := 0.0
+	var round_ := v.hl + v.hw + margin
 	var d := B.OBSTACLE_SAMPLE
 	while d <= look:
 		var p := v.rs + d
@@ -2043,11 +2097,15 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			j += 1
 		var lane: int = v.route[j]
 		var s: float = clampf(p - v.rstart[j], 0.0, net.length[lane])
-		var pp := net.pos_at(lane, s)
-		var dd := net.dir_at(lane, s)
+		var frame := net.frame_at(lane, s)
+		var pp := frame[0]
+		var dd := frame[1]
 		if absf(v.lat) > 0.01:
 			pp += TrafficNet.right_of(dd) * v.lat
-		for o in near:
+		for o: Dictionary in near:
+			var apart := round_ + float(o["hl"]) + float(o["hw"])
+			if pp.distance_squared_to(o["pos"]) > apart * apart:
+				continue                                # Umkreise berühren sich nicht: Der genaue Abstand kann nicht unter null liegen
 			var gap := obb_gap(pp, dd, v.hl, v.hw + margin, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
 			if gap < 0.0 and d < best_d:
 				best_d = d

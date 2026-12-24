@@ -63,6 +63,11 @@ func ok() -> bool:
 	return not _lost and is_instance_valid(ped) and not ped.is_queued_for_deletion() and ped.climber == self and ped.state == Pedestrian.State.STAND
 
 
+## Wohin er in diesem Schritt wirklich will (`WalkDetour`); `other`, wenn er gerade nirgends hingeht.
+func walk_end(other: Vector3) -> Vector3:
+	return goal["at"] if goal.has("at") else other
+
+
 func release() -> void:
 	if is_instance_valid(ped):
 		if ped.climber == self:
@@ -467,7 +472,10 @@ func _move(delta: float, follow: bool) -> bool:
 	dir = dir.normalized()
 	var last := next == at
 	if not last or d > 1.4:
-		dir = WalkBlocks.steer(ped, dir, next)
+		if t < _due + B.STEER_PATIENCE:                    # danach zwängt er sich auf dem geraden Weg durch: Zwischen parkenden Autos und Tonnen gibt es nicht immer einen Bogen
+			dir = WalkBlocks.steer(ped, dir, next)
+		elif ped.has_meta("detour"):
+			WalkDetour.drop(ped)
 		_progress(delta, next)
 		if stuck > 0.4 and _dodge <= 0.0 and _ghost <= 0.0:                         # etwas steht im Weg: daran entlang, erst zur näheren Seite, dann zur anderen
 			_dodge_dir = _along(dir)

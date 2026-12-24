@@ -5,6 +5,8 @@ extends Node
 const B := preload("res://scripts/betrieb/betrieb_balance.gd")
 const Rows := preload("res://scripts/betrieb/parked_rows.gd")
 
+const DOOR_CELL := 32.0
+
 var sys: BetriebSystem
 var traffic: TrafficSystem
 var rounds: Array[ServiceRound] = []
@@ -13,7 +15,7 @@ var done := {}                           # erledigte Ziele von heute (Lieferunge
 var stats := {"started": 0, "failed": 0, "bins": 0, "sacks": 0, "parcels": 0, "cargo": 0, "stops": 0}
 var left_things: Array = []              # Pakete und Container vor Türen: {node, inside, t, kind}
 var _shops: Array = []
-var doors: Array = []                    # Haustüren: [Ort, Richtung nach draußen, Kennung]
+var doors := {}                          # Feld -> Haustüren: [Ort, Richtung nach draußen, Kennung]
 var _pending := {}                       # Fahrt, die gerade losgeschickt wird, ein Schritt je Bild
 var towed: Array = []                    # abgeschleppt: {body, t}
 var strays: Array = []                   # Leute im Feierabend
@@ -40,11 +42,14 @@ func setup(s: BetriebSystem) -> void:
 func _warm() -> void:
 	for k: String in B.ROUNDS:
 		if ResourceLoader.exists(String(B.ROUNDS[k]["file"])):
-			load(String(B.ROUNDS[k]["file"]))
+			var script := load(String(B.ROUNDS[k]["file"])) as GDScript
+			if script.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "warm"):
+				script.call("warm")
 		var model: String = preload("res://scripts/life/traffic/traffic_balance.gd").SERVICE_MODEL[k]
 		if ResourceLoader.exists("res://assets/vehicles/%s.glb" % model):
 			CarModels.parts(model)
 			CarModels.far(model)
+			CarDoor.span(model)
 	preload("res://scripts/betrieb/betrieb_kit.gd").data("koffer")
 	preload("res://scripts/betrieb/betrieb_kit.gd").has("Paket_a")
 	for s: String in ["hydraulik", "tonne_rollt", "container_rollt", "kehren"]:
@@ -54,7 +59,19 @@ func _warm() -> void:
 	shop_list()
 	for d: Array in sys.game.world.placement.get("doors", []):
 		var at := Vector2(d[0], -d[1])
-		doors.append([at, Vector3(d[2], 0, -d[3]).normalized(), "p%d_%d" % [int(at.x * 10.0), int(at.y * 10.0)]])
+		(doors.get_or_add(Vector2i((at / DOOR_CELL).floor()), []) as Array).append([at, Vector3(d[2], 0, -d[3]).normalized(), "p%d_%d" % [int(at.x * 10.0), int(at.y * 10.0)]])
+	Rows.index(sys.game.world)
+
+
+## Haustüren im Umkreis: [[Ort, Richtung nach draußen, Kennung], …]
+func doors_near(at: Vector2, r: float) -> Array:
+	var out: Array = []
+	var a := Vector2i(((at - Vector2(r, r)) / DOOR_CELL).floor())
+	var b := Vector2i(((at + Vector2(r, r)) / DOOR_CELL).floor())
+	for x in range(a.x, b.x + 1):
+		for z in range(a.y, b.y + 1):
+			out.append_array(doors.get(Vector2i(x, z), []))
+	return out
 
 
 static func minute() -> float:

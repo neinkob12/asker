@@ -105,6 +105,8 @@ static func _gap(p: Vector2, q: Vector2, e: PackedFloat32Array) -> float:
 static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 	if not enabled or dir == Vector3.ZERO:
 		return dir
+	if not dir.is_finite() or not goal.is_finite() or not who.global_position.is_finite():
+		return Vector3.ZERO                    # ungültige Zahlen (ein Körper ist aus der Physik geflogen): Damit fände `_walled` nie ein Ende
 	if who.has_meta("detour"):                # hing fest und hat einen Umweg bekommen (`WalkDetour`)
 		var round_ := WalkDetour.follow(who)
 		if round_ != Vector3.ZERO:
@@ -252,7 +254,9 @@ static func _walled(who: Node3D, p: Vector2, d: Vector2, side: int, near: Array,
 	var from := LOOK
 	var to := 0.0
 	var grew := true
-	while grew:
+	var rounds := near.size() + 1             # jedes Ding schiebt den Bogen höchstens einmal weiter
+	while grew and rounds > 0:
+		rounds -= 1
 		grew = false
 		for n: Array in near:
 			var e: PackedFloat32Array = n[0]
