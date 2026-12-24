@@ -107,7 +107,7 @@ def main():
                         + [ring(p).buffer(0.1) for p in placement["stops"]["platforms"] + placement["stops"].get("aprons", [])] + [ring(p) for p in placement["stops"]["solids"]]
                         + [ring(w) for w in placement["water"]]
                         + [Point(t["x"], t["y"]).buffer(0.3, quad_segs=1) for t in placement["trees"]]
-                        + [Point(m[0], m[1]).buffer(0.15, quad_segs=1) for m in placement["stops"]["masts"]])
+                        + [Point(m[0], m[1]).buffer(0.15, quad_segs=1) for m in placement["stops"]["masts"] + placement["stops"].get("lamps", [])])
     # Lücken unter 2 m zwischen parkenden Autos sind zu: da passt niemand sicher durch, und das Netz bleibt klein
     cars = unary_union([bw.car_rect(c) for c in placement["cars"]]).buffer(1.0, join_style="mitre").buffer(-1.0, join_style="mitre")
     big = [p for p in placement["props"] if p["model"] in BIG_PROPS and (p["model"] != "bollard" or math.hypot(p["x"] + 16, p["y"] + 30) < BOLLARDS_NEAR)]
@@ -120,7 +120,7 @@ def main():
     free = unary_union(polys(free))
     # Das Vereinfachen kann eine Kante bis an einen Pfosten rücken: Wo das passiert ist, den Abstand wieder ausschneiden
     posts = [(Point(o["x"], o["y"]), BIG_PROPS[o["model"]]) for o in big]
-    posts += [(Point(t["x"], t["y"]), 0.3) for t in placement["trees"]] + [(Point(m[0], m[1]), 0.15) for m in placement["stops"]["masts"]]
+    posts += [(Point(t["x"], t["y"]), 0.3) for t in placement["trees"]] + [(Point(m[0], m[1]), 0.15) for m in placement["stops"]["masts"] + placement["stops"].get("lamps", [])]
     both = walk.union(free)
     shapely.prepare(both)
     edges = walk.boundary
@@ -189,7 +189,7 @@ def main():
 def decks(stops, walk):
     """Begehbare Fläche der Bahnsteige, eingerückt um den Körper, ohne Wartehäuschen, Automaten und Masten."""
     things = unary_union([ring(s) for s in stops["solids"]]).buffer(MARGIN, join_style="mitre")
-    masts = unary_union([Point(m[0], m[1]).buffer(0.1 + MARGIN, quad_segs=1) for m in stops["masts"]])
+    masts = unary_union([Point(m[0], m[1]).buffer(0.1 + MARGIN, quad_segs=1) for m in stops["masts"] + stops.get("lamps", [])])
     flats = [ring(p) for p in stops["platforms"]]
     out = []
     for k, flat in enumerate(flats):

@@ -42,6 +42,8 @@ const GROUPS := [
 			"lic": ["Quellen und Lizenzen", "https://docs.overturemaps.org/attribution/"], "must": true},
 		{"what": "Gebäudemodelle LoD2 und Gebäudereferenzen", "by": "Geobasis NRW", "use": "Traufhöhe, Firsthöhe und Dachform der Häuser, Hausnummern",
 			"src": "https://www.bezreg-koeln.nrw.de/geobasis-nrw", "lic": DL_ZERO, "must": false},
+		{"what": "Luftbild (True Orthophoto 2022)", "by": "Stadt Köln, 2023", "use": "Farbe und Deckung der Dächer, kein Bild steckt im Spiel",
+			"src": "https://geoportal.stadt-koeln.de", "lic": DL_ZERO, "must": false},
 		{"what": "Straßenfotos", "by": "die Mitwirkenden von Panoramax", "use": "nur angesehen: Vorlage für Häuser und Straßen, kein Bild steckt im Spiel",
 			"src": "https://panoramax.fr", "lic": CC_BY_SA, "must": true},
 		{"what": "360°-Straßenfotos", "by": "die Mitwirkenden von Mapillary", "use": "nur angesehen: Farbe, Fenster und Aufbau der Häuser, kein Bild steckt im Spiel",

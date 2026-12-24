@@ -40,7 +40,7 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
 - **Neuer Halt:** Eintrag in `STOPS` (`tools/stops.py`: echter Name, Lage, gerade Länge, Geländer), dann die Bau-Reihenfolge aus
   `karte.md`. Nötig sind rund 64 m, auf denen das Gleis fast gerade ist und auf beiden Seiten 3,5 m Platz bis Fahrbahn und Haus bleiben;
   der stehende Zug darf keine Kreuzung zustellen (Gleiszonen in `lanes.json`). `build_world.py` muss 0 Verstöße melden.
-- **Bahnsteig nach den Fotos:** weiße Kante, rötliches Plattenband, heller Leitstreifen aus vier Rippen, Wartehäuschen mit Glas an Rücken
+- **Bahnsteig nach den Fotos:** weiße Kante, dunkle Noppenplatten (48 cm), sandgelber Rillenstreifen (30 cm, beginnt 68 cm vor der Kante), dahinter Betonpflaster (`shaders/bahnsteig.gdshader`, wird nass), Wartehäuschen mit Glas an Rücken
   und Seiten und dem Namen des Halts, zwei rote Automaten, Geländer zur Straße (nicht am Chlodwigplatz, dort geht man vom Gehweg direkt hinauf).
 - Je Gleis 75 m Auslauf hinter dem Kartenrand an beiden Enden (gerade verlängert): Hier erscheinen und verschwinden Züge. `s` zählt
   vom Anfang des Auslaufs; die Karte liegt zwischen `s = ext` und `s = länge − ext`.
@@ -137,6 +137,10 @@ keine Fahrgäste, `--passengers=0` schaltet nur sie ab; `system.passengers_count
 Beim Start nimmt das System den Knoten `Stadtbahn` der Welt (nur die drei Wagenteile) heraus; Haltestelle, Bahnsteige und Fahrdraht bleiben.
 
 ## Bahnsteige und Tafeln (Auftrag 63)
+
+**Kelchlaternen** (Auftrag 66, nach Fotos des Spielers, Maße geschätzt): `LAMPS` in `tools/stops.py`, fünf je Bahnsteig alle 10 bis 15 m, 4,3 m hoch, die letzte mit zwei Kelchen, an zweien ein schmaler Abfallbehälter. Der Bau
+schiebt sie weg von Tafel, Schild, Fahrdrahtmasten und Treppen. Ihr kaltweißes Licht teilt sich das Budget der Straßenlaternen (`StreamLights`), kostet also nichts extra. Auf den Fotos stehen sie mitten auf dem Steig;
+unsere Steige sind nur 1,8 m breit, darum stehen sie hinten.
 
 - **Höhe:** Der Bahnsteig liegt 0,60 m über der Straße (`PLATFORM_TOP` in `tools/stops.py`), das sind gemessen 0,61 bis 0,62 m über dem Boden im
   Gleis und 0,555 m über der Schiene. Das Gleis selbst bleibt auf Straßenhöhe, damit Kreisel und Übergänge eben sind. Vorher waren es 0,28 m.

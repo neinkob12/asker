@@ -522,20 +522,65 @@ def roof_parts():
     quad(s, (-hw2 - 0.14, 1.27, 0.2), (hw2 + 0.14, 1.27, 0.2), (hw2 + 0.14, 1.66, -dp), (-hw2 - 0.14, 1.66, -dp), (0, 1, 0), SCHIEFER)
     box(s, (0, 1.25, 0.2), (2 * hw2 + 0.28, 0.1, 0.04), WEISS, skip=())
     out["g_schlepp"] = s
-    # Dachfenster (liegend, Neigung kommt vom Bau: Ursprung auf der Dachfläche, y = Dachnormale)
-    s = Soup()
-    box(s, (0, 0.05, 0), (0.9, 0.1, 1.2), lin(70, 72, 76), skip=("-y",))
-    quad(s, (-0.37, 0.105, -0.5), (0.37, 0.105, -0.5), (0.37, 0.105, 0.5), (-0.37, 0.105, 0.5), (0, 1, 0), GLAS)
-    out["dachfenster"] = s
+    # Dachfenster und Solarmodule in vier Neigungen (Exemplare lassen sich nur um die Hochachse drehen): Ursprung auf der Dachfläche, +z talwärts
+    def slab(s, tilt, w, l, h, col, cols, rows, gap, lift=0.0):
+        c, q = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+
+        def at(x, y, z):
+            return (x, lift + y * c - z * q, y * q + z * c)
+        up, x, z = (0, c, q), w / 2, l / 2
+        quad(s, at(-x, h, -z), at(x, h, -z), at(x, h, z), at(-x, h, z), up, col)
+        for a, b, want in (((-x, -z), (x, -z), (0, q, -c)), ((-x, z), (x, z), (0, -q, c)), ((-x, -z), (-x, z), (-1, 0, 0)), ((x, -z), (x, z), (1, 0, 0))):
+            quad(s, at(a[0], -0.12, a[1]), at(b[0], -0.12, b[1]), at(b[0], h, b[1]), at(a[0], h, a[1]), want, col)
+        pw, pl = (w - gap) / cols, (l - gap) / rows
+        for i in range(cols):
+            for k in range(rows):
+                a, b = -x + gap + i * pw, -z + gap + k * pl
+                quad(s, at(a, h + 0.008, b), at(a + pw - gap, h + 0.008, b), at(a + pw - gap, h + 0.008, b + pl - gap), at(a, h + 0.008, b + pl - gap), up, GLAS if cols == 1 else lin(24, 34, 58))
+
+    for tilt in (25, 35, 45, 55):
+        s = Soup()
+        slab(s, tilt, 0.86, 1.25, 0.1, lin(92, 94, 98), 1, 1, 0.08)
+        out[f"dachfenster{tilt}"] = s
+        s = Soup()
+        slab(s, tilt, 1.04, 1.7, 0.1, lin(120, 124, 130), 2, 3, 0.03)
+        out[f"solar{tilt}"] = s
+    s = Soup()        # Modul auf dem Flachdach, flach aufgeständert
+    slab(s, 14, 1.04, 1.7, 0.05, lin(120, 124, 130), 2, 3, 0.03, 0.34)
+    for sx in (-1, 1):
+        box(s, (sx * 0.4, 0.14, -0.6), (0.05, 0.6, 0.05), ZINK, skip=("-y",))
+        box(s, (sx * 0.4, 0.02, 0.6), (0.05, 0.3, 0.05), ZINK, skip=("-y",))
+    out["solar"] = s
+    s = Soup()        # Lichtkuppel: Kranz und flache Haube
+    box(s, (0, 0.12, 0), (1.2, 0.36, 1.2), lin(150, 152, 152), skip=("-y",))
+    a, b = 0.54, 0.34
+    for k in range(4):
+        w, v = math.cos(math.pi / 2 * k), math.sin(math.pi / 2 * k)
+
+        def spin(x, y, z, w=w, v=v):
+            return (x * w + z * v, y, z * w - x * v)
+        quad(s, spin(-a, 0.3, a), spin(a, 0.3, a), spin(b, 0.46, b), spin(-b, 0.46, b), (v, 0.8, w), lin(206, 212, 214))
+    quad(s, (-b, 0.46, -b), (b, 0.46, -b), (b, 0.46, b), (-b, 0.46, b), (0, 1, 0), lin(222, 226, 226))
+    out["lichtkuppel"] = s
+    s = Soup()        # Dachausstieg oder Lüftungskasten mit Lamellen
+    box(s, (0, 0.5, 0), (1.5, 1.1, 1.1), lin(158, 160, 158), skip=("-y",))
+    box(s, (0, 1.09, 0), (1.64, 0.08, 1.24), lin(112, 114, 116), skip=())
+    for k in range(5):
+        box(s, (0, 0.3 + 0.14 * k, 0.56), (1.1, 0.05, 0.03), lin(88, 90, 92))
+    out["dachluke"] = s
+    s = Soup()        # Entlüftung mit Hut
+    s.tube(MAT, (0, -0.1, 0), (0, 0.55, 0), 0.07, sides=6, color=ZINK)
+    s.tube(MAT, (0, 0.55, 0), (0, 0.62, 0), 0.14, sides=6, color=lin(96, 98, 100))
+    out["dachrohr"] = s
     # Schornsteine
     for name, w, d, h, pots in (("kamin_a", 0.9, 0.55, 1.5, 2), ("kamin_b", 1.5, 0.55, 1.25, 3)):
         s = Soup()
-        c = lin(134, 76, 60)
+        c = lin(122, 86, 74) if name == "kamin_a" else lin(128, 122, 114)          # Ziegel verwittert oder verputzt
         box(s, (0, h / 2 - 0.8, 0), (w, h + 1.6, d), c, skip=("-y",))
         box(s, (0, h + 0.05, 0), (w + 0.14, 0.12, d + 0.14), BETON, skip=())
         for k in range(pots):
             x = -w / 2 + w * (k + 0.5) / pots
-            box(s, (x, h + 0.27, 0), (0.24, 0.32, 0.24), lin(150, 88, 66), skip=("-y",))
+            box(s, (x, h + 0.27, 0), (0.24, 0.32, 0.24), lin(132, 96, 80), skip=("-y",))
             box(s, (x, h + 0.44, 0), (0.16, 0.02, 0.16), lin(20, 18, 18), skip=("-y",))
         out[name] = s
     s = Soup()        # Antenne
