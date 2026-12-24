@@ -10,7 +10,8 @@ const B := preload("res://scripts/life/traffic/traffic_balance.gd")
 const ENGINE_VOICES := 4                  # so viele Motoren brummen gleichzeitig (die nächsten)
 const ENGINE_RANGE := 28.0
 const PED_SCAN := 0.2                     # Passanten als Hindernisse alle so viele Sekunden einlesen
-const PED_RANGE := 45.0
+const PED_RANGE := 100.0                 # weiter als `ImpactBalance.TRAFFIC_RANGE`: Wen ein Wagen trifft, den muss sein Fahrer auch sehen können
+const PED_AHEAD := 1.0                    # so weit (s) denkt ein Fahrer den Weg eines Menschen auf der Fahrbahn voraus
 const HOLD_RANGE := 110.0                # Übergänge, an denen jemand geht, gelten weiter als einzelne Leute (es sind wenige)
 const CROSS_SCAN := 70.0                 # so weit schaut, wer über die Straße will (Auftrag 56)
 const CAR_RANGE := 160.0                   # stehen gelassene Autos des Spielers zählen so weit
@@ -239,7 +240,16 @@ func _refresh_obstacles(delta: float) -> void:
 			var p := Vector2(ped.global_position.x, ped.global_position.z)
 			if p.distance_squared_to(me) > PED_RANGE * PED_RANGE:
 				continue
-			_ped_obstacles.append({"pos": p, "dir": Vector2.RIGHT, "hl": 0.35, "hw": 0.35, "kind": "ped"})
+			var info := {"pos": p, "dir": Vector2.RIGHT, "hl": 0.35, "hw": 0.35, "kind": "ped"}
+			# Wer schon auf der Fahrbahn geht, geht weiter: Der Fahrer rechnet mit dem Weg der nächsten Sekunde, nicht nur mit dem Ort jetzt
+			var vel: Vector3 = ped.get("velocity")
+			var pace := Vector2(vel.x, vel.z)
+			if pace.length_squared() > 0.5 and NavPoints.on_road(ped.global_position):
+				var way := pace * PED_AHEAD
+				info["pos"] = p + way * 0.5
+				info["dir"] = pace.normalized()
+				info["hl"] = 0.35 + way.length() * 0.5
+			_ped_obstacles.append(info)
 		# Liegende Räder und Dinge auf der Fahrbahn (Gruppe `road_obstacles`, Auftrag 55): wer `obstacle_info()` hat, liefert
 		# {pos, dir, hl, hw, kind}; leer = gerade kein Hindernis
 		for n in get_tree().get_nodes_in_group("road_obstacles"):
@@ -293,7 +303,7 @@ func can_cross(a: Vector2, b: Vector2, need: float, may_stop: bool) -> int:
 		if to.dot(v.dir) < -half - 1.0:
 			continue                                   # schon vorbei
 		var dist := maxf(to.length() - half - v.hl, room)
-		if v.speed < 0.4 and dist > 1.0 and v.still > 1.0:
+		if v.speed < 0.4 and v.still > 1.0 and (dist > 1.0 or v.block_kind == "ped"):
 			best = mini(best, 1)                       # wartet schon (hinter anderen, an einem Übergang)
 			continue
 		if dist > maxf(v.speed, 3.0) * (need + 0.5):
@@ -1433,6 +1443,9 @@ func _honk(v: TrafficVeh) -> void:
 			h = p
 	if h != null and not _horn_streams.is_empty():
 		h.stream = _horn_streams[2] if (v.kind == "bus" and _horn_streams.size() > 2) else _horn_streams[_rng.randi() % mini(2, _horn_streams.size())]
+		var riding: Object = game.get("riding")
+		if v.kind == "bike" and riding != null and riding.has_method("_bell_stream"):
+			h.stream = riding.call("_bell_stream")          # ein Rad klingelt
 		h.global_position = at + Vector3(0, 1.0, 0)
 		h.play()
 	Events.send("traffic_honk", {"vehicle_kind": v.kind})

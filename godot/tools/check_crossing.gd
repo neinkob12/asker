@@ -2,7 +2,7 @@ extends SceneTree
 ## Prüft, dass Leute über die Straße kommen (Auftrag 56): Erreichbarkeit je Ort über das ganze Wegenetz, Schlendern bleibt auf dem Gehweg,
 ## Kosten der Wegsuche, ein Beamter holt den Spieler auf der anderen Straßenseite ein, Passanten queren einige Minuten lang heil,
 ## und der Verkehr staut sich dadurch nicht.
-##   godot --headless --path godot --script res://tools/check_crossing.gd      (Teile: -- --only=net,cop,walk; --minutes=4)
+##   godot --headless --path godot --script res://tools/check_crossing.gd      (Teile: -- --only=net,cop,stay,walk; --minutes=4)
 
 const PLACES := [Vector3(0, 0, 0), Vector3(60, 0, 80), Vector3(0, 0, -150), Vector3(-180, 0, 60), Vector3(20, 0, 160), Vector3(300, 0, 50),
 	Vector3(-450, 0, -200), Vector3(520, 0, -180), Vector3(-300, 0, 200), Vector3(250, 0, -300)]
@@ -68,6 +68,8 @@ func _run() -> void:
 		_net()
 	if part("cop"):
 		await _cop()
+	if part("stay"):
+		await _stay()
 	if part("walk"):
 		await _walk()
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
@@ -158,6 +160,61 @@ func _cop() -> void:
 	await frames(20)
 
 
+## Wer schlendert, hat auf der Straße nichts verloren: Leute, die auf Fahrbahn und Gleis stehen, gehen von selbst auf den Gehweg zurück.
+## Und wer an der engen Inselecke am Platz im Gedränge steht, wird nicht hinuntergeschoben.
+func _stay() -> void:
+	print("-- Schlendernde bleiben auf dem Gehweg")
+	var guard: Node = main.peds.crossings
+	var home: Vector3 = main.player.global_position
+	main.player.global_position = NavPoints.closest(main.patrol.nav_map, Vector3(25, 0, 62)) + Vector3(0, 0.3, 0)
+	main.peds.set_pooling(false)
+	await frames(30)
+	var see: float = main.systems.get("traffic").get_script().get_script_constant_map()["PED_RANGE"]
+	ok(see >= ImpactBalance.TRAFFIC_RANGE, "Fahrer sehen jeden, den ihr Wagen treffen kann (%d m, Treffer bis %d m)" % [see, int(ImpactBalance.TRAFFIC_RANGE)])
+	var folk: Array = main.peds.peds.filter(func(p: Node) -> bool: return p.role == "civil").slice(0, 16)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var tram: Node = main.systems.get("tram")
+	var lost := 0
+	for p in folk:
+		for k in 300:
+			var q: Vector3 = main.player.global_position + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40))
+			q.y = 0.05
+			if NavPoints.on_road(q) and not tram.blocked_in(q, 0.6, 12.0) and flat(NavPoints.closest(main.patrol.nav_map, q), q) < 7.0:
+				p.global_position = q
+				p.cross = {}
+				p.state = S["PAUSE"]
+				p.pause_time = 30.0
+				lost += 1
+				break
+	await frames(60 * 9)
+	var out: Array = folk.filter(func(p: Node) -> bool: return p.state in [S["WANDER"], S["PAUSE"], S["STAND"]] and p.cross.is_empty() and NavPoints.on_road(p.global_position))
+	ok(lost >= 12 and out.is_empty(), "%d Leute von der Fahrbahn sind nach 9 s zurück (%d noch dort %s)" % [lost, out.size(), out.map(func(p: Node) -> Vector3: return p.global_position)])
+	# Gedränge an der Inselecke am Gleis
+	var tip := Vector3(-10.6, 0, 96.6)
+	for i in folk.size():
+		folk[i].global_position = NavPoints.closest(main.patrol.nav_map, tip + Vector3(0.7 * (i % 4), 0, 0.7 * floorf(i / 4.0))) + Vector3(0, 0.1, 0)
+		folk[i].cross = {}
+		folk[i].state = S["PAUSE"]
+		folk[i].pause_time = 0.2 * i
+	await frames(60)
+	var worst := 0.0
+	var time := {}
+	for i in 60 * 40:
+		await physics_frame
+		if i % 6 != 0:
+			continue
+		for p in folk:
+			var id: int = p.get_instance_id()
+			var astray: bool = p.state in [S["WANDER"], S["PAUSE"]] and p.cross.get("phase", "") != "over" and (NavPoints.on_road(p.global_position) \
+					or guard.train_near(p.global_position))
+			time[id] = float(time.get(id, 0.0)) + 0.1 if astray else 0.0
+			worst = maxf(worst, time[id])
+	ok(worst < 2.0, "im Gedränge an der Inselecke bleibt niemand auf Fahrbahn oder Gleis (längstens %.1f s)" % worst)
+	main.player.global_position = home
+	await frames(20)
+
+
 func _walk() -> void:
 	print("-- Passanten queren (%.0f Minuten)" % minutes)
 	var guard: Node = main.peds.crossings
@@ -180,11 +237,12 @@ func _walk() -> void:
 	var on_road_still := {}
 	var longest := 0.0
 	var near_peds := 0
+	var heads := {}
 	var told := {}
+	_trail.clear()
 	root.get_node("Events").on(&"vehicle_hit_ped", func(e: Dictionary) -> void:
-		if String(e["by"]) == "tram" or String(e["by"]) != "player":
-			var p: Node3D = e["ped"]
-			print("     angefahren von ", e["by"], " mit ", snappedf(e["speed"], 0.1), " m/s bei ", e["pos"], " Phase ", p.get("cross").get("phase", "-"), " Zustand ", p.get("state"), " Rolle ", p.get("role"), " auf dem Gehweg ", NavPoints.on_walk(e["pos"])))
+		if String(e["by"]) != "player":
+			_tell_hit(e, tr))
 	var waits := 0.0
 	var jam := 0.0
 	var cars := 0.0
@@ -192,6 +250,8 @@ func _walk() -> void:
 	for i in steps:
 		await physics_frame
 		gs.health = 100.0
+		if i % 10 == 0:
+			_mark_trail()
 		if i % 30 != 0:
 			continue
 		var busy := 0
@@ -202,6 +262,7 @@ func _walk() -> void:
 			if p.state in [S["RAGDOLL"], S["KO"], S["DEAD"]]:
 				if not fell.has(p.get_instance_id()):
 					fell[p.get_instance_id()] = p.global_position
+					print("       Spur ", "  |  ".join(PackedStringArray(_trail.get(p.get_instance_id(), []).slice(-12))))
 					print("     gestürzt: ", p.global_position, " Querung ", p.cross, " Rolle ", p.role, " Weg ", NavPoints.on_walk(p.global_position))
 				continue
 			if not p.cross.is_empty():
@@ -229,10 +290,16 @@ func _walk() -> void:
 				on_road_still.erase(id)
 		for v in tr.sim.vehicles:
 			if v.stuck > 20.0 and v.block_kind == "ped":
+				if not told.has(v.id):
+					_tell_stuck(v, tr)
 				told[v.id] = v.pos
 			if v.pos.distance_to(Vector2(main.player.global_position.x, main.player.global_position.z)) < 120.0:
 				cars += 1.0
 				jam += 1.0 if v.still > 20.0 and v.kind != "bus" else 0.0
+				if v.still > 20.0 and v.block_kind != "vehicle":
+					var why := "%s %s %s" % [v.block_kind, v.kind, v.pos.snapped(Vector2.ONE * 3.0)]
+					heads[why] = float(heads.get(why, 0.0)) + 0.5
+	print("  wer wartet länger als 20 s ganz vorn (s): ", heads)
 	print("  zuletzt ", near_peds, " Leute im Umkreis von 90 m, ", waits, " Wartende je Blick")
 	print("  ", guard.stats, " gestürzt ", fell.size(), " ", fell.values().slice(0, 4), ", Züge gehalten ", tram.stats.get("crashes", 0))
 	ok(guard.stats["done"] >= minutes * 6.0, "%d Querungen in %.0f Minuten" % [guard.stats["done"], minutes])
@@ -245,3 +312,41 @@ func _walk() -> void:
 	# Rote Stellen im Verkehr (Bahn, Abbiegen) gibt es auch ohne Querende; hier zählt nur, wer wegen eines Menschen festhängt
 	ok(told.is_empty(), "kein Auto hängt hinter Fußgängern fest (%s; insgesamt weggeräumt %d)" % [told.values(), tr.sim.stats["removed_stuck"] - stuck0])
 	ok(guard.claims() <= PEDS, "freigehaltene Strecken werden aufgeräumt (%d)" % guard.claims())
+
+
+# ------------------------------------------------------------------------------------------------ Spuren für die Fehlersuche
+
+var _trail := {}                          # Kennung -> die letzten Lagen, je 1/6 s eine (Ort, Zustand, Tempo, Querung, Gehweg)
+
+
+func _mark_trail() -> void:
+	for p in get_nodes_in_group("pedestrians"):
+		var id: int = p.get_instance_id()
+		if not _trail.has(id):
+			_trail[id] = []
+		var g: Vector3 = p.global_position
+		_trail[id].append("%.2f/%.2f z%d v%.1f %s%s%s d%d" % [g.x, g.z, p.state, Vector2(p.velocity.x, p.velocity.z).length(), String(p.cross.get("phase", "-")),
+				" weg" if NavPoints.on_walk(g) else " STR", " GLEIS" if main.peds.crossings.in_clearance(g) else "", p.detail])
+		if _trail[id].size() > 40:
+			_trail[id].pop_front()
+
+
+func _tell_hit(e: Dictionary, tr: Node) -> void:
+	var p: Node3D = e["ped"]
+	print("     angefahren von %s mit %.1f m/s bei %s: %s unter %s, Rolle %s, Auftragsweg %s, wohin %s" % [e["by"], e["speed"], (e["pos"] as Vector3).snapped(Vector3.ONE * 0.01), p.name, p.get_parent().name,
+			p.get("role"), p.get("path_points"), p.get("order_target")])
+	print("       Spur ", "  |  ".join(PackedStringArray(_trail.get(p.get_instance_id(), []))))
+	for v in tr.sim.vehicles:
+		if v.pos.distance_to(Vector2(e["pos"].x, e["pos"].z)) < 9.0:
+			print("       Wagen %d %s %s Ort %s Nase %s v %.1f Halt %s" % [v.id, v.kind, v.state, v.pos.snapped(Vector2.ONE * 0.1), v.dir.snapped(Vector2.ONE * 0.01), v.speed, v.block_kind])
+
+
+## Wer hält das Auto auf?
+func _tell_stuck(v: Variant, tr: Node) -> void:
+	print("     hängt: Wagen %d %s Ort %s Nase %s" % [v.id, v.kind, v.pos.snapped(Vector2.ONE * 0.1), v.dir.snapped(Vector2.ONE * 0.01)])
+	for o: Dictionary in tr.sim.obstacles:
+		if (o["pos"] as Vector2).distance_to(v.pos) < 11.0:
+			print("       davor ", o)
+	for p in get_nodes_in_group("pedestrians"):
+		if Vector2(p.global_position.x, p.global_position.z).distance_to(v.pos) < 9.0:
+			print("       %s unter %s Rolle %s t %.0f: %s" % [p.name, p.get_parent().name, p.role, p.state_time, "  |  ".join(PackedStringArray(_trail.get(p.get_instance_id(), []).slice(-2)))])

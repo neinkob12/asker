@@ -14,6 +14,7 @@ static var active: Crossings             # die Übergänge der laufenden Welt (o
 var list: Array = []                     # {"a": Vector3, "b": Vector3, "road": bool, "rail": bool}
 var stats := {"started": 0, "done": 0, "gave_up": 0, "yielded": 0, "wished": 0, "no_tram": 0, "no_car": 0}      # die letzten beiden: so oft hieß es „noch nicht“
 var game: Node
+var _rail_shut := {}                     # Übergang -> bis dahin sperrt ihn die Bahn
 var _cells := {}                         # Vector2i -> Array[int] (Übergänge mit einem Ende in der Zelle)
 var _claims := {}                        # Kennung der Figur -> Hold
 var _free_at := {}                       # Übergang -> Zeit (s), ab der wieder Autos angehalten werden
@@ -25,6 +26,7 @@ var _clock := 0.0
 class Hold extends Node:
 	var info := {}
 	var index := -1
+	var until := 0.0                      # nur bei einer Bitte: so lange gilt sie
 	func obstacle_info() -> Dictionary:
 		return info
 
@@ -69,6 +71,12 @@ func _physics_process(delta: float) -> void:
 	for id: int in _claims.keys():
 		var ped := instance_from_id(id) as Pedestrian
 		var h: Hold = _claims[id]
+		# Eine Bitte gilt nur kurz: Kommt er trotzdem nicht los, lässt er die Autos wieder fahren (sonst warteten beide aufeinander)
+		if h.info.has("wish") and _clock > h.until:
+			_free_at[h.index] = _clock + ActorBalance.CROSS_REST
+			h.queue_free()
+			_claims.erase(id)
+			continue
 		if ped == null or not ped.holds_road():
 			h.queue_free()
 			_claims.erase(id)
@@ -105,9 +113,12 @@ func near(pos: Vector3, last: int, rng: RandomNumberGenerator) -> Dictionary:
 func wish(ped: Pedestrian, from: Vector3, to: Vector3, index: int) -> void:
 	if _claims.has(ped.get_instance_id()) or _clock < float(_free_at.get(index, 0.0)) or _flat(game.call("player_pos"), from) > ActorBalance.YIELD_RANGE - 4.0:
 		return
+	if _clock < float(_rail_shut.get(index, 0.0)):
+		return                       # die Bahn kommt: Dafür muss kein Auto halten
 	_free_at[index] = _clock + ActorBalance.CROSS_GIVE_UP      # je Übergang bittet nur einer
 	_claim(ped, from, to, index)
 	(_claims[ped.get_instance_id()] as Hold).info["wish"] = true
+	(_claims[ped.get_instance_id()] as Hold).until = _clock + ActorBalance.WISH_TIME
 	stats["wished"] += 1
 
 
@@ -126,6 +137,10 @@ func may_go(ped: Pedestrian, from: Vector3, to: Vector3, speed: float, index := 
 			var p := from.lerp(to, float(k) / 4.0)
 			if near_rail(p) and bool(tram.call("blocked_in", p, 1.2, need + 1.5)):
 				stats["no_tram"] += 1
+				_rail_shut[index] = _clock + 0.5
+				var h: Hold = _claims.get(ped.get_instance_id())
+				if h != null and h.info.has("wish"):
+					h.until = 0.0
 				return false
 	var traffic := _system("traffic", "can_cross")
 	if traffic != null:
@@ -176,6 +191,14 @@ func in_clearance(p: Vector3) -> bool:
 		return false
 	var tram := _system("tram", "in_clearance")
 	return tram != null and bool(tram.call("in_clearance", p))
+
+
+## Steht jemand hier im Weg einer Bahn, die gleich kommt?
+func train_near(p: Vector3) -> bool:
+	if not in_clearance(p):
+		return false
+	var tram := _system("tram", "blocked_in")
+	return tram != null and bool(tram.call("blocked_in", p, 0.4, ActorBalance.RAIL_AHEAD + 1.0))
 
 
 func near_rail(p: Vector3) -> bool:

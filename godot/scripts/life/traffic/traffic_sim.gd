@@ -693,6 +693,17 @@ func _kerb(v: TrafficVeh) -> Vector2:
 	return Vector2.ZERO
 
 
+## Steht jemand dort, wo der gezeichnete Wagen beim Bremsen noch hinkommt?
+func _person_ahead(v: TrafficVeh) -> bool:
+	var need := v.stopping_distance() * 0.5 + 0.4
+	for o: Dictionary in obstacles:
+		if String(o["kind"]) == "ped" and not o.has("wish") and v.pos.distance_squared_to(o["pos"]) < 400.0 \
+				and obb_gap(v.pos + v.dir * need, v.dir, v.hl + need, v.hw + B.SQUEEZE_MARGIN, o["pos"], o["dir"], o["hl"], o["hw"]) < 0.0 \
+				and ((o["pos"] as Vector2) - v.pos).dot(v.dir) > 0.0:
+			return true
+	return false
+
+
 static func obb_gap(ap: Vector2, ad: Vector2, ahl: float, ahw: float, bp: Vector2, bd: Vector2, bhl: float, bhw: float) -> float:
 	var d := bp - ap
 	var an := Vector2(-ad.y, ad.x)
@@ -1325,7 +1336,16 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.obs_seen = false
 	else:
 		v.obs_seen = false
+	# Zuletzt zählt der gezeichnete Wagen, nicht die Spur: Beim Ausscheren und in engen Kurven (Bus) zeigt die Nase woandershin. Steht dort
+	# jemand, hält er an
+	if v.squeeze <= 0.0 and vt > 0.0 and _person_ahead(v):
+		vt = 0.0
+		limit_kind = "ped"
 	v.block_kind = limit_kind
+	if v.squeeze > 0.0:
+		vt = minf(vt, B.SQUEEZE_SPEED)
+		if v.speed > 0.5:
+			v.squeeze -= dt
 	var parked_car := limit_kind == "player" and ob_kind > 1.5        # ein abgestelltes Auto; um einen Menschen fährt niemand knapp herum
 	# --- Hinter etwas, das nicht wegfährt (Einsatzwagen, Unfallauto, abgestelltes Auto): nach kurzem Warten daran vorbei
 	if v.passing:
@@ -1361,6 +1381,8 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.stuck += dt * 0.5
 		if limit_kind == "player" or limit_kind == "ped":
 			v.block_time += dt
+			if limit_kind == "ped" and v.block_time > B.SQUEEZE_AFTER:
+				v.squeeze = B.SQUEEZE_TIME
 		else:
 			v.block_time = 0.0
 	else:
@@ -1376,7 +1398,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		v.max_stuck = v.stuck
 		if v.max_stuck > float(stats["max_stuck"]):
 			stats["max_stuck"] = v.max_stuck
-	if v.block_time > B.HORN_AFTER and v.honk_cd <= 0.0 and v.kind != "bike" and v.kind != "scooter":
+	if v.block_time > B.HORN_AFTER and v.honk_cd <= 0.0 and v.kind != "scooter":
 		v.honk_cd = B.HORN_EVERY
 		events.append({"type": "honk", "veh": v})
 	if v.in_zone and standing:
@@ -1917,6 +1939,8 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
 	if v.kind == "bus" and v.lat > 0.5:
 		margin = B.BUS_KERB_MARGIN                 # am Bordstein: wer auf dem Gehweg wartet, steht nicht im Weg (Auftrag 56)
+	if v.squeeze > 0.0:
+		margin = minf(margin, B.SQUEEZE_MARGIN)
 	for i in range(near.size() - 1, -1, -1):
 		if near[i].has("wish") and not _yields(v, near[i]):
 			near.remove_at(i)

@@ -109,9 +109,18 @@ static func ready_for(map: RID) -> bool:
 static func on_walk(p: Vector3) -> bool:
 	if _is_under(p):
 		return true
+	return _inside(_tris, _fine, p)
+
+
+## Liegt `p` auf Fahrbahn, Übergang oder Gleis? (Häuser, Höfe und der Rand dazwischen gehören zu nichts davon.)
+static func on_road(p: Vector3) -> bool:
+	return not _is_under(p) and _inside(_any_tris, _any_fine, p) and not on_walk(p)
+
+
+static func _inside(tris: PackedVector3Array, fine: Dictionary, p: Vector3) -> bool:
 	var q := Vector2(p.x, p.z)
-	for i in (_fine.get(Vector2i(floori(p.x / FINE), floori(p.z / FINE)), PackedInt32Array()) as PackedInt32Array):
-		if Geometry2D.point_is_inside_triangle(q, Vector2(_tris[i * 3].x, _tris[i * 3].z), Vector2(_tris[i * 3 + 1].x, _tris[i * 3 + 1].z), Vector2(_tris[i * 3 + 2].x, _tris[i * 3 + 2].z)):
+	for i in (fine.get(Vector2i(floori(p.x / FINE), floori(p.z / FINE)), PackedInt32Array()) as PackedInt32Array):
+		if Geometry2D.point_is_inside_triangle(q, Vector2(tris[i * 3].x, tris[i * 3].z), Vector2(tris[i * 3 + 1].x, tris[i * 3 + 1].z), Vector2(tris[i * 3 + 2].x, tris[i * 3 + 2].z)):
 			return true
 	return false
 
