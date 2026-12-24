@@ -298,3 +298,34 @@ Prüfung `check_horn` (mit `-- --stumm` dieselben Szenen ohne Hupe: alle bleiben
 ## Fahrdienste (Auftrag 66)
 
 Manche Autos sind „Rüber“ oder „Flitz“ (`TrafficVeh.hail`), halten am Rand (`hail_stop`, `HAIL_*`) und lassen Fahrgäste ein- und aussteigen: `fahrdienste.md`.
+
+## Leute im Auto (Auftrag 67)
+
+In jedem Auto des Verkehrs sitzt jemand, und man kann ihn treffen: durch die Scheibe mit vollem Schaden, durch Tür und Heck mit 60 %
+(`Shot.THROUGH_METAL`). Das gilt auch für Taxis, Fahrdienste und Einsatzwagen. Der Bus hat eigene Figuren (`SeatedPerson`).
+
+* **Wer** (`car_people.gd`, `TrafficVeh.people`): Ein Mensch ist eine Handvoll Kapseln im Raum des Wagens, keine Figur. Dieselben Kapseln trifft
+  der Schuss und zeichnet die Scheibe (`autoglas.gdshader`, Uniform `cap_a`/`cap_b`), man trifft also genau das, was man sieht. Fahrer immer,
+  Beifahrer in jedem vierten Auto, Fahrgast in jedem zweiten Taxi, beim Fahrdienst nach `RideHail.aboard`, in Einsatzwagen `TrafficVeh.crew`
+  (gezeichnet höchstens vier). Aussehen und Farben kommen aus demselben Samen wie der Passant, der später aussteigt. Die Plätze misst
+  `CarGlass` je Modell aus den Scheiben (`layout.seat`, `layout.rear`). Geparkte Autos und das Auto des Spielers sind leer.
+* **Treffen** (`car_occupant.gd`): je Platz ein Knoten in der Gruppe `seated_people` für `BodyHit.cast`. Schlag und Stich kommen nur durch
+  eine offene Scheibe (`TrafficCarBody.take_punch`), ein geworfenes Messer durch jede, an Blech prallt es ab. Ein Fahrgast, der sich gerade
+  als echte Figur in der Tür dreht, ist über `SeatGhost` treffbar.
+* **Glas** (`TrafficCarBody.glass_hit`, `glass_at`): Loch und Risse wie beim eigenen Auto, nach drei Schüssen fällt eine Seitenscheibe heraus.
+  Blut innen an der Scheibe (`CarGlass.splash`) und Wunden gibt es nur mit Blut-Stufe über 0. Nimmt der Spieler das Auto, gehen Einschüsse
+  und Blut mit (`info["glass"]`).
+* **Tot**: Er sackt in gut einer halben Sekunde zusammen, je nach Schussrichtung aufs Lenkrad, zur Mitte oder gegen die Tür. Der Wagen rollt
+  aus (`TrafficSim.let_roll`, `LIMP_*`), zieht dabei zur Seite, schleppt sich noch von Gleisen und Kreuzungen und bleibt liegen wie ein Unfall:
+  Der Verkehr fährt vorbei, nach `WRECK_REMOVE` ist er außer Sicht weg. Mit E zieht man den Toten heraus und steigt ein, ohne dass der Autoraub
+  anläuft.
+* **Verletzt**: Er bremst voll, steigt mit seiner Wunde aus und rennt, Mitfahrer ebenso (`TrafficSystem.person_struck`, `_bail_out`). In
+  Einsatzwagen steigt die Besatzung aus und wehrt sich (`crew_alarm`). Geht der Schuss nur ins Glas, gibt der Fahrer Gas.
+* `TrafficVeh.vacant` = alle Lebenden sind draußen, `limp` = niemand lenkt mehr. Wer Fahrer aussteigen lässt, fragt vorher
+  `TrafficSystem.driver_alive(v)`.
+
+Grenzen: Die Leute sind einfache Formen (Kopf mit Gesicht, Nase und Haar, keine Finger). Ab rund 27 m sieht man nicht mehr hinein, treffbar sind
+sie trotzdem. Brennt ein Auto mit einem Toten darin aus, liegt danach keine Leiche im Gerippe.
+
+Prüfung `check_car_people` (`-- --nur=treffer|rollen|raub|flucht|polizei|gast|messer`), Bilder ohne Stadt `shot_car_people.gd`
+(`--tot=seite --zeit=0.25,0.5,1.7`).

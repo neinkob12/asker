@@ -1147,6 +1147,7 @@ func _pull_out_dead(v: TrafficVeh, _body: TrafficBody, xf: Transform3D) -> void:
 		var out := (ped.global_position - xf * v.people.head_of(p.seat))
 		out.y = 0.0
 		ped.face(atan2(out.x, out.z))
+		ped.role = "occupant"                                 # verschwindet später ganz, statt als neuer Passant wiederzukommen
 		ped.dead = true
 		ped.shot_down = true
 		ped.health = 0.0
