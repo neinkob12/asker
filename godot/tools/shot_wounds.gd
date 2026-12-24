@@ -1,7 +1,7 @@
 extends SceneTree
-## Stichwunden aus der Nähe, ohne die Stadt (Auftrag 66): eine Figur mit Stichen in Brust, Bauch, Arm und Bein, als Bildbogen über die Zeit.
+## Stich- und Schusswunden aus der Nähe, ohne die Stadt (Auftrag 66): eine Figur mit Treffern in Brust, Bauch, Arm und Bein, als Bildbogen über die Zeit.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 480x600 --fixed-fps 60 \
-##     --script tools/shot_stabs.gd -- --out=<Bild.png> [--blut=0..2] [--seed=9103] [--zeiten=1,15,60] [--gehen=1] [--weit=1.6] [--teile=brust,arm]
+##     --script tools/shot_wounds.gd -- --out=<Bild.png> [--blut=0..2] [--seed=9103] [--zeiten=1,15,60] [--gehen=1] [--weit=1.6] [--teile=brust,arm] [--schuss=1|schrot]
 
 const SPOTS := {"brust": Vector3(0.05, 1.3, 1), "bauch": Vector3(-0.06, 1.08, 1), "bein": Vector3(0.1, 0.62, 1), "arm": Vector3(0.3, 1.2, 1), "ruecken": Vector3(0.04, 1.28, -1)}
 var opts := {}
@@ -22,7 +22,7 @@ func _initialize() -> void:
 	await process_frame
 	root.msaa_3d = Viewport.MSAA_4X
 	var gs := root.get_node("GameState")
-	gs.save_path = "user://shot_stabs.json"
+	gs.save_path = "user://shot_wounds.json"
 	gs.autosave_enabled = false
 	var st := Stage.new()
 	root.add_child(st)
@@ -82,8 +82,12 @@ func _initialize() -> void:
 		var sp: Vector3 = SPOTS[t]
 		var site: Dictionary = p.part_at(p.global_position + Vector3(sp.x, sp.y, sp.z * 0.3))
 		print(t, " -> ", site)
-		p.blade_hit = true
-		p._register_wound(site, String(site["part"]), "R", 10.0, Vector3(0, 0, -sp.z), p.global_position, false)
+		var kind := o("schuss", "0")
+		for k in (7 if kind == "schrot" else 1):
+			if k > 0:
+				site = p.part_at(p.global_position + Vector3(sp.x + 0.05 * cos(k * 2.4), sp.y + 0.05 * sin(k * 2.4), sp.z * 0.3))
+			p.blade_hit = kind == "0"
+			p._register_wound(site, String(site["part"]), "R", 8.0 if kind == "schrot" else 25.0, Vector3(0, 0, -sp.z), p.global_position, false)
 	if o("gehen", "0") == "1":
 		p.role = "civil"
 		p.panic(Vector3(0, 0, -3))
@@ -104,10 +108,10 @@ func _initialize() -> void:
 			await process_frame
 			RenderingServer.force_draw()
 			shots.append(root.get_texture().get_image())
-	print("Stiche ", gore.stabs.list.size(), " Tropfen ", gore.stabs.drops, " Takt ", gore.step_us, " µs")
+	print("Wunden ", gore.body.list.size(), " Tropfen ", gore.body.drops, " Takt ", gore.step_us, " µs")
 	var s := shots[0].get_size()
 	var sheet := Image.create(s.x * shots.size(), s.y, false, shots[0].get_format())
 	for i in shots.size():
 		sheet.blit_rect(shots[i], Rect2i(Vector2i.ZERO, s), Vector2i(i * s.x, 0))
-	sheet.save_png(o("out", "user://stabs.png"))
+	sheet.save_png(o("out", "user://wounds.png"))
 	quit()

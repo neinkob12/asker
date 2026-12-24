@@ -83,7 +83,7 @@ var _holes: Array[MeshInstance3D] = []
 var _hole_next := 0
 var _fx := {}                                   # Art -> Array[CPUParticles3D]
 var _fx_next := {}
-var stabs: StabWounds                             # Stichwunden (Auftrag 66)
+var body: BodyWounds                             # Stich- und Schusswunden (Auftrag 66)
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
 var _pending: Array = []                        # Tropfen im Flug: {t, pos, size}
@@ -114,10 +114,8 @@ func _ready() -> void:
 	_add_texture("spray0", _make_spray_texture(0))
 	_add_texture("spray1", _make_spray_texture(1))
 	_add_texture("print", _make_print_texture())
-	_add_texture("wound", _make_wound_texture())
-	_add_texture("soak", _make_soak_texture())
-	stabs = StabWounds.new(self)
-	add_child(stabs)
+	body = BodyWounds.new(self)
+	add_child(body)
 	_hole_mat = StandardMaterial3D.new()
 	_hole_mat.albedo_texture = _make_hole_texture()
 	_hole_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -299,35 +297,6 @@ func _make_print_texture() -> ImageTexture:
 
 
 ## Wunde: dunkles Loch mit ausgefranstem Rand.
-func _make_wound_texture() -> ImageTexture:
-	var n := 32
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var ang := atan2(v, u)
-			var edge := 0.62 + 0.14 * sin(5.0 * ang + 0.3) + 0.08 * sin(11.0 * ang)
-			var a := 1.0 - smoothstep(edge - 0.18, edge, d)
-			var shade := 0.45 + 0.55 * smoothstep(0.0, 0.7, d)
-			img.set_pixel(x, y, Color(shade, shade, shade, a))
-	return ImageTexture.create_from_image(img)
-
-
-## Durchnässte Kleidung: weicher, dunkler Fleck ohne scharfen Rand.
-func _make_soak_texture() -> ImageTexture:
-	var n := 32
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			img.set_pixel(x, y, Color(0.8, 0.8, 0.8, pow(1.0 - clampf(d, 0.0, 1.0), 1.6)))
-	return ImageTexture.create_from_image(img)
-
-
 func _make_hole_texture() -> ImageTexture:
 	var n := 32
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -352,6 +321,8 @@ func _cap(kind: String) -> int:
 
 ## Zählt die sichtbaren Flächen einer Sorte (`stain`, `drop`, `puddle`, `wall`, `vehicle`, `print`, `wound`).
 func count_of(kind: String) -> int:
+	if kind == "wound":
+		return body.list.size() if body != null else 0
 	var n := 0
 	for m in _list(kind):
 		var mark: Mark = m
@@ -553,8 +524,8 @@ func clear_blood() -> void:
 			var mark: Mark = m
 			if mark.active or mark.local:
 				_hide(mark)
-	if stabs != null:
-		stabs.clear()
+	if body != null:
+		body.clear()
 	_pending.clear()
 	_victims.clear()
 	_walkers.clear()
@@ -762,51 +733,10 @@ func sparks(pos: Vector3, normal: Vector3) -> void:
 
 # --- Wunden an der Figur ---
 
-## Wundmaske auf der Haut: `site` kommt von `WoundSite.find` (Teil, Knochen, Stelle und Normale im Knochenraum), `severity` 0 bis 1.
-## Dazu bei „viel“ ein durchnässter Fleck in der Kleidung. Jede Figur trägt höchstens `WOUNDS_PER_PED` Wunden.
-func add_wound(ped: Node3D, site: Dictionary, severity: float) -> bool:
-	if not _allowed("wounds") or site.is_empty() or not is_instance_valid(ped):
-		return false
-	var sk := ped.get("skeleton") as Skeleton3D
-	if sk == null:
-		return false
-	var att := _attachment(ped, sk, String(site["bone"]))
-	var list: Array = ped.get_meta("gore_wounds", []) if ped.has_meta("gore_wounds") else []
-	var pid := ped.get_instance_id()
-	while list.size() >= GoreBalance.WOUNDS_PER_PED * 2:
-		_drop_wound(list.pop_front() as Mark, pid)
-		if not list.is_empty():
-			_drop_wound(list.pop_front() as Mark, pid)
-	var ln: Vector3 = site["lnormal"]
-	var origin: Vector3 = site["lpos"]
-	var sev := clampf(severity, 0.0, 1.0)
-	var d := lerpf(GoreBalance.WOUND_SIZE_MIN, GoreBalance.WOUND_SIZE_MAX, sev) * _size_scale()
-	var core := _acquire("wound", "wound")
-	core.local = true
-	core.owner_id = ped.get_instance_id()
-	core.dry_time = GoreBalance.DRY_TIME * 2.0
-	_set_parent(core, att)
-	_put(core, origin + ln * 0.004, surface_basis(ln, _rng.randf() * TAU), d * 0.5, d, 0.6)
-	list.append(core)
-	if _allowed("soak"):
-		var soak := _acquire("wound", "soak")
-		soak.local = true
-		soak.owner_id = ped.get_instance_id()
-		soak.alpha = 0.6
-		soak.darken = 0.55
-		soak.dry_time = GoreBalance.DRY_TIME * 3.0
-		_set_parent(soak, att)
-		_put(soak, origin + ln * 0.002, surface_basis(ln, _rng.randf() * TAU), GoreBalance.SOAK_SIZE * 0.3, GoreBalance.SOAK_SIZE * (0.7 + 0.5 * sev), GoreBalance.SOAK_GROW_TIME)
-		list.append(soak)
-	else:
-		list.append(core)           # gleiche Länge der Paare, der Doppelte wird beim Aufräumen übersprungen
-	ped.set_meta("gore_wounds", list)
-	return true
-
-
-func _drop_wound(m: Mark, ped_id: int) -> void:
-	if m != null and m.active and m.owner_id == ped_id:
-		_hide(m)
+## Wunde auf der Haut: `site` kommt von `WoundSite.find` (Teil, Knochen, Stelle und Normale im Knochenraum), `severity` 0 bis 1.
+## Jede Figur trägt höchstens `WOUNDS_PER_PED` Wunden.
+func add_wound(ped: Node3D, site: Dictionary, severity: float, blade := false) -> bool:
+	return _allowed("wounds") and is_instance_valid(ped) and body.add(ped, site, blade, severity)
 
 
 func _attachment(ped: Node3D, sk: Skeleton3D, bone: String) -> BoneAttachment3D:
@@ -823,22 +753,7 @@ func _attachment(ped: Node3D, sk: Skeleton3D, bone: String) -> BoneAttachment3D:
 
 
 func wound_marks_of(ped: Node) -> int:
-	var n := 0
-	if ped.has_meta("gore_wounds"):
-		var seen := {}
-		for m in (ped.get_meta("gore_wounds") as Array):
-			var mk: Mark = m
-			if mk != null and mk.active and not seen.has(mk):
-				seen[mk] = true
-				n += 1
-	return n
-
-
-func _remove_wounds(ped: Node) -> void:
-	if ped.has_meta("gore_wounds"):
-		for m in (ped.get_meta("gore_wounds") as Array):
-			_drop_wound(m as Mark, ped.get_instance_id())
-		ped.remove_meta("gore_wounds")
+	return body.of(ped).size()
 
 
 ## Auftrag 56 (`home`): geduscht, der Spieler hinterlässt keine blutigen Spuren mehr.
@@ -852,8 +767,7 @@ func _on_wounds_cleared(d: Dictionary) -> void:
 	var ped := d.get("ped") as Node
 	if ped == null or not is_instance_valid(ped):
 		return
-	_remove_wounds(ped)
-	stabs.remove(ped)
+	body.remove(ped)
 	_victims.erase(ped.get_instance_id())
 
 
@@ -867,10 +781,7 @@ func _on_ped_wounded(d: Dictionary) -> void:
 	var sev := float(d.get("severity", 0.5))
 	var site: Dictionary = d.get("site", {})
 	if not site.is_empty():
-		if bool(d.get("blade", false)) and _allowed("wounds"):
-			stabs.add(ped, site)
-		else:
-			add_wound(ped, site, sev)
+		add_wound(ped, site, sev, bool(d.get("blade", false)))
 	_victims[ped.get_instance_id()] = _victims.get(ped.get_instance_id(), {"ped": ped, "last": ped.global_position, "still": 0.0, "puddle": null, "trail_acc": 0.0})
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player != null:
@@ -985,7 +896,7 @@ func _step(dt: float) -> void:
 			i += 1
 	var t1 := Time.get_ticks_usec()
 	_tick_victims(dt)
-	stabs.step(dt)
+	body.step(dt)
 	var t2 := Time.get_ticks_usec()
 	_tick_tracks(dt)
 	_tick_walkers(dt)

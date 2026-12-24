@@ -27,15 +27,15 @@ const POOL_MAX := {
 	"wall": 28,        # Spritzer an Wänden, Autos, Scheiben
 	"print": 56,       # Fußabdrücke in Blut
 	"vehicle": 24,     # Blut auf Fahrzeugen (alle zusammen)
-	"wound": 64,       # Wundmasken auf Figuren (alle zusammen, je Wunde zwei Teile: Kern und Durchnässung)
+	"wound": 36,       # Wunden auf Figuren (alle zusammen, `BodyWounds.MAX`)
 }
 const VEHICLE_BLOOD_PER_CAR := 6         # so viele Flecken trägt ein Fahrzeug höchstens
-const WOUNDS_PER_PED := 6                # Wunden je Figur (die älteste weicht)
+const WOUNDS_PER_PED := 8                # Wunden je Figur (die älteste weicht)
 const PUDDLE_MAX_DIST := 90.0            # weiter weg als das wächst eine Lache nicht mehr weiter (spart Rechnung)
 
 # --- Lebensdauer: bleiben `life` Sekunden stehen, verblassen dann in `fade` ---
-const LIFE := {"stain": 70.0, "drop": 55.0, "puddle": 120.0, "wall": 80.0, "print": 40.0, "vehicle": 150.0, "wound": 300.0}
-const FADE := {"stain": 35.0, "drop": 30.0, "puddle": 60.0, "wall": 40.0, "print": 25.0, "vehicle": 60.0, "wound": 40.0}
+const LIFE := {"stain": 70.0, "drop": 55.0, "puddle": 120.0, "wall": 80.0, "print": 40.0, "vehicle": 150.0}
+const FADE := {"stain": 35.0, "drop": 30.0, "puddle": 60.0, "wall": 40.0, "print": 25.0, "vehicle": 60.0}
 ## Sichtweite je Sorte (m): weiter weg ist das Teil aus (Godot blendet es selbst weich aus).
 const VIS_RANGE := {"stain": 70.0, "drop": 40.0, "puddle": 90.0, "wall": 55.0, "print": 30.0, "vehicle": 60.0, "wound": 35.0}
 const DRY_TIME := 45.0                   # so lange dauert es, bis frisches Blut dunkel und matt ist
@@ -82,10 +82,6 @@ const PLAYER_BLOODY_STEPS := 0.1         # so viel „Blut an den Händen“ bri
 
 # --- Wunden an der Figur (Radien der Körperteile in m, ohne Skalierung der Figur) ---
 const BODY_RADIUS := {"head": 0.095, "chest": 0.16, "belly": 0.14, "arm": 0.045, "leg": 0.075}
-const WOUND_SIZE_MIN := 0.07             # Durchmesser m bei leichtem Treffer
-const WOUND_SIZE_MAX := 0.16
-const SOAK_SIZE := 0.26                  # durchnässte Kleidung um die Wunde (Durchmesser m am Ende)
-const SOAK_GROW_TIME := 25.0
 
 # --- Blut auf dem Spieler (Ereignis `player_bloody`, `hands` baut den Hörer) ---
 const PLAYER_BLOODY_SHOT_NEAR := 5.0     # Schuss aus so kurzer Entfernung bespritzt Hände

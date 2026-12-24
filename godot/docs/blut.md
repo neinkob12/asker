@@ -35,7 +35,7 @@ sie weich aus).
 | Wand (`wall`) | 28 | Treffer mit Fläche bis 2,4 m dahinter (Wand, Auto, Scheibe) | Spritzer mit Strahlen und Tropfspur nach unten, nur bei „viel“ |
 | Fahrzeug (`vehicle`) | 24 | Treffer an Autos, `vehicle_hit_ped` (Überfahren) | Kind-Flächen am Fahrzeug (Stoßstange, Haube, Scheibe aus dem Umriss), je Fahrzeug höchstens 6, kein Eingriff in fremde Dateien |
 | Abdruck (`print`) | 56 | Tritt in eine frische Lache, Reifen nach dem Überfahren | Sohlen (Spieler und Passanten), nach etwa acht Schritten ist das Blut von den Sohlen; Reifenspur ein paar Meter |
-| Wunde (`wound`) | 64 (je Figur 6) | Treffer an der Figur | dunkle Wundmaske als Kind des getroffenen Knochens, größer mit der Schwere, dazu bei „viel“ ein durchnässter Fleck in der Kleidung (wächst in 25 s) |
+| Wunde (`wound`) | 36 (je Figur 8) | Treffer an der Figur | Schnitt oder Einschussloch mit wachsendem Fleck, siehe „Stich- und Schusswunden“ |
 | Tropfspur | über `drop` | Blutende laufen | alle 0,9 m ein Tropfen, kriechend alle 0,35 m (Schmierspur) |
 
 **Blut am Spieler:** `Events.send("player_bloody", {amount})` bei Schüssen aus höchstens 5 m, Faustschlägen und Tritt in eine
@@ -45,18 +45,20 @@ frische Lache. Den Hörer baut `hands`; ohne ihn passiert nichts.
 Arm L/R, Bein L/R) im Knochenraum und zieht den Treffer auf den Körper zurück. Die Zone des Schusses (Kopf, Rumpf, Beine) schränkt
 die Auswahl ein.
 
-## Stichwunden (Auftrag 66)
+## Stich- und Schusswunden (Auftrag 66)
 
-Wunsch des Spielers: *„Die Charaktere sollen dann auch Stichwunden haben. Und die bluten dann die ganze Zeit.“* `StabWounds` (`scripts/crime/stab_wounds.gd`, gehört `Gore` als `stabs`), Bild `bilder/stichwunden.jpg`.
+Wünsche des Spielers: *„Die Charaktere sollen dann auch Stichwunden haben. Und die bluten dann die ganze Zeit.“* und *„Bitte auch Schusswunden hinzufügen.“* `BodyWounds` (`scripts/crime/body_wounds.gd`, gehört `Gore` als `body`),
+Bilder `bilder/stichwunden.jpg` und `bilder/schusswunden.jpg`.
 
-* **Was:** Stich, Schnitt und geworfenes Messer hinterlassen statt des runden Lochs einen schmalen Schnitt genau am Einstich. Der Stoff saugt sich in 45 s voll und das Blut läuft nach unten, dazu fallen Tropfen und bilden eine Spur.
+* **Was:** Eine Klinge hinterlässt einen schmalen Schnitt, eine Kugel ein rundes Loch (größer mit der Schwere), immer genau an der Trefferstelle. Der Stoff saugt sich in 45 s voll und das Blut läuft nach unten, dazu fallen Tropfen und bilden eine Spur.
+  Liegen Löcher dicht beieinander (Schrot, Dauerfeuer, `CLUSTER`), bluten sie in einen gemeinsamen Fleck.
 * **Wie lange:** bis jemand hilft (`Pedestrian.treat`, dann bleibt nur der Fleck) oder die Person weg ist. Ein Toter blutet langsam nach, im Liegen geht es in die Lache. `bleeds_on` ist nur das Sichtbare: **Wie viel Gesundheit eine
-  Wunde kostet, ist unverändert**, eine leichte ist also nicht tödlich.
-* **Technik:** zwei Decals am Knochen, sie legen sich um Kleidung und Haut. Wer zusticht, setzt vorher `ped.blade_hit = true` (bzw. `"blade"` in der Waffe, `Shot.apply`). Ausgerichtet wird in den ersten Takten noch einmal, weil die Haltung
-  im Moment des Treffers noch nicht alle Schichten hat.
-* **Grenzen:** 6 je Person, 28 zugleich, 6 davon tropfen sichtbar (die nächsten), ab 30 m nichts mehr. 28 Wunden kosten rund 0,1 ms je Takt.
-* **Stufen:** „aus“ zeigt nichts, „wenig“ den Schnitt mit kleinem Fleck, „viel“ alles.
-* **Prüfen:** `check_knife -- --nur=wunden`, Bilder ohne Stadt `tools/shot_stabs.gd -- --out=… --zeiten=2,12,45 [--blut=1] [--teile=arm,bein,ruecken]`.
+  Wunde kostet, ist unverändert**.
+* **Technik:** zwei Decals am Knochen, sie legen sich um Kleidung und Haut. Wer mit einer Klinge trifft, setzt vorher `ped.blade_hit = true` (bzw. `"blade"` in der Waffe, `Shot.apply`), alles andere gilt als Schuss. Ausgerichtet wird in den
+  ersten Takten noch einmal, weil die Haltung im Moment des Treffers noch nicht alle Schichten hat.
+* **Grenzen:** 8 je Person, 36 zugleich, 6 davon tropfen sichtbar (die nächsten), ab 30 m tropft nichts mehr. Alle zusammen kosten rund 0,1 ms je Takt.
+* **Stufen:** „aus“ zeigt nichts, „wenig“ die Wunde mit kleinem Fleck, „viel“ alles.
+* **Prüfen:** `check_knife -- --nur=wunden` und `check_gore`, Bilder ohne Stadt `tools/shot_wounds.gd -- --out=… --zeiten=2,12,45 [--schuss=1|schrot] [--blut=1] [--teile=arm,bein,ruecken]`.
 
 ## Trefferreaktionen (`scripts/pedestrian.gd`, kleine Eingriffe)
 

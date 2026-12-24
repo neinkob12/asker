@@ -283,7 +283,7 @@ func _wounds() -> void:
 	print("Stichwunden")
 	await _fresh()
 	gore.level = 2
-	var w = gore.stabs
+	var w = gore.body
 	var p = _ped(Vector3(0, 0.02, -1.0), 0.0, 9111)
 	p.health = 900.0
 	await _wait(0.2)
@@ -314,12 +314,24 @@ func _wounds() -> void:
 	await _wait(0.1)
 	q.health = 900.0
 	q.take_shot(Vector3(0, 0, -1), 10.0, Vector3.ZERO, q.global_position + Vector3(0, 1.2, 0.1))
-	check(w.of(q).is_empty() and gore.wound_marks_of(q) > 0, "ein Schuss macht ein Loch, keinen Schnitt")
+	check(w.of(q).size() == 1 and not w.of(q)[0].blade, "ein Schuss macht ein Loch, keinen Schnitt")
+	var d2: int = w.drops
+	var h2: float = w.of(q)[0].soak.size.z
+	gore.advance(60.0)
+	check(w.drops - d2 >= 30 and w.of(q)[0].soak.size.z > h2 * 2.0, "auch der Einschuss blutet weiter (%d Tropfen in der Minute)" % (w.drops - d2))
+	# Schrot: viele Löcher dicht beieinander, ein gemeinsamer Fleck
+	var v = _ped(Vector3(3.0, 0.02, -2.0), 0.0, 9111)
+	await _wait(0.1)
+	v.health = 900.0
+	for k in 5:
+		v.take_shot(Vector3(0, 0, -1), 5.0, Vector3.ZERO, v.global_position + Vector3(0.02 * (k - 2), 1.22 + 0.015 * (k % 3), 0.1))
+	var stains: int = w.of(v).filter(func(s) -> bool: return s.soak != null).size()
+	check(w.of(v).size() == 5 and stains < 5, "Schrot: 5 Löcher, %d gemeinsame Flecken" % stains)
 	# Obergrenzen
-	for k in 9:
+	for k in 12:
 		p.blade_hit = true
 		p.take_shot(Vector3(0, 0, -1), 1.0, Vector3.ZERO, p.global_position + Vector3(0, 0.9 + 0.05 * k, 0.1))
-	check(w.of(p).size() == w.PER_PED, "höchstens %d Stiche je Person (%d)" % [w.PER_PED, w.of(p).size()])
+	check(w.of(p).size() == w.PER_PED, "höchstens %d Wunden je Person (%d)" % [w.PER_PED, w.of(p).size()])
 	for k in 8:
 		var m = _ped(Vector3(-6.0 + k, 0.02, -6.0), 0.0, 9200 + k)
 		m.health = 900.0
@@ -327,7 +339,7 @@ func _wounds() -> void:
 		for j in 5:
 			m.blade_hit = true
 			m.take_shot(Vector3(0, 0, -1), 1.0, Vector3.ZERO, m.global_position + Vector3(0, 0.9 + 0.1 * j, 0.1))
-	check(w.list.size() == w.MAX, "höchstens %d Stichwunden zugleich (%d)" % [w.MAX, w.list.size()])
+	check(w.list.size() == w.MAX, "höchstens %d Wunden zugleich (%d)" % [w.MAX, w.list.size()])
 	var times: Array = []
 	for i in 200:
 		var t0 := Time.get_ticks_usec()
