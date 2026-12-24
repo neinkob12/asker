@@ -14,7 +14,7 @@ const SHOPS := {
 	"sanitaetshaus": "pharmacy", "friseur": "scissors", "bank": "bank", "pfandhaus": "bank", "mode": "shirt", "schuhe": "shirt", "blumen": "flower",
 	"buch": "book", "handy": "phone", "hotel": "home",
 }
-const THROW := {"bottle": "bottle", "can": "can", "stone": "stone", "brick": "brick"}
+const THROW := {"bottle": "bottle", "can": "can", "stone": "stone", "brick": "brick", "beer": "can", "limo": "bottle", "tin": "can", "cup": "can", "cup_empty": "can"}
 
 const BAKE := Vector2i(256, 256)           # Bildpunkte einer Silhouette
 

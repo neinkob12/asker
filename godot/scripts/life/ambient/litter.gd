@@ -65,7 +65,8 @@ func _process(_delta: float) -> void:
 		return
 	var wind: float = system.wind_amount() if system.has_method("wind_amount") else 0.0
 	var rain: float = system.rain_amount() if system.has_method("rain_amount") else 0.0
-	var on: bool = wind >= B.LITTER_WIND_MIN and rain < B.LITTER_RAIN_MAX and not bool(system.get("indoor"))
+	# Auftrag 69: Läuft das System `loses`, fliegen echte Bögen (Gruppe `loose_papers`), diese Teilchen bleiben aus
+	var on: bool = get_tree().get_first_node_in_group("loose_papers") == null and wind >= B.LITTER_WIND_MIN and rain < B.LITTER_RAIN_MAX and not bool(system.get("indoor"))
 	if on != active:
 		active = on
 		particles.emitting = on
