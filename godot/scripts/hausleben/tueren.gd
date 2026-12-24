@@ -5,8 +5,6 @@ extends Node3D
 const B := preload("res://scripts/hausleben/hausleben_balance.gd")
 const Reserve := preload("res://scripts/wanted/figure_reserve.gd")
 const KIND := "hausbewohner"
-const TOPS := {"t_gz": 3.05, "t_ab": 2.7, "t_bs": 2.8, "t_nk": 2.42}      # Oberkante der Öffnung (tools/facade_kit.py)
-const LEAVES := [Color(0.24, 0.14, 0.08), Color(0.10, 0.22, 0.16), Color(0.30, 0.10, 0.09), Color(0.13, 0.17, 0.26), Color(0.32, 0.30, 0.27)]
 
 
 ## Führt eine Figur durch die Tür: Die Hauswand ist ein fester Körper, die Figur geht deshalb kurz ohne Physik.
@@ -94,7 +92,7 @@ func clear() -> void:
 
 func _size(o: int) -> Vector2:
 	var s: Vector2 = _teile.scale_of(o)
-	return Vector2(0.6 * s.x, (float(TOPS.get(_teile.name_of(o), 2.6)) - 0.19) * s.y)
+	return Vector2(0.6 * s.x, float(_teile.door_look(o)[1]) - 0.19)
 
 
 ## Tür auf für `sec` Sekunden (mehrere Rufer: die längste Zeit gilt).
@@ -109,7 +107,7 @@ func open(o: int, sec: float) -> Dictionary:
 		xf.origin += Vector3(0, 0.19, 0) + (_teile.outward(o) as Vector3) * 0.012
 		add_child(mi)
 		mi.global_transform = Transform3D(xf.basis.scaled_local(Vector3(size.x * 2.0, size.y, 1.0)), xf.origin)
-		mi.set_instance_shader_parameter("blatt", LEAVES[int(HauslebenSystem.luck(str(o), 5) * LEAVES.size())])
+		mi.set_instance_shader_parameter("blatt", _teile.door_look(o)[0])
 		doors[o] = {"node": mi, "angle": 0.0, "light": 0.0, "left": sec, "size": size}
 		HausTon.at(self, "haustuer_auf", xf.origin + Vector3(0, 1, 0), -4.0, 30.0)
 	var d: Dictionary = doors[o]

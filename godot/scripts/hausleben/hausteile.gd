@@ -13,6 +13,7 @@ var count: int:
 var _d := PackedFloat32Array()
 var _names := PackedStringArray()
 var _cells := {}                         # Art -> {Vector2i: PackedInt32Array}
+var _leaf := {}                          # Haustür -> [Farbe, Höhe der Öffnung (m)] (tools/build_haustueren.py)
 var _doors := {}                         # Balkon -> Größe seiner Tür
 var _task := -1
 
@@ -71,6 +72,10 @@ func _read() -> void:
 		var list: PackedInt32Array = by.get(c, PackedInt32Array())
 		list.append(o)
 		by[c] = list
+	var doors := FileAccess.get_file_as_bytes("res://data/hausleben_tueren.bin").to_int32_array()
+	for i in range(0, doors.size() - 2, 3):
+		var c := doors[i + 1]
+		_leaf[doors[i] * PART] = [Color8(c >> 16 & 255, c >> 8 & 255, c & 255), doors[i + 2] / 100.0]
 	_d = d
 	_names = names
 	_cells = cells
@@ -137,6 +142,11 @@ func scale_of(o: int) -> Vector2:
 
 func tint(o: int) -> Color:
 	return Color(_d[o + 7], _d[o + 8], _d[o + 9])
+
+
+## Farbe des Blatts und Höhe der Öffnung einer Haustür.
+func door_look(o: int) -> Array:
+	return _leaf.get(o, [Color(0.24, 0.14, 0.08), 2.6])
 
 
 func name_of(o: int) -> String:

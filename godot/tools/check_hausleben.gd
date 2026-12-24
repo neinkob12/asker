@@ -266,7 +266,17 @@ func _auslagen(part: Node) -> void:
 		await frames(30)
 	hour(h + 0.06)
 	ok(await until(func() -> bool: return part.stats["out"] > 0, 100.0), "Morgens geht sie hinaus (Öffnung %.1f, getragen %d)" % [h, part.stats["out"]])
-	print("  Stand ", s["job"], " on ", s["on"], " wartet ", snappedf(s["wait"], 0.1), " versucht ", s["tries"], " angeheuert ", s["hired"], " Auftrag ", s["task"], " Teile ", (s["pieces"] as Array).map(func(q: Dictionary) -> bool: return q["there"]), " Leute ", sys.part("helfer").crew.map(func(c: Dictionary) -> Array: return [c["job"], c["t"], (c["steps"] as Array).slice(0, 1)]))
+	# Mitten in der Arbeit bricht der Umbau ab (Spieler fährt weg): Wer trägt, darf nicht auf freigegebene Ware zugreifen
+	hour(12.0)
+	await frames(10)
+	hour(h - 0.1)
+	await frames(30)
+	hour(h + 0.06)
+	await until(func() -> bool: return sys.part("helfer").crew.any(func(c: Dictionary) -> bool: return c.get("piece") is Dictionary), 60.0)
+	var held: bool = sys.part("helfer").crew.any(func(c: Dictionary) -> bool: return c.get("piece") is Dictionary)
+	part._finish(s)
+	await frames(240)
+	ok(held and (s["pieces"] as Array).is_empty(), "Abbruch beim Tragen räumt auf")
 	part.clear()
 
 

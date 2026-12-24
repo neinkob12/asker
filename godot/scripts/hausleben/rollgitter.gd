@@ -177,9 +177,14 @@ func _speed(s: Dictionary, dir: float) -> float:
 	return 0.10 + 0.62 * maxf(sin(p * TAU * 1.5 + 0.7), 0.0)
 
 
+## Das Netz des Gitters, null solange die Front nicht steht. Fronten verschwinden nach Abstand, auch mitten in der Fahrt.
+func _net(s: Dictionary) -> MeshInstance3D:
+	return s["node"] if is_instance_valid(s["node"]) else null
+
+
 func _show(s: Dictionary) -> void:
-	var n: MeshInstance3D = s["node"]
-	if is_instance_valid(n):
+	var n := _net(s)
+	if n != null:
 		n.set_instance_shader_parameter("gitter", Vector4(float(s["open"]) * 2.65, s["shake"], s["open"], s["own"]))
 
 
@@ -191,8 +196,8 @@ func _at(s: Dictionary) -> Vector3:
 func _someone_under(s: Dictionary) -> bool:
 	if float(s["open"]) < 0.25:
 		return false
-	var n: MeshInstance3D = s["node"]
-	if not is_instance_valid(n):
+	var n := _net(s)
+	if n == null:
 		return false
 	var inv := n.global_transform.affine_inverse()
 	var box := n.get_aabb()
@@ -218,8 +223,8 @@ func _near(pos: Vector3, reach: float) -> Dictionary:
 	var best := {}
 	var far := reach
 	for s: Dictionary in states.values():
-		var n: MeshInstance3D = s["node"]
-		if not is_instance_valid(n) or not n.visible:
+		var n := _net(s)
+		if n == null or not n.visible:
 			continue
 		var q := n.global_transform.affine_inverse() * pos
 		var box := n.get_aabb()
@@ -239,8 +244,8 @@ func _on_hit(d: Dictionary) -> void:
 func _on_shot(d: Dictionary) -> void:
 	var dir: Vector3 = d.get("dir", Vector3.ZERO)
 	for s: Dictionary in states.values():
-		var n: MeshInstance3D = s["node"]
-		if not is_instance_valid(n) or not n.visible or float(s["open"]) > 0.9 or _far(s["e"]) > 60.0:
+		var n := _net(s)
+		if n == null or not n.visible or float(s["open"]) > 0.9 or _far(s["e"]) > 60.0:
 			continue
 		var inv := n.global_transform.affine_inverse()
 		var p := inv * (d["pos"] as Vector3)

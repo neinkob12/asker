@@ -228,6 +228,8 @@ func _seen(at: Vector3) -> bool:
 func _move(s: Slot, delta: float, eye: Vector3) -> bool:
 	var before: Array = s.cur.duplicate()
 	for k in 4:
+		if k == 3 and s.want[3] == 0.0 and s.cur[0] > 0.0:
+			continue                               # solange das Fenster offen steht, sieht man in dasselbe Zimmer
 		s.cur[k] = move_toward(s.cur[k], s.want[k], delta * float(B.WIN_SPEED[KEYS[k]]) * (2.2 if s.force.has(k) else 1.0))
 	if s.at.distance_to(eye) < B.WIN_HEAR:
 		if before[0] <= 0.0 and s.cur[0] > 0.0:

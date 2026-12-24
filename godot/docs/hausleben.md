@@ -62,7 +62,8 @@ Die Wand ist undurchsichtig, deshalb steht die Figur mit dem Oberkörper in der 
 ## Haustüren (`tueren.gd`) und Technik (`technik.gd`)
 
 Haustüren gehen nach innen auf, im Flur springt das Licht an. Leute kommen heraus und gehen ihrer Wege (`shops.adopt_stroller`) oder kommen mit dem Schlüssel
-nach Hause. An jede Haustür kann man klopfen (E). Lüfter in Klimageräten drehen sich und brummen; an einem Teil der Lokale hängt abends ein Ausleger mit
+nach Hause. Farbe und Höhe des Türblatts stehen in `data/hausleben_tueren.bin`: **nach jedem `build_facades.py` einmal `tools/build_haustueren.py` laufen lassen**,
+sonst passt das offene Blatt nicht zur gemalten Tür. An jede Haustür kann man klopfen (E). Lüfter in Klimageräten drehen sich und brummen; an einem Teil der Lokale hängt abends ein Ausleger mit
 Leuchtbuchstaben (nur Gattungen wie „BAR“), der beim Einschalten zuckt, summt und manchmal einen toten Buchstaben hat.
 
 ## Grenzen

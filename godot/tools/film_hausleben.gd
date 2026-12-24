@@ -405,3 +405,46 @@ func _houses(at: Vector3) -> void:
 		mmi.material_override = fas.material("teil")
 		root.add_child(mmi)
 	kit.free()
+
+
+## Haustür: `--was=tuer [--nr=0]`, jemand kommt heraus
+func _tuer() -> void:
+	var teile: Node = sys.part("teile")
+	teile.finish()
+	var part: Node = sys.part("tueren")
+	part._next = 1e9
+	var list: Array = Array(teile.near("tuer", Vector3(float(opts.get("x", "-20")), 0, float(opts.get("z", "-120"))), 60.0))
+	var o: int = list[int(opts.get("nr", "0")) % list.size()]
+	var xf: Transform3D = teile.xf(o)
+	_houses(xf.origin)
+	(root.get_node("Sonne") as Node3D).global_transform.basis = Basis.looking_at(xf.basis * Vector3(-0.45, -0.75, -0.6))
+	var flat := xf
+	flat.origin.y = 0.0
+	_ground(flat)
+	game.player.global_position = xf * Vector3(2.0, 0.14, 5.0)
+	cam.look_at_from_position(xf * Vector3(1.4, 1.6, 4.2), xf * Vector3(0, 1.3, 0))
+	for i in 60:
+		await process_frame
+	print("Tür ", teile.name_of(o), " ", xf.origin)
+	part.trips.append({"way": "out", "o": o, "phase": "open", "t": 0.0, "ped": null})
+	part.open(o, 3.4)
+	await _strip("tuer", int(opts.get("bilder", "9")), float(opts.get("schritt", "0.45")))
+
+
+## Leuchtreklame am Abend: `--was=neon --stunde=21.5 [--laden=…]`
+func _neon() -> void:
+	var part: Node = sys.part("technik")
+	var places: Dictionary = sys.part("helfer").places
+	var id := String(opts.get("laden", ""))
+	if id == "":
+		id = places.keys().filter(func(k: String) -> bool: return places[k]["kind"] in ["bar", "pizzeria", "kneipe"] and sys.open_at(places[k]["def"]))[int(opts.get("nr", "0"))]
+	var xf: Transform3D = places[id]["xf"]
+	_ground(xf)
+	root.get_node("Fronten").load_near(xf.origin)
+	game.player.global_position = xf * Vector3(0, 0.14, 7.0)
+	var half := float(places[id]["plan"]["w"]) * 0.5
+	cam.look_at_from_position(xf * Vector3(-half + 4.0, 1.7, 4.0), xf * Vector3(-half + 0.5, 3.9, 0.4))
+	part._t = 1e9
+	part._put_sign(id, places[id])
+	print("Schild ", id)
+	await _strip("neon", int(opts.get("bilder", "6")), float(opts.get("schritt", "0.35")))

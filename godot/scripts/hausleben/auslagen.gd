@@ -219,6 +219,8 @@ func _hands(c: Dictionary, p: Dictionary) -> void:
 
 
 func _pick_up(c: Dictionary, p: Dictionary, at_once: bool) -> void:
+	if not is_instance_valid(p["node"]):                   # der Umbau wurde inzwischen beendet (Spieler weit weg, Uhr gesprungen)
+		return
 	c["piece"] = p
 	p["busy"] = true
 	c["k"] = 1.0 if at_once else 0.0
@@ -261,6 +263,8 @@ func _place(c: Dictionary, p: Dictionary) -> void:
 
 
 func _lift(c: Dictionary, t: float, _delta: float, p: Dictionary) -> bool:
+	if not is_instance_valid(p["node"]):
+		return true
 	if not c.get("piece") is Dictionary:
 		_pick_up(c, p, false)
 		p["busy"] = true

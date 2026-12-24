@@ -180,7 +180,7 @@ func _signs(delta: float, eye: Vector3) -> void:
 				bright = 0.0
 			l.modulate = (n["color"] as Color).darkened(0.72).lerp((n["color"] as Color) * 1.9, bright)
 			l.modulate.a = 1.0
-		(n["light"] as OmniLight3D).light_energy = 0.55 * (0.7 + 0.3 * k) if on and float(n["start"]) <= 0.0 else 0.55 * k
+		(n["light"] as OmniLight3D).light_energy = 0.22 * (0.7 + 0.3 * k) if on and float(n["start"]) <= 0.0 else 0.22 * k
 
 
 func _seek_signs(eye: Vector3) -> void:
@@ -212,7 +212,7 @@ func _put_sign(id: String, p: Dictionary) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	var high := 0.24 * word.length() + 0.16
-	node.global_transform = (p["xf"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(half - 0.16, 3.55 + high * 0.5, 0.46))
+	node.global_transform = (p["xf"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0.45 - half, 3.75 + high * 0.5, 0.46))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dark := Color(0.055, 0.06, 0.075)
@@ -238,7 +238,7 @@ func _put_sign(id: String, p: Dictionary) -> void:
 			l.text = word[i]
 			l.font = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 			l.font_size = 96
-			l.pixel_size = 0.0026
+			l.pixel_size = 0.0034
 			l.outline_size = 0
 			l.double_sided = false
 			l.shaded = false
@@ -249,7 +249,7 @@ func _put_sign(id: String, p: Dictionary) -> void:
 			letters.append(l)
 	var light := OmniLight3D.new()
 	light.light_color = col
-	light.omni_range = 3.6
+	light.omni_range = 2.8
 	light.light_energy = 0.0
 	light.position = Vector3(0, 0, 0.35)
 	light.distance_fade_enabled = true

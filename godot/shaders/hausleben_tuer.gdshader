@@ -29,7 +29,7 @@ void fragment() {
 	}
 	float hw = stand.z;
 	float hoch = stand.w;
-	float kampf = min(2.1, hoch - 0.2);
+	float kampf = min(2.01, hoch - 0.35);
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_w);
 	vec2 s = vec2(-dot(V, v_t), -V.y) / max(dot(V, v_n), 0.06);
 	float tx = abs(s.x) > 1e-4 ? (sign(s.x) * hw - p.x) / s.x : 1e3;
