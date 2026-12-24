@@ -8,7 +8,7 @@ uniform vec3 haar : source_color = vec3(0.10, 0.06, 0.04);
 uniform float dichte = 1.0;
 
 void vertex() {
-	VERTEX += mat3(head_r, head_u, cross(head_r, head_u)) * CUSTOM0.xyz * 0.01 * blink + NORMAL * 0.0004;
+	VERTEX += gesicht(CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3) + NORMAL * 0.0004;
 }
 
 void fragment() {

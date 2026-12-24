@@ -11,9 +11,12 @@ const SHADER := {
 	"hair": preload("res://shaders/platz/leute_haar.gdshader"),
 	"brow": preload("res://shaders/platz/leute_braue.gdshader"),
 	"cloth": preload("res://shaders/platz/leute_stoff.gdshader"),
+	"fern": preload("res://shaders/platz/leute_fern.gdshader"),
 }
 const NODES := ["Body", "BodyL1", "BodyL2"]
-const RANGES := {2: [5.0, 18.0], 1: [2.5, 9.0]}      # Güte der Grafikstufe: bis hier die feine, bis hier die mittlere Stufe, m
+const SHADOW := "BodyS"        # wirft den Schatten für die nahe und die mittlere Stufe: zwei Flächen statt sechs bis acht
+const CAST := &"schatten"      # Marke am Knoten: so wirft er Schatten, wenn die Figur nah ist (`Pedestrian._set_shadows`)
+const RANGES := {2: [3.2, 11.0], 1: [2.0, 7.0]}      # Güte der Grafikstufe: bis hier die feine, bis hier die mittlere Stufe, m
 const MARGIN := 1.0
 const BONES := ["DEF-hips", "DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"]
 const SIDED := ["DEF-shoulder", "DEF-upper_arm", "DEF-forearm", "DEF-hand", "DEF-thigh", "DEF-shin", "DEF-foot", "DEF-toe",
@@ -183,6 +186,51 @@ static func skin_of(sk: Skeleton3D) -> Skin:
 	return _skin
 
 
+## Netz für den Schatten.
+static func shadow_mesh(id: String) -> ArrayMesh:
+	var m := mesh(id, 3)
+	if m.surface_get_material(0) == null:
+		var solid := StandardMaterial3D.new()
+		solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.surface_set_material(0, solid)
+		if m.get_surface_count() > 1:
+			var hair := StandardMaterial3D.new()
+			hair.cull_mode = BaseMaterial3D.CULL_DISABLED
+			hair.albedo_texture = tex("haar")
+			hair.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			hair.alpha_scissor_threshold = 0.35
+			m.surface_set_material(1, hair)
+	return m
+
+
+## Material der fernen Stufe: dieselben Farben wie nah, je Stück ein Eintrag in der Reihenfolge der Flächen des nahen Netzes.
+static func far_material(id: String, colors := {}) -> ShaderMaterial:
+	var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
+	var teil: Array[Vector4] = [Vector4(b["tone"].x, b["tone"].y, b["tone"].z, 0.0)]
+	var hair := (colors.get("hair", b["hair"]) as Color).srgb_to_linear()
+	teil.append(Vector4(hair.r, hair.g, hair.b, 0.0))
+	var art: Array[Vector2] = [Vector2(1.0, 0.55), Vector2(1.0, 0.6)]
+	var m := mesh(id, 0)
+	for i in m.get_surface_count():
+		var k := m.surface_get_name(i)
+		if k in ["skin", "eye", "brow", "hair"]:
+			continue
+		var f: Dictionary = LeuteDaten.FABRICS.get(k, {})
+		var c := (colors.get(k, Color.WHITE) as Color).srgb_to_linear()
+		teil.append(Vector4(c.r, c.g, c.b, 1.0 if colors.has(k) else 0.0))
+		art.append(Vector2(f.get("mitte", 0.3), f.get("rau", 0.85)))
+	while teil.size() < 8:
+		teil.append(Vector4.ZERO)
+		art.append(Vector2.ONE)
+	var out := ShaderMaterial.new()
+	out.shader = SHADER["fern"]
+	out.set_shader_parameter("strang", tex("haar"))
+	out.set_shader_parameter("teil", teil)
+	out.set_shader_parameter("art", art)
+	out.set_shader_parameter("grau", b.get("grey", 0.0))
+	return out
+
+
 ## Materialien einer Person: Fläche -> ShaderMaterial (je Figur eigene, wegen Nässe und Nacht).
 static func materials(id: String, kinds: Array, colors := {}) -> Dictionary:
 	var p: Dictionary = LeuteDaten.PEOPLE[id]
@@ -191,6 +239,9 @@ static func materials(id: String, kinds: Array, colors := {}) -> Dictionary:
 	var out := {}
 	for k: String in kinds:
 		if out.has(k):
+			continue
+		if k == "fern":
+			out[k] = far_material(id, colors)
 			continue
 		var m := ShaderMaterial.new()
 		m.shader = SHADER.get(k, SHADER["cloth"])
@@ -240,7 +291,7 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		var mi := sk.get_node_or_null(NODES[lv]) as MeshInstance3D
 		if mi == null:
 			continue
-		mi.set_meta(OLD, [mi.mesh, mi.skin, mi.material_override, mi.visibility_range_begin, mi.visibility_range_end, mi.visibility_range_begin_margin, mi.visibility_range_end_margin])
+		mi.set_meta(OLD, [mi.mesh, mi.skin, mi.material_override, mi.visibility_range_begin, mi.visibility_range_end, mi.visibility_range_begin_margin, mi.visibility_range_end_margin, mi.cast_shadow])
 		var m := mesh(id, lv)
 		var kinds := []
 		for i in m.get_surface_count():
@@ -253,12 +304,42 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		mi.skin = skin_of(sk)
 		for i in kinds.size():
 			mi.set_surface_override_material(i, mats[kinds[i]])
+	_add_shadow(sk, id)
 	fit(sk)
 	model.set_meta("leute", id)
 	sk.set_meta(&"leute", id)
 	model.set_meta("leute_mats", mats.values())
 	for m: ShaderMaterial in mats.values():
 		PersonModel.follow(m)
+
+
+## Der Schatten hängt an einem eigenen Knoten; die beiden nahen Stufen werfen keinen. Die ferne wirft ihren eigenen.
+static func _add_shadow(sk: Skeleton3D, id: String) -> void:
+	var near := sk.get_node(NODES[0]) as MeshInstance3D
+	var on := near.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # aus: `Pedestrian` hat die Schatten in der Ferne abgestellt
+	var s := MeshInstance3D.new()
+	s.name = SHADOW
+	s.mesh = shadow_mesh(id)
+	s.skin = near.skin
+	s.extra_cull_margin = near.extra_cull_margin
+	sk.add_child(s)
+	s.skeleton = NodePath("..")
+	for e in [[NODES[0], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF], [NODES[1], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF],
+			[NODES[2], GeometryInstance3D.SHADOW_CASTING_SETTING_ON], [SHADOW, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY]]:
+		var mi := sk.get_node_or_null(String(e[0])) as MeshInstance3D
+		if mi != null:
+			mi.set_meta(CAST, e[1])
+			mi.cast_shadow = e[1] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.visible = on
+
+
+## Setzt einen Wert des Gesichts (Blick, Lid, Miene, Kopfachsen) an der nahen und der mittleren Stufe.
+static func set_face(near: GeometryInstance3D, key: StringName, value: Variant) -> void:
+	near.set_instance_shader_parameter(key, value)
+	if near.has_meta(OLD):
+		var mid := near.get_parent().get_node_or_null(NODES[1]) as GeometryInstance3D
+		if mid != null:
+			mid.set_instance_shader_parameter(key, value)
 
 
 ## Abstände der Stufen nach der Grafikstufe. Ohne Übergangszonen: In einer Zone ist eine frisch umgezogene Figur in beiden Stufen unsichtbar, bis
@@ -274,12 +355,20 @@ static func fit(sk: Node) -> void:
 		if lv < 2:
 			mi.visibility_range_end = r[lv]
 			mi.visibility_range_end_margin = 0.0
+	var s := sk.get_node_or_null(SHADOW) as MeshInstance3D
+	if s != null:
+		s.visibility_range_end = r[1]
 
 
 static func undress(model: Node) -> void:
 	if not dressed(model):
 		return
 	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	var dark := (sk.get_node(NODES[2]) as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := sk.get_node_or_null(SHADOW)
+	if s != null:
+		sk.remove_child(s)
+		s.queue_free()
 	for n: String in NODES:
 		var mi := sk.get_node_or_null(n) as MeshInstance3D
 		if mi == null or not mi.has_meta(OLD):
@@ -295,6 +384,8 @@ static func undress(model: Node) -> void:
 		if n != NODES[2]:
 			mi.visibility_range_end = a[4]
 			mi.visibility_range_end_margin = a[6]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if dark else (a[7] if n == NODES[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		mi.remove_meta(CAST)
 		mi.remove_meta(OLD)
 	LeuteHandy.release(sk)
 	sk.remove_meta(&"leute")

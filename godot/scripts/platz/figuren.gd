@@ -23,6 +23,7 @@ func _load_all() -> void:
 	_loaded = true
 	PoolWait.quiet()          # sonst wartet der Hauptfaden auf einen Laden, der gerade Netze anlegt, und der auf ihn: das Bild blieb stehen
 	for id: String in LeuteDaten.PEOPLE:
+		LeuteModell.shadow_mesh(id)
 		for lv in 3:
 			var m := LeuteModell.mesh(id, lv)
 			var kinds := []

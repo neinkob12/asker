@@ -1,6 +1,6 @@
 // Haar aus Strähnen-Karten: Glanz läuft quer zum Haar (Kajiya-Kay, zwei Glanzlichter), der Rand löst sich in Haare auf.
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque;
+render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;      // weiche Haarkanten über MSAA
 #include "res://shaders/platz/leute.gdshaderinc"
 
 uniform sampler2D strang : filter_linear_mipmap_anisotropic, repeat_disable;     // R Helligkeit, G Tiefe, B Wurzel..Spitze, A Deckung
@@ -15,25 +15,29 @@ varying float offen;
 
 void vertex() {
 	zahl = COLOR.g;
+	VERTEX += gesicht(CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);          // der Bart geht mit dem Kiefer
 }
 
 void fragment() {
 	vec4 t = texture(strang, UV);
 	float lod = textureQueryLod(strang, UV).x;
 	float a = t.a * (1.0 + max(lod, 0.0) * 0.32);
-	float hell = mix(0.55, 1.30, t.r) * mix(0.88, 1.12, zahl);
-	vec3 c = mix(haar, spitze, smoothstep(0.25, 1.0, UV.y) * 0.8);
+	float hell = mix(0.62, 1.28, t.r) * mix(0.84, 1.16, zahl);
+	// ganz schwarzes Haar gibt es kaum: Dunkel ist dunkles Braun
+	vec3 grund = max(haar, vec3(0.026, 0.0175, 0.0125));
+	vec3 c = mix(grund, max(spitze, grund), smoothstep(0.25, 1.0, UV.y) * 0.8);
+	c = mix(c, c * vec3(1.35, 1.12, 0.92), smoothstep(0.62, 1.0, hash21(vec2(floor(zahl * 251.0), 3.0))) * 0.55);      // einzelne wärmere Strähnen
 	float g = step(1.0 - grau, hash21(vec2(floor(UV.x * 260.0), floor(zahl * 97.0))));
 	// aus der Ferne ist ein Haar kleiner als ein Bildpunkt: dann der Mittelwert, sonst rauscht graues Haar
 	g = mix(g, grau, smoothstep(0.25, 0.9, fwidth(UV.x) * 260.0));
-	c = mix(c, vec3(0.42, 0.41, 0.39), g * 0.85);
+	c = mix(c, vec3(0.36, 0.35, 0.33), g * 0.85);
 	// Wurzeln liegen tief im Haar und sind dunkler
-	float tief = mix(0.55, 1.0, smoothstep(0.0, 0.35, UV.y)) * mix(0.6, 1.0, t.g);
+	float tief = mix(0.62, 1.0, smoothstep(0.0, 0.30, UV.y)) * mix(0.6, 1.0, t.g);
 	c *= min(1.0, 0.34 / max(max(c.r, max(c.g, c.b)), 0.001));      // helles Blond wurde im Dämmerlicht weiß
 	ALBEDO = c * hell * (1.0 - 0.35 * wet);
 	ALPHA = clamp(a, 0.0, 1.0);
-	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	ALPHA_ANTIALIASING_EDGE = 0.25;
+	ALPHA_SCISSOR_THRESHOLD = 0.30;
+	ALPHA_ANTIALIASING_EDGE = 0.45;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(strang, 0));
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = mix(0.42, 0.25, wet);
@@ -61,5 +65,5 @@ void light() {
 	float weg = clamp(nl * 1.4 + 0.25, 0.0, 1.0) * ATTENUATION * offen * glanz;
 	float s1 = strahl(T, H, -0.10 + 0.10 * (zahl - 0.5), NORMAL, 90.0);
 	float s2 = strahl(T, H, 0.12 + 0.16 * (zahl - 0.5), NORMAL, 22.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * weg * (s1 * (0.010 + 0.10 * grey(ALBEDO)) + s2 * 0.09 * (ALBEDO * 3.0 + 0.02));
+	SPECULAR_LIGHT += LIGHT_COLOR * weg * (s1 * (0.013 + 0.10 * grey(ALBEDO)) + s2 * 0.10 * (ALBEDO * 3.0 + 0.020));
 }

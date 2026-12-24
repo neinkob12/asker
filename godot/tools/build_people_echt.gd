@@ -2,6 +2,7 @@ extends SceneTree
 ## Vorzeige-Platz, Leute: macht aus den Rohnetzen von tools/build_people_echt.py gepackte Netze (`assets/platz/leute/<name>_<stufe>.res`).
 ##   godot --headless --path godot --script res://tools/build_people_echt.gd -- --quelle=/tmp/leute [--nur=m1_1,f1_1]
 
+const MORPH := 15                # Zahlen je Punkt: Lidschlag und vier Mienen (netz.py, MIENEN)
 const OUT := "res://assets/platz/leute/"
 
 
@@ -42,22 +43,32 @@ func _surface(m: ArrayMesh, s: Dictionary, bytes: PackedByteArray, lv: int) -> v
 	a[Mesh.ARRAY_NORMAL] = (cut.call(n * 12) as PackedByteArray).to_vector3_array()
 	a[Mesh.ARRAY_TANGENT] = (cut.call(n * 16) as PackedByteArray).to_float32_array()
 	a[Mesh.ARRAY_TEX_UV] = (cut.call(n * 8) as PackedByteArray).to_vector2_array()
+	var uv2 := (cut.call(n * 8) as PackedByteArray).to_vector2_array()
+	if String(s["kind"]) == "fern":
+		a[Mesh.ARRAY_TEX_UV2] = uv2
 	a[Mesh.ARRAY_COLOR] = (cut.call(n * 16) as PackedByteArray).to_color_array()
-	var lid := (cut.call(n * 12) as PackedByteArray).to_float32_array()
+	var lid := (cut.call(n * 4 * MORPH) as PackedByteArray).to_float32_array()
 	a[Mesh.ARRAY_BONES] = (cut.call(n * 16) as PackedByteArray).to_int32_array()
 	a[Mesh.ARRAY_WEIGHTS] = (cut.call(n * 16) as PackedByteArray).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = (cut.call(int(s["t"]) * 12) as PackedByteArray).to_int32_array()
 	var kind := String(s["kind"])
+	if kind == "solid":            # nur Schatten: Ort und Knochen genügen
+		for k: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			a[k] = null
 	var flags := 0           # keine verdichteten Eckpunkte: Damit rechnet das Skelett falsch (Punkte fliegen durchs Bild)
-	if lv == 0 and (kind == "skin" or kind == "brow"):
-		# Lidschluss je Punkt, in Zentimetern (halbe Genauigkeit reicht)
-		var img := PackedByteArray()
-		img.resize(n * 8)
-		for i in n:
-			img.encode_half(i * 8, lid[i * 3] * 100.0)
-			img.encode_half(i * 8 + 2, lid[i * 3 + 1] * 100.0)
-			img.encode_half(i * 8 + 4, lid[i * 3 + 2] * 100.0)
-		a[Mesh.ARRAY_CUSTOM0] = img
-		flags |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var moves := false
+	for x in lid:
+		moves = moves or absf(x) > 1e-6
+	if (lv == 0 or lv == 1) and moves:
+		# Lidschlag und vier Mienen je Punkt, in Zentimetern (halbe Genauigkeit reicht), hintereinander in CUSTOM0..3
+		for c in 4:
+			var raw := PackedByteArray()
+			raw.resize(n * 8)
+			for i in n:
+				for k in 4:
+					if c * 4 + k < MORPH:
+						raw.encode_half(i * 8 + k * 2, lid[i * MORPH + c * 4 + k] * 100.0)
+			a[Mesh.ARRAY_CUSTOM0 + c] = raw
+			flags |= Mesh.ARRAY_CUSTOM_RGBA_HALF << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	m.surface_set_name(m.get_surface_count() - 1, kind)

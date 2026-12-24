@@ -27,7 +27,7 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 
 func _initialize() -> void:
 	var out := "/tmp"
-	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "roh": "1"}
+	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "miene": "", "stufe": "", "roh": "1"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			o[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
@@ -69,6 +69,12 @@ func _initialize() -> void:
 							m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(q), [], {}, mi.mesh.surface_get_format(q))
 							m.surface_set_material(m.get_surface_count() - 1, mi.get_surface_override_material(q))
 					mi.mesh = m
+		if o["stufe"] != "":                     # eine Detailstufe erzwingen (0 nah, 1 mittel, 2 fern)
+			for lv in 3:
+				var g := PersonModel.lod_nodes(p)[lv] as MeshInstance3D
+				g.visible = lv == int(o["stufe"])
+				g.visibility_range_begin = 0.0
+				g.visibility_range_end = 0.0
 		if o["handy"] != "0":                    # schaut aufs Handy, wie `Pedestrian` es anbringt
 			var sk := p.find_child("Skeleton3D", true, false) as Skeleton3D
 			var pose := PhonePose.new()
@@ -89,6 +95,7 @@ func _initialize() -> void:
 	var gz := String(o["gaze"]).split(",")
 	for p in people:
 		PersonModel.set_eyes(p, Vector2(float(gz[0]), float(gz[1])), float(o["blink"]), Vector3.RIGHT, Vector3.UP)
+	var moods := String(o["miene"]).split(",", false)       # Stimmungen aus LeuteMimik.MOODS: je Bild des Films eine
 	await process_frame
 	var film := String(o["film"]).split(":", false)
 	var frames := int(film[0]) if film.size() == 2 else 1
@@ -103,6 +110,15 @@ func _initialize() -> void:
 				ap.seek(fmod(t + i * 0.13, ap.current_animation_length), true)
 				ap.pause()
 			(people[i].find_child("Skeleton3D", true, false) as Skeleton3D).advance(0.0)
+		if not moods.is_empty():
+			var m: Array = LeuteMimik.MOODS[moods[f % moods.size()]]
+			for p in people:
+				var body := p.find_child("Body", true, false) as GeometryInstance3D
+				var sk := p.find_child("Skeleton3D", true, false) as Skeleton3D
+				var hb := sk.find_bone("DEF-head")
+				var rel := sk.get_bone_global_pose(hb).basis.orthonormalized() * sk.get_bone_global_rest(hb).basis.orthonormalized().inverse()
+				LeuteModell.set_face(body, &"miene", Vector4(m[0], m[1], m[2], m[3]))
+				PersonModel.set_eyes(p, Vector2(float(gz[0]), float(gz[1])), maxf(m[4], float(o["blink"])), rel * Vector3.RIGHT, rel * Vector3.UP)
 		for v in String(o["blick"]).split(","):
 			var c: Array = VIEWS[v]
 			var single: bool = v in ["gesicht", "nah", "dreiviertel", "seite", "hinten", "hand", "oben", "fuss", "gang", "handy", "handyvorn", "huefte", "huefte2"]
@@ -132,6 +148,7 @@ func _light(kind: String) -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.ssao_enabled = true
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)     # wie Grafikstufe „hoch“
 	env.ssao_radius = 0.25
 	var sun := DirectionalLight3D.new()
 	sun.shadow_enabled = true

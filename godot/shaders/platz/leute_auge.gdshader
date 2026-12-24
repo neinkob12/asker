@@ -6,7 +6,19 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D iris : source_color, filter_linear_mipmap_anisotropic, repeat_disable;     // 3 x 2 Augen
 uniform int farbton = 0;
 
+void vertex() {
+	VERTEX += gesicht(CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);
+}
+
 void fragment() {
+	if (COLOR.a < 0.5) {                     // Zähne und Zunge: tief im Mund, darum dunkel
+		ALBEDO = COLOR.rgb * COLOR.rgb * vec3(0.52, 0.45, 0.36);
+		ROUGHNESS = 0.35;
+		SPECULAR = 0.15;
+		AO = 0.22;
+		AO_LIGHT_AFFECT = 0.35;
+		EMISSION = ALBEDO * lift * 0.5;
+	} else {
 	vec2 p = (UV - 0.5) * 2.0;
 	vec2 q = p - vec2(gaze.x, -gaze.y) * 0.24;
 	float r = length(q);
@@ -19,7 +31,7 @@ void fragment() {
 	vec3 c = textureLod(iris, (kachel + z) / vec2(3.0, 2.0), textureQueryLod(iris, UV * 0.4).x).rgb;
 	float weiss = smoothstep(0.47, 0.53, r);
 	vec3 aug = mix(vec3(grey(c)), c, 0.55) * vec3(0.98, 0.93, 0.90);
-	c = mix(mix(vec3(grey(c)), c, 0.62) * 0.85, aug, weiss);
+	c = mix(mix(vec3(grey(c)) * vec3(1.06, 1.0, 0.90), c, 0.40) * 0.80, aug, weiss);
 	c *= mix(1.0, 0.55, smoothstep(0.40, 0.49, r) * (1.0 - smoothstep(0.50, 0.56, r)));
 	// Schatten von Lid und Wimpern: oben stark, an den Winkeln weich
 	float lid = smoothstep(-0.52 + 0.5 * blink, 0.02, p.y);
@@ -32,4 +44,5 @@ void fragment() {
 	AO = s;
 	AO_LIGHT_AFFECT = 0.4;
 	EMISSION = c * s * lift;
+	}
 }

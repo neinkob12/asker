@@ -103,7 +103,38 @@ def mask_beard():
     if n == 0:
         return m * 0
     big = np.argmax(np.bincount(lab.ravel())[1:]) + 1
-    return np.clip(ndimage.gaussian_filter((lab == big).astype(np.float32), 8) * m * 1.3, 0, 1)
+    jaw = np.clip(ndimage.gaussian_filter((lab == big).astype(np.float32), 8) * m * 1.3, 0, 1)
+    return full_beard(jaw)
+
+
+def full_beard(jaw):
+    """Zum Kieferstreifen der Vorlage: Oberlippe, Mundwinkel, Kinn und ein lichter Übergang zur Wange. Der Kopf liegt im Bild auf der Seite (u läuft
+    von der Stirn zum Kinn, v von Ohr zu Ohr)."""
+    n = jaw.shape[0]
+    v, u = np.mgrid[0:n, 0:n].astype(np.float32) / n
+    w = np.abs(v - 0.5)
+
+    def line(pts, r):
+        d = np.full_like(u, 9.0)
+        for (a, b), (c, e) in zip(pts[:-1], pts[1:]):
+            t = np.clip(((u - a) * (c - a) + (w - b) * (e - b)) / max((c - a) ** 2 + (e - b) ** 2, 1e-9), 0, 1)
+            d = np.minimum(d, np.hypot(u - a - t * (c - a), w - b - t * (e - b)))
+        return np.clip(1.4 - d / r, 0, 1)
+    lip = np.clip(1.6 - np.hypot((u - MOUTH[0]) / MOUTH[1], w / MOUTH[2]) * 1.05, 0, 1) * 3
+    face = np.maximum.reduce([line(BEARD["bart"], 0.013), line(BEARD["winkel"], 0.012), line(BEARD["kinn"], 0.022), line(BEARD["kiefer"], 0.022)])
+    cheek = line(BEARD["wange"], 0.040) * 0.42
+    out = np.maximum(np.maximum(jaw, face), cheek) * (1 - np.clip(lip, 0, 1))
+    return ndimage.gaussian_filter(out, 0.004 * n)
+
+
+MOUTH = (0.873, 0.0125, 0.032)          # Mitte und halbe Größe der Lippen im Bild (u, Länge in u, Länge in v)
+BEARD = {                              # Linien (u, Abstand von der Gesichtsmitte)
+    "bart": [(0.842, 0.004), (0.848, 0.026), (0.862, 0.042)],
+    "winkel": [(0.862, 0.044), (0.905, 0.044)],
+    "kinn": [(0.905, 0.0), (0.925, 0.0), (0.945, 0.0), (0.930, 0.035)],
+    "kiefer": [(0.925, 0.04), (0.905, 0.09), (0.870, 0.13), (0.825, 0.165)],
+    "wange": [(0.880, 0.075), (0.850, 0.115), (0.820, 0.145)],
+}
 
 
 def pores(rng, s):

@@ -430,7 +430,7 @@ static func set_eyes(model: Node, gaze: Vector2, blink: float, head_right: Vecto
 		mi = model.find_child("Body", true, false) as GeometryInstance3D
 	if mi == null:
 		return
-	mi.set_instance_shader_parameter("gaze", gaze)
-	mi.set_instance_shader_parameter("blink", blink)
-	mi.set_instance_shader_parameter("head_r", head_right)
-	mi.set_instance_shader_parameter("head_u", head_up)
+	LeuteModell.set_face(mi, &"gaze", gaze)
+	LeuteModell.set_face(mi, &"blink", blink)
+	LeuteModell.set_face(mi, &"head_r", head_right)
+	LeuteModell.set_face(mi, &"head_u", head_up)

@@ -5,6 +5,7 @@ Flächen je Stufe: skin, eye, brow (Brauen und Wimpern), hair, dann die Kleidung
 Eckpunkte: Ort und Normale in der Ruhelage, Tangente, UV, Farbe (R = Schatten aus der Umgebung, G/B je Fläche), Knochen (4), Lidschlag (CUSTOM0).
 """
 import ctypes
+import glob
 import json
 import os
 
@@ -14,6 +15,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from mathutils import Vector
+from PIL import Image
 from mathutils.bvhtree import BVHTree
 from scipy.spatial import cKDTree
 
@@ -22,7 +24,16 @@ import haut
 import leute
 import mh
 
-EYE_SEG, EYE_RING = 28, 14
+EYE_SEG, EYE_RING = 22, 9
+
+# Mienen: Verformungen je Punkt (Formen von MakeHuman, je Volk eigene), in dieser Reihenfolge in CUSTOM0..3 hinter dem Lidschlag; dieselbe
+# Reihenfolge hat `miene` in shaders/platz/leute.gdshaderinc. Name mit `*` gilt links und rechts.
+MIENEN = [
+    ("offen", {"mouth-open": 1.0}),
+    ("froh", {"mouth-corner-puller": 1.0, "eye-*-slit": 0.22, "mouth-part-later": 0.05}),
+    ("wut", {"eyebrows-*-down": 1.0, "eye-*-slit": 0.30, "nose-compression": 0.4, "mouth-compression": 0.35}),
+    ("angst", {"eyebrows-*-inner-up": 1.0, "eyebrows-*-up": 0.45, "eye-*-opened-up": 0.9, "mouth-depression": 0.45, "mouth-retraction": 0.3}),
+]
 
 
 def tri(faces):
@@ -107,7 +118,7 @@ class Surf:
     def __init__(self, kind, v, n, uv, t, w, col=None, blink=None, tan=None, seam=None):
         self.kind, self.v, self.n, self.uv, self.t, self.w = kind, v, n, uv, t, w
         self.col = np.ones((len(v), 4)) if col is None else col
-        self.blink = np.zeros((len(v), 3)) if blink is None else blink
+        self.blink = np.zeros((len(v), 3 * (1 + len(MIENEN)))) if blink is None else blink
         self.tan = tan
         self.seam = seam
 
@@ -240,8 +251,9 @@ def reduce(s, target, err=0.02):
         return s
     idx = s.t.astype(np.uint32).ravel()
     dst = np.zeros(len(idx), np.uint32)
-    at = np.concatenate([s.n, s.uv * 2.0, s.col[:, :1]], 1).astype(np.float32).copy()
-    n = simplify(dst, idx, s.v.astype(np.float32).copy(), at, np.array([0.5, 0.5, 0.5, 0.6, 0.6, 0.2], np.float32), int(target) * 3, err)
+    # Lider und Mund bewegen sich: Wo die Mienen ziehen, bleiben die Punkte stehen
+    at = np.concatenate([s.n, s.uv * 2.0, s.col[:, :1], s.blink[:, [1, 4]] * 40], 1).astype(np.float32).copy()
+    n = simplify(dst, idx, s.v.astype(np.float32).copy(), at, np.array([0.5, 0.5, 0.5, 0.6, 0.6, 0.2, 0.8, 0.8], np.float32), int(target) * 3, err)
     if n > target * 3 * 1.35:
         d2 = np.zeros(len(idx), np.uint32)
         n2 = mo.simplify(d2, idx, s.v.astype(np.float32).copy(), target_index_count=int(target) * 3, target_error=0.2)
@@ -250,12 +262,18 @@ def reduce(s, target, err=0.02):
     return Surf(s.kind, s.v, s.n, s.uv, dst[:n].reshape(-1, 3).astype(int), s.w, s.col, s.blink, s.tan, s.seam)
 
 
+def join(a, b):
+    return Surf(a.kind, *[np.concatenate([getattr(a, f), getattr(b, f)]) for f in ("v", "n", "uv")], np.concatenate([a.t, b.t + len(a.v)]),
+                *[np.concatenate([getattr(a, f), getattr(b, f)]) for f in ("w", "col", "blink")])
+
+
 def compact(s):
     used = np.unique(s.t)
     m = np.full(len(s.v), -1)
     m[used] = np.arange(len(used))
     q = Surf(s.kind, s.v[used], s.n[used], s.uv[used], m[s.t], s.w[used], s.col[used], s.blink[used])
     q.tan = None if s.tan is None else (s.tan[0][used], s.tan[1][used])
+    q.uv2 = None if getattr(s, "uv2", None) is None else s.uv2[used]
     return q
 
 
@@ -268,15 +286,19 @@ def build(key, person, bp, out):
     H = mh.Human(body)
     F = mh.Fit(H, rest, hang)
     # Lidschluss: derselbe Mensch mit geschlossenen Augen
-    C = mh.Human(body)
     race = max(body["race"], key=lambda r: body["race"][r])
-    for sd in ("left", "right"):
-        i, d = B.target("expression/units/%s/eye-%s-closure" % (race, sd))
-        C.v_dm[i] += d
-    C.v = C.v_dm * mh.DM
+    faces = []
+    for _, units in [("lid", {"eye-*-closure": 1.0})] + MIENEN:
+        C = mh.Human(body)
+        for u, k in units.items():
+            for q in ([u.replace("*", sd) for sd in ("left", "right")] if "*" in u else [u]):
+                i, d = B.target("expression/units/%s/%s" % (race, q))
+                C.v_dm[i] += d * k
+        C.v = C.v_dm * mh.DM
+        faces.append(C)
     Mh = F.A[mh.BI["DEF-head"]][:3, :3]
     vh = F.to_hang(H.v, B.w)
-    lid = (C.v - H.v) @ Mh.T
+    lid = np.concatenate([(C.v - H.v) @ Mh.T for C in faces], 1)
 
     # --- Kleidung
     coats = []
@@ -407,8 +429,7 @@ def build(key, person, bp, out):
     for k in ("brow", "lash"):
         cl = mh.Cloth(mh.find(body[k]))
         v, w = cl.fit(H)
-        v2, _ = cl.fit(C)
-        d = (v2 - v) @ Mh.T
+        d = np.concatenate([(cl.fit(C)[0] - v) @ Mh.T for C in faces], 1)
         p = F.to_hang(v, w)
         a, b = tri(cl.faces)
         n = normals(p, a)
@@ -421,6 +442,23 @@ def build(key, person, bp, out):
     n0 = len(parts[0].v)
     brow = Surf("brow", *[np.concatenate([getattr(p, f) for p in parts]) for f in ("v", "n", "uv")], np.concatenate([parts[0].t, parts[1].t + n0]),
                 *[np.concatenate([getattr(p, f) for p in parts]) for f in ("w", "col", "blink")])
+
+    # --- Zähne und Zunge: hängen an der Fläche der Augen (kein eigener Zeichenaufruf), Farbe je Punkt, COLOR.a = 0
+    for name in ("teeth_shape01", "tongue01"):
+        cl = mh.Cloth(mh.find(name))
+        v, w = cl.fit(H)
+        d = np.concatenate([(cl.fit(C)[0] - v) @ Mh.T for C in faces], 1)
+        p = F.to_hang(v, w)
+        a, b = tri(cl.faces)
+        q, uv, t = weld(p, a, b, cl.vt)
+        im = np.asarray(Image.open(glob.glob(cl.dir + "/t*e*h*.png")[0] if name[0:2] == "te" else cl.dir + "/tongue01_diffuse.png").convert("RGB"), np.float32) / 255
+        y = np.clip(((1 - uv[:, 1] % 1.0) * im.shape[0]).astype(int), 0, im.shape[0] - 1)
+        x = np.clip((uv[:, 0] % 1.0 * im.shape[1]).astype(int), 0, im.shape[1] - 1)
+        ws = np.zeros((len(q), len(mh.BONES)))
+        ws[:, mh.BI["DEF-head"]] = 1
+        s = Surf("eye", p[q], normals(p, a)[q], uv * 0 + 0.5, t, ws, np.concatenate([im[y, x], np.zeros((len(q), 1))], 1), d[q])
+        mund = s if name[0:2] == "te" else join(mund, s)
+    eye_near = join(eye, reduce(mund, 1500, 0.03))
 
     # --- Kleidung als Flächen
     fab = []
@@ -471,7 +509,7 @@ def build(key, person, bp, out):
         cards = haar.grow(hd, body["hair"], 7 + sum(map(ord, key)))
     center = np.array([0, eye_y + 0.02, balls[0][0][2] - 0.075])
     if body.get("beard", 0) > 0.02:
-        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.005 + 0.014 * body["beard"], n=2600)
+        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.005 + 0.014 * body["beard"], n=3000)
 
     def hair_surf(thin):
         m = haar.mesh(cards, center, thin)
@@ -488,6 +526,10 @@ def build(key, person, bp, out):
         col = np.stack([np.ones(len(w)), m["c"], np.zeros(len(w)), np.ones(len(w))], 1)
         s = Surf("hair", m["v"], m["n"], m["uv"], m["f"], w, col)
         s.tan = (m["t"], np.ones(len(w)))
+        if thin > 0.2 and body.get("beard", 0) > 0.02:          # der Bart geht mit dem Kiefer
+            d, i = cKDTree(skin.v).query(s.v)
+            s.blink = skin.blink[i] * np.clip((0.030 - d) / 0.012, 0, 1)[:, None] * np.clip((eye_y - 0.015 - s.v[:, 1]) / 0.02, 0, 1)[:, None]
+            s.blink[:, :3] = 0
         return s
 
     # --- Schatten aus der Umgebung
@@ -510,21 +552,79 @@ def build(key, person, bp, out):
 
     # --- Stufen
     lods = []
-    for lv, (sk, cf, thin) in enumerate(((1.0, 1.0, 1.0), (0.30, 0.28, 0.30), (0.07, 0.075, 0.055))):
+    for lv, (sk, cf, thin) in enumerate(((1.0, 1.0, 1.0), (0.30, 0.28, 0.36), (0.07, 0.11, 0.09))):
         L = []
         s = skin if lv == 0 else reduce(skin, max(500, int(len(skin.t) * sk)), 0.02 if lv == 1 else 0.06)
         L.append(s)
         if lv < 2:
-            L.append(eye)
+            L.append(eye_near if lv == 0 else eye)
             L.append(brow)
         if hs is not None:
             L.append(hs if lv == 0 else hair_surf(thin))
         for f in fab:
             n = min(len(f.t), f.tris) if lv == 0 else int(min(len(f.t), f.tris) * cf)
             L.append(reduce(f, n, 0.004 if lv == 0 else (0.02 if lv == 1 else 0.07)))
+        if lv == 1:
+            shadow = [solid([x for x in L if x.kind not in ("eye", "brow", "hair")])] + [x for x in L if x.kind == "hair"]
+        if lv == 2:
+            L = [far(L, body)]
         lods.append([finish(compact(x), F) for x in L])
+    lods.append([finish(compact(x), F) for x in shadow])          # vierte Datei: nur für Schatten
     write(key, person, lods, out, balls)
     return {"tris": [[(s["kind"], len(s["t"])) for s in l] for l in lods]}
+
+
+def solid(parts):
+    """Haut und Kleidung als eine Fläche (nur für Schatten: ein Zeichenaufruf statt sechs)."""
+    out = parts[0]
+    for p in parts[1:]:
+        out = join(out, p)
+    out.kind = "solid"
+    out.blink = out.blink * 0
+    return out
+
+
+IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/platz/leute")
+SMALL = {}
+
+
+def small(name):
+    """Bild auf 128 Punkte gemittelt (Farbe eines Punkts aus der Ferne)."""
+    if name not in SMALL:
+        SMALL[name] = np.asarray(Image.open(os.path.join(IMG, name + ".webp")).convert("RGB").resize((128, 128), Image.BOX), np.float32) / 255
+    return SMALL[name]
+
+
+def far(parts, body):
+    """Ferne Stufe: alles in einer Fläche. COLOR = Farbe aus dem Bild (rgb) und Schatten (a), UV = Strähnenbild (nur Haar),
+    UV2 = (Teil: 0 Haut, 1 Haar, 2.. Kleidung in der Reihenfolge der Stücke; Haaransatz)."""
+    out, no = None, 2
+    for s in parts:
+        idx = {"skin": 0, "hair": 1}.get(s.kind, no)
+        no += idx == no
+        col = np.ones((len(s.v), 4))
+        uv2 = np.zeros((len(s.v), 2))
+        uv2[:, 0] = idx
+        if idx == 1:
+            col[:, 1] = s.col[:, 1]
+        else:
+            im = small("haut_" + body["skin"] if idx == 0 else "stoff_" + s.kind)
+            x = np.clip((s.uv[:, 0] % 1.0001 * 128).astype(int), 0, 127)
+            y = np.clip((s.uv[:, 1] % 1.0001 * 128).astype(int), 0, 127)
+            col[:, :3] = im[y, x]
+            col[:, 3] = s.col[:, 0]
+            uv2[:, 1] = s.col[:, 1] if idx == 0 else 0
+        t = s.tan if s.tan is not None else tangents(s)
+        q = Surf("fern", s.v, s.n, s.uv if idx == 1 else s.uv * 0, s.t, s.w, col, s.blink * 0)
+        q.tan, q.uv2 = t, uv2
+        if out is None:
+            out = q
+        else:
+            a = out
+            out = join(a, q)
+            out.tan = (np.concatenate([a.tan[0], np.asarray(t[0])]), np.concatenate([a.tan[1], np.asarray(t[1])]))
+            out.uv2 = np.concatenate([a.uv2, uv2])
+    return out
 
 
 def STY(body):
@@ -558,7 +658,7 @@ def finish(s, F):
     flat = tr.astype(np.uint32).ravel()
     opt = np.zeros_like(flat)
     mo.optimize_vertex_cache(opt, flat, len(flat), len(v))
-    return dict(kind=s.kind, v=v, n=n, tan=np.concatenate([t, h[:, None]], 1), uv=s.uv, col=np.clip(s.col, 0, 1), blink=s.blink, b=ix, w=w4, t=opt.reshape(-1, 3))
+    return dict(kind=s.kind, v=v, n=n, tan=np.concatenate([t, h[:, None]], 1), uv=s.uv, uv2=s.uv2 if getattr(s, "uv2", None) is not None else s.uv * 0, col=np.clip(s.col, 0, 1), blink=s.blink, b=ix, w=w4, t=opt.reshape(-1, 3))
 
 
 def write(key, person, lods, out, balls):
@@ -567,7 +667,7 @@ def write(key, person, lods, out, balls):
         L = []
         for s in lv:
             L.append(dict(kind=s["kind"], v=len(s["v"]), t=len(s["t"]), off=len(blob)))
-            for k, ty in (("v", "<f4"), ("n", "<f4"), ("tan", "<f4"), ("uv", "<f4"), ("col", "<f4"), ("blink", "<f4"), ("b", "<i4"), ("w", "<f4"), ("t", "<i4")):
+            for k, ty in (("v", "<f4"), ("n", "<f4"), ("tan", "<f4"), ("uv", "<f4"), ("uv2", "<f4"), ("col", "<f4"), ("blink", "<f4"), ("b", "<i4"), ("w", "<f4"), ("t", "<i4")):
                 blob += s[k].astype(ty).tobytes()
         idx.append(L)
     open(os.path.join(out, key + ".bin"), "wb").write(bytes(blob))

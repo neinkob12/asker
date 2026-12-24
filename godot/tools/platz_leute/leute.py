@@ -16,7 +16,7 @@ BODIES = {
                face={"nose/nose-scale-horiz-decr": 0.3, "head/head-oval": 0.5, "cheek/cheek-bones-incr": 0.35, "mouth/mouth-lowerlip-volume-incr": 0.3,
                      "chin/chin-width-decr": 0.25}),
     # erfundener Mann Mitte zwanzig, westafrikanische Züge
-    "m2": dict(sex="m", age=0.52, muscle=0.66, weight=0.46, height=0.58, race=AFR, skin="m_dunkel", front=0.008, line=0.082, hair=None, beard=0.0,
+    "m2": dict(sex="m", age=0.52, muscle=0.66, weight=0.46, height=0.58, race=AFR, skin="m_dunkel", front=0.008, line=0.082, hair="stoppel", beard=0.0,
                brow="eyebrow001", lash="eyelashes01", eye=0,
                face={"head/head-oval": 0.4, "cheek/cheek-bones-incr": 0.35, "chin/chin-width-incr": 0.2, "nose/nose-scale-vert-decr": 0.2,
                      "mouth/mouth-scale-horiz-incr": 0.2}),

@@ -9,6 +9,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+FEWER, WIDER = 0.62, 1.32          # weniger, dafür breitere Karten (Auftrag 68, Runde 2: Dreiecke)
 COLS = 8                 # Spalten im Bild: je eine andere Strähne (0..4 dicht, 5..7 licht für den Rand)
 
 
@@ -23,7 +24,7 @@ def strand_atlas(size=1024, seed=5):
         lum = Image.new("L", (cw * SS, H * SS), 0)
         alp = Image.new("L", (cw * SS, H * SS), 0)
         dl, da = ImageDraw.Draw(lum), ImageDraw.Draw(alp)
-        n = [120, 105, 92, 80, 66, 40, 26, 16][c]
+        n = [120, 105, 92, 80, 66, 40, 22, 7][c]
         for k in range(n):
             u = k / n                                  # hinten zuerst (dunkler), vorn heller
             x0 = rng.normal(0.5, 0.20)
@@ -65,18 +66,18 @@ STYLES = {
     # len: Länge in m (oben, Seite, hinten), thick: Fülle in m, lift: Wurzel steht ab, part: Scheitel x in m (None = Wirbel), grav: Schwerkraft,
     # wave: Wellen (Stärke, Länge), n: Karten, w: Breite, back: nach hinten gekämmt, rand: Unordnung
     "kurz": dict(len=(0.045, 0.017, 0.015), thick=0.014, lift=0.45, part=None, grav=0.35, wave=(0.002, 0.05), n=2900, w=0.0105, back=-0.35, rand=0.28),
-    "seite": dict(len=(0.066, 0.020, 0.017), thick=0.013, lift=0.20, part=0.038, grav=0.55, wave=(0.0015, 0.07), n=2900, w=0.0105, back=0.30, rand=0.16),
+    "seite": dict(len=(0.064, 0.022, 0.018), thick=0.015, lift=0.42, part=0.040, grav=0.45, wave=(0.0025, 0.06), n=3000, w=0.0085, back=0.42, rand=0.20),
     "zurueck": dict(len=(0.095, 0.032, 0.035), thick=0.022, lift=0.40, part=None, grav=0.25, wave=(0.003, 0.08), n=2200, w=0.012, back=1.6, rand=0.22),
-    "kurz2": dict(len=(0.036, 0.014, 0.013), thick=0.010, lift=0.16, part=-0.036, grav=0.55, wave=(0.0012, 0.06), n=2900, w=0.0095, back=0.10, rand=0.16),
-    "duenn": dict(len=(0.040, 0.017, 0.016), thick=0.007, lift=0.12, part=0.040, grav=0.60, wave=(0.0012, 0.07), n=2400, w=0.0095, back=0.45, rand=0.14),
+    "kurz2": dict(len=(0.040, 0.015, 0.013), thick=0.013, lift=0.42, part=None, grav=0.35, wave=(0.002, 0.05), n=3100, w=0.0080, back=-0.10, rand=0.24),
+    "duenn": dict(len=(0.040, 0.018, 0.016), thick=0.009, lift=0.22, part=0.042, grav=0.50, wave=(0.002, 0.06), n=2300, w=0.0085, back=0.60, rand=0.18),
     "wuschel": dict(len=(0.085, 0.030, 0.026), thick=0.020, lift=0.30, part=-0.030, grav=0.45, wave=(0.0050, 0.045), n=2900, w=0.011, back=0.45, rand=0.24),
-    "kinn": dict(len=(0.185, 0.150, 0.125), thick=0.020, lift=0.30, part=-0.028, grav=0.9, wave=(0.0070, 0.075), n=1700, w=0.017, back=0.18, rand=0.16),
-    "stoppel": dict(len=(0.012, 0.009, 0.009), thick=0.008, lift=1.2, part=None, grav=0.0, wave=(0.0, 0.05), n=2600, w=0.010, back=0.0, rand=0.4),
+    "kinn": dict(len=(0.170, 0.135, 0.110), thick=0.019, lift=0.5, part=-0.032, grav=0.85, wave=(0.008, 0.070), n=2100, w=0.013, back=0.28, rand=0.20),
+    "stoppel": dict(len=(0.009, 0.005, 0.005), thick=0.004, lift=1.1, part=None, grav=0.0, wave=(0.001, 0.01), n=5200, w=0.0045, back=0.0, rand=0.5),
     "locken": dict(len=(0.070, 0.045, 0.045), thick=0.040, lift=1.1, part=None, grav=0.10, wave=(0.012, 0.028), n=2400, w=0.012, back=0.0, rand=0.8),
     "kurzwellig": dict(len=(0.095, 0.075, 0.055), thick=0.034, lift=0.75, part=-0.03, grav=0.55, wave=(0.007, 0.05), n=2300, w=0.013, back=0.35, rand=0.35),
     "afro": dict(len=(0.075, 0.065, 0.060), thick=0.070, lift=2.6, part=None, grav=0.0, wave=(0.010, 0.022), n=3000, w=0.013, back=0.0, rand=0.9),
-    "bob": dict(len=(0.225, 0.175, 0.145), thick=0.018, lift=0.25, part=0.022, grav=1.0, wave=(0.002, 0.12), n=1700, w=0.018, back=0.10, rand=0.10),
-    "lang": dict(len=(0.40, 0.36, 0.34), thick=0.018, lift=0.22, part=0.012, grav=1.0, wave=(0.006, 0.14), n=1700, w=0.018, back=0.15, rand=0.14),
+    "bob": dict(len=(0.205, 0.165, 0.135), thick=0.014, lift=0.36, part=0.026, grav=1.0, wave=(0.003, 0.10), n=2100, w=0.014, back=0.20, rand=0.12),
+    "lang": dict(len=(0.36, 0.33, 0.33), thick=0.014, lift=0.36, part=0.020, grav=1.0, wave=(0.009, 0.13), n=2100, w=0.014, back=0.30, rand=0.16),
     "wellen": dict(len=(0.38, 0.36, 0.34), thick=0.032, lift=0.45, part=-0.03, grav=0.95, wave=(0.016, 0.085), n=1600, w=0.019, back=0.15, rand=0.25),
     "zopf": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=2300, w=0.010, back=0.0, rand=0.05, tie=(0.0, 0.055, -0.108), tail=0.30),
     "dutt": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=2300, w=0.010, back=0.0, rand=0.05, tie=(0.0, 0.085, -0.098), bun=0.036),
@@ -136,7 +137,7 @@ def lt0(st):
 def grow(head, style, seed, share=1.0):
     st = dict(STYLES[style]) if isinstance(style, str) else dict(style)
     rng = np.random.default_rng(seed)
-    n = int(st["n"] * share)
+    n = int(st["n"] * share * FEWER)
     pos, nor, den = head.sample(n, rng, power=0.7)
     if st["part"] is not None and style != "seite":                  # am Scheitel dichter, sonst liegt dort ein Streifen Kopfhaut frei
         a, b, c = head.sample(9000, rng, power=0.7)
@@ -153,7 +154,7 @@ def grow(head, style, seed, share=1.0):
         low = np.clip((head.eye_y + 0.075 - p[1]) / 0.06, 0, 1)
         back = np.clip((head.c[2] - 0.02 - p[2]) / 0.05, 0, 1)
         ln = lt * (1 - low) + low * (lb * back + ls * (1 - back))
-        ln *= rng.uniform(0.72, 1.08)
+        ln *= rng.uniform(0.72, 1.08) if lt < 0.12 or rng.random() < 0.65 else rng.uniform(0.45, 0.85)      # Stufen und unruhige Spitzen
         under = i % 4 == 0 and i > 150 and st["lift"] < 0.9 and lt < 0.12                 # Unterhaar: kurz und eng am Kopf, damit nirgends Haut durchscheint
         if under:
             ln = min(ln, 0.030)
@@ -184,9 +185,11 @@ def grow(head, style, seed, share=1.0):
             layer *= 0.5
         if under:
             layer = 0.0012
-        segs = 4 if ln < 0.035 else (5 if ln < 0.12 else 10)
+        segs = 3 if ln < 0.035 else (4 if ln < 0.12 else 8)
         step = ln / segs
         q = p - nn * 0.002
+        if st["part"] is not None and tie is None and p[1] > head.eye_y + 0.055 and abs(p[0] - st["part"]) < 0.010:
+            q = q - d * rng.uniform(0.0015, 0.0045)              # Wurzeln greifen über den Scheitel: nur eine feine Linie bleibt frei
         v = _norm(nn * st["lift"] * (0.4 + rng.random()) + d)
         pts, ns = [q.copy()], [nn.copy()]
         ph, ax = rng.uniform(0, 6.28), _norm(np.cross(d, nn))
@@ -217,6 +220,18 @@ def grow(head, style, seed, share=1.0):
                     hn = sn
                     if sn[1] > 0.25 and lt > 0.12:              # auf der Schulter gleitet Haar nach vorn oder hinten, nicht nach außen
                         v = _norm(v * np.array([0.25, 1, 1]) + np.array([0, 0, 0.7 if q[2] > head.c[2] - 0.02 else -0.7]))
+            if lt > 0.12 and tie is None and abs(q[0]) > (0.086 if q[1] < head.eye_y - 0.03 else 0.098) and q[1] < head.eye_y + 0.06:
+                # ab dem Kiefer fällt Haar gerade am Hals herunter und legt sich vor oder hinter die Schulter, statt als Glocke abzustehen
+                lim = 0.086 if q[1] < head.eye_y - 0.03 else 0.098
+                x = lim + (abs(q[0]) - lim) * 0.45
+                q = np.array([math.copysign(x, q[0]), q[1], q[2]])
+                if head.solid is not None:
+                    vor = 1.0 if q[2] > head.c[2] - 0.015 else -1.0
+                    for _ in range(6):
+                        o, on, _f, _d = head.solid.find_nearest(Vector(q), 0.06)
+                        if o is None or float((q - np.array(o)) @ np.array(on)) > 0.005 + layer * 0.5:
+                            break
+                        q = q + np.array([0, 0.002, 0.006 * vor])
             if hn is not None:
                 nlast = _norm(nlast * 0.35 + hn)
                 v = _norm(v - hn * min(0.0, float(v @ hn)))
@@ -233,8 +248,9 @@ def grow(head, style, seed, share=1.0):
                 a[k], _ = _push(head.bvh, a[k], (layer * 0.8) * min(1.0, 0.10 + 0.9 * k / segs * ln / 0.045) + 0.001, 0.05)
             pts = list(a)
         col = int(rng.integers(0, 5)) if edge > 0.85 else int(rng.integers(3, COLS))
-        w = st["w"] * rng.uniform(0.7, 1.25) * (0.6 + 0.4 * edge)
+        w = st["w"] * WIDER * rng.uniform(0.5, 1.2) * (0.5 + 0.5 * edge)
         card(cards, pts, ns, w * 0.8, w * (0.75 if lt < 0.12 else 0.9), col, rng.random(), rng.random() < 0.5, rng.normal(0, 0.35))
+    cards += fluff(head, st, seed + 5, share, tie, whorl)
     if tie is not None and "tail" in st:
         for i in range(int(150 * share)):
             r = 0.013 * math.sqrt(rng.random())
@@ -272,26 +288,73 @@ def grow(head, style, seed, share=1.0):
     return cards
 
 
+def fluff(head, st, seed, share, tie, whorl):
+    """Feine kurze Härchen am Ansatz (weicher Übergang zur Stirn) und einzelne Haare, die vom Kopf abstehen (kein glatter Helm)."""
+    rng = np.random.default_rng(seed)
+    cards = []
+    lt = st["len"][0]
+    pos, nor, den = head.sample(int(16000 * share), rng, lo=0.12, power=0.0)
+    rand = np.nonzero((den > 0.14) & (den < 0.80) & (pos[:, 1] > head.eye_y - 0.01) & (pos[:, 2] > head.c[2] - 0.045))[0][:int(800 * share)]
+    for i in rand:
+        p, nn = pos[i], nor[i]
+        if tie is not None:
+            d = tie - p
+        elif st["part"] is not None:
+            d = np.array([np.sign(p[0] - st["part"]) * 1.0, -0.25, -0.5 - st["back"]])
+        else:
+            d = np.array([p[0] * 6, 0.25, 0.35 - st["back"]])
+        d = _norm(_norm(d) + rng.normal(0, 0.30, 3))
+        d = _norm(d - nn * (d @ nn) + 1e-6)
+        ln = rng.uniform(0.009, 0.022) * (0.5 + 0.7 * den[i])
+        q, pts, ns = p - nn * 0.0008, [], []
+        v = _norm(d + nn * rng.uniform(0.08, 0.30))
+        for k in range(3):
+            pts.append(q.copy())
+            ns.append(nn)
+            q = q + v * ln / 2
+            q, _ = _push(head.bvh, q, 0.0006)
+        card(cards, pts, ns, 0.0027, 0.0020, 7, 0.25 * rng.random(), rng.random() < 0.5, rng.normal(0, 0.2))
+    frei = np.nonzero(den > 0.8)[0][:int((110 if lt > 0.12 else 70) * share)]
+    for i in frei:
+        p, nn = pos[i], nor[i]
+        if tie is not None:
+            d = _norm(tie - p)
+        else:
+            d = p - whorl
+        d = _norm(d - nn * (d @ nn) + rng.normal(0, 0.25, 3))
+        h = st["thick"] * 0.55
+        q, v = p + nn * h * 0.4, _norm(d + nn * rng.uniform(0.02, 0.22))
+        ln = rng.uniform(0.014, 0.028) if lt < 0.12 else rng.uniform(0.04, 0.09)
+        pts, ns = [], []
+        for k in range(5):
+            pts.append(q.copy())
+            ns.append(nn)
+            v = _norm(v + np.array([0, -0.16, 0]) + rng.normal(0, 0.07, 3))
+            q = q + v * ln / 4
+        card(cards, pts, ns, 0.006, 0.005, 7, rng.random(), rng.random() < 0.5, rng.normal(0, 0.8))
+    return cards
+
+
 def beard(v, tris, dens, seed, length=0.016, n=900, share=1.0):
     """Kurzer Vollbart: viele schmale Karten, die eng an der Haut nach unten laufen; am Rand kürzer und lichter."""
     rng = np.random.default_rng(seed)
     h = Head.__new__(Head)
     h.v, h.t, h.d = v, tris, dens
-    pos, nor, den = Head.sample(h, int(n * share), rng, lo=0.25)
+    pos, nor, den = Head.sample(h, int(n * share), rng, lo=0.12, power=0.55)
     cards = []
     for i in range(len(pos)):
         nn = nor[i]
-        k0 = np.clip((den[i] - 0.25) / 0.45, 0.15, 1)
+        k0 = np.clip((den[i] - 0.12) / 0.6, 0.12, 1)
         d = np.array([rng.normal(0, 0.22) + 1.5 * pos[i][0], -1.0, 0.10 + rng.normal(0, 0.18)])
         d = _norm(d - nn * (d @ nn))
         L = length * rng.uniform(0.6, 1.1) * (0.35 + 0.65 * k0)
         out = rng.uniform(0.15, 0.55)
         q, pts, ns = pos[i] - nn * 0.0010, [], []
-        for k in range(4):
+        for k in range(3):
             pts.append(q.copy())
             ns.append(nn)
-            q = q + _norm(d + nn * out * (1.0 - 0.3 * k)) * L / 3
-        card(cards, pts, ns, 0.0055, 0.0045, int(rng.integers(4, 8)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.25))
+            q = q + _norm(d + nn * out * (1.0 - 0.4 * k)) * L / 2
+        card(cards, pts, ns, 0.0036 if k0 > 0.6 else 0.0024, 0.0023 if k0 > 0.6 else 0.0014, int(rng.integers(5, 8)) if k0 > 0.6 else int(rng.integers(6, 8)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.25))
     return cards
 
 

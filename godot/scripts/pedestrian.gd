@@ -1640,8 +1640,11 @@ func _set_shadows(on: bool) -> void:
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var id := n.get_instance_id()
 		if not _shadow_orig.has(id):
-			_shadow_orig[id] = (n as MeshInstance3D).cast_shadow
-		(n as MeshInstance3D).cast_shadow = _shadow_orig[id] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_shadow_orig[id] = n.get_meta(LeuteModell.OLD)[7] if n.has_meta(LeuteModell.OLD) else (n as MeshInstance3D).cast_shadow
+		# Auftrag 68: Die realistischen Leute sagen selbst, welcher Knoten Schatten wirft (`LeuteModell.CAST`)
+		(n as MeshInstance3D).cast_shadow = n.get_meta(LeuteModell.CAST, _shadow_orig[id]) if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n.name == LeuteModell.SHADOW:
+			(n as MeshInstance3D).visible = on
 	for id in _shadow_orig.keys():
 		if not is_instance_id_valid(id):
 			_shadow_orig.erase(id)
