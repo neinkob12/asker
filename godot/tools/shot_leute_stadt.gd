@@ -6,8 +6,8 @@ extends SceneTree
 
 ## Kamera, Blickpunkt; die Leute stehen in Kamerarichtung verteilt: [seitlich, vor der Kamera, Drehung, geht?]
 const CAM := [Vector3(-3.0, 1.62, 40.0), Vector3(-9.0, 1.75, 14.0)]
-const SPOTS := [[-0.75, 1.9, 0.35, false], [0.85, 2.6, -0.5, false], [-2.3, 4.2, 0.2, true], [0.1, 4.8, 0.1, true], [2.4, 4.4, 2.7, true],
-		[-1.1, 7.5, 3.0, true], [1.5, 8.5, 0.2, true], [-4.0, 8.0, 0.9, true], [4.0, 9.5, -0.4, true]]
+const SPOTS := [[-0.75, 1.9, 2.8, false], [0.85, 2.6, 3.6, false], [-2.3, 4.2, 0.2, true], [0.1, 4.8, 3.2, true], [2.4, 4.4, 2.7, true],
+		[-1.1, 7.5, 3.0, true], [1.5, 8.5, 0.2, true], [-4.0, 8.0, 2.4, true], [4.0, 9.5, 3.7, true]]
 
 
 func _initialize() -> void:
@@ -27,7 +27,7 @@ func _run() -> void:
 	gs.delete_save()
 	root.get_viewport().disable_3d = true
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"new": "1", "home": "0", "menu": "0", "nocustomers": "1", "nopatrol": "1", "systems": "life,shops,figures,platz", "platz": o["platz"], "grafik": "hoch"}
+	main.args = {"new": "1", "home": "0", "menu": "0", "nocustomers": "1", "nopatrol": "1", "systems": "life,figures,platz", "platz": o["platz"], "grafik": "hoch"}
 	root.add_child(main)
 	while not main.game_ready:
 		await process_frame
@@ -73,7 +73,13 @@ func _run() -> void:
 			peds[i].call("go_to", peds[i].global_position + d * 12.0, 1.2)
 	for i in 45:
 		await process_frame
+	for i in SPOTS.size():
+		if not SPOTS[i][3]:
+			peds[i].call("face", back + SPOTS[i][2])
+	for i in 3:
+		await process_frame
 	paused = true
+	PoolWait.quiet()                         # sonst warten der Raumbau im Hintergrund und das erste 3D-Bild aufeinander
 	print("aufgestellt nach %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	root.get_viewport().disable_3d = false
 	var part: Node = main.systems["platz"].parts["figuren"]

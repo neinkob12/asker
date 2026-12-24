@@ -13,8 +13,7 @@ const SHADER := {
 	"cloth": preload("res://shaders/platz/leute_stoff.gdshader"),
 }
 const NODES := ["Body", "BodyL1", "BodyL2"]
-const NEAR := 8.0            # bis hier die feine Stufe
-const MID := 24.0            # bis hier die mittlere
+const RANGES := {2: [5.0, 18.0], 1: [2.5, 9.0]}      # Güte der Grafikstufe: bis hier die feine, bis hier die mittlere Stufe, m
 const MARGIN := 1.0
 const BONES := ["DEF-hips", "DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"]
 const SIDED := ["DEF-shoulder", "DEF-upper_arm", "DEF-forearm", "DEF-hand", "DEF-thigh", "DEF-shin", "DEF-foot", "DEF-toe",
@@ -26,6 +25,8 @@ const GROUP := &"leute_modelle"
 const HULLS := DIR + "huellen.bin"
 ## Wer das neue Aussehen bekommt (Kleidung der Rolle); Uniformen, Schürzen und Warnwesten bleiben, wie sie sind
 const OUTFITS := ["civil", "customer"]
+
+const MUTE := 0.62                # echter Stoff ist blasser als die alten Figurenfarben
 
 static var active := false     # nur `scripts/platz/figuren.gd` schaltet es ein; Prüfskripte sehen immer die alten Figuren
 static var _hulls := {}
@@ -138,9 +139,13 @@ static func colors_of(look: Dictionary, id: String) -> Dictionary:
 	var c: Dictionary = look["colors"]
 	var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
 	if int(b.get("shade", 0)) == 0 and not b.has("grey"):
-		out["hair"] = (c["hair"] as Color).srgb_to_linear().lerp(b["hair"], 0.4).linear_to_srgb()
+		var h: Color = c["hair"]
+		if h.g > h.r or h.b > h.g or h.s > 0.72:          # Blau, Grün, Pink: gefärbtes Haar sieht an diesen Köpfen nach Perücke aus
+			h = (b["hair"] as Color).linear_to_srgb()
+		out["hair"] = h.srgb_to_linear().lerp(b["hair"], 0.4).linear_to_srgb()
 	for k: String in LeuteDaten.PEOPLE[id].get("dye", {}):
-		out[k] = c[LeuteDaten.PEOPLE[id]["dye"][k]]
+		var d: Color = c[LeuteDaten.PEOPLE[id]["dye"][k]]
+		out[k] = Color.from_hsv(d.h, d.s * MUTE, d.v * 0.92)
 	return out
 
 
@@ -151,6 +156,8 @@ static func sync(model: Node) -> void:
 	if not model.is_in_group(GROUP):
 		model.add_to_group(GROUP)
 	if active == dressed(model):
+		if active:                                # „hoch“ und „mittel“ unterscheiden sich nur in den Abständen
+			fit(PersonModel.lod_nodes(model)[0].get_parent())
 		return
 	if not active:
 		undress(model)
@@ -246,13 +253,27 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		mi.skin = skin_of(sk)
 		for i in kinds.size():
 			mi.set_surface_override_material(i, mats[kinds[i]])
-		mi.visibility_range_begin = [0.0, NEAR, MID][lv]
-		mi.visibility_range_end = [NEAR, MID, 0.0][lv]
+	fit(sk)
 	model.set_meta("leute", id)
 	sk.set_meta(&"leute", id)
 	model.set_meta("leute_mats", mats.values())
 	for m: ShaderMaterial in mats.values():
 		PersonModel.follow(m)
+
+
+## Abstände der Stufen nach der Grafikstufe. Ohne Übergangszonen: In einer Zone ist eine frisch umgezogene Figur in beiden Stufen unsichtbar, bis
+## sie sich bewegt. Das Ende der fernen Stufe gehört dem Streamer (`actor_stream.gd`) und bleibt, wie es ist.
+static func fit(sk: Node) -> void:
+	var r: Array = RANGES.get(PlatzLook.quality, RANGES[2])
+	for lv in 3:
+		var mi := sk.get_node_or_null(NODES[lv]) as MeshInstance3D
+		if mi == null:
+			continue
+		mi.visibility_range_begin = 0.0 if lv == 0 else float(r[lv - 1])
+		mi.visibility_range_begin_margin = 0.0
+		if lv < 2:
+			mi.visibility_range_end = r[lv]
+			mi.visibility_range_end_margin = 0.0
 
 
 static func undress(model: Node) -> void:
@@ -270,9 +291,10 @@ static func undress(model: Node) -> void:
 		mi.skin = a[1]
 		mi.material_override = a[2]
 		mi.visibility_range_begin = a[3]
-		mi.visibility_range_end = a[4]
 		mi.visibility_range_begin_margin = a[5]
-		mi.visibility_range_end_margin = a[6]
+		if n != NODES[2]:
+			mi.visibility_range_end = a[4]
+			mi.visibility_range_end_margin = a[6]
 		mi.remove_meta(OLD)
 	LeuteHandy.release(sk)
 	sk.remove_meta(&"leute")

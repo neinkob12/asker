@@ -50,6 +50,10 @@ func check() -> Array[String]:
 			var mi := PersonModel.lod_nodes(m)[0] as MeshInstance3D
 			var old: Array = mi.get_meta(LeuteModell.OLD)
 			var now := mi.mesh
+			for lv in 3:                          # Stufen schließen ohne Lücke an
+				var a := PersonModel.lod_nodes(m)[lv] as MeshInstance3D
+				if a.visibility_range_begin_margin != 0.0 or (lv < 2 and a.visibility_range_end != (PersonModel.lod_nodes(m)[lv + 1] as MeshInstance3D).visibility_range_begin):
+					bad.append("Lücke zwischen den Stufen einer Figur")
 			LeuteModell.undress(m)
 			if mi.mesh != old[0] or mi.skin != old[1] or mi.material_override != old[2] or mi.has_meta(LeuteModell.OLD):
 				bad.append("Ausziehen stellt die alte Figur nicht wieder her")
