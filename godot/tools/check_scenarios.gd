@@ -999,8 +999,11 @@ func s_save_roundtrip() -> void:
 	for id in ["game", "traffic", "shops", "crime", "riders", "wanted"]:       # die Bahn hat keinen Spielstand-Abschnitt (reine Fahrplanwelt)
 		ok(d1.has(id), "Abschnitt %s ist im Spielstand" % id)
 	ok(GS.load_game(), "Laden gelingt")
+	var fresh: Variant = (GS._sections_to_dict().get("deal", {}) as Dictionary).get("jobs")
 	await frames(30)
 	var d2: Dictionary = GS._sections_to_dict()
+	if d2.get("deal") is Dictionary and fresh != null:
+		d2["deal"]["jobs"] = fresh                   # das Auftragsbrett füllt sich in den Bildern danach neu: verglichen wird, was geladen wurde
 	for d: Dictionary in [d1, d2]:                    # gehupt wird auch in den Bildern nach dem Laden weiter, das ist kein Verlust
 		var tr: Variant = d.get("traffic")
 		if tr is Dictionary:

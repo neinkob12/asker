@@ -90,7 +90,8 @@ Neu geschickt: `throwable_landed {pos, kind, speed, surface, body}`, `thing_kick
 `ball_rolls {ball, kind, pos, speed}` (höchstens alle 0,35 s je Ball). Von `alltag`: `dog_ball {animal, pos}` (Hund stupst den Ball).
 Erweitert: `throwable_shattered` trägt jetzt auch `mess`, `surface`, `node`; `throwable_hit` bei Weichem `mood` (`schaut`, `läuft`, `wütend`, `beamter`);
 `thrown` auch `body`.
-Gehört: `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt Papier und Laub weg), `vehicle_exploded`, `pole_broken`, `weather_changed`.
+Gehört: `laden_offen {shop, open, pos, jumped}` (von `hausleben`: Schließt ein Laden, kommt seine Auslage herein, sobald der Spieler wegschaut; was er bewegt hat, bleibt
+liegen, Weggeräumtes gilt nicht als genommen), `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt Papier und Laub weg), `vehicle_exploded`, `pole_broken`, `weather_changed`.
 
 **Andockstelle ohne Körper:** Gruppe `loose_reach` mit `reach_hint(eye, dir) -> String` und `reach() -> bool`, dann antwortet E darauf (nach allem anderen).
 
