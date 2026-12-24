@@ -568,7 +568,7 @@ def passage(m):
     # Unterzug mit gerundeten Ecken
     r = 0.42
     offen = box(z0 + 0.16, 0.0, z1 - 0.16, 3.0 - r).union(box(z0 + 0.16 + r, 0, z1 - 0.16 - r, 3.0)).union(
-        Point(z0 + 0.16 + r, 3.0 - r).buffer(r, 6)).union(Point(z1 - 0.16 - r, 3.0 - r).buffer(r, 6)).buffer(0.001)
+        Point(z0 + 0.16 + r, 3.0 - r).buffer(r, 12)).union(Point(z1 - 0.16 - r, 3.0 - r).buffer(r, 12)).buffer(0.001)
     wand = box(z0, 0.05, z1, 3.55).difference(offen)
     for x, n, u in ((mid, -1, 1), (mid + 0.35, 1, -1)):
         p = Plane(m, (x, 0, 0), (0, 0, u), (n, 0, 0))
@@ -586,8 +586,8 @@ def passage(m):
     m.quad((H.FRONT_X, GROUND + 0.004, z0), (x1, GROUND + 0.004, z0), (x1, GROUND + 0.004, z1), (H.FRONT_X, GROUND + 0.004, z1), (0, 1, 0), BETON, (0.41, 0.40, 0.385), 0.5,
            [(H.FRONT_X, z0), (x1, z0), (x1, z1), (H.FRONT_X, z1)])
     for x in (-13.9, -8.3):
-        m.cyl((x, 2.25, z0), (x, 2.25, z0 + 0.06), 0.13, LACK, (0.3, 0.3, 0.3), 12)
-        m.cyl((x, 2.25, z0 + 0.05), (x, 2.25, z0 + 0.13), 0.115, GLAS, (0.8, 0.7, 0.5), 12, 0.07)
+        m.cyl((x, 2.25, z0), (x, 2.25, z0 + 0.06), 0.13, LACK, (0.3, 0.3, 0.3), 28)
+        m.cyl((x, 2.25, z0 + 0.05), (x, 2.25, z0 + 0.13), 0.115, GLAS, (0.8, 0.7, 0.5), 28, 0.07)
     m.box((-9.7, 1.75, z1 - 0.12), (-9.1, 2.35, z1), LACK, (0.62, 0.61, 0.57))         # Zählerkasten
     m.cyl((x0, 3.2, z1 - 0.06), (x1 - 0.4, 3.2, z1 - 0.06), 0.03, LACK, (0.6, 0.58, 0.52), 6)
 
