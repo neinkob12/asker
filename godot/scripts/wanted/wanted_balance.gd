@@ -141,6 +141,7 @@ const RESUME_AFTER := 6.0                # frühestens so lange nach der Ankunft
 const BOARD_TIME := 14.0                 # so lange dauert das Einsteigen höchstens
 const BOARD_AWAY := 5.0                  # weit weg vom Spieler und ungesehen: so lange, dann sitzen alle drin
 const BOARD_REACH := 2.6                 # so nah am Wagen ist man drin (Abstand zur Karosserie, Meter)
+const BOARD_AT_DOOR := 1.1               # so nah am erreichbaren Punkt vor der Tür gilt er als angekommen (`go_to` hält 0,8 m davor)
 const BOARD_SPEED := 3.4                 # Lauftempo zum Wagen
 const EMPTY_KEEP := 60.0                 # leerer Wagen verschwindet frühestens nach so langer Zeit, nur weit weg und ungesehen
 const CREW_HOSTILE := 40.0               # so lange bleiben Beamte nach dem Diebstahl ihres Wagens schussbereit

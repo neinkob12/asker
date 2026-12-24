@@ -625,14 +625,23 @@ static func torque_at(rpm: float) -> float:
 ## Streift das Auto schräg an einer Bordsteinkante entlang, trifft der Strahl eines Rades in einzelnen Bildern die senkrechte Seite des
 ## Steins statt des Bodens, und Godot schiebt das Auto mit der ganzen Federkraft quer. Ein echtes Rad rollt dort hoch: Das Bild zählt
 ## nicht, waagerechtes Tempo und Gieren bleiben wie davor (Auftrag 56). Stößt die Karosserie wirklich an, gilt der Stoß.
+## Rollt das Rad an der Kante entlang, käme so aber Bild für Bild das alte Tempo zurück und das Auto kröche trotz Vollgas: Es rückt
+## deshalb gleich `CURB_FACE_STEP` zur Seite, hinauf, wenn es auf die Kante zurollt, sonst weg von ihr (Auftrag 67).
 func _skip_curb_face() -> void:
 	var side := false
+	var away := Vector3.ZERO
 	for w in wheels:
 		if w.is_in_contact() and w.get_contact_normal().y < PhysicsBalance.CURB_FACE_NORMAL:
 			side = true
+			away += w.get_contact_normal()
 	if side and not _had_hit_contact and global_transform.basis.y.y > 0.8:
 		linear_velocity = Vector3(_free_vel.x, clampf(linear_velocity.y, -1.5, 1.5), _free_vel.z)
 		angular_velocity = _free_spin
+		away.y = 0.0
+		if away.length() > 0.1:
+			away = away.normalized()
+			var up_it := _free_vel.dot(away) < -PhysicsBalance.CURB_FACE_TOWARDS
+			global_position += away * PhysicsBalance.CURB_FACE_STEP * (-1.0 if up_it else 1.0)
 	else:
 		_free_spin = angular_velocity
 	_free_vel = linear_velocity
