@@ -27,6 +27,7 @@ const BACK := [0.05, 0.38]             # so lange nach dem Treffer (s) geht es i
 const UPPER := [0.27, 0.5]            # Länge des Oberarms (m); passt sie nicht, kommt die Schulter mit. Bewusst länger als echt: Mit 0,36 m ragt er dick ins Bild
 const BEND_MAX := 34.0                # so weit knickt das Handgelenk höchstens (Grad)
 const APART := 0.105                  # so weit bleibt die Gegenhand von Schlagfaust und Unterarm weg (m)
+const TUCK := [0.4, 0.42]              # gerade Schläge: Unterarm höchstens so weit quer, mindestens so weit steigend (abstehende Ellbogen füllen das Bild)
 const SWAY := 0.5                     # so viel vom Pendeln der Boxer zeigt die Deckung
 const AIM_FROM := 0.25                # ab diesem Anteil des Wegs zum Treffer zieht das Ziel
 const AIM_BACK := 0.32                # so lange danach (s) lässt es wieder los
@@ -235,15 +236,22 @@ static func _fit(a: Dictionary) -> void:
 	a["sh"] = sh
 
 
+## Ellbogen an den Körper: Hand und Faustrichtung bleiben, der Unterarm kommt mehr von unten
+static func _tuck(a: Dictionary, u: float) -> void:
+	var fore := ((a["w"] as Vector3) - (a["e"] as Vector3)).normalized()
+	var want := Vector3(clampf(fore.x, -TUCK[0], TUCK[0]), maxf(fore.y, TUCK[1]), minf(fore.z, -0.5)).normalized()
+	a["e"] = (a["w"] as Vector3) - fore.slerp(want, u) * HandMesh.elbow_z()
+
+
 ## Die Gegenhand weicht aus, wenn Schlagfaust oder Unterarm ihr zu nah kommen
 static func _part(a: Dictionary, b: Dictionary) -> void:
 	var mid := Hands.knuckle() * 0.55
-	var fist := (b["w"] as Vector3) + (b["q"] as Quaternion) * mid
+	var other := (b["w"] as Vector3) + (b["q"] as Quaternion) * mid
 	var mine := (a["w"] as Vector3) + (a["q"] as Quaternion) * mid
-	var c := Geometry3D.get_closest_point_to_segment(fist, a["w"], a["e"])
-	if mine.distance_to(fist) < c.distance_to(fist):
+	var c := Geometry3D.get_closest_point_to_segment(other, a["w"], a["e"])
+	if mine.distance_to(other) < c.distance_to(other):
 		c = mine
-	var d := fist - c
+	var d := other - c
 	if d.length() < APART and d.length() > 0.001:
 		var by := d.normalized() * (APART - d.length())
 		for k in ["w", "e", "sh"]:
@@ -259,6 +267,8 @@ func _pose(t: float) -> Array:
 	var hit := HandFight.hit_time(kind)
 	var reach := lerpf(REACH_OUT, REACH_BACK, smoothstep(0.0, 0.1, t - hit))
 	var both := [_arm(x, 0, reach), _arm(x, 1, reach)]
+	if kind == "jab" or kind == "over":
+		_tuck(both[side], smoothstep(0.1, 0.8, t / hit))
 	cam_rot = Vector3(x[26], x[27], x[28]) * HEAD_TURN
 	cam_pos = Vector3(x[29], x[30], x[31]) * HEAD_MOVE
 	var g := _sample(_clock, _kinds["guard"][0], false)
