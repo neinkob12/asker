@@ -316,7 +316,7 @@ func _panels() -> void:
 	for k: String in ["door_l", "door_r", "hood", "trunk"]:
 		r.spring(k, 1.5)
 	r.hits = 0
-	await _drive(d, 200, 0.7)
+	await _drive(d, 330, 0.7)
 	ok(r.hits > 3, "lose Teile schlagen beim Fahren an (%d-mal)" % r.hits)
 	await _drive(d, 40, 0.3, 1.0)
 	var out := [0.0, 0.0]

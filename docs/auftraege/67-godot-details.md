@@ -8,8 +8,8 @@ ein Teil davon und lässt sich einzeln abschalten (`-- --details=…`). Beschrei
 | Schaufenster und Hausfenster zerbrechen | fertig | Schuss, Wurf, Auto, Explosion; Alarm, Straftat, am nächsten Morgen repariert |
 | Schwarze Bremsspuren, Qualm, Quietschen | fertig | |
 | Reifen zerschießen | fertig | |
-| Türen, Haube, Kofferraum; Tür des Streifenwagens | fertig | |
-| Zweiräder brennen | fertig | |
+| Türen, Haube, Kofferraum; Tür des Streifenwagens | fertig | Löschfahrzeug, Mannschaftswagen und die Schiebetür des Kastenwagens bleiben fest |
+| Zweiräder brennen | fertig | Wracks stehen nicht im Spielstand; Molotow gibt es im Spiel nicht |
 | Rhein: fallen, schwimmen, versinken, treiben; Pfützen | fertig | kein Ertrinken, kein Tauchen, das andere Ufer erreicht man nicht |
 | Hydrant, Laternen, Funken, Stromausfall | fertig | Schaltkasten schließt kurz, Laternen gehen nacheinander aus |
 | Fahnen, Decken und Wäsche im Wind | fertig | Laub und Papier hinter Autos gehören dazu |
