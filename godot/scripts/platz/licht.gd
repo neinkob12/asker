@@ -18,6 +18,7 @@ const Rueck := preload("res://scripts/platz/licht/rueck.gd")
 const Laeden := preload("res://scripts/platz/licht/laeden.gd")
 const MOON := 0.05
 const LAMP := Color(1.0, 0.85, 0.67)      # Laternen: warmweißes LED statt Natrium-Orange
+const INDOOR := 1.15                      # Belichtung drinnen und in der Station: Das Auge gewöhnt sich in rund einer Sekunde
 const LAMP_BUDGET := 32                  # so viele Laternen brennen wirklich (ohne Schatten, die Grafikkarte sortiert sie nach Feldern)
 const LAMP_SHINE := 0.4                   # weniger Glanz, sonst steht unter jeder Laterne ein weißer Fleck
 const LAMP_GAIN := 3.4
@@ -31,6 +32,7 @@ var sky := Sky.new()
 var himmel: RefCounted = Himmel.new()
 var regen: Node3D
 var rueck: Node3D
+var _indoor := 0.0
 var laeden: Node3D
 var active := false
 var _old_sky: Sky
@@ -131,8 +133,16 @@ func _game() -> Node:
 	return sys.game
 
 
+## Steht der Spieler in einem Laden oder in der Wohnung?
+func _inside() -> bool:
+	var shops: Node = _game().systems.get("shops")
+	var home: Node = _game().systems.get("home")
+	return (shops != null and shops.current_shop() != null) or (home != null and bool(home.get("inside")))
+
+
 func tick(delta: float) -> void:
 	if active:
+		_indoor = move_toward(_indoor, 1.0 if _inside() else 0.0, delta * 0.9)
 		regen.licht = maxf(himmel.light * 0.9, 0.05)
 		regen.tick(delta)
 		laeden.night = clampf(dn.night * 1.3 - 0.1, 0.0, 1.0) * (1.0 - dn.under)
@@ -209,7 +219,7 @@ func mood(elev: float, wx: Dictionary) -> void:
 	env.ambient_light_sky_contribution = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	# Bei geschlossener Decke fehlt die Sonne: Das Auge macht auf
-	env.tonemap_exposure = float(m["exp"]) * lerpf(1.0, 1.55, cover * smoothstep(-2.0, 8.0, elev))
+	env.tonemap_exposure = lerpf(float(m["exp"]) * lerpf(1.0, 1.55, cover * smoothstep(-2.0, 8.0, elev)), INDOOR, maxf(_indoor, dn.under))
 	env.adjustment_saturation = m["sat"]
 	env.adjustment_contrast = 1.0
 	env.glow_intensity = m["glow"]
