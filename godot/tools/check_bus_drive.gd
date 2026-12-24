@@ -129,6 +129,8 @@ func shoot(fig: Node3D, damage: float) -> Dictionary:
 func real_shot(fig: Node3D) -> Dictionary:
 	var to: Vector3 = fig.get_node("Treffbar").chest()
 	var from := Vector3(player.global_position.x, to.y, player.global_position.z)
+	if _bus() != null:                                   # am Steuer: von rechts draußen
+		from = to + _bus().global_transform.basis.x * 5.0
 	return load("res://scripts/weapons/shot.gd").cast(main.get_world_3d().direct_space_state, from, (to - from).normalized(), 30.0, [player.get_rid()])
 
 
@@ -254,6 +256,8 @@ func _part_aussen() -> void:
 		return
 	ok(b.cabin == t and is_instance_valid(t), "derselbe Wagen, derselbe Innenraum")
 	ok(t.riders.dead_count() == 1 and bool(t.driver_state["dead"]), "die Toten sind noch an Bord")
+	var line: Dictionary = real_shot(t.riders.recs.filter(func(r): return r["mode"] == "dead")[0]["fig"])
+	ok(line.has("entry") and line["entry"]["collider"] == b and line["collider"].get("host") == t, "auch im fahrbaren Bus trifft die Kugel durch das Blech")
 	ok("car_theft" in crimes, "als Autodiebstahl gemeldet (%s)" % [crimes])
 	root.get_node("Events").off("crime", hear)
 	ok(await until(func(): return t.riders.living() == 0, 14.0), "die letzten Fahrgäste sind hinaus")
