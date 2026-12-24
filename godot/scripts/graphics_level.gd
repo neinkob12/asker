@@ -39,6 +39,7 @@ var measuring := false
 var main: Node
 var gpu_ms := 0.0                           # Mittel der letzten Messung
 var _soft := -1                             # eingestellte Weichheit der Schatten
+var _atlas := -1                           # zuletzt gesetzte Größe der Sonnenschatten
 var _sum := 0.0
 var _frames := 0
 var _t := 0.0
@@ -105,10 +106,13 @@ func apply(i: int) -> void:
 	vp.use_taa = false
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if float(l["scale"]) >= 1.0 else Viewport.SCALING_3D_MODE_FSR
 	vp.scaling_3d_scale = l["scale"]
-	RenderingServer.directional_shadow_atlas_set_size(l["atlas"], true)
+	if _atlas != int(l["atlas"]):
+		_atlas = l["atlas"]
+		RenderingServer.directional_shadow_atlas_set_size(_atlas, true)
 	# Die Weichheit steckt in jedem Shader: Ein Wechsel baut alle neu, und das hakt. Wählt der Spieler eine Stufe, darf es das; die Automatik
 	# behält mitten im Spiel, womit sie angefangen hat (Auftrag 67).
-	if _soft < 0 or choice != 0:
+	# Auch derselbe Wert noch einmal gesetzt baut sie neu (gemessen beim Umschalten von „Vorzeige-Platz“, Auftrag 68).
+	if _soft < 0 or (choice != 0 and _soft != int(l["soft"])):
 		_soft = l["soft"]
 		RenderingServer.directional_soft_shadow_filter_set_quality(_soft)
 	var sun: DirectionalLight3D = main.sun

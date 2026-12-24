@@ -42,12 +42,19 @@ func _run() -> void:
 			await process_frame
 			sys.switch(true)
 			await process_frame
-		var before := _count(sys)              # nur die eigenen Knoten: andere Systeme legen selbst Figuren an und ab
-		for i in 6:
-			sys.switch(i % 2 == 1)
-			for k in 3:
+		# nur die eigenen Knoten; ein Leck wächst mit jeder Runde, was noch nachlädt (Fronten, Kleinkram), hört auf
+		var counts: Array[int] = [_count(sys)]
+		for r in 6:
+			for i in 6:
+				sys.switch(i % 2 == 1)
+				for k in 3:
+					await process_frame
+			counts.append(_count(sys))
+			if counts[-1] <= counts[-2]:
+				break
+			for k in 60:
 				await process_frame
-		ok(_count(sys) <= before, "Umschalten lässt keine Knoten zurück")
+		ok(counts[-1] <= counts[-2], "Umschalten lässt keine Knoten zurück %s" % [counts])
 		for key: String in sys.parts:
 			if sys.parts[key].has_method("check"):
 				for t: String in sys.parts[key].check():
