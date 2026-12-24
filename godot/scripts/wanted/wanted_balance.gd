@@ -127,6 +127,7 @@ const TEAM_LIMIT := 19                   # Obergrenze aller Beamten, solange ein
 const TEAM_HEALTH := 1.35                # Helm, Weste und Schild: so viel mehr als ein Beamter
 const TEAM_LINE_AHEAD := 5.0             # so weit vor dem Wagen (zum Täter hin) steht die Linie (Meter)
 const TEAM_LINE_STEP := 1.25             # Abstand der Leute in der Linie
+const TEAM_LINE_SPEED := 2.6             # so schnell gehen sie an ihren Platz (Meter je Sekunde)
 const TEAM_LINE_FREE := true             # Auftrag 63: die Linie weicht versperrten Plätzen aus (false: wie vorher)
 const TEAM_LINE_TIME := 22.0             # so lange hält sie, dann rücken sie vor (Sekunden)
 const TEAM_EXIT_STAGGER := 0.6           # einer nach dem anderen

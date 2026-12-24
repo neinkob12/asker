@@ -288,3 +288,10 @@ Reihe, zählt nicht als Haltestelle). Prüfung: `tools/check_police_bus.gd` (`--
 **Linie des Einsatzzugs:** Sie stand manchmal krumm (`check_emergency` schwankte). Ursachen: ein Passant auf dem Platz oder Auslagen vor einem Laden, die nicht im
 Wegenetz stehen; der Beamte wartete daneben. Jetzt weicht die Linie versperrten Stellen aus (`TEAM_LINE_FREE`), der Erste geht auf den hintersten Platz, Passanten
 werden weggeschickt, und wer trotzdem hängt, bleibt dort stehen. `tools/measure_line.gd` misst das an 200 Orten der Karte.
+
+## Linie des Einsatzzugs: wie sie sich aufstellt (24.12.2026)
+
+- Von der Schiebetür geht es um Heck oder Bug des Wagens herum (`_around_van`, Marke `line_via`), nicht mehr mitten hindurch.
+- Die Platzwahl (`_free_line`) nimmt am liebsten eine Lage, zu der jeder von der Tür aus gerade hinkommt, also nicht zwischen Kaffeehaustischen.
+- Endet die Verfolgung (sie sehen ihn nicht mehr), stellt sich die Linie trotzdem fertig auf und hält ihre Plätze (`_tick_line`, `Patrol.hold_line`).
+- `check_emergency` lädt auch `obstacles`: Ohne dieses System kennen die Leute keine Mülleimer und bleiben daran hängen, im Spiel ist es immer an.
