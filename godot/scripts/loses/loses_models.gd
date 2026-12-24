@@ -83,6 +83,27 @@ static func _stitch(st: SurfaceTool, seg: int, rings: int) -> void:
 				st.add_index(k)
 
 
+## Ein einzelnes Blatt aus dem Papierbogen, fürs Halten in einer Hand (Papierart aus `LosesBalance.PAPER`).
+static func sheet(kind: String, cell := -1) -> MeshInstance3D:
+	var row: Dictionary = LosesBalance.PAPER[kind]
+	var c := cell if cell >= 0 else int((row["front"] as Array)[0])
+	var mi := MeshInstance3D.new()
+	var size: Vector2 = row["size"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array = []
+	for k: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		pts.append([Vector3(k.x * size.x, k.x * k.x * 0.03, k.y * size.y), Vector2((c % 8 + 0.5 + k.x * 0.96) / 8.0, (floorf(c / 8.0) + 0.5 + k.y * 0.96) / 4.0)])
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(pts[i][1])
+		st.add_vertex(pts[i][0])
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _material("flieger", 0)
+	return mi
+
+
 ## Papierflieger: zwei gefaltete Flügel und der Kiel, Nase nach −Z, beidseitig gezeichnet.
 static func _plane() -> ArrayMesh:
 	var st := SurfaceTool.new()

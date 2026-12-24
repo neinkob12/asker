@@ -117,6 +117,26 @@ const RETURN_REACH := 1.5
 const RETURN_SPEED := 7.0
 const THROWN_STAYS := 600.0              # s: so lange bleibt liegen, was der Spieler geworfen oder abgelegt hat
 
+# ------------------------------------------------------------------------------------------------ Haufen, Plakate, Verteiler, Geldregen
+
+const PILE_SHARE := 0.3                  # so viele Bäume haben heute einen Laubhaufen
+const PILE_RANGE := 60.0
+const PILE_MAX := 14
+const PILE_R := 0.75                     # m: Radius eines vollen Haufens
+const PILE_STEP := 0.09                  # so viel nimmt ein Schritt mit …
+const PILE_CAR := 0.6                    # … und so viel ein Reifen
+const POSTER_REACH := 1.9
+const FLYER_HOURS := Vector2(9.5, 20.0)
+const FLYER_RANGE := 75.0
+const FLYER_TAKE := 0.45                 # so viele Passanten nehmen einen Flyer
+const FLYER_DROP := 0.62                 # … und so viele davon werfen ihn ein paar Meter weiter weg
+const FLYER_KEEP := Vector2(3.5, 11.0)   # s bis dahin
+const FLYER_PLAYER_MAX := 12            # mehr Dinge trägt der Spieler dafür nicht
+const MONEY_COST := 50
+const MONEY_NOTES := 10                  # Scheine zu 5 €
+const MONEY_RANGE := 16.0
+const MONEY_PEOPLE := 6
+
 # ------------------------------------------------------------------------------------------------ Klänge (assets/audio/loses/, tools/build_loses_audio.py)
 
 ## Name → [Zahl der Dateien, Lautstärke dB]

@@ -137,6 +137,9 @@ func hint() -> String:
 	var big := carry.hint()
 	if big != "":
 		return big
+	var near: Variant = _loose_reach()
+	if near != null:
+		return String(near[1])
 	var sheet: Variant = paper_aimed()
 	if sheet != null:
 		return "E  %s %s" % [String(sheet.data["name"]), "einstecken" if int(sheet.value) > 0 else "aufheben"]
@@ -145,6 +148,17 @@ func hint() -> String:
 
 static func kind_name(kind: String) -> String:
 	return ThrowList.name_of(kind)
+
+
+## Etwas zum Anfassen ohne eigenen Körper (Plakat an der Wand, Geldregen): Knoten der Gruppe `loose_reach` mit `reach_hint(eye, dir) -> String`
+## und `reach() -> bool`. Gibt [Knoten, Hinweis] zurück oder null.
+func _loose_reach() -> Variant:
+	var cam: Camera3D = sys.player.camera
+	for n in sys.get_tree().get_nodes_in_group("loose_reach"):
+		var text := String(n.call("reach_hint", cam.global_position, -cam.global_transform.basis.z))
+		if text != "":
+			return [n, text]
+	return null
 
 
 ## Der Bogen Papier genau im Blick (System `loses`), sonst null.
@@ -162,6 +176,11 @@ func take_paper(sheet: Variant) -> bool:
 	var value := int(sheet.value)
 	Events.send("paper_taken", {"kind": sheet.kind, "value": value, "pos": sheet.pos, "tag": sheet.tag})
 	papers.call("remove", sheet)
+	if sys.player.hands.carry_key == "":                # die Hand greift wirklich danach
+		var seen := LosesModels.sheet(sheet.kind, sheet.cell)
+		sys.add_child(seen)
+		seen.global_transform = Transform3D((sheet.basis as Basis).orthonormalized(), sheet.pos)
+		sys.player.hands.take_thing(seen)
 	if value > 0:
 		GameState.add_dirty(value)
 		Sfx.play("cloth", -6.0)
@@ -205,7 +224,12 @@ func on_interact() -> bool:
 	if n == null:
 		if carry.on_interact():
 			return true
-		var sheet: Variant = paper_aimed() if sys.player.focus == "" else null
+		if sys.player.focus != "" or not usable():
+			return false
+		var near: Variant = _loose_reach()
+		if near != null:
+			return bool((near[0] as Node).call("reach"))
+		var sheet: Variant = paper_aimed()
 		return sheet != null and take_paper(sheet)
 	pick_up(n as Throwable)
 	return true

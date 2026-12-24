@@ -487,3 +487,151 @@ func _rollen() -> void:
 	th.carried.clear()
 	th._refresh_held()
 	pl.global_position = home
+
+
+# ------------------------------------------------------------------------------------------------ Haufen, Plakate, Flyer, Geld
+
+func _haufen() -> void:
+	var piles: Node = sys.parts["piles"]
+	var pl: Node = main.player
+	await frames(5)
+	ok(piles.spots.size() > 150, "Laubhaufen auf der ganzen Karte (%d)" % piles.spots.size())
+	var i := -1
+	for k in piles.spots.size():
+		if (piles.spots[k]["pos"] as Vector3).length() < 160.0:
+			i = k
+			pl.global_position = (piles.spots[k]["pos"] as Vector3) + Vector3(3, 0.3, 0)
+			await frames(90)
+			if not piles.shown.is_empty():
+				break
+	ok(not piles.shown.is_empty(), "in der Nähe sind %d zu sehen" % piles.shown.size())
+	if piles.shown.is_empty():
+		return
+	i = piles.nearest_pile(pl.global_position)
+	var at := Vector3((piles.spots[i]["pos"] as Vector3).x, piles._heights[i], (piles.spots[i]["pos"] as Vector3).z)
+	var laub := _count("laub")
+	piles._tread(at, Vector3(4, 0, 0), 0.36, 0.09, 0.16)
+	ok(piles.amount(i) < 1.0 and _count("laub") > laub, "wer hindurchläuft, wirbelt Blätter auf (%d)" % (_count("laub") - laub))
+	piles._step.clear()
+	piles._tread(at, Vector3(12, 0, 0), 1.9, 0.6, 0.12)
+	piles._step.clear()
+	piles._tread(at, Vector3(12, 0, 0), 1.9, 0.6, 0.12)
+	ok(piles.amount(i) < 0.05, "ein Auto fegt ihn weg")
+	piles.clear()
+	await frames(50)
+	ok(piles.amount(i) == 1.0, "neuer Tag, neuer Haufen")
+
+
+func _count(kind: String) -> int:
+	var n := 0
+	for s in sys.parts["papers"].sheets:
+		if s.kind == kind:
+			n += 1
+	return n
+
+
+func _plakat() -> void:
+	var po: Node = sys.parts["posters"]
+	var t0 := Time.get_ticks_msec()
+	while not main.systems["finds"].ready_to_run and Time.get_ticks_msec() - t0 < 30000:
+		await process_frame
+	var ch: Object = main.systems["finds"].chunks
+	# von Laterne zu Laterne, bis eins in der Nähe hängt
+	var pl: Node = main.player
+	for p in main.world.placement["props"].filter(func(x: Dictionary) -> bool: return x["model"] in ["cabinet", "lantern"]).slice(0, 12):
+		pl.global_position = Vector3(float(p["x"]) + 1.5, 0.4, -float(p["y"]))
+		ch.update(pl.global_position)
+		ch.flush()
+		if ch.cells.values().any(func(e: Dictionary) -> bool: return not e["pasted"].is_empty()):
+			break
+	var found: Dictionary = {}
+	var cell := Vector2i.ZERO
+	for c in ch.cells:
+		for m in ch.cells[c]["pasted"]:
+			if not m["gone"]:
+				found = m
+				cell = c
+	ok(not found.is_empty(), "in der Nähe hängen Plakate")
+	if found.is_empty():
+		return
+	var xf: Transform3D = found["xf"]
+	var n := xf.basis.z.normalized()
+	var eye := xf.origin + n * 1.2
+	ok(po.reach_hint(eye, -n) != "" and po.reach_hint(eye, n) == "", "der Hinweis kommt nur beim Hinschauen")
+	po.reach_hint(eye, -n)
+	var before := _count("fetzen")
+	ok(po.reach() and found["gone"] and _count("fetzen") == before + 3, "E reißt es ab, Fetzen fliegen")
+	ok(po.reach_hint(eye, -n) == "" or po._aim["item"] != found, "danach ist es weg")
+	ok(ch.moved.has(found["id"]), "und bleibt es für heute")
+	if cell != Vector2i.ZERO:
+		await frames(5)
+
+
+func _flyer() -> void:
+	var fl: Node = sys.parts["flyers"]
+	var pl: Node = main.player
+	gs.hour = 13.0
+	fl._maybe_come(Vector3(200, 0, 200))
+	ok(fl.home != Vector3.INF, "der Platz der Flyerverteilung liegt auf dem Gehweg %s" % [fl.home])
+	fl.appear()
+	pl.global_position = fl.home + Vector3(2.4, 0.2, 0)
+	await frames(40)
+	ok(fl.ped != null and fl.ped.state == 6 and fl.ped.global_position.distance_to(fl.home) < 1.5, "jemand steht dort und verteilt")
+	var th := _throw()
+	th.carried.clear()
+	fl.give_player()
+	ok(th.held_kind() == "paper", "E: Flyer in der Hand")
+	th.carried.clear()
+	th._refresh_held()
+	var n := 0
+	for p in get_nodes_in_group("pedestrians"):
+		if p.state == 0 and p.role == "civil" and p != fl.ped and p.skeleton != null and n < 6:
+			fl.hand_to(p)
+			n += 1
+	for c in fl._carry:
+		c["keep"] = false
+	var fly := _count("flyer")
+	for k in 72:
+		sys.parts["air"].rain = 0.0                       # im Regen ginge die Person nach Hause
+		await frames(10)
+	ok(n > 0 and fl._carry.is_empty() and fl.dropped > 0, "%d nehmen einen, %d werfen ihn weg" % [n, fl.dropped])
+	ok(_count("flyer") != fly or fl.dropped > 0, "die liegen dann auf der Straße")
+	ok(fl.ped != null, "die Verteilung steht noch da (Tag offen: %s, Regen %s)" % [fl._open(), sys.parts["air"].get("rain")])
+	if fl.ped != null:
+		var figure: Node = fl.ped
+		var had := _count("flyer")
+		figure.panic(pl.global_position)
+		await frames(30)
+		ok(fl.ped == null and _count("flyer") > had + 8, "erschreckt: der Stapel fliegt in die Luft (%d)" % (_count("flyer") - had))
+		ok(not figure.has_meta("interactable"), "und die Person gehört wieder dem Spiel")
+	fl.clear()
+
+
+func _geld() -> void:
+	var mo: Node = sys.parts["money"]
+	var th := _throw()
+	th.carried.clear()
+	gs.dirty = 20.0
+	ok(not mo.take(), "ohne 50 € geht es nicht")
+	gs.dirty = 500.0
+	ok(mo.take() and gs.dirty == 450.0 and th.held_kind() == "cash", "das Bündel kostet 50 €")
+	await frames(30)
+	var d := {"items": [], "in_car": false}
+	mo._on_wheel(d)
+	ok(d["items"].size() == 1, "und steht im Auswahlrad")
+	th.throw_now(0.4)
+	await frames(60)
+	ok(mo.rains == 1 and _count("schein5") >= 6, "es regnet Fünfer (%d)" % _count("schein5"))
+	var ped: Node = null
+	for p in get_nodes_in_group("pedestrians"):
+		if p.state == 0 and p.role == "civil" and not p.is_protected() and p.skeleton != null and p.on_feet() and p.detail < 2:
+			ped = p
+			break
+	mo.clear()
+	mo.rain(ped.global_position + Vector3(1.5, 2.0, 0), Vector3.ZERO)
+	ok(mo._keen.size() >= 1, "%d Leute wollen es haben" % mo._keen.size())
+	await frames(60 * 14)
+	ok(mo.grabbed > 0, "und stecken %d Scheine ein" % mo.grabbed)
+	await frames(60 * 14)
+	ok(mo._keen.is_empty(), "danach gehen alle weiter")
+	mo.clear()
