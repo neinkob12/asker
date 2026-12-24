@@ -6,6 +6,9 @@ extends RefCounted
 
 const DIR := "res://assets/alltag/"
 
+## Dünnes und Kleines: Die grobe Stufe zerfiele in Fetzen, sie bleiben immer fein
+const FINE := ["rollator", "gehstock", "kopfhoerer_an", "schluesselbund", "orangennetz", "handtasche", "geigenkasten", "zeitung_offen"]
+
 static var _own := {}                    # Name -> Mesh
 static var _info := {}
 static var _mats := {}
@@ -79,7 +82,7 @@ static func make(key: String, tint := Color(0, 0, 0, 0), reach := 45.0, far_from
 	mi.mesh = mesh(key)
 	_dress(mi, key, tint, reach)
 	var fm := far_mesh(key)
-	if fm != null and mi.mesh != null:
+	if fm != null and mi.mesh != null and not key in FINE:
 		mi.visibility_range_end = far_from
 		var f := MeshInstance3D.new()
 		f.name = "Fern"

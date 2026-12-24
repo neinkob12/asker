@@ -217,7 +217,7 @@ def taschen():
     rng = seed("netz")
     fr = [(0, -0.36, 0), (0.05, -0.33, 0.035), (-0.05, -0.325, 0.02), (0.005, -0.32, -0.052), (0.035, -0.262, -0.012), (-0.03, -0.255, 0.012), (0.0, -0.20, 0.004)]
     for k, c in enumerate(fr):
-        p.blob("essen", c, (0.0385, 0.037, 0.0385), "#e58a26" if k % 3 else "#dd7a1e", rough=0.03, name=str(k), seg=12, rings=8)
+        p.blob("essen", c, (0.0385, 0.037, 0.0385), "#e58a26" if k % 3 else "#dd7a1e", rough=0.012, name=str(k), seg=16, rings=11, shade=0.0)
     for k in range(14):
         for sg in (-1, 1):
             pts = []
@@ -226,7 +226,7 @@ def taschen():
                 a = 2 * math.pi * k / 14 + sg * t * 1.5
                 r = 0.004 + 0.088 * math.sin(math.pi * min(t * 1.02 + 0.02, 1)) ** 0.55 * (1 - 0.45 * t)
                 pts.append((r * math.sin(a), -0.40 + 0.30 * t, r * math.cos(a)))
-            p.tube("plastik", pts, 0.0009, "#c8432a", sides=3, cap=False)
+            p.tube("plastik", pts, 0.0006, "#d8782e", sides=3, cap=False)
     p.tube("plastik", [(0, -0.105, 0), (0, -0.03, 0), (0.0, 0.0, 0.0)], [0.006, 0.008, 0.012], "#c8432a", sides=7, flat=0.5)
     p.rbox("papier", (0, -0.085, 0.006), (0.05, 0.05, 0.001), "#f0e6c8", n=0)
     out.append(p)
@@ -395,8 +395,15 @@ def kleines():
         if not balls:
             p.blob("feucht", (0, 0.032, 0), (0.026, 0.012, 0.026), "#f0dfb2", rough=0.15, seg=12, rings=6)
         out.append(p)
+    # Kaffee zum Mitnehmen: Becher mit Manschette und Deckel, unten bei 0
+    p = Shop("kaffeebecher", ground=False, ao=0.03)
+    p.lathe("papier", [(0.0, 0.0), (0.0285, 0.0), (0.0295, 0.003), (0.0385, 0.100), (0.0400, 0.103), (0.0385, 0.106)], "#efe9dc", seg=22)
+    p.lathe("karton", [(0.0322, 0.030), (0.0335, 0.030), (0.0382, 0.080), (0.0370, 0.080)], "#8f6a45", seg=22)
+    p.lathe("plastik", [(0.0412, 0.101), (0.0412, 0.108), (0.0375, 0.110), (0.0370, 0.118), (0.0340, 0.120), (0.0325, 0.1165), (0.0, 0.1165)], "#1d1b1a", seg=22)
+    p.rbox("plastik", (0, 0.1175, 0.024), (0.013, 0.002, 0.005), "#0a0909", n=0)
+    out.append(p)
     p = Shop("eis_klecks", ground=False, ao=0.02)                            # heruntergefallen: Waffel steht im Klecks
-    p.blob("feucht", (0, 0.004, 0), (0.058, 0.010, 0.050), "#f0dfb2", rough=0.35, seg=16, rings=6, flat=0.2)
+    p.blob("feucht", (0, 0.004, 0), (0.058, 0.010, 0.050), "#f0dfb2", rough=0.22, seg=30, rings=7, flat=0.2)
     p.blob("feucht", (0.012, 0.010, 0.006), (0.034, 0.016, 0.032), "#5a3622", rough=0.25, seg=12, rings=6)
     p.lathe("essen", [(0.030, 0.016), (0.0315, 0.022), (0.024, 0.05), (0.012, 0.095), (0.002, 0.125)], "#cf9a52", seg=14, center=(0.012, 0, 0.006))
     out.append(p)
@@ -425,14 +432,14 @@ def kleines():
     p.rbox("leder", (0.004, -0.045, 0.006), (0.020, 0.042, 0.004), "#a8352c", bevel=0.0015)
     out.append(p)
     p = Shop("taschentuch", ground=False, ao=0.02)
-    p.blob("papier", (0, 0, 0), (0.034, 0.038, 0.020), "#f2f0ea", rough=0.55, seg=12, rings=8)
+    p.blob("papier", (0, 0, 0), (0.034, 0.038, 0.020), "#f2f0ea", rough=0.42, seg=22, rings=14)
     out.append(p)
     for k in range(2):
         p = Shop("knaeuel_%d" % k, ground=False, ao=0.03)
-        p.blob("papier", (0, 0.024, 0), (0.030, 0.024, 0.027), ["#e4dcc8", "#c9cdd0"][k], rough=0.75, name="k%d" % k, seg=11, rings=8)
+        p.blob("papier", (0, 0.024, 0), (0.030, 0.024, 0.027), ["#e4dcc8", "#c9cdd0"][k], rough=0.5, name="k%d" % k, seg=20, rings=13)
         out.append(p)
     p = Shop("hundebeutel", ground=False, ao=0.02)
-    p.blob("plastik", (0, -0.062, 0), (0.026, 0.028, 0.024), "#1c1d20", rough=0.25, seg=10, rings=7)
+    p.blob("plastik", (0, -0.062, 0), (0.026, 0.028, 0.024), "#1c1d20", rough=0.14, seg=20, rings=13)
     p.tube("plastik", [(0, -0.040, 0), (0, -0.018, 0.002), (0.003, 0.0, 0.0)], [0.012, 0.005, 0.008], "#1c1d20", sides=6)
     out.append(p)
     # Ei: ganz und zerlaufen
@@ -440,7 +447,7 @@ def kleines():
     p.blob("keramik", (0, 0.022, 0), (0.0215, 0.028, 0.0215), "#d9a87c", seg=12, rings=9)
     out.append(p)
     p = Shop("ei_kaputt", ground=False, ao=0.0)
-    p.blob("feucht", (0, 0.001, 0), (0.060, 0.0035, 0.052), "#eceae0", rough=0.5, seg=18, rings=5)
+    p.blob("feucht", (0, 0.001, 0), (0.060, 0.0035, 0.052), "#eceae0", rough=0.24, seg=32, rings=5)
     p.blob("feucht", (0.008, 0.005, 0.004), (0.019, 0.009, 0.019), "#eba021", seg=12, rings=6)
     for k in range(5):
         a = k * 1.3
