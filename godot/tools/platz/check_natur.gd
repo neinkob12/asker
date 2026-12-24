@@ -74,6 +74,31 @@ func _moving(main: Node, part: Node, sys: Node) -> void:
 	v.queue_free()
 	await _wait(3)
 	ok(not part.moving.worn.has(id), "weg: nichts bleibt übrig")
+	# Streifenwagen: Folie und Schrift sind am alten Blech gemessen
+	var b_c = load("res://scripts/life/traffic/traffic_balance.gd")
+	var t = load("res://scripts/life/traffic/traffic_veh.gd").new()
+	t.kind = "police"
+	t.model = b_c.EM_MODEL["police"]
+	t.paint = b_c.EM_PAINT["police"]
+	t.show_dir_from = Vector2(0, -1)
+	t.show_dir_to = Vector2(0, -1)
+	t.show_from = Vector2(at.x + 4.0, at.z + 4.0)
+	t.show_to = t.show_from
+	var b = load("res://scripts/life/traffic/traffic_body.gd").new()
+	main.add_child(b)
+	b.build(t, null)
+	b.apply_pose(1.0)
+	b.set_lod(0)                             # gebaut wird er in der Mitte der Karte, also fern
+	var coat: Array = b.get_node("Einsatz").coat
+	var xs: Array = coat.map(func(n: Node3D) -> float: return n.position.x)
+	await create_timer(0.6).timeout
+	ok(part.moving.worn.has(b._body_mi.get_instance_id()) and not coat[0].visible and absf(coat[1].position.x) > absf(xs[1]) + 0.02, "Streifenwagen: Streifen im Lack, Schrift vor dem neuen Blech")
+	sys.switch(false)
+	await _wait(3)
+	ok(coat[0].visible and range(coat.size()).all(func(i: int) -> bool: return is_equal_approx(coat[i].position.x, xs[i])), "aus: Folie und Schrift wie vorher")
+	sys.switch(true)
+	b.queue_free()
+	await _wait(3)
 
 
 func _run() -> void:

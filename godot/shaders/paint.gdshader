@@ -11,6 +11,10 @@ uniform vec3 tint : source_color = vec3(0.5, 0.5, 0.5);
 uniform sampler2D folie : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 folie_feld = vec4(0.0);
 uniform vec3 folie_haube = vec3(0.0);
+// Seitenstreifen der Einsatzwagen im feinen Netz (Auftrag 68, `AutoFein`): Mitte y, halbe Höhe, halbe Länge, w > 0 an
+uniform vec4 streifen = vec4(0.0);
+uniform vec3 streifen_farbe : source_color = vec3(0.1, 0.22, 0.62);
+varying float v_flanke;
 // Schmutz (0 frisch gewaschen bis 1): fahrende Autos je Instanz (`scripts/details/car_weather.gd`), geparkte fest aus ihrem Ort (Auftrag 67)
 instance uniform float schmutz : instance_index(0) = 0.35;
 varying flat float v_schmutz;
@@ -39,6 +43,7 @@ void vertex() {
 		v_schmutz = 0.12 + 0.75 * z * z;
 	}
 	v_sorte = lack_sorte(v_tint);
+	v_flanke = abs(NORMAL.x) * step(0.4, abs(VERTEX.x));
 	if (teil_weg(UV2.y)) {
 		VERTEX = vec3(0.0);
 	} else if (kaputt > 0.5) {                // feines Netz: Beulen rechnet der Shader, das Blech knittert dort wie beim alten
@@ -76,6 +81,9 @@ void fragment() {
 		float an_haube = step(max(abs(haube.x), abs(haube.y)), 0.985) * step(0.7, dn.y) * step(folie_haube.z, v_teil.y);
 		lack = mix(lack, f_tuer.rgb, f_tuer.a * an_tuer);
 		lack = mix(lack, f_haube.rgb, f_haube.a * an_haube);
+	}
+	if (streifen.w > 0.0) {
+		lack = mix(lack, streifen_farbe, step(abs(v_teil.y - streifen.x), streifen.y) * step(abs(v_teil.z), streifen.z) * step(0.3, v_flanke));
 	}
 	ALBEDO = lack * COLOR.rgb;
 	METALLIC = 0.25;

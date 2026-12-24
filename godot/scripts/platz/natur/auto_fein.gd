@@ -123,12 +123,17 @@ class Kleid:
 	var _sign := ""
 	var _dirt := -1.0
 	var _lamps := Vector3(-1, 0, 0)
+	var _em: Node                            # `TrafficEmergency` eines Einsatzwagens, sonst null
+	var _labels := {}                        # Aufschrift -> x, wie es vorher war
 
 	func _init(c: Node3D, v: MeshInstance3D) -> void:
 		car = c
 		view = v
 		model = AutoFein.model_of(c)
 		fine = _layer(view)
+		_em = car.get_node_or_null("Einsatz")
+		if _em == null:
+			_em = view.get_node_or_null("Einsatz")
 		ground = MeshInstance3D.new()
 		ground.name = "FeinSchatten"
 		ground.mesh = AutoLook.shadow(model)
@@ -196,6 +201,7 @@ class Kleid:
 		_materials(mask)
 		_light()
 		_shade()
+		_foil(true)
 		if slow:
 			var dirt: Variant = view.get_instance_shader_parameter("schmutz")
 			if dirt != null and float(dirt) != _dirt:
@@ -237,6 +243,31 @@ class Kleid:
 			if mi.get_surface_override_material(s) == AutoFein.hide_material(true):
 				mi.set_surface_override_material(s, (_old[mi] as Dictionary).get(mesh.surface_get_name(s)))
 
+	## Streifen und Aufschrift der Einsatzwagen sind am alten Blech gemessen und lägen im neuen: Den Streifen zeichnet der Lack, die Schrift rückt vor.
+	func _foil(dress: bool) -> void:
+		if not is_instance_valid(_em):
+			return
+		for node: Variant in _em.get("coat"):
+			if not is_instance_valid(node):
+				continue
+			if node is Label3D:
+				var x: float = _labels.get_or_add(node, (node as Label3D).position.x)
+				(node as Label3D).position.x = x + signf(x) * 0.035 if dress else x
+			elif node is MeshInstance3D:
+				(node as MeshInstance3D).visible = not dress
+				for kind: String in leaves:                       # der Anteil auf einer offenen Tür (`PanelRig._take_coat`)
+					if is_instance_valid(leaves[kind]):
+						for c in (leaves[kind] as Node).get_parent().get_children():
+							if c is MeshInstance3D and (c as MeshInstance3D).material_override == (node as MeshInstance3D).material_override:
+								(c as MeshInstance3D).visible = not dress
+
+	func _stripe() -> StandardMaterial3D:
+		if is_instance_valid(_em):
+			for node: Variant in _em.get("coat"):
+				if is_instance_valid(node) and node is MeshInstance3D:
+					return (node as MeshInstance3D).material_override as StandardMaterial3D
+		return null
+
 	func _paint() -> Material:
 		if car is Vehicle:
 			var list: Array = (car as Vehicle).car_damage.paints()
@@ -256,6 +287,7 @@ class Kleid:
 		fine.set_instance_shader_parameter("teile", float(mask))
 		var broken := d != null and (not d.dents.is_empty() or d._bend_front > 0.001 or d._bend_rear > 0.001 or lost.has("bumper_f") or lost.has("bumper_r"))
 		var mesh := fine.mesh as ArrayMesh
+		var stripe := _stripe()
 		own.clear()
 		for s in mesh.get_surface_count():
 			var part := mesh.surface_get_name(s)
@@ -266,6 +298,10 @@ class Kleid:
 			if broken and m is ShaderMaterial and part != "gummi":
 				m = m.duplicate()
 				_dents(m, d, lost)
+			if stripe != null and part == "paint" and m is ShaderMaterial:
+				m = m if broken else m.duplicate()
+				(m as ShaderMaterial).set_shader_parameter("streifen", Vector4(TrafficEmergency.STRIPE_Y, 0.1, view.get_aabb().size.z * 0.5 * TrafficEmergency.STRIPE_LENGTH * 0.5, 1.0))
+				(m as ShaderMaterial).set_shader_parameter("streifen_farbe", stripe.albedo_color)
 			own.append(m)
 		for mi in _all():
 			for s in own.size():
@@ -356,6 +392,7 @@ class Kleid:
 		return (car.get("_wheels") as Array).map(func(w: Dictionary) -> Node: return w["node"])
 
 	func take_off() -> void:
+		_foil(false)
 		for mi: Variant in _old:
 			if is_instance_valid(mi):
 				_uncover(mi)

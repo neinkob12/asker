@@ -133,7 +133,7 @@ static func material(key: String, model: String) -> ShaderMaterial:
 			m.set_shader_parameter("bogen", load(DIR + "schilder.webp"))
 		"deckel", "deckel_rot":
 			m.shader = load(SHADERS + "autodeckel.gdshader")
-			m.set_shader_parameter("toenung", Vector3(0.12, 0.002, 0.003) if key == "deckel_rot" else Vector3(0.02, 0.02, 0.022))
+			m.set_shader_parameter("toenung", Vector3(0.22, 0.004, 0.004) if key == "deckel_rot" else Vector3(0.02, 0.02, 0.022))
 			m.set_shader_parameter("deckung", 0.70 if key == "deckel_rot" else 0.05)
 			m.set_shader_parameter("riffel", 1.0 if key == "deckel_rot" else 0.0)
 		_:

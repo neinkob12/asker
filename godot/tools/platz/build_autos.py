@@ -868,6 +868,10 @@ def build(name, folder):
     for side, key in ((-1, "l"), (1, "r")):          # Rad und Bremssattel für das fahrende Auto, Nabe im Ursprung
         at, spin, brake = min((w for w in wheels if w[0][0] * side > 0), key=lambda w: w[0][2])
         nodes += [Node("rad_" + key, joined(moved(spin, at))), Node("bremse_" + key, joined(moved(brake, at)))]
+    for node in nodes:                               # nur Reifen und Kennzeichen lesen UV; der Rest spart sich die Nullen
+        for p in node.mesh:
+            if p.material.name not in ("gummi", "schild"):
+                p.uv = None
     w = Writer()
     w.compact = True
     size = w.write(Path(folder) / f"auto_{name}.glb", nodes)
