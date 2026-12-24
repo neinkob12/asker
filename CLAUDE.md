@@ -688,6 +688,10 @@ sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein
 `check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
 Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
 ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
+Auftrag 67, Session E „Details“ (Godot, 24.12.2026, `docs/auftraege/67-godot-details.md`, `godot/docs/details.md`, `wasser.md`, `details-autos.md`): Ein System `details` mit Teilen aus `details_balance.gd` (`PARTS`), jedes mit
+`tick`, `clear`, Obergrenzen und eigener Grafikstufe; Neues ist eine Zeile in den Daten (`KINDS`, `PUFFS`, `SHIPS`, `BREAK`). Fenster trifft man über `ShotSurface.windows()`. **Autos kleidet `CarScreen.dress` beim Laden ein** (Wischer, Glas und
+Kunststoff als `ShaderMaterial`, UV2 am Kunststoff): Material von Autoteilen nie als `StandardMaterial3D` voraussetzen. Wer im Vertex-Shader selbst in den Kameraraum rechnet, braucht `skip_vertex_transform`; nur `POSITION` zu setzen lässt Licht
+und Abstand falsch rechnen. Prüfung `check_details` (`--nur=glas|strom|luft|autos`), Bilder `shot_details.gd`. Offen: nur Standbilder gesehen, keine Bildrate, Klang nicht gehört.
 
 ## Architektur in Kürze
 
