@@ -125,10 +125,15 @@ func shoot(fig: Node3D, damage: float) -> Dictionary:
 	return sp.take_shot((chest - from).normalized(), damage, from, chest)
 
 
-## Ein echter Schuss (Strahl durch das Blech auf Figuren, wie aus der Waffe) von rechts auf `fig`.
-func real_shot(fig: Node3D) -> Dictionary:
+## Ein echter Schuss (Strahl durch das Blech auf Figuren, wie aus der Waffe) von rechts auf `fig`, gleich neben dem Wagen `bus`: Schräg von
+## weiter weg steht je nach Augenblick ein Baum oder Mast am Straßenrand in der Schusslinie.
+func real_shot(fig: Node3D, bus = null) -> Dictionary:
 	var to: Vector3 = fig.get_node("Treffbar").chest()
 	var from := Vector3(player.global_position.x, to.y, player.global_position.z)
+	if bus != null:
+		var r: Vector2 = TrafficNet.right_of(bus.dir)
+		var off: float = 2.6 - (Vector2(to.x, to.z) - bus.pos).dot(r)      # Wand bei rund 1,3 m
+		from = to + Vector3(r.x, 0.0, r.y) * off
 	if _bus() != null:                                   # am Steuer: von rechts draußen
 		from = to + _bus().global_transform.basis.x * 5.0
 	return load("res://scripts/weapons/shot.gd").cast(main.get_world_3d().direct_space_state, from, (to - from).normalized(), 30.0, [player.get_rid()])
@@ -153,7 +158,7 @@ func _part_fahrgast() -> void:
 	var before: int = traffic.bus_pax.stats["fled"]
 	var r0: Dictionary = t.riders.recs[0]
 	var v0: float = bus.speed
-	var line: Dictionary = real_shot(r0["fig"])
+	var line: Dictionary = real_shot(r0["fig"], bus)
 	ok(not line.is_empty() and line.has("entry") and line["collider"].get("host") == t, "eine Kugel kommt durch das Blech und trifft jemanden darin")
 	var hit: Dictionary = shoot(r0["fig"], 500.0)
 	ok(bool(hit.get("killed", false)), "Schuss tötet einen Fahrgast")
