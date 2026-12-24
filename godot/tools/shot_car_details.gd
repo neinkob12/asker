@@ -241,3 +241,36 @@ func _mode_doors(model: String) -> void:
 		await _snap()
 	v.queue_free()
 	await process_frame
+
+
+## Streifenwagen mit offenen Türen: Folie und Schrift gehen mit.
+func _mode_police(_model: String) -> void:
+	var v := _car("limousine", Vector3(0, 0, 100))
+	v.set_paint(Color(0.86, 0.89, 0.95)) if v.has_method("set_paint") else null
+	v.set_driver(false)
+	var tv = load("res://scripts/life/traffic/traffic_veh.gd").new()
+	tv.kind = "police"
+	tv.model = "limousine"
+	tv.hl = 2.4
+	tv.hw = 0.95
+	var em: Node3D = load("res://scripts/life/traffic/traffic_emergency.gd").new()
+	v.body_mi.add_child(em)
+	em.setup(tv)
+	for i in 30:
+		await physics_frame
+	var c := v.global_position
+	_look(c + Vector3(-4.6, 1.5, -2.0), c + Vector3(0, 0.6, 0))
+	await _snap()
+	var rig: Node = load("res://scripts/panels/panel_rig.gd").of(v)
+	rig.swing(["door_l", "door_r", "door_rl"], true, 9.0)
+	for i in 12:
+		await process_frame
+	await _snap()
+	for i in 40:
+		await process_frame
+	_look(c + Vector3(-3.4, 1.7, -3.4), c + Vector3(-0.4, 0.6, -0.1))
+	await _snap()
+	_look(c + Vector3(3.6, 1.6, 3.6), c + Vector3(0.4, 0.6, -0.1))
+	await _snap()
+	v.queue_free()
+	await process_frame

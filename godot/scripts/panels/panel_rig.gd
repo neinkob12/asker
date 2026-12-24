@@ -20,6 +20,7 @@ var _last_vel := Vector3.ZERO
 var _acc := Vector3.ZERO
 var _sound_t := 0.0
 var _whole: Mesh                         # Verkehr: das unzerteilte Netz
+var _coat: Array = []                    # Streifen und Schrift eines Einsatzwagens, die mit der Tür gehen: {node, home, whole, at}
 
 
 ## Gestell eines fahrbaren Autos; `make` legt es an. null, wenn das Modell keine Fugen hat (Löschfahrzeug, Bus) oder es ausgebrannt ist.
@@ -78,15 +79,16 @@ func spring(kind: String, vel: float) -> void:
 	p["loose"] = true
 	p["target"] = -1.0
 	p["vel"] = maxf(float(p["vel"]), vel)
-	p["rest"] = {"hood": 0.10, "trunk": 0.06}.get(kind, 0.035)
+	p["rest"] = {"hood": 0.14, "trunk": 0.06}.get(kind, 0.035)
 	set_process(true)
 
 
 ## Jemand macht das Teil auf oder zu. Mit `hold` (s) geht es danach von selbst wieder zu.
 func swing(kinds: Array, open: bool, hold := 0.0) -> void:
 	var list: Array = kinds.filter(has)
-	if open:
-		_ensure(list)
+	if open and not list.is_empty():
+		# Im Verkehr trennt sich immer das ganze Türwerk (ein geteiltes Netz je Modell), bewegt wird nur, was gemeint ist
+		_ensure(list if car != null else cut.kinds.keys().filter(func(k: String) -> bool: return k.begins_with("door_")))
 	for kind: String in list:
 		if panels.has(kind) and not bool(panels[kind]["loose"]):
 			var p: Dictionary = panels[kind]
@@ -100,7 +102,7 @@ func swing(kinds: Array, open: bool, hold := 0.0) -> void:
 ## Das Teil ist ab (`CarFx.drop_part` hat Netz und Lage schon genommen).
 func drop(kind: String) -> void:
 	if panels.has(kind):
-		(panels[kind]["node"] as Node).queue_free()
+		(panels[kind]["node"] as Node).queue_free()          # mit Folie und Schrift
 		panels.erase(kind)
 	_show_bays()
 
@@ -127,6 +129,50 @@ func _ensure(list: Array) -> void:
 		return
 	refresh_split()
 	_show_bays()
+	_take_coat()
+
+
+## Folie und Aufschrift (`TrafficEmergency.coat`) sitzen auf den Türen: Sie werden wie das Blech geteilt und hängen am Blatt.
+func _take_coat() -> void:
+	_give_coat()
+	var em: Node = view.get_node_or_null("Einsatz") if car != null else view.get_parent().get_parent().get_node_or_null("Einsatz")
+	if em == null:
+		return
+	for node: Node3D in em.get("coat"):
+		if node is MeshInstance3D:
+			var mi := node as MeshInstance3D
+			var parts := PanelCut.split_strip(_model, mi.mesh, panels.keys())
+			for kind: String in parts:
+				if kind == "":
+					continue
+				var piece := MeshInstance3D.new()
+				piece.mesh = parts[kind]
+				piece.material_override = mi.material_override
+				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				(panels[kind]["mi"] as Node3D).add_child(piece)
+				_coat.append({"node": piece, "home": null})
+			_coat.append({"node": mi, "home": em, "whole": mi.mesh})
+			mi.mesh = parts.get("", null)
+		else:
+			var kind := cut._kind(node.position, Vector3(signf(node.position.x), 0, 0), "paint")
+			if panels.has(kind):
+				_coat.append({"node": node, "home": em, "at": node.transform})
+				node.reparent(panels[kind]["mi"], false)
+
+
+func _give_coat() -> void:
+	for c: Dictionary in _coat:
+		if not is_instance_valid(c["node"]):
+			continue
+		var node: Node3D = c["node"]
+		if c["home"] == null or not is_instance_valid(c["home"]):
+			node.queue_free()
+		elif c.has("whole"):
+			(node as MeshInstance3D).mesh = c["whole"]
+		else:
+			node.reparent(c["home"], false)
+			node.transform = c["at"]
+	_coat.clear()
 
 
 ## Karosserie ohne die losen Teile, die Teile einzeln daneben.
@@ -228,10 +274,16 @@ func _process(delta: float) -> void:
 			p["open"] = move_toward(was, goal, speed * delta)
 			if goal == 0.0 and was > 0.0 and float(p["open"]) == 0.0:
 				_sound("res://assets/audio/feel/car_door_shut.wav", kind, -3.0)
-				done.append(kind)
+				p["target"] = -1.0
+				if car != null:
+					done.append(kind)
+				elif panels.values().all(func(q: Dictionary) -> bool: return float(q["open"]) == 0.0 and float(q["target"]) <= 0.0):
+					done = panels.keys()
 		elif bool(p["loose"]):
 			busy = _pendulum(kind, p, force, wind, delta) or busy
 		(p["node"] as Node3D).transform.basis = Basis(cut.kinds[kind]["axis"], float(p["open"]))
+	if not done.is_empty():
+		_give_coat()
 	for kind: String in done:                        # zu: wieder ein Stück mit der Karosserie
 		(panels[kind]["node"] as Node).queue_free()
 		panels.erase(kind)
@@ -239,8 +291,10 @@ func _process(delta: float) -> void:
 		refresh_split()
 		_show_bays()
 		if panels.is_empty():
+			name = "Klappen_zu"
 			queue_free()
 			return
+		_take_coat()
 	if not busy and car != null and car.linear_velocity.length_squared() < 0.04:
 		set_process(car.driven)
 
@@ -270,7 +324,7 @@ func _pendulum(kind: String, p: Dictionary, force: Vector3, wind: float, delta: 
 	vel *= exp(-(1.5 if kind == "trunk" else 0.55) * delta)
 	a += vel * delta
 	var top := float(e["max"])
-	if a < rest:
+	if a < rest and vel <= 0.0:
 		a = rest
 		if vel < -0.7:
 			_bang(kind, -vel)

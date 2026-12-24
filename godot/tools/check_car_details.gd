@@ -344,7 +344,54 @@ func _surface_tris(m: Mesh, s: int) -> int:
 
 
 func _police() -> void:
-	pass
+	var traffic: Node = main.systems["traffic"]
+	var wanted: Node = main.systems["wanted"]
+	var v: RefCounted = null
+	for c in traffic.sim.vehicles:
+		if v == null and c.kind == "car" and c.node != null:
+			v = c
+	var at: Vector3 = Vector3(v.pos.x, 0, v.pos.y) if v != null else main.player_pos()
+	var unit: RefCounted = traffic.emergency_dispatch("police", at)
+	ok(unit != null, "eine Streife ist unterwegs")
+	if unit == null:
+		return
+	for i in 120:
+		if unit.node != null:
+			break
+		await physics_frame
+	var body = unit.node
+	body.set_lod(0)
+	var whole: Mesh = body._near.get_child(0).mesh
+	for k in 3:
+		wanted._open_door(unit, k, 0.6)
+	await frames(2)
+	var rig: Node = body._near.get_child(0).get_node_or_null("Klappen")
+	ok(rig != null and rig._coat.size() >= 3, "Türen lösen sich, Streifen und Schrift gehen mit (%d Stücke)" % (rig._coat.size() if rig != null else 0))
+	if rig == null:
+		return
+	var most := {}
+	for i in 45:
+		await process_frame
+		for k: String in rig.panels:
+			most[k] = maxf(float(most.get(k, 0.0)), rig.panels[k]["open"])
+	var side: float = (rig.panels["door_l"]["mi"] as Node3D).to_global(rig.cut.kinds["door_l"]["mid"]).distance_to(body.to_global(Vector3(-3, 0.6, -0.5)))
+	ok(most["door_l"] > 0.8 and most["door_r"] > 0.8 and maxf(most["door_rl"], most["door_rr"]) > 0.8 and minf(most["door_rl"], most["door_rr"]) == 0.0 and side < 2.2,
+		"drei Beamte: beide Vordertüren und eine hintere schwingen nach außen auf (%s)" % ", ".join(most.keys().map(func(k: String) -> String: return "%s %.0f°" % [k, rad_to_deg(most[k])])))
+	await frames(130)
+	ok(body._near.get_child(0).mesh == whole and body._near.get_child(0).get_node_or_null("Klappen") == null and body._emergency.coat.all(func(n: Node) -> bool: return n.get_parent() == body._emergency),
+		"danach sind sie zu, und der Wagen ist wieder aus einem Stück")
+	# Der Spieler steigt ein und aus
+	var mine := _car("taxi", 0.0, 300.0)
+	mine.body_mi.name = "Aufbau"
+	var part: Node = details.parts["panels"]
+	var before: int = part.stats["swung"]
+	root.get_node("Events").send("vehicle_entered", {"vehicle": mine, "source": "own", "first_time": false, "info": {}})
+	await frames(20)
+	var r: Node = load("res://scripts/panels/panel_rig.gd").of(mine, false)
+	ok(part.stats["swung"] > before and r != null and r.is_open("door_l") and not r.is_open("door_r"), "Einsteigen: die Fahrertür geht auf")
+	await frames(120)
+	ok(load("res://scripts/panels/panel_rig.gd").of(mine, false) == null, "... und wieder zu")
+	mine.queue_free()
 
 
 func _bikes() -> void:

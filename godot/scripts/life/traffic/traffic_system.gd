@@ -768,6 +768,7 @@ func _spawn_driver(v: TrafficVeh, door: Vector3) -> Pedestrian:
 	peds_node.add_child(driver)
 	driver.setup(v.seed_value ^ 0x5bd1e995)
 	driver.global_position = door
+	Events.send("car_door", {"node": v.node, "kinds": ["door_l"], "hold": 1.6})      # Auftrag 67
 	return driver
 
 
@@ -933,6 +934,7 @@ func take_back_driver(body: TrafficBody) -> void:
 	if body == null or body.veh == null:
 		return
 	held_drivers.erase(body.veh.id)
+	Events.send("car_door", {"node": body, "kinds": ["door_l"], "hold": 0.5})
 
 
 # ------------------------------------------------------------------------------------------------ Auftrag 55: Einsatzfahrzeuge

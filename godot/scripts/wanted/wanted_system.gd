@@ -1083,6 +1083,8 @@ func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
 			on_foot = true
 			(u["officers"] as Array).erase(o)
 			continue
+		if d < B.BOARD_REACH + 0.8 and v.model != TrafficBalance.TEAM_MODEL:
+			_open_door(v, i, 0.8)
 		if again:
 			o.go_to(_nav_point(_door_pos(v, i)), B.BOARD_SPEED)
 		rest.append(o)
@@ -1330,6 +1332,9 @@ func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
 	var rest: Array = []
 	for e in pending:
 		if _clock < float(e["at"]):
+			if _clock > float(e["at"]) - 0.3 and not e.has("door"):
+				e["door"] = true
+				_open_door(v, int(e["k"]), 1.5)
 			rest.append(e)
 		elif not _step_out(u, v, int(e["k"])):
 			e["at"] = _clock + 1.0               # kein Platz mehr auf der Straße: Er bleibt sitzen und rückt nach, sobald einer fehlt (Auftrag 65)
@@ -1338,6 +1343,13 @@ func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
 		else:
 			u.erase("full")
 	u["exits"] = rest
+
+
+## Die Tür, an der Nummer `k` aus- oder einsteigt, schwingt auf und fällt nach `hold` Sekunden wieder zu (Auftrag 67, `details/car_panels.gd`).
+func _open_door(v: TrafficVeh, k: int, hold: float) -> void:
+	var p := _door_pos(v, k)
+	var left := (Vector2(p.x, p.z) - v.pos).dot(TrafficNet.right_of(v.dir)) < 0.0
+	Events.send("car_door", {"node": v.node, "kinds": [("door_" if k < 2 else "door_r") + ("l" if left else "r")], "hold": hold})
 
 
 ## Der Beamte `k` steigt aus. Gibt false zurück, wenn er warten muss (genug Beamte draußen, Einsatzzug noch nicht nachgebaut).

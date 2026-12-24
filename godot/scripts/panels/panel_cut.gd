@@ -69,6 +69,15 @@ static func warm() -> void:
 			_cache[name] = got[name], false, "Autotüren schneiden")
 
 
+## Mitte der Vordertür entlang des Wagens, ohne das Modell zu zerschneiden.
+static func door_mid(name: String, otherwise: float) -> float:
+	_read()
+	if not _data.has(name):
+		return otherwise
+	var d: Dictionary = _data[name]["doors"][0]
+	return (float(d["front"][0][0]) + float(d["back"][0][0])) * 0.5
+
+
 static func _surfaces_of(name: String) -> Array:
 	var body: ArrayMesh = CarModels.parts(name)["body"]
 	var out: Array = []
@@ -418,6 +427,49 @@ static func split(name: String, off: Array) -> Dictionary:
 			_add(out["body"], a, nm, mat)
 	for k: String in off:
 		add_liner(out[k], liner[k], liner_tint(k, Color(0.3, 0.3, 0.3)))
+	_split[key] = out
+	return out
+
+
+## Teilt einen dünnen Streifen auf der Flanke an den Türfugen: Teil -> Netz, "" ist, was am Wagen bleibt. Fein nachgeteilt, damit die Kante
+## der Fuge folgt.
+static func split_strip(name: String, strip: Mesh, off: Array) -> Dictionary:
+	var key := "%s|%d|%s" % [name, strip.get_instance_id(), ",".join(PackedStringArray(off))]
+	if _split.has(key):
+		return _split[key]
+	var c := of(name)
+	var tools := {}
+	var tris := strip.get_faces()
+	for t in range(0, tris.size(), 3):
+		var stack: Array = [[tris[t], tris[t + 1], tris[t + 2]]]
+		while not stack.is_empty():
+			var q: Array = stack.pop_back()
+			var side := Vector3(signf(q[0].x), 0, 0)
+			var where: Array = [q[0], q[1], q[2]].map(func(p: Vector3) -> String: return c._kind(p, side, "paint"))
+			var long := 0
+			for i in 3:
+				if (q[i] as Vector3).distance_squared_to(q[(i + 1) % 3]) > (q[long] as Vector3).distance_squared_to(q[(long + 1) % 3]):
+					long = i
+			var a: Vector3 = q[long]
+			var b: Vector3 = q[(long + 1) % 3]
+			if (where[0] != where[1] or where[1] != where[2]) and a.distance_to(b) > 0.012:
+				var m := (a + b) * 0.5
+				var o: Vector3 = q[(long + 2) % 3]
+				stack.append([a, m, o])
+				stack.append([m, b, o])
+				continue
+			var kind := c._kind((q[0] + q[1] + q[2]) / 3.0, side, "paint")
+			if not off.has(kind):
+				kind = ""
+			if not tools.has(kind):
+				tools[kind] = SurfaceTool.new()
+				(tools[kind] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+			for p: Vector3 in q:
+				(tools[kind] as SurfaceTool).set_normal(side)
+				(tools[kind] as SurfaceTool).add_vertex(p)
+	var out := {}
+	for kind: String in tools:
+		out[kind] = (tools[kind] as SurfaceTool).commit()
 	_split[key] = out
 	return out
 

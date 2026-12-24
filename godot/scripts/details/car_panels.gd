@@ -20,7 +20,7 @@ const HOOD_FLY := 24.0                   # m/s: Steht die lose Haube bei dem Tem
 const HOOD_FLY_TIME := 1.6               # Sekunden ab
 
 var sys: Node
-var stats := {"sprung": 0, "torn": 0}
+var stats := {"sprung": 0, "torn": 0, "swung": 0}
 var _wind := {}                          # Kennung des Autos -> Sekunden mit offener Haube im Fahrtwind
 var _rng := RandomNumberGenerator.new()
 
@@ -30,11 +30,62 @@ func setup(s: Node) -> void:
 	_rng.randomize()
 	PanelCut.warm()
 	Events.on("vehicle_crashed", _on_crash)
+	Events.on("car_door", _on_door)
+	Events.on("traffic_crew_out", _on_crew)
+	Events.on("vehicle_entered", _on_entered)
+	Events.on("vehicle_exited", _on_exited)
 
 
 func _exit_tree() -> void:
 	Events.off("vehicle_crashed", _on_crash)
+	Events.off("car_door", _on_door)
+	Events.off("traffic_crew_out", _on_crew)
+	Events.off("vehicle_entered", _on_entered)
+	Events.off("vehicle_exited", _on_exited)
 
+
+# ------------------------------------------------------------------------------------------------------ Türen auf und zu
+
+## Ereignis `car_door {node, kinds, hold}`: Jemand steigt ein oder aus. `node` ist ein fahrbares Auto oder ein Körper des Verkehrs.
+func _on_door(d: Dictionary) -> void:
+	var ref: Variant = d.get("node")
+	if ref == null or not is_instance_valid(ref):
+		return
+	var node := ref as Node3D
+	var rig: PanelRig = null
+	if node is Vehicle:
+		rig = PanelRig.of(node)
+	elif node.has_method("panel_rig"):
+		rig = node.call("panel_rig")
+	if rig == null:
+		return
+	var kinds: Array = []
+	for k: String in d["kinds"]:                      # ohne hintere Tür nimmt man die vordere
+		kinds.append(k if rig.has(k) else k.replace("door_r" + k[-1], "door_" + k[-1]) if k.length() > 6 else k)
+	stats["swung"] += 1
+	rig.swing(kinds, true, float(d["hold"]))
+
+
+const CREW_DOORS := ["door_l", "door_r", "door_rl", "door_rr"]
+func _on_crew(d: Dictionary) -> void:
+	if String(d["reason"]) != "theft":                # beim Klauen steht gleich ein fahrbares Auto da: `_on_entered`
+		_on_door({"node": d["veh"].node, "kinds": CREW_DOORS.slice(0, int(d["count"])), "hold": 2.2})
+
+
+func _on_entered(d: Dictionary) -> void:
+	if not d["vehicle"] is Vehicle:
+		return
+	var crew := int((d.get("info", {}) as Dictionary).get("crew", 0))
+	# erst am Ende des Bildes: Ein geklauter Streifenwagen bekommt seine Folie auch gerade erst
+	_on_door.call_deferred({"node": d["vehicle"], "kinds": CREW_DOORS.slice(0, maxi(crew, 1)), "hold": 0.9 if crew > 0 else 0.45})
+
+
+func _on_exited(d: Dictionary) -> void:
+	if d["vehicle"] is Vehicle:
+		_on_door({"node": d["vehicle"], "kinds": ["door_l"], "hold": 0.6})
+
+
+# ------------------------------------------------------------------------------------------------------ Unfälle
 
 func _on_crash(d: Dictionary) -> void:
 	var v := d.get("vehicle") as Vehicle
@@ -62,7 +113,7 @@ func hit(v: Vehicle, impact: float, at: Vector2) -> void:
 		elif here and impact >= float(r["spring"]) or impact >= SHOCK and not loose and _rng.randf() < SHOCK_CHANCE:
 			if not loose:
 				stats["sprung"] += 1
-			rig.spring(kind, clampf(impact * 0.22, 1.2, 4.5))
+			rig.spring(kind, clampf(impact * (0.46 if kind == "hood" else 0.24), 1.2, 6.0))      # die Haube muss gegen ihr Gewicht hoch
 
 
 func tick(delta: float) -> void:
