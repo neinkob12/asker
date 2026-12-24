@@ -125,9 +125,9 @@ Netz. Die Räume sind nur nahe sichtbar, Lampen brennen erst ab `LIGHT_DIST`, h�
 
 | Lage | Mittel je Bild | schlimmstes Bild |
 | --- | --- | --- |
-| Stadt, weit weg | 0,02 ms | 0,5 ms |
-| Anmarsch, Räume entstehen | 0,04 ms | 1,1 ms |
-| im Zimmer | 0,03 ms | 0,4 ms |
+| Stadt, weit weg | 0,01 ms | 0,1 ms |
+| Anmarsch, Räume entstehen | 0,04 ms | 3,5 ms (vor Auftrag 67: 1,1) |
+| im Zimmer | 0,03 ms | 0,3 ms |
 
 Der Block hat rund 102 000 Dreiecke in drei Netzen. Das ist die Rechenzeit des Systems ohne Grafikkarte, gemessen auf einem Rechner,
 auf dem andere Läufe mitliefen.

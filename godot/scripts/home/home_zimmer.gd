@@ -8,10 +8,10 @@ const Y := HomeBalance.FLOOR_Y
 const FLAT := {"shadow": false}                # liegt flach: kein Schattenfleck darunter
 
 
-static func fill(m: ShopModels, b: RoomBatch) -> void:
-	_wardrobe(m, b)
+static func fill(m: ShopModels, _b: RoomBatch) -> void:
+	_wardrobe(m)
 	m.put("wz_bett", Vector3(20.75, Y, -1.53), 0.0, {"solid": true})
-	_desk(m, b)
+	_desk(m)
 	_window(m)
 	# Klamotten: Haufen zwischen Bett und Tür, zwei Shirts und eines einzeln, Schuhe an der Wohnungstür
 	m.put("wz_kleiderhaufen", Vector3(21.95, Y, -1.3), 0.0, FLAT)
@@ -26,7 +26,7 @@ static func fill(m: ShopModels, b: RoomBatch) -> void:
 
 
 ## Weiße Schrankwand: links schmaler Spiegel über einer Kommode, drei Türen, die rechte offen; obenauf Bildschirm und Säge; davor drei Klappstühle.
-static func _wardrobe(m: ShopModels, b: RoomBatch) -> void:
+static func _wardrobe(m: ShopModels) -> void:
 	m.put("wz_kommode", Vector3(22.645, Y, -2.368), 0.0, {"solid": true})
 	m.push(Vector3(22.645, Y, -2.368))
 	m.put("wz_kommode_kram", Vector3(0, 0.56, 0.02))
@@ -45,7 +45,7 @@ static func _wardrobe(m: ShopModels, b: RoomBatch) -> void:
 
 
 ## Schreibtisch rechts neben der Wohnungstür (von innen gesehen): Man sitzt mit dem Gesicht zur Wand, rechts Maus und Regal. Darüber der große Fernseher.
-static func _desk(m: ShopModels, b: RoomBatch) -> void:
+static func _desk(m: ShopModels) -> void:
 	m.put("wz_schreibtisch", Vector3(20.87, Y, 1.66), PI, {"solid": true})
 	m.push(Vector3(20.87, Y, 1.66), PI)
 	m.put("wz_monitor", Vector3(-0.20, 0.758, -0.15), 0.06)
