@@ -356,7 +356,7 @@ func end_chase() -> void:
 	chase_ended.emit()
 	_quiet_since = _clock
 	for o in all_cops():
-		if _active(o):
+		if _active(o) and not o.has_meta("line"):          # die Linie des Einsatzzugs stellt sich trotzdem fertig auf (`hold_line`)
 			o.stand_still(false)
 
 
@@ -406,7 +406,7 @@ func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 			cabin.order(o)                    # Auftrag 63: Er sitzt in Bus oder Bahn, niemand stellt sich davor
 		return
 	if o.has_meta("line"):
-		_hold_line(o, p, hostile)
+		hold_line(o, p, hostile)
 		return
 	if o.has_meta("shield"):
 		# Schildträger schießen nicht: Sie rücken vor und stellen den Täter
@@ -429,12 +429,15 @@ func _order_one(o: Pedestrian, p: Vector3, hostile: bool) -> void:
 
 
 ## Linie des Einsatzzugs (Auftrag 56): Jeder geht an seinen Platz, dreht sich zum Täter und bleibt dort, bis `wanted` die Linie auflöst.
-func _hold_line(o: Pedestrian, p: Vector3, hostile: bool) -> void:
+## Ohne Verfolgung ruft `wanted` das auf: Sie suchen ihn noch, also bleibt auch die Linie stehen.
+func hold_line(o: Pedestrian, p: Vector3, hostile: bool) -> void:
+	if not _active(o) or o.has_meta("line_via"):
+		return                                # unterwegs um den Wagen herum, das führt `wanted`
 	var at: Vector3 = o.get_meta("line")
 	var off := Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length()
 	if off > 0.7 and not (o.state == Pedestrian.State.STAND and off < 1.0):
 		if o.state != Pedestrian.State.ORDER or o.order_target.distance_to(at) > 0.5:
-			o.go_to(at, 2.6)
+			o.go_to(at, WantedBalance.TEAM_LINE_SPEED)
 		if off < 3.0 and o.speed_now < 0.2:
 			_clear_place(o, at)
 		return
@@ -892,7 +895,7 @@ func add_officer_at(pos: Vector3, hold := false, limit := 99, kind := "beamter")
 ## Fahndung (Auftrag 56): Dieser Beamte steigt wieder in seinen Wagen; ab hier gibt ihm die Streife keine Aufträge mehr.
 func let_go(o: Pedestrian) -> void:
 	reinforcements.erase(o)
-	for m in ["block", "line", "line_tries"]:
+	for m in ["block", "line", "line_tries", "line_via"]:
 		if o.has_meta(m):
 			o.remove_meta(m)
 
