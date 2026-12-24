@@ -58,7 +58,9 @@ def main(folder):
         p = pano(faces(folder, t, place))
         if t == "tag":                                      # Himmel am Horizont wird 0,62 (linear), so passt `probe_horizont` als Maßstab
             lin = p ** 2.2
-            sky = np.median((lin[int(H * 0.05):int(H * 0.12)] if place == "s" else lin[int(H * 0.25):int(H * 0.32)]).mean(-1))
+            # oberes Viertel statt der Mitte: Im Band stehen auch Häuser und Bäume
+            sky = np.percentile((lin[int(H * 0.05):int(H * 0.12)] if place == "s" else lin[int(H * 0.25):int(H * 0.32)]).mean(-1), 75)
+            print(place, "Himmel", round(float(sky), 3), "Faktor", round(0.62 / float(sky), 2))
             p = np.clip(lin * 0.62 / max(sky, 1e-3), 0, 1) ** (1 / 2.2)
         rows.append(p)
     a = np.vstack(rows)

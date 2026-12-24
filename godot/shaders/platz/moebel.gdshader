@@ -16,7 +16,7 @@ varying vec3 v_ort;
 varying float v_hoch;
 
 void vertex() {
-	v_art = UV2;
+	v_art = COLOR.a < 0.9 ? vec2(floor(COLOR.a * 255.0 / 8.0), 0.0) : UV2;      // `fest_*`: Feld im Alpha, damit es Bruchstücke behalten
 	v_ton = pow(COLOR.rgb, vec3(2.2));
 	v_ort = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_hoch = VERTEX.y;

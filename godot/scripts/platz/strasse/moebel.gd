@@ -57,6 +57,7 @@ func finish() -> void:
 		_task = -1
 		PlatzFronten.step(_fresh, INF)
 		for d: Array in _fresh:
+			(d[2] as Mesh).set_meta("at", d[1])
 			meshes[d[0]] = d[2]
 		_fresh.clear()
 	material()

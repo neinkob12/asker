@@ -28,7 +28,7 @@ SIZE, COLS = 1024, 6
 CACHE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--cache=")), "")
 POP = [(196, 44, 40), (34, 92, 150), (230, 178, 40), (52, 128, 84), (214, 108, 40), (240, 236, 226), (60, 62, 70), (150, 60, 104)]
 
-LAYERS = ["lack", "druck", "holz", "stoff"]          # eigene Felder, danach die der Modelle
+LAYERS = ["lack", "druck", "holz", "stoff", "guss", "zink", "kunst", "reflex", "bankholz"]          # eigene Felder, danach die der Modelle
 IMAGES = {}                                         # Feld -> (Farbe, Normale, Rauheit/Metall)
 
 
@@ -492,6 +492,318 @@ def own_layers(plants):
     m = np.abs(np.sin(x * math.tau * 64)) * (0.6 + 0.4 * np.abs(np.sin((y + 0.004 * np.sign(np.sin(x * math.tau * 128))) * math.tau * 80)))
     k = 238 * (0.74 + 0.26 * m) * (0.92 + 0.08 * mid)
     out["stoff"] = (np.dstack([k, k, k, one]), np.dstack([normal_of(m, 1.5) * 255, one * 0.92, one * 0]))
+    fest_layers(out, rng, fine, mid, big)
+    return out
+
+
+def fest_layers(out, rng, fine, mid, big):
+    """Felder für das, was fest auf dem Platz steht: Guss mit abgeplatztem Lack, verzinktes Rohr, Kunststoff mit Reifenspuren, Reflexfolie, Bankholz."""
+    one = np.full((SIZE, SIZE), 255.0)
+    r = random.Random(12)
+    step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    rough = noise(rng, SIZE, 7) * 0.5 + noise(rng, SIZE, 22) * 0.35 + noise(rng, SIZE, 60) * 0.3
+    top = np.quantile(rough, (0.935, 0.962, 0.98))
+    chip, rim = step(top[1], top[1] + 0.012, rough), step(top[0], top[1], rough)
+
+    def lines(count, ln, lo, hi, steep=None, w=1):
+        im = Image.new("L", (SIZE, SIZE))
+        d = ImageDraw.Draw(im)
+        for _ in range(count):
+            x, y, a, q = r.uniform(0, SIZE), r.uniform(0, SIZE), r.uniform(0, 6.3) if steep is None else r.gauss(*steep), r.uniform(*ln)
+            for ox in (0, SIZE, -SIZE):
+                d.line((x + ox, y, x + ox + math.cos(a) * q, y + math.sin(a) * q), r.randrange(lo, hi), r.randint(1, w))
+        return blur(np.asarray(im, np.float32), 1) / 255
+    # Guss: anthrazit, Lack platzt bis zum Rost ab, helle Kante, Kratzer von Schlössern
+    kr = lines(170, (8, 70), 60, 220)
+    c = np.array([52, 55, 57])[None, None] * (0.82 + 0.25 * mid + 0.12 * big)[:, :, None]
+    c = c * (1 + 0.5 * (rim - chip))[:, :, None] + kr[:, :, None] * 46
+    rust = np.array([112, 62, 34])[None, None] * (0.55 + 0.7 * fine)[:, :, None]
+    c = c + (rust - c) * chip[:, :, None]
+    out["guss"] = (np.dstack([c, one]), np.dstack([normal_of(mid * 0.25 + fine * 0.1 - chip * 0.7, 1.0) * 255, np.clip(0.42 + 0.2 * mid + 0.4 * chip - 0.1 * kr, 0, 1) * 255, 60 * kr]))
+    # Zink: Kristalle in vielen Grautönen, matt; Kratzer längs, Weißrost und wenige braune Punkte
+    pts = np.array([(r.uniform(0, 1), r.uniform(0, 1)) for _ in range(900)])
+    g = np.stack(np.meshgrid((np.arange(SIZE) + 0.5) / SIZE, (np.arange(SIZE) + 0.5) / SIZE), -1)
+    best, who = np.full((SIZE, SIZE), 9.0), np.zeros((SIZE, SIZE), int)
+    for i, q in enumerate(pts):
+        d = np.abs(g - q)
+        d = np.minimum(d, 1 - d) * (1.0, 0.75)
+        d = (d ** 2).sum(-1)
+        near = d < best
+        best[near], who[near] = d[near], i
+    shade = rng.random(len(pts))[who]
+    k = (124 + 18 * shade) * (0.84 + 0.2 * big + 0.06 * fine)
+    white = step(0.55, 0.8, noise(rng, SIZE, 30) * 0.6 + noise(rng, SIZE, 9) * 0.4)
+    kl = lines(240, (10, 120), 40, 200, (math.pi / 2, 0.5), 2)
+    k = k * (1 - 0.42 * kl) + white * 22
+    c = np.dstack([k, k * 1.012, k * 1.02])
+    dot = step(top[2], top[2] + 0.015, rough)
+    c = c + (rust * 1.15 - c) * (dot * 0.8)[:, :, None]
+    out["zink"] = (np.dstack([c, one]), np.dstack([normal_of(mid * 0.2 - kl * 0.4, 0.7) * 255, np.clip(0.46 + 0.14 * shade + 0.2 * white + 0.3 * dot, 0, 1) * 255, 255 * np.clip(0.8 - white * 0.4 - dot, 0, 1)]))
+    # Kunststoff: ausgeblichen, schwarze Reifenspuren, Dreck in den Poren (Ton kommt vom Netz)
+    sp = blur(np.asarray(lines(26, (60, 330), 90, 230, None, 16)), 2)
+    dirt = step(0.5, 0.95, big * 0.5 + mid * 0.35 + fine * 0.2)
+    k = 246 * (0.9 + 0.1 * big) * (1 - 0.55 * sp * (0.4 + 0.6 * mid)) * (1 - 0.4 * dirt)
+    out["kunst"] = (np.dstack([k, k * (1 - 0.03 * dirt), k * (1 - 0.08 * dirt), one]), np.dstack([normal_of(mid * 0.4 + fine * 0.1 - kr * 0.3, 0.7) * 255, np.clip(0.44 + 0.2 * mid + 0.25 * dirt, 0, 1) * 255, one * 0]))
+    # Reflexfolie: Waben (4 mm) mit Stegen, Kratzer, an einer Stelle abgeschabt
+    x, y = g[:, :, 0] * 52, g[:, :, 1] * 60
+    q = np.floor(y)
+    fx, fy = (x + 0.5 * (q % 2)) % 1 - 0.5, y % 1 - 0.5
+    comb = step(0.40, 0.49, np.maximum(np.abs(fx), np.abs(fx) * 0.5 + np.abs(fy) * 0.9))
+    k = 232 * (0.88 + 0.12 * comb) * (0.92 + 0.08 * big) * (1 - 0.35 * dirt) * (1 - 0.4 * sp)
+    out["reflex"] = (np.dstack([k, k, k * 0.985, one]), np.dstack([normal_of(comb, 0.6) * 255, np.clip(0.26 + 0.3 * dirt + 0.3 * kr, 0, 1) * 255, one * 0.1]))
+    # Bankholz: verwittertes Holz (Poly Haven rough_wood), geölt nachgedunkelt; Maserung längs u
+    f = os.path.join(CACHE, "t", "rough_wood")
+    rd = lambda n: np.rot90(np.asarray(Image.open(os.path.join(f, n + ".jpg")).convert("RGB").resize((SIZE, SIZE)), np.float32))
+    c, nor, arm = rd("diff"), rd("nor_gl"), rd("arm")
+    g1 = c.mean(2, keepdims=True)
+    c = g1 / g1.mean() * np.array([124, 88, 58]) * 0.7 + c * 0.3
+    out["bankholz"] = (np.dstack([c, one]), np.dstack([255 - nor[:, :, 1], nor[:, :, 0], np.clip(arm[:, :, 1] * 0.85, 0, 255), one * 0]))
+
+
+# --- Fest auf dem Platz ---------------------------------------------------------------------------------------------------------------
+# Netze `fest_*`: genau die Maße der alten (furniture.glb, square.glb), damit Kollision, Knick und Abriss stimmen. Das Feld steckt zusätzlich im
+# Alpha der Eckfarbe (`write`), denn `WreckMesh` behält beim Zerschneiden nur Lage, Normale, UV und Farbe.
+
+def rope(n, pts, r, lay, col=(255, 255, 255), sides=14, size=0.25):
+    """Rohr entlang eines Wegs ohne Lücken an den Knicken. r = Zahl oder je Punkt."""
+    p = np.array(pts, float)
+    r = np.broadcast_to(np.asarray(r, float), (len(p),))
+    t = np.gradient(p, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    s = np.cross(t[0], (0, 0, 1) if abs(t[0][2]) < 0.9 else (1, 0, 0))
+    v, nn, uv, f = [], [], [], []
+    ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    for i in range(len(p)):
+        s = s - t[i] * (s @ t[i])
+        s /= np.linalg.norm(s)
+        b = np.cross(t[i], s)
+        for k in range(sides + 1):
+            a = math.tau * k / sides
+            o = math.cos(a) * s + math.sin(a) * b
+            v.append(p[i] + o * r[i])
+            nn.append(o)
+            uv.append((round(math.tau * r.max() / size * 4) / 4 * k / sides if r.max() > 0.03 else math.tau * r.max() / size * k / sides, -ln[i] / size))
+    for i in range(len(p) - 1):
+        for k in range(sides):
+            a, b = i * (sides + 1) + k, (i + 1) * (sides + 1) + k
+            f += [(a, b, a + 1), (a + 1, b, b + 1)]
+    return n.add(v, nn, np.array(uv), f, lay, col)
+
+
+def turned(n, prof, lay, col=(255, 255, 255), sides=24, size=0.3, at=(0, 0, 0)):
+    """Drehkörper mit Karte in Metern; `prof` wie bei `lathe`."""
+    m = Net().lathe(prof, col, sides, lay, at)
+    m.uv[0] = m.uv[0] / size
+    return n.put(m)
+
+
+def bolt(n, at, r=0.008, h=0.007, up=(0, 1, 0), col=(200, 204, 206)):
+    a = np.array(at, float)
+    u = np.array(up, float)
+    n.tube(a, a + u * h, r, col, 6, lay="zink", caps=True)
+
+
+def fit(n, lo, hi):
+    """Auf den Kasten des alten Netzes bringen (Millimeter, aber die Kollision rechnet mit ihm)."""
+    v = np.concatenate(n.v)
+    a, b = v.min(0), v.max(0)
+    lo, hi = np.array(lo), np.array(hi)
+    n.v = [(lo + (x - a) / (b - a) * (hi - lo)).astype(np.float32) for x in n.v]
+    return n
+
+
+def fest_bollard():
+    """Kölner Poller aus Guss: Sockelring mit Ankerschrauben, Schaft mit flachen Kehlen, Bund, Knauf; Reflexfolie als aufgeklebter Streifen."""
+    n = Net()
+    turned(n, [(0.098, 0), (0.098, 0.018), (0.094, 0.026), (0.088, 0.032), (0.086, 0.044), (0.078, 0.056), (0.071, 0.07), (0.068, 0.088), (0.074, 0.096), (0.074, 0.108), (0.068, 0.116), (0.066, 0.13)], "guss")
+    sides = 32                                                # Schaft: 16 Kehlen
+    ys = [0.13, 0.15, 0.17, 0.35, 0.51, 0.53]
+    v, uv, f = [], [], []
+    for i, y in enumerate(ys):
+        deep = 0.0 if i in (0, 5) else 0.0035
+        for k in range(sides + 1):
+            a = math.tau * k / sides
+            r = 0.066 - deep * (k % 2)
+            v.append((math.cos(a) * r, y, math.sin(a) * r))
+            uv.append((k / sides * 1.5, -y / 0.3))
+    for i in range(len(ys) - 1):
+        for k in range(sides):
+            a, b = i * (sides + 1) + k, (i + 1) * (sides + 1) + k
+            f += [(a, b, a + 1), (a + 1, b, b + 1)]
+    tmp = np.array(v)
+    flat = np.array(f)                                        # Kehlen mit eigener Normale je Fläche, sonst sieht man sie nicht
+    p, q = tmp[flat].reshape(-1, 3), np.array(uv)[flat].reshape(-1, 2)
+    fn = np.cross(p[1::3] - p[0::3], p[2::3] - p[0::3])
+    fn /= np.linalg.norm(fn, axis=1)[:, None]
+    mid = (p[0::3] + p[1::3] + p[2::3]) / 3
+    fn *= np.sign((fn[:, [0, 2]] * mid[:, [0, 2]]).sum(1))[:, None]
+    soft = np.repeat(fn, 3, 0) + 0.7 * p * (1, 0, 1) / 0.066
+    n.add(p, soft / np.linalg.norm(soft, axis=1)[:, None], q, np.arange(len(p)).reshape(-1, 3), "guss")
+    turned(n, [(0.066, 0.53), (0.066, 0.625), (0.0665, 0.655), (0.071, 0.664), (0.0765, 0.676), (0.0765, 0.692), (0.071, 0.703), (0.062, 0.711), (0.059, 0.728), (0.060, 0.748), (0.066, 0.762),
+               (0.0735, 0.785), (0.077, 0.812), (0.0755, 0.84), (0.067, 0.866), (0.052, 0.885), (0.03, 0.897), (0.008, 0.90), (0, 0.90)], "guss")
+    for y0, y1, col in ((0.543, 0.566, (244, 244, 238)), (0.566, 0.593, (196, 30, 26)), (0.593, 0.616, (244, 244, 238))):
+        turned(n, [(0.0668, y0), (0.0668, y1)], "reflex", col, 24, 0.21)
+    for a in (0.8, 2.36, 3.93, 5.5):
+        bolt(n, (0.086 * math.cos(a), 0.036, 0.086 * math.sin(a)), 0.0075, 0.009)
+    return fit(n, (-0.097, 0.0, -0.098), (0.097, 0.9, 0.098))
+
+
+def fest_bikestand():
+    """Anlehnbügel: ein gebogenes Rohr, verzinkt, Querholm mit Schweißnaht, runde Fußplatten; am Holm der Rest eines Aufklebers."""
+    n = Net()
+    r, w, h = 0.13, 0.4375, 0.8495
+    arc = lambda cx, a0, a1: [(cx + r * math.cos(math.radians(a)), h - r + r * math.sin(math.radians(a)), 0) for a in np.linspace(a0, a1, 9)]
+    pts = [(-w, 0.006, 0), (-w, 0.25, 0), (-w, 0.5, 0)] + arc(-w + r, 180, 90) + [(0, h, 0)] + arc(w - r, 90, 0) + [(w, 0.5, 0), (w, 0.25, 0), (w, 0.006, 0)]
+    rope(n, pts, 0.0225, "zink", sides=16)
+    rope(n, [(-w, 0.42, 0), (0, 0.42, 0), (w, 0.42, 0)], 0.0165, "zink", sides=12)
+    for s in (-1, 1):
+        m = Net().lathe([(0.0165, 0), (0.0225, 0.004), (0.0185, 0.011), (0.0165, 0.013)], (190, 192, 192), 12, "zink")
+        n.put(m, (s * (w - 0.021), 0.42, 0), roll=s * math.pi / 2)
+        turned(n, [(0.055, 0), (0.055, 0.007), (0.0535, 0.009), (0.028, 0.009), (0.0265, 0.014), (0.0225, 0.019)], "zink", sides=20, at=(s * (w - 0.032), 0, 0))
+        for a in (0.8, 2.36, 3.93, 5.5):
+            bolt(n, (s * (w - 0.032) + 0.041 * math.cos(a), 0.009, 0.041 * math.sin(a)), 0.0075, 0.007)
+    turned(n, [(0.0229, 0.60), (0.0229, 0.665)], "reflex", (206, 190, 120), 16, 0.4, (-w, 0, 0))
+    return fit(n, (-0.46, 0.0, -0.055), (0.46, 0.872, 0.055))
+
+
+def slat(n, c, s, tilt=0.0, seed=0, tone=1.0):
+    """Holzlatte längs x mit runden Kanten; jede sitzt woanders in der Karte."""
+    m = Net().box((0, 0, 0), s, (255 * tone, 250 * tone, 244 * tone), "bankholz", bevel=0.007, size=0.9)
+    m.uv[0] = m.uv[0] + np.array([seed * 0.37, seed * 0.173])
+    n.put(m, c, tilt=tilt)
+
+
+def fest_bench():
+    """Parkbank: Gusswangen mit geschwungener Lehne, verwitterte Latten, Armlehnen, Schlossschrauben."""
+    n, rng = Net(), random.Random(3)
+
+    def curve(pts, m=5):
+        p = np.array(pts, float)
+        q = np.concatenate([2 * p[:1] - p[1:2], p, 2 * p[-1:] - p[-2:-1]])
+        out = []
+        for i in range(1, len(q) - 2):
+            for t in np.arange(m) / m:
+                a, b, c, d = q[i - 1:i + 3]
+                out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        return out + [p[-1]]
+    for x in (-0.72, 0.0, 0.72):
+        rope(n, curve([(x, 0.02, -0.285), (x, 0.20, -0.235), (x, 0.40, -0.215), (x, 0.60, -0.265), (x, 0.84, -0.325)]), np.interp(np.linspace(0, 4, 21), range(5), [0.024, 0.021, 0.022, 0.018, 0.014]), "guss", sides=10)
+        rope(n, curve([(x, 0.405, -0.22), (x, 0.395, 0.0), (x, 0.41, 0.20), (x, 0.36, 0.245), (x, 0.20, 0.225), (x, 0.02, 0.245)], 4), 0.0205, "guss", sides=10)
+        rope(n, curve([(x, 0.20, -0.235), (x, 0.17, 0.0), (x, 0.20, 0.225)], 5), 0.013, "guss", sides=8)
+        for z in (-0.285, 0.245):
+            turned(n, [(0.045, 0), (0.045, 0.012), (0.03, 0.022), (0.024, 0.04)], "guss", sides=14, at=(x, 0, z))
+        if x:
+            rope(n, curve([(x, 0.62, -0.27), (x, 0.655, -0.16), (x, 0.645, 0.08), (x, 0.605, 0.19), (x, 0.50, 0.215), (x, 0.41, 0.20)], 4), 0.0145, "guss", sides=10)
+    for k in range(5):
+        z, y = -0.17 + k * 0.094, 0.437 - 0.010 * math.sin(math.pi * k / 4)
+        slat(n, (rng.uniform(-0.003, 0.003), y, z), (1.79, 0.034, 0.078), math.radians((2 - k) * 2.2), k, rng.uniform(0.82, 1.05))
+        for x in (-0.72, 0, 0.72):
+            n.lathe([(0.0095, 0), (0.008, 0.003), (0.0, 0.0045)], (190, 192, 194), 8, "zink", (x, y + 0.0165, z))
+    for k in range(4):
+        t = k / 3
+        y, z = 0.525 + 0.30 * t, -0.222 - 0.082 * t
+        slat(n, (rng.uniform(-0.003, 0.003), y, z), (1.79, 0.074, 0.030), math.radians(-14), k + 5, rng.uniform(0.82, 1.05))
+        for x in (-0.72, 0, 0.72):
+            bolt(n, (x, y + 0.004, z + 0.0145), 0.008, 0.004, (0, 0.24, 0.97))
+    return fit(n, (-0.9, 0.0, -0.339), (0.9, 0.862, 0.29))
+
+
+def fest_cone():
+    """Leitkegel: Gummifuß mit Griffmulden, ausgeblichener Kegel, nicht mehr ganz rund, zwei Reflexbänder."""
+    n = Net()
+    n.box((0, 0.018, 0), (0.358, 0.036, 0.358), (40, 41, 42), "kunst", bevel=0.012, size=0.5)
+    for a in range(4):
+        n.put(Net().box((0, 0, 0), (0.11, 0.006, 0.03), (54, 55, 56), "kunst", bevel=0.003), (0.15 * math.sin(a * math.pi / 2), 0.036, 0.15 * math.cos(a * math.pi / 2)), yaw=a * math.pi / 2)
+    r = lambda y: 0.128 - (y - 0.05) * 0.146
+    o = (232, 88, 30)
+    turned(n, [(0.150, 0.034), (0.149, 0.042), (0.142, 0.048), (0.131, 0.054), (r(0.07), 0.07), (r(0.16), 0.16), (r(0.25), 0.25)], "kunst", o, 28, 0.5)
+    turned(n, [(r(0.25), 0.25), (r(0.25) + 0.0012, 0.2505), (r(0.31) + 0.0012, 0.31), (r(0.37) + 0.0012, 0.3695), (r(0.37), 0.37)], "reflex", (240, 240, 234), 28, 0.21)
+    turned(n, [(r(0.37), 0.37), (r(0.47), 0.47)], "kunst", o, 28, 0.5)
+    turned(n, [(r(0.47), 0.47), (r(0.47) + 0.0012, 0.4705), (r(0.56) + 0.0012, 0.5595), (r(0.56), 0.56)], "reflex", (240, 240, 234), 28, 0.21)
+    turned(n, [(r(0.56), 0.56), (r(0.66), 0.66), (r(0.725), 0.725), (0.0285, 0.738), (0.025, 0.745), (0.019, 0.747), (0.016, 0.742), (0.014, 0.70), (0, 0.70)], "kunst", o, 28, 0.5)
+    v = n.v
+    for i, x in enumerate(v):                                 # leichte Beule
+        k = np.exp(-((x[:, 1] - 0.42) / 0.12) ** 2) * np.clip(x[:, 0] / 0.08, 0, 1) * (x[:, 1] > 0.06)
+        v[i] = x - np.stack([k * 0.006, k * 0, k * 0.002], 1).astype(np.float32)
+    return fit(n, (-0.179, 0.0, -0.179), (0.179, 0.747, 0.179))
+
+
+def fest_platzbank():
+    """Die zehn geschwungenen Bänke unter den Platanen: aus den alten Kästen (square.glb) Mitte, Radius und Winkel gemessen, dann fünf durchgehend
+    gebogene Latten auf Stahlwangen mit Schrauben. Umriss und Höhe wie bisher, die Kollision bleibt."""
+    raw = open(os.path.join(GODOT, "assets", "world", "square.glb"), "rb").read()
+    m = struct.unpack("<I", raw[12:16])[0]
+    j = json.loads(raw[20:20 + m])
+    prim = j["meshes"][next(x for x in j["nodes"] if x.get("name") == "benches")["mesh"]]["primitives"][0]["attributes"]
+
+    def get(i, k):
+        a = j["accessors"][i]
+        b = j["bufferViews"][a["bufferView"]]
+        return np.frombuffer(raw[28 + m:], np.float32, a["count"] * k, b.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, k)
+    pos, col = get(prim["POSITION"], 3), get(prim["COLOR_0"], 4)
+    wood = col[:, 0] < 0.15
+    out = {}
+    rng = random.Random(8)
+    per = 32 * 36                                             # 9 Stücke zu 3 Latten, 5 Füße; dahinter liegen 40 schiefe Platten ohne Sinn, sie fallen weg
+    for b in range(10):
+        v, w = pos[b * per:(b + 1) * per], wood[b * per:(b + 1) * per]
+        q = v[w][:, [0, 2]].astype(float)
+        a = np.linalg.lstsq(np.column_stack([2 * q, np.ones(len(q))]), (q ** 2).sum(1), rcond=None)[0]
+        c = a[:2]
+        ang = np.unwrap(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]))
+        ref = math.atan2(*(q.mean(0) - c)[::-1])
+        d = (ang - ref + math.pi) % math.tau - math.pi
+        a0, a1 = ref + d.min(), ref + d.max()
+        top, low, ground = v[w][:, 1].max(), v[w][:, 1].min(), v[~w][:, 1].min()
+        rad = np.linalg.norm(q - c, axis=1)
+        print(f"  Bank {b}: Mitte {c.round(2)}, Radius {rad.min():.2f}..{rad.max():.2f}, {math.degrees(a1 - a0):.0f} Grad, Höhe {low:.2f}..{top:.2f}, Boden {ground:.2f}")
+        n = Net()
+        o = np.array([c[0], ground, c[1]])
+        h = float(top - ground)
+        r0, r1 = rad.min() + 0.004, rad.max() - 0.004
+        wide = (r1 - r0 - 4 * 0.014) / 5
+        steps = 30
+        t = np.linspace(a0, a1, steps + 1)
+        for s in range(5):
+            ra, rb = r0 + s * (wide + 0.014), r0 + s * (wide + 0.014) + wide
+            tone = rng.uniform(0.8, 1.06)
+            e = 0.007
+            sec = [(ra, h - 0.045, -1, 0), (ra, h - e, -1, 0), (ra + e, h, 0, 1), (rb - e, h, 0, 1), (rb, h - e, 1, 0), (rb, h - 0.045, 1, 0), (rb, h - 0.045, 0, -1), (ra, h - 0.045, 0, -1)]
+            along = np.r_[0, np.cumsum([0, wide * 0.1, wide, wide * 0.1, 0.04])][[1, 1, 2, 3, 4, 5, 5, 5]]
+            vv, nn, uv, f = [], [], [], []
+            for i, x in enumerate(t):
+                cs, sn = math.cos(x), math.sin(x)
+                for g, (r, y, nr, ny) in enumerate(sec):
+                    vv.append((cs * r, y, sn * r))
+                    nn.append((cs * nr, ny, sn * nr))
+                    uv.append(((x - a0) * 2.15 / 0.9 + s * 0.31, along[g] / 0.9 + s * 0.27))
+            for i in range(steps):
+                for g in range(8):
+                    a, z = i * 8 + g, i * 8 + (g + 1) % 8
+                    f += [(a, z, a + 8), (z, z + 8, a + 8)]
+            tint = (255 * tone, 250 * tone, 244 * tone)
+            n.add(vv, nn, np.array(uv), f, "bankholz", tint)
+            for i, x in ((0, a0), (steps, a1)):               # Stirnholz
+                sg = -1 if i == 0 else 1
+                p = np.array(vv[i * 8:i * 8 + 8])
+                n.add(p, np.tile((-math.sin(x) * sg, 0, math.cos(x) * sg), (8, 1)), np.array([(k * 0.02, k % 2 * 0.05) for k in range(8)]), [(0, k, k + 1) for k in range(1, 7)], "bankholz", (150, 140, 130))
+        rm, half = (r0 + r1) / 2, (r1 - r0) / 2
+        for k in range(5):                                    # Wangen: Stahlplatte auf Fußplatte, oben ein Flachstahl unter den Latten
+            x = a0 + (a1 - a0) * (k * 2 + 0.5) / 9
+            yaw = -x
+            at = lambda r, y, side=0.0: (math.cos(x) * r - math.sin(x) * side, y, math.sin(x) * r + math.cos(x) * side)
+            n.box(at(rm, 0.006), (half * 2 - 0.02, 0.012, 0.13), (255, 255, 255), "guss", 0.003, yaw=yaw, size=0.5)
+            n.box(at(rm, h - 0.051), (half * 2 - 0.03, 0.012, 0.09), (255, 255, 255), "guss", 0.003, yaw=yaw, size=0.5)
+            for sr in (-1, 1):
+                n.box(at(rm + sr * half * 0.62, h * 0.5 - 0.02), (0.075, h - 0.075, 0.014), (255, 255, 255), "guss", 0.003, yaw=yaw, size=0.5)
+                for side in (-0.045, 0.045):
+                    bolt(n, at(rm + sr * half * 0.62, 0.012, side), 0.009, 0.009)
+            n.box(at(rm, h * 0.42), (half * 1.24, 0.05, 0.012), (255, 255, 255), "guss", 0.003, yaw=yaw, size=0.5)
+            for s in range(5):
+                r = r0 + s * (wide + 0.014) + wide / 2
+                n.lathe([(0.0095, 0), (0.008, 0.002), (0.0, 0.003)], (190, 192, 194), 8, "zink", at(r, h - 0.0005))
+        out[f"fest_platzbank{b}"] = n
+        out[f"fest_platzbank{b}@"] = o
     return out
 
 
@@ -822,7 +1134,7 @@ def write(nets, path, side_table=False):
     for name, net in nets.items():
         if name.endswith("@"):
             continue
-        origin = [round(float(x), 4) for x in nets[name + "@"]] if side_table else [0, 0, 0]
+        origin = [round(float(x), 4) for x in nets[name + "@"]] if name + "@" in nets else [0, 0, 0]
         v, n, uv, l, c, f = net.parts() if isinstance(net, Net) else net
         t = v[f]
         fn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
@@ -834,7 +1146,7 @@ def write(nets, path, side_table=False):
         if not side_table:
             print(f"{name:14s} {len(f):6d} Dreiecke  {(hi - lo).round(2)}  unten {lo[1]:.2f}")
         heads.append({"name": name, "at": origin, "von": len(body), "n": len(v), "i": int(f.size), "glas": False})
-        col = np.column_stack([np.clip(c, 0, 255), np.full(len(v), 255)]).astype(np.uint8)
+        col = np.column_stack([np.clip(c, 0, 255), l[:, 0] * 8 + 4 if name.startswith("fest_") else np.full(len(v), 255)]).astype(np.uint8)
         for a in (v.astype(np.float32), n.astype(np.float32), uv.astype(np.float32), l.astype(np.float32), col, f[:, ::-1].reshape(-1).astype(np.int32)):
             body += np.ascontiguousarray(a).tobytes()
     head = json.dumps({"roh": len(body), "netze": heads}, separators=(",", ":")).encode()
@@ -886,6 +1198,8 @@ def main():
         nets[f"tisch_{kind}"] = table(kind)
     nets["stuhl"], nets["stuhl_fern"] = chair()
     walls(nets)
+    nets["fest_bollard"], nets["fest_bikestand"], nets["fest_bench"], nets["fest_cone"] = fest_bollard(), fest_bikestand(), fest_bench(), fest_cone()
+    nets.update(fest_platzbank())
     write(nets, os.path.join(GODOT, "data", "platz_moebel.bin"))
     sheets(own)
 
