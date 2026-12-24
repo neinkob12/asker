@@ -172,6 +172,7 @@ const CAR_SHAKE_PER_DAMAGE := 0.012   # Kamerawackeln je Schadenspunkt
 # --- Animationen: was Leute im Stehen tun (Verhalten selbst in idle_acts.gd) ---
 const ACT_CIVIL_CHANCE := 0.30        # Chance, dass ein Passant nach einer Pause etwas tut (Bank, Wand, Zigarette, Telefon), statt weiterzugehen
 const ACT_SIT_RADIUS := 24.0          # so weit läuft jemand zu einer freien Bank
+const ACT_REACHED := 2.5             # weiter weg (m) setzt oder lehnt sich niemand mehr hin
 const ACT_SEAT_APPROACH := 0.64       # Abstand der Standfläche vor der Sitzmitte (m); Beine der Bank liegen bis 0,27 m davor
 const ACT_SIT_SLIDE := 0.9            # Sekunden, in denen die Figur an den Sitzplatz rückt (läuft mit Sitting_Enter)
 const ACT_SIT_ENTER_WAIT := 1.5       # bis die Sitz-Animation ganz greift (Sitting_Enter 1,29 s plus Überblendung)
