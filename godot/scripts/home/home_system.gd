@@ -364,6 +364,8 @@ func _tick_lights(d: float) -> void:
 		var on := near and bool(lights_on.get(key, true))
 		for l: OmniLight3D in _lights[key]:
 			l.visible = on
+		if _lights[key].size() > 0 and key in ["room", "kitchen", "hall"]:       # nie mehr als zwei Lampen mit Schatten: drinnen Zimmer und Küche
+			(_lights[key][0] as OmniLight3D).shadow_enabled = inside != (key == "hall")
 		if _shades.has(key):
 			(_shades[key][0] as Node3D).visible = bool(lights_on.get(key, true))
 			(_shades[key][1] as Node3D).visible = not bool(lights_on.get(key, true))

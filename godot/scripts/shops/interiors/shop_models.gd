@@ -242,6 +242,8 @@ func _in_the_way(key: String, xf: Transform3D, solid: bool) -> bool:
 ## Nur die Körper eines Modells (`put` ruft das mit `solid`).
 func solids(key: String, pos: Vector3, yaw := 0.0, s := Vector3.ONE) -> void:
 	var at := _xf * Transform3D(Basis(Vector3.UP, yaw), pos)
+	if home:                                           # dort trägt auch der Batch schon die Lage der Wohnung
+		at = _batch._xf.affine_inverse() * at
 	_batch.push(at.origin, at.basis.get_euler().y)
 	for q: Array in info(key).get("solids", []):
 		_batch.solid(Vector3(float(q[3]), float(q[4]), float(q[5])) * s, Vector3(float(q[0]), float(q[1]), float(q[2])) * s)

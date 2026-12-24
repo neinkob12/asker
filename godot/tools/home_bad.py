@@ -183,13 +183,13 @@ def rohrkasten():
     r = seed("kasten")
     y = 0.0
     while y < H - 0.01:
-        h = min(0.150, H - y) - 0.003
-        for x0, x1 in ((-0.1, 0.05), (0.05, 0.1)):
+        h = min(0.250, H - y) - 0.003
+        for x0, x1 in ((-0.1, 0.1),):
             c = "#e9e9e6" if r.random() < 0.6 else "#e4e4e1"
             p.box("keramik", ((x0 + x1) / 2, y + 0.0015 + h / 2, d - t / 2 - 0.001), (x1 - x0 - 0.003, h, t), c, n=0)
         for s in (-1, 1):
             p.box("keramik", (s * (w / 2 - t / 2), y + 0.0015 + h / 2, (d - 0.010) / 2), (t, h, d - 0.0125), "#e7e7e4", n=0)
-        y += 0.150
+        y += 0.250
     return p
 
 

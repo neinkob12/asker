@@ -65,6 +65,7 @@ func _run() -> void:
 				puts.append(p)
 				where.append(at)
 		_budget(at, made[0], ShopModels.protocol)
+		_bodies(at, made[1], ShopModels.protocol)
 		ShopModels.protocol = null
 		(made[0] as Node).free()
 	_places(puts, where, walls)
@@ -121,6 +122,17 @@ func _budget(at: String, node: Node, placed: Array) -> void:
 			tris += _tris((n as MeshInstance3D).mesh)
 	print("  %-18s %4d Stücke  %3d Netze  %7d Dreiecke" % [at, placed.size(), meshes, tris])
 	ok(tris <= TRIS_ROOM, "%s: %d Dreiecke (höchstens %d)" % [at, tris, TRIS_ROOM])
+
+
+## Unsichtbare Körper liegen dort, wo ein Modell steht: Mitte in der Hülle eines Stücks desselben Raums (oder in der eines Ausbauteils).
+func _bodies(at: String, b: RoomBatch, placed: Array) -> void:
+	for q: Array in b._solids:
+		var c := (q[1] as Transform3D).origin
+		var near := INF
+		for p: Array in placed:
+			var box := (p[1] as Transform3D) * ShopModels.size_of(p[0])
+			near = minf(near, c.distance_to(c.clamp(box.position, box.end)))
+		ok(near < 0.3, "%s: Körper %s steht %.2f m neben jedem Modell" % [at, q[0], near])
 
 
 func _tris(m: Mesh) -> int:
