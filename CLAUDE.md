@@ -659,8 +659,15 @@ Zweirad. **Wer den Spieler umwirft, ruft das System `impact`** (Gruppe `impact_p
 (`bike_wheelie.gd`), mit S Stoppie. Abgestellte Räder haben fahrbare Gegenstücke (`TwoWheeler.LOOKS`): Neue Art am Straßenrand heißt auch neue Ausführung. Prüfungen `check_player_hit`, `check_wheelie`
 (auch bei 30 und 45), Prüfstand `hit_lab.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört, keine Bildrate.
 Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waffen.md` „Messer“, `haende.md` „Vorschläge für neue Arme“): Links sticht das Messer in den Körperteil im Blick (bis 1,6 m, sonst Schnitt), rechts halten und links wirft es, E hebt es auf
-(`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
-Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+(`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` waren **nur Vorschläge** (`-- --haende=<stil>`), Standard ist seit dem Ja des
+Spielers `echt` (siehe unten). Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Echte Hände (Auftrag 66, `godot/docs/haende.md` „Echte Hände“): Stil `echt` mit eigenem Skelett in echten Maßen und gemalter Haut, Standard seit dem Ja des Spielers (`-- --haende=modell` zeigt den alten). Bauen mit `tools/build_hands_real.py`, danach `--import`. **Ein neuer Griff in `GRIPS` braucht für diesen Stil
+einen Blick**: Alltagsgriffe mit `tools/tune_grips.gd`, Waffen mit `tools/fit_grips.py` (rechnet alle Gelenke gegen die sichtbare Waffe) suchen, eintragen in `REAL_GRIPS`, mit `lab_grips.gd --skelett` ansehen (Hilfslinien bis zur Schulter), dann
+`check_hands -- --haende=echt`. Der Unterarm liegt in Verlängerung der Waffe (`_straight_arm`), nie geknickt. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
+Stich- und Schusswunden (Auftrag 66, `godot/docs/blut.md` „Stich- und Schusswunden“): `BodyWounds` (`gore.body`) zeichnet Schnitt oder Einschussloch, wachsenden Fleck und Tropfen, die nicht aufhören, bis jemand hilft. **Wer mit einer
+Klinge trifft, setzt vorher `ped.blade_hit`**, sonst gibt es ein Einschussloch. Die Gesundheit regelt weiter nur `bleeding`. Prüfungen `check_knife -- --nur=wunden` und `check_gore`, Bilder `shot_wounds.gd`.
+Blutbilder (`assets/blood/`) sind Dicke und Normale statt Farbe, gebaut mit `tools/build_blood.py`, danach `--import`; Farbe, Glanz und Trocknen macht der Shader in `gore.gd`. Ansehen mit `shot_blood.gd` (auch `--nacht=1`).
+Schrot ruft `Gore.blast` einmal je getroffener Figur; Lachen spritzen beim Reintreten (`_step_splash`), Sohlen nutzen sich in drei Stufen ab. **Schmierer und Tropfen (`drop`) sind nie eine Lache**, sonst spritzt man in der eigenen Spur.
 Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
 braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 Auftrag 66, Session H „Bordsteine und Fahrdienste“ (23.12.2026, `godot/docs/bordsteine.md`, `fahrdienste.md`): Nah am Betrachter besteht die Bordsteinkante aus einzelnen Steinen (`CurbStones` aus `data/curbs.bin`), fern
@@ -684,6 +691,9 @@ ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüf
 Auftrag 67 (Godot: Leistung, 24.12.2026, `godot/docs/leistung.md`, Teil G): Ruckler bei Explosion, Polizei und Flucht. **Karosserie nach einem Schaden nur mit `CarDamage.show_on(body_mi)` zeigen**, nie `mesh` direkt zuweisen (verteilt
 auf mehrere Bilder). **Aufträge im Hintergrund, die Netze oder Texturen anlegen, starten mit `PoolWait.add`**, sonst friert das Spiel beim Wechsel der Grafikstufe für immer ein. System `messfahrt`: Bildrate auf dem Rechner des Spielers messen
 (Pausenmenü, `-- --messfahrt`). Messen mit `perf_stress.gd` (Lagen, `--ausreisser=`), immer allein und abwechselnd gegen main. Offen: nur Rechenzeit gemessen, keine Bildrate; Speicher und Ladezeit unverändert.
+Auftrag 67, Session D „Wiesen“ (Godot, 24.12.2026, `godot/docs/wiesen.md`): Alle Grasflächen aus Fotos (CC0) mit Parkwegen, Laub und Trittstellen, nah am Spieler Halme im Wind, die sich unter Füßen, Reifen und
+Liegenden biegen (`scripts/wiese/`, Drücken mit `Halme.press`), Hecken als Kästen, Bäume im Park ohne Steinring. **Nach jedem Neubau der Welt `tools/build_wiese.py` laufen lassen** (vor `--import`), sonst stehen Halme auf dem Weg
+(`check_wiesen`). `Halme.share` und `menge` in `halm.gdshader` immer zusammen ändern. Wind kommt aus dem globalen Shaderwert `wind` (`Wiese.set_wind`). Offen: nur Standbilder gesehen, keine Bildrate.
 
 ## Architektur in Kürze
 

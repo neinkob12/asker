@@ -431,6 +431,7 @@ func _play() -> void:
 		for speed: float in [2.8, 13.0]:
 			var want: String = R.outcome("car", whom, speed)
 			var got: Dictionary = await _meet(whom, speed)
+			ok(not got.is_empty(), "Versuch „%s“ mit %.1f m/s kam zustande" % [whom, speed])
 			if got.is_empty():
 				continue
 			ok(got["kind"] == whom, "%s wird als „%s“ erkannt (%s)" % [got["what"], whom, got["kind"]])
@@ -459,7 +460,14 @@ func _meet(whom: String, speed: float) -> Dictionary:
 		"bike":
 			thing = main.riding._make_wheeler("bike", Transform3D(Basis(Vector3.UP, 0.4), at))
 		"rider":
-			thing = main.systems["riders"].spawn_rider("bike", Vector3(-4, 0, 31), Vector3.ZERO, 0.0)
+			# steht dort gerade jemand auf der Spur, entsteht keiner: nächster Ort, nächster Augenblick
+			for i in 40:
+				thing = main.systems["riders"].spawn_rider("bike", [Vector3(-4, 0, 31), Vector3(12, 0, 100), Vector3(-88, 0, 181), Vector3(60, 0, 150)][i % 4], Vector3.ZERO, 0.0)
+				if thing != null:
+					break
+				await physics_frame
+			if thing == null:
+				return {}
 			thing.veh.dir = Vector2(0, -1)
 			thing.veh.speed = 0.0
 			thing.veh.pos = Vector2.ZERO

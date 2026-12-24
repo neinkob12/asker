@@ -39,6 +39,10 @@ static func ground(kind_name: String) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = shader({"marking": "ground_marking", "curb": "ground_edge", "gutter": "ground_edge"}.get(kind_name, "ground"))     # nur Striche brauchen Alpha
 		m.set_shader_parameter("kind", GROUND_KINDS[kind_name])
+		if kind_name == "lawn":
+			Wiese.dress(m)                    # Auftrag 67: eigener Shader mit Bildern, `Wiese.switch` schaltet ihn
+			if Wiese.on:
+				m.shader = shader("wiese")
 		if kind_name == "marking":
 			m.render_priority = 1
 		_ground[kind_name] = m
@@ -52,6 +56,17 @@ static func curb_stone() -> ShaderMaterial:
 		m.shader = shader("curb_stone")
 		_ground["curb_stone"] = m
 	return _ground["curb_stone"]
+
+
+## Erde in den Baumscheiben an der Straße (Auftrag 67). Steht bei den Böden, damit die Nässe ankommt.
+static func soil() -> ShaderMaterial:
+	if not _ground.has("soil"):
+		var m := ShaderMaterial.new()
+		m.shader = shader("wiese")
+		Wiese.dress(m)
+		m.set_shader_parameter("nur_erde", 1.0)
+		_ground["soil"] = m
+	return _ground["soil"]
 
 
 ## Material für einen Teil eines Welt-Meshes anhand seines Namens aus der GLB-Datei.
@@ -135,6 +150,18 @@ static func leaves(core := true) -> ShaderMaterial:
 		_leaves[i].shader = shader("leaf")
 		_leaves[i].set_shader_parameter("core", float(i))
 	return _leaves[i]
+
+
+## Blätter der Büsche, Hecken und des Efeus: wie das Laub der Bäume, mit Blattadern aus einem Foto (Auftrag 67).
+static var _bush: ShaderMaterial
+static func bush() -> ShaderMaterial:
+	if _bush == null:
+		_bush = ShaderMaterial.new()
+		_bush.shader = shader("leaf")
+		_bush.set_shader_parameter("blatt", Wiese.leaf_picture())
+		_bush.set_shader_parameter("mit_blatt", 1.0)
+		_bush.set_shader_parameter("wiegen", Vector2(-0.2, 1.0))
+	return _bush
 
 
 ## Oberfläche je Materialname der GLB-Dateien (Auftrag 57): Feld der Materialkarte (M_* in material.gdshaderinc), Größe in Metern.
@@ -230,6 +257,7 @@ static func set_night(amount: float) -> void:
 
 
 static func set_wetness(amount: float) -> void:
+	Halme.set_wet(amount)
 	for k in _ground:
 		_ground[k].set_shader_parameter("wetness", amount)
 

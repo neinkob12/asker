@@ -230,6 +230,8 @@ var wound_parts: Array[String] = []     # Körperteile mit Wunden ("chest", "arm
 var wound_count := 0
 var bleeding := false                   # verliert Gesundheit (`bleed_rate` je Sekunde), bis Hilfe kommt oder die Wunde gerinnt
 var bleed_rate := 0.0
+var blade_hit := false                  # der nächste Treffer kommt von einer Klinge (setzt, wer sticht): Schnitt statt Loch (Auftrag 66)
+var bleeds_on := false                  # offene Stich- oder Schusswunde: blutet sichtbar weiter, bis jemand hilft (`BodyWounds`); wie viel Gesundheit das kostet, regelt weiter `bleeding`
 var bleed_clot_left := INF              # so lange noch, dann gerinnt eine leichte Wunde von selbst
 var bleed_event_t := 0.0
 var limp := 0.0                         # 0 bis 1: Bein getroffen, humpelt (langsamer, schaukelt)
@@ -2929,7 +2931,9 @@ func _register_wound(site: Dictionary, part: String, side: String, dealt: float,
 		wound_parts.append(part)
 	var sev := clampf(dealt / Balance.PED_HEALTH, 0.0, 1.0)
 	Events.send("ped_wounded", {"ped": self, "part": part, "side": side, "site": site, "pos": hit_pos, "dir": direction,
-			"severity": sev, "killed": fatal})
+			"severity": sev, "killed": fatal, "blade": blade_hit})
+	bleeds_on = true
+	blade_hit = false
 	if not fatal:
 		_start_bleeding()
 
@@ -2955,6 +2959,7 @@ func _start_bleeding() -> void:
 func treat() -> void:
 	if dead:
 		return
+	bleeds_on = false
 	if bleeding:
 		bleeding = false
 		Events.send("ped_helped", {"ped": self, "pos": global_position})
@@ -3147,6 +3152,8 @@ func _clear_wounds() -> void:
 	var had := wound_count > 0 or bleeding or limp > 0.0 or crawling
 	wound_parts.clear()
 	wound_count = 0
+	blade_hit = false
+	bleeds_on = false
 	bleeding = false
 	bleed_rate = 0.0
 	limp = 0.0

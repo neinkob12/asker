@@ -32,6 +32,7 @@ static func _lamps(main: Node) -> void:
 
 static func _push() -> void:
 	RenderingServer.global_shader_parameter_set("probe_an", 1.0 if on else 0.0)
+	Wiese.switch(on)
 
 
 ## Himmelsfarben für die Spiegelbilder in Scheiben und Lack.
