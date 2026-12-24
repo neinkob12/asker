@@ -101,12 +101,18 @@ hinausgeschoben, und der Wagen fuhr mit 87 bis 93 km/h weiter.
 
 Prüfung `tools/check_poles.gd`: `--teil=1/2`, `--teil=2/2` (sechs Modelle, 30/60/100/140 km/h, mittig und Ecke), `--teil=verkehr`.
 
-## Füße und enge Lücken (24.12.2026)
+## Der Umriss für Leute (24.12.2026)
 
-`check_obstacles` war auf dem Sammelzweig rot, weil jemand die Absperrung streifte. Eine Probe an 21 Absperrungen aus allen freien Richtungen fand zwei Ursachen:
+`check_obstacles` war ab und zu rot, weil jemand eine Absperrung oder einen Container streifte. Eine Probe an 21 Absperrungen aus allen freien Richtungen fand drei Ursachen:
 
-- **Der Bogen kannte die Füße nicht.** Leute gingen um den Stoßkasten herum (`FindsChunks.SOLID`, bei der Absperrung 40 % der Tiefe), ihre Füße stehen aber 17 cm weiter heraus. Es blieben 13 cm Luft, an einer Bordsteinkante
-  keine mehr. `_walk_box` nimmt jetzt alles dazu, was bis `FOOT_HEIGHT` über dem Boden steht, für jede Art. Der Stoßkasten für Autos ist unverändert.
+- **Füße und Ecken fehlten.** Leute gingen um den Stoßkasten herum (`FindsChunks.SOLID`, bei der Absperrung 40 % der Tiefe), ihre Füße stehen aber 17 cm weiter heraus; die Ecken eines Containers ragten 12 cm über den runden
+  Umriss. `_walk_box` misst jetzt aus dem Netz alles, was bis `FOOT_HEIGHT` über dem Boden steht, und `WalkBlocks.from_box` deckt die Ecken bis auf `CORNER`. Das gilt für jede Art, neue brauchen nichts. Der Stoßkasten für
+  Autos ist unverändert.
+- **Er durfte sich heranschieben**, 1 cm je Schritt, bis die Luft weg war. Jetzt 2 mm.
 - **Der Fühler nach Wänden hörte zu früh auf.** `_walled` fragte nur bis zum Ende des Dings, nicht bis man daran vorbei ist. Wer zwischen Absperrung und Hauswand geriet, blieb dort stehen.
+
+Dazu eine Regel: **Der Bogen bleibt auf dem Gehweg und aus dem Gleis** (`_allowed`), solange dort Platz ist. Über die Bordsteinkante geht er nur, wenn sonst nichts frei ist, ins Gleis nur, wer ohnehin hinüber will.
+
+`check_obstacles --teil=leute` misst bei jeder Art mit, ob am Boden etwas über den Umriss ragt.
 
 Offen: Bei drei im Winkel stehenden Absperrungen (331, 128) laufen Leute aus manchen Richtungen länger als 15 s hin und her, bis sie außen herum finden. Das war vorher auch so.
