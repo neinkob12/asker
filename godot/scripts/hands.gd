@@ -130,6 +130,7 @@ var carry_charge := 0.0              # 0..1: Ausholen zum Wurf
 var pins: Array = [null, null]       # Hände, die an einem Ort der Welt liegen (Klettern): {pose, w, from, out}, siehe `pin`
 var carry_frame := Callable()        # beidhändig: `() -> Transform3D`, Lage des Dings in der Welt
 var _carry_raw: Array = []
+static var _real_grips: Dictionary = {}
 var _carry_grips: Dictionary = {}    # Griffe des Getragenen (wie `HandsBalance.GRIPS`, unter eigenen Schlüsseln)
 var _carry_from: Array = [{}, {}]    # Haltung beider Hände beim Zugreifen
 var _carry_xf := Transform3D.IDENTITY   # Lage des Dings im Raum der Hände
@@ -243,7 +244,7 @@ func warm_grips() -> void:
 	var keep_wp := _wp
 	var keep_marks := _marks
 	for id in (HandsBalance.WEAPONS as Dictionary).keys():
-		var wp: Dictionary = HandsBalance.WEAPONS[id]
+		var wp: Dictionary = HandsBalance.weapon(String(id))
 		var open := false
 		for hand_key in GRIP_KEYS:
 			if wp.has(hand_key[0]) and not _grip_cache.has("%s:%d:%s" % [wp[hand_key[0]], hand_key[1], HandStyle.id]):
@@ -354,8 +355,20 @@ func show_close(on: bool) -> void:
 func _skin_mat() -> ShaderMaterial:
 	if _skin_material == null:
 		var m := ShaderMaterial.new()
-		m.shader = Mats.shader("hand_skin")
 		var skin: Color = look["skin"]
+		if HandStyle.flag("real"):
+			m.shader = Mats.shader("hand_echt")
+			for t: String in {"farbe": 0, "normalen": 0, "orm": 0}:
+				m.set_shader_parameter(t, load("res://assets/hands/haut_%s.webp" % ("normal" if t == "normalen" else t)))
+			var a := skin.srgb_to_linear()
+			var b := HandsBalance.REAL_SKIN.srgb_to_linear()
+			m.set_shader_parameter("ton", Vector3(a.r / b.r, a.g / b.g, a.b / b.b))
+			m.set_shader_parameter("lift", HandsBalance.HAND_LIFT * 0.6)
+			m.set_shader_parameter("direct_cap", HandsBalance.HAND_SUN_CAP)
+			_fade(m)
+			_skin_material = m
+			return m
+		m.shader = Mats.shader("hand_skin")
 		m.set_shader_parameter("albedo", skin)
 		m.set_shader_parameter("nail", skin.lerp(Color(0.97, 0.76, 0.74), 0.55))
 		m.set_shader_parameter("lift", HandsBalance.HAND_LIFT)
@@ -371,7 +384,7 @@ func _skin_mat() -> ShaderMaterial:
 
 func _cloth_mat(col := Color.WHITE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = Mats.shader("hand")
+	m.shader = Mats.shader("hand_stoff" if HandStyle.flag("real") else "hand")
 	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("lift", HandsBalance.CLOTH_LIFT)
 	m.set_shader_parameter("smooth_normals", 0.0 if HandStyle.flag("flat") else 1.0)
@@ -725,7 +738,25 @@ func _stance(i: int, as_mode := -1) -> Dictionary:
 func grip_data(key: String) -> Dictionary:
 	if _carry_grips.has(key):
 		return _carry_grips[key]
+	if HandStyle.flag("real") and (HandsBalance.REAL_GRIPS as Dictionary).has(key):
+		if not _real_grips.has(key):
+			var g: Dictionary = ((HandsBalance.GRIPS as Dictionary).get(key, {}) as Dictionary).duplicate(true)
+			var own: Dictionary = (HandsBalance.REAL_GRIPS as Dictionary)[key]
+			if own.has("pose"):
+				for k in ["axis", "side", "psi", "lean", "ix", "iy", "mark", "fingers", "thumb"]:      # fertige Haltung aus `tools/fit_grips.py`: gilt ganz
+					g.erase(k)
+			g.merge(own, true)
+			g["real"] = true                    # Punkte stehen schon in den Maßen der echten Hand
+			_real_grips[key] = g
+		return _real_grips[key]
 	return (HandsBalance.GRIPS as Dictionary).get(key, {})
+
+
+## Der Punkt der Hand, der am Gegenstand liegt (im Stil `echt` umgerechnet oder eigens angegeben).
+func _palm_of(g: Dictionary) -> Vector3:
+	if HandStyle.flag("real") and g.has("real_palm"):
+		return g["real_palm"]
+	return g["palm"] if g.has("real") else HandsBalance.real_palm(g["palm"])
 
 
 ## Lage der Hand im Raum des Gegenstands (in echten Metern, `s` ist der Maßstab des Gegenstands): Achsen der Hand `x` und `z`,
@@ -759,7 +790,7 @@ func _hand_in_item(key: String, s: float, extra := Vector3.ZERO) -> Transform3D:
 	var at: Vector3 = g["at"]
 	if g.has("mark"):
 		at += _marks.get(String(g["mark"]), Vector3.ZERO)
-	return Transform3D(b, (at + extra) * s - b * (g["palm"] as Vector3))
+	return Transform3D(b, (at + extra) * s - b * _palm_of(g))
 
 
 ## Die Gelenkwinkel eines Griffs (einmal gerechnet, dann gemerkt): Die Finger schließen sich um die Formen des Gegenstands.
@@ -770,7 +801,9 @@ func _grip_of(key: String, side: int) -> PackedFloat32Array:
 	var g: Dictionary = grip_data(key)
 	var open := HandGrip.from_curl(PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0]))
 	var out := open
-	if g.has("curl"):
+	if g.has("pose"):
+		out = PackedFloat32Array(g["pose"] as Array)
+	elif g.has("curl"):
 		out = HandGrip.from_curl(PackedFloat32Array(g["curl"] as Array))
 	elif not g.is_empty() and skeletons[side] != null:
 		var shapes := grip_shapes(key, side)
@@ -807,6 +840,8 @@ func _grip_spec(key: String, g: Dictionary, side: int) -> Dictionary:
 	elif spec.has("thumb") and (spec["thumb"] as Dictionary).has("tip_hand"):
 		# Zielpunkt schon im Raum der Hand (rechte Hand; für die linke gespiegelt): der Daumen legt sich über die Finger
 		var th: Vector3 = (spec["thumb"] as Dictionary)["tip_hand"]
+		if not g.has("real"):
+			th = HandsBalance.real_palm(th)
 		(spec["thumb"] as Dictionary)["tip"] = Vector3(th.x * (-1.0 if side == 0 else 1.0), th.y, th.z)
 	return spec
 
@@ -824,7 +859,21 @@ func grip_report() -> Array:
 		var mesh := (skeletons[i].get_node("Hand") as MeshInstance3D).mesh as ArrayMesh
 		var deep := HandGrip.deepest(skeletons[i], mesh, shapes)
 		out.append({"hand": i, "key": key, "touching": HandGrip.touching(skeletons[i], shapes), "depth_mm": float(deep["depth"]) * 1000.0, "bone": int(deep["bone"]), "angles": _grip_of(key, i),
-			"miss": _grip_miss.get("%s:%d:%s" % [key, i, HandStyle.id], PackedFloat32Array())})
+			"miss": _grip_miss.get("%s:%d:%s" % [key, i, HandStyle.id], PackedFloat32Array()) if not grip_data(key).has("pose") else _index_miss(key, i)})
+	return out
+
+
+## Fertige Haltung (`pose`): Wie weit liegt die Haut des Zeigefingers vom Abzug weg? (−1: kein Ziel für diesen Finger)
+func _index_miss(key: String, side: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array([-1.0, -1.0, -1.0, -1.0, -1.0])
+	var goals: Array = ((HandsBalance.GRIPS as Dictionary).get(key, {}) as Dictionary).get("fingers", [])
+	if goals.is_empty() or not (goals[0] as Dictionary).has("tip") or side == 0:
+		return out
+	var s := float(_wp.get("scale", 1.0))
+	var goal := _hand_in_item(key, s).affine_inverse() * (((goals[0] as Dictionary)["tip"] as Vector3) * s)
+	var pts := HandGrip.chain_points(skeletons[side], 0)
+	var near := Geometry3D.get_closest_point_to_segment(goal, pts[2], pts[3])
+	out[0] = maxf(near.distance_to(goal) - float(HandMesh.asset_radii(0)[2]), 0.0)
 	return out
 
 
@@ -1076,7 +1125,7 @@ func _install_weapon(id: String, hold: String) -> bool:
 		return false
 	weapon_id = id
 	weapon_hold = _hold_of(id, hold)
-	_wp = (HandsBalance.WEAPONS as Dictionary).get(id, {})
+	_wp = HandsBalance.weapon(id)
 	weapon_node = node
 	weapon_mount.add_child(node)
 	_parts.clear()
@@ -2146,7 +2195,7 @@ static func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	for q in j.size():
 		j[q] = lerpf(ja[q], jb[q], k)
 	return {"p": (a["p"] as Vector3).lerp(b["p"], k), "r": _lerp_rot(a["r"], b["r"], k), "f": a["f"], "s": 0.0, "j": j, "ik": lerpf(float(a["ik"]), float(b["ik"]), k),
-		"e": a.get("e", b.get("e", Vector3.ZERO)), "el": lerpf(float(a.get("el", 0.0)), float(b.get("el", 0.0)), k)}
+		"e": (a["e"] as Vector3).lerp(b["e"], k) if a.has("e") and b.has("e") else a.get("e", b.get("e", Vector3.ZERO)), "el": lerpf(float(a.get("el", 0.0)), float(b.get("el", 0.0)), k)}
 
 
 ## Hand `side` am Griff `key` der Waffe, die im Bild bei `w` liegt.
@@ -2155,13 +2204,24 @@ func _hand_at(w: Transform3D, key: String, side: int, extra := Vector3.ZERO) -> 
 	return {"p": h.origin, "r": _euler_deg(h.basis), "f": PackedFloat32Array([0.9, 0.9, 0.9, 0.9, 0.6]), "s": 0.0, "j": _grip_of(key, side), "ik": 1.0, "g": key}
 
 
+## Gerades Handgelenk an der Schusswaffe (Rückmeldung des Spielers, 23.12.2026: „jeder hält die gerade“): Der Unterarm verlängert die Hand
+## nach hinten, der Ellbogen folgt daraus. Vorher kam er steil von der Schulter hoch und das Handgelenk knickte nach vorn ab.
+func _straight_arm(d: Dictionary, w: Transform3D) -> Dictionary:
+	if not HandStyle.flag("real") or (weapon_hold != "pistol" and weapon_hold != "two_hand"):
+		return d
+	var back := (_arm_basis(d["r"]) * Vector3(0, 0, 1)).slerp((w.basis * Vector3(0, 0, 1)).normalized(), HandsBalance.ARM_IN_LINE)
+	d["e"] = (d["p"] as Vector3) + (back + Vector3(0, -HandsBalance.ELBOW_SINK, 0)).normalized() * HandMesh.elbow_z()
+	d["el"] = smoothstep(0.72, 0.93, back.z)          # nur solange die Waffe nach vorn zeigt: Beim Nachladen kippt sie, dann führt wieder die Schulter den Arm
+	return d
+
+
 ## Waffe in der Hand: Pose beider Hände (ohne Zittern, Atmen und Glätten, das macht `_blend`).
 func _weapon_pose(i: int) -> Dictionary:
 	var wp := _wp
 	var w := _weapon_frame()
 	if i == 1:
 		if stab.sabre <= 0.0 and not stab.gone:
-			return _hand_at(w, String(wp.get("r", "")), 1)
+			return _straight_arm(_hand_at(w, String(wp.get("r", "")), 1), w)
 		var h := w * _hold_r()
 		var key := String(wp.get("r_stab" if stab.sabre > 0.5 else "r", ""))
 		var j := _grip_of(key, 1) if not stab.gone else HandGrip.from_curl(PackedFloat32Array([0.32, 0.38, 0.42, 0.46, 0.25]))       # geworfen: Die Hand ist offen
@@ -2181,7 +2241,7 @@ func _weapon_pose(i: int) -> Dictionary:
 		if _parts.has("Pump"):
 			sup = (_parts["Pump"] as Node3D).position - ((_parts["Pump"] as Node3D).get_meta("rest") as Vector3)
 		# Ziehen: Die Rechte holt die Waffe hoch, die Linke greift erst unterwegs dazu
-		var both := _mix(idle, _hand_at(w, String(wp["l"]), 0, sup), smoothstep(0.35, 0.9, _draw_cur))
+		var both := _mix(idle, _straight_arm(_hand_at(w, String(wp["l"]), 0, sup), w), smoothstep(0.35, 0.9, _draw_cur))
 		both["g"] = String(wp["l"])
 		return motion.left_pose(w, both, wp)
 	if _moves_new():
