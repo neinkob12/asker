@@ -1,6 +1,6 @@
 extends SceneTree
-## Bilderbogen vom Blut am Boden, an der Wand und im Flug, ohne die Stadt (Auftrag 66). Sechs Felder: Spritzer im Flug, Wand und Boden danach, Lache
-## frisch, Lache nah mit Glanz, alles getrocknet, Fußspuren und Schmierspur.
+## Bilderbogen vom Blut am Boden, an der Wand und im Flug, ohne die Stadt (Auftrag 66). Neun Felder: Spritzer im Flug, Wand und Boden danach, Lache
+## frisch, Lache nah mit Glanz, alles getrocknet, Fußspuren und Schmierspur, Schrot im Flug und danach, Gang durch die Lache.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 640x480 --fixed-fps 60 \
 ##     --script tools/shot_blood.gd -- --out=<Bild.png> [--blut=0..2] [--nacht=1]
 
@@ -134,8 +134,31 @@ func _initialize() -> void:
 	await _shoot(Vector3(-2.0, 1.75, 5.6), Vector3(-2.15, 0, 4.0))
 	gore.advance(50.0)
 	await _shoot(Vector3(0.7, 1.7, 3.1), Vector3(0, 0.3, -0.6))
+	# Schrot
+	gore.clear_all()
+	await process_frame
+	cam.global_position = Vector3(2.3, 1.5, 1.6)
+	cam.look_at(Vector3(0, 0.95, -0.7))
+	gore.blast(Vector3(0, 1.25, 0.3), Vector3(0.05, 0, -1), 1.0)
+	for i in 7:
+		await process_frame
+	RenderingServer.force_draw()
+	shots.append(root.get_texture().get_image())
+	gore.advance(2.0)
+	await _shoot(Vector3(1.2, 1.8, 2.2), Vector3(0, 0.6, -1.0))
+	# Durch die Lache gehen (eine Puppe als Spieler)
+	gore.clear_all()
+	var doll := Node3D.new()
+	doll.add_to_group("player")
+	st.add_child(doll)
+	doll.global_position = Vector3(5.0, 0, 2.2)
+	gore._put(gore._acquire("puddle", "puddle1"), Vector3(5.0, 0.01, 3.2), Basis.IDENTITY, 1.2, 1.2, 0.1)
+	for i in 130:
+		doll.global_position += Vector3(0.004 * sin(i * 0.1), 0, 0.09)
+		gore.advance(0.1)
+	await _shoot(Vector3(5.9, 1.75, 1.6), Vector3(5.0, 0, 4.4))
 	var s := shots[0].get_size()
-	var sheet := Image.create(s.x * 3, s.y * 2, false, shots[0].get_format())
+	var sheet := Image.create(s.x * 3, s.y * 3, false, shots[0].get_format())
 	for i in shots.size():
 		sheet.blit_rect(shots[i], Rect2i(Vector2i.ZERO, s), Vector2i((i % 3) * s.x, (i / 3) * s.y))
 	sheet.save_png(o("out", "user://blood.png"))

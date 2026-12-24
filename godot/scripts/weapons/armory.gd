@@ -348,6 +348,7 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 	var shooter := player.global_position
 	var out := {"kind": "none", "pos": Vector3.ZERO, "ped": null, "zone": "", "killed": false, "damage": 0.0, "pellets": pellets, "hits": 0, "peds": [], "surface": "stone"}
 	var killed_peds: Array = []
+	var struck := {}                                  # Schrot: Kennung der Figur -> [Zahl der Kugeln, Summe der Treffpunkte]
 	for i in pellets:
 		var dir := base_dir if pellets == 1 else _pellet_dir(base_dir, def)
 		var hit := Shot.cast(space, from, dir, float(def.get("range", 60.0)), [player.get_rid()] + shot_exclude)
@@ -355,6 +356,13 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 		var fx: Gore = gore if (pellets == 1 or i % 3 == 0) else null          # Blut und Löcher: nicht für jede Kugel
 		var r := Shot.apply(hit, dir, def, shooter, fx, WeaponDefs.falloff_scale(def, dist))
 		_merge_hit(out, r, killed_peds)
+		if pellets > 1 and r["ped"] != null and float(r["damage"]) > 0.0:
+			var id := (r["ped"] as Node).get_instance_id()
+			var sum: Array = struck.get(id, [0, Vector3.ZERO])
+			struck[id] = [int(sum[0]) + 1, (sum[1] as Vector3) + (r["pos"] as Vector3)]
+	for id in struck:
+		if gore != null:
+			gore.blast((struck[id][1] as Vector3) / float(struck[id][0]), base_dir, float(struck[id][0]) / float(pellets))
 	if ArmsBalance.KNOCKBACK_ENABLED and float(def.get("knockback", 0.0)) > 0.0:
 		for hit_ped in out["peds"]:
 			_knock_back(hit_ped as Pedestrian, base_dir, from, def)
