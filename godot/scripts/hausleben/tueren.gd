@@ -196,7 +196,7 @@ func _somebody(way: String, near := B.DOOR_RANGE.x) -> bool:
 		return true
 	# nach Hause: beginnt außer Sicht auf dem Gehweg
 	var map := (_sys.game as Node3D).get_world_3d().navigation_map if _sys.game is Node3D else RID()
-	if not map.is_valid():
+	if not map.is_valid() or NavigationServer3D.map_get_iteration_id(map) == 0:   # noch keine Karte (erste Bilder nach dem Laden)
 		return false
 	var cam := get_viewport().get_camera_3d()
 	for i in 6:

@@ -295,6 +295,7 @@ func _helfer() -> void:
 		var a: Node = sys.part("auslagen")
 		var s: Dictionary = a.states[key]
 		s["on"] = job == "goods_out"
+		game.systems["shops"].closed = job == "goods_in"
 		a._begin(s)
 		front.update_all()
 	elif job == "crank":
