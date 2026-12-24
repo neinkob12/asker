@@ -687,11 +687,12 @@ func counter(opt := {}) -> Counter:
 	var where: Dictionary = opt.get("where", {"hinten": 3.0, "seite": 2.0, "schraeg": 0.6, "quer": 0.4})
 	var best := -INF
 	var hit := []
-	for hard in 4:                                   # erst mit allem Komfort, dann enger
+	for hard in 5:                                   # erst mit allem Komfort, dann enger
 		var bk := back if hard < 2 else minf(back, 0.36 if hard == 2 else 0.0)
 		var ai := aisle if hard < 1 else 0.8
 		var qu := queue if hard < 2 else 0.85
-		var least := lens.x if hard < 3 else minf(lens.x, 1.35)
+		var least: float = lens.x if hard < 3 else minf(lens.x, 1.35 if hard == 3 else 1.0)
+		var out := 0.7 if hard < 4 else 0.86               # Durchgang neben der Theke
 		var z := bk + ai
 		for wl in walls:
 			var pref := float(where.get(wl["tag"], 0.0))
@@ -703,7 +704,7 @@ func counter(opt := {}) -> Counter:
 			spans = common(spans, free_spans(line, -2.5, len_ + 2.5, minf(0.3, z), z, 0.0, 2.2, [bodies, keep]))
 			for s in spans:
 				var room := s.y - s.x
-				var l := minf(lens.y, room - 0.7)
+				var l := minf(lens.y, room - out)
 				if l < least:
 					continue
 				l = rng.randf_range(maxf(least, l * 0.78), l)
@@ -786,7 +787,7 @@ func _open(pts: Array, block: PackedVector2Array) -> bool:
 		for k in poly.size():
 			var a := poly[k]
 			var c := poly[(k + 1) % poly.size()]
-			if a.y > d * 0.5 - 0.02 and c.y > d * 0.5 - 0.02:
+			if a.y > d * 0.5 - 0.08 and c.y > d * 0.5 - 0.08:      # die Front steht manchmal ein paar Zentimeter schief
 				continue
 			for j in 4:
 				if Geometry2D.segment_intersects_segment(a, c, leg[j], leg[(j + 1) % 4]) != null:
@@ -983,7 +984,7 @@ class Counter:
 		list = list.map(func(q: Dictionary) -> Dictionary:
 			var c := q.duplicate()
 			c["front"] = 0.0
-			return c)
+			return c).filter(func(q: Dictionary) -> bool: return q.get("must", false) or float(q["d"]) <= maxf(back_depth, back_depth + stand - 0.74) + 0.01 or float(q.get("y", 0.0)) > 1.8)      # der Gang bleibt frei
 		for q: Dictionary in list:
 			if q.get("must", false):
 				var spans := L.free_spans(line, lo, hi, 0.0, float(q["d"]), float(q.get("y", 0.0)), float(q.get("h", 2.1)), [L.bodies, _still()])
