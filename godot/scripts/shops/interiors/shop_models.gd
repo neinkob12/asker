@@ -145,7 +145,7 @@ static func _make_material(src: String, glass: bool, spin: float) -> ShaderMater
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.resource_name = "laden_" + key
-		m.shader = preload("res://shaders/shop_model_glas.gdshader") if glass else preload("res://shaders/shop_model.gdshader")
+		m.shader = preload("res://shaders/shop_model_glas.gdshader") if glass else (preload("res://shaders/shop_model_dreh.gdshader") if spin != 0.0 else preload("res://shaders/shop_model.gdshader"))
 		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
 		if not glass:
 			m.set_shader_parameter("bilder", load(SOURCES[src] + src + ".jpg"))

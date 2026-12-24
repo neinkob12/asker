@@ -62,7 +62,7 @@ static func fill(m: ShopModels, home: Dictionary) -> void:
 
 ## Türblatt in seiner Angel: das Modell reicht nach +x, für Blätter nach −x steht es gedreht.
 static func blade(door: HomeDoor, key: String) -> void:
-	HomeRooms.cast_hall(hang(door, [[key, Vector3.ZERO, 0.0 if door.side > 0.0 else PI]]))
+	HomeRooms.cast_home(hang(door, [[key, Vector3.ZERO, 0.0 if door.side > 0.0 else PI]]))
 
 
 ## Ein paar Modelle an einen Knoten hängen: [[Modell, Ort, Drehung], …]
