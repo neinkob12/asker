@@ -788,11 +788,6 @@ func _on_duty() -> int:
 	return units.filter(_is_on_duty).size()
 
 
-## Rettung und Feuerwehr, die gerade da sind oder kommen.
-func _rescue_out() -> int:
-	return _count_crew_units("ems") + _count_crew_units("fire")
-
-
 ## Rettung und Feuerwehr, die kommen, da sind oder noch in der Nähe heimfahren: Sie zählen in die Obergrenze, und erst wenn sie weg
 ## sind, kommt der nächste Rettungswagen.
 func _rescue_near() -> int:
@@ -1122,7 +1117,7 @@ func _unit_gone(u: Dictionary) -> void:
 	if u.has("job") and not (u["job"] as RescueJob).done:
 		(u["job"] as RescueJob).abort("wagen")
 	var inc: Variant = u.get("incident")
-	if inc != null and incidents.has(inc) and String((inc as Dictionary)["state"]) == "sent":
+	if inc != null and incidents.has(inc) and String((inc as Dictionary)["state"]) == "sent" and int((inc as Dictionary).get("by", -1)) == int(u.get("serial", -1)):
 		(inc as Dictionary)["state"] = "wait"            # der Wagen kam nicht an: später noch einmal
 		(inc as Dictionary)["since"] = _clock
 	if u.has("marker"):
@@ -1585,7 +1580,7 @@ func _tick_incidents() -> void:
 				continue
 			if _rescue_near() >= B.EMS_MAX:
 				continue                         # die vorigen sind noch nicht weg (vorher standen im Dauerkampf bis zu elf da)
-			if level > 0 and level < 5 and _rescue_out() >= 1:
+			if level > 0 and level < 5 and _rescue_near() >= 1:
 				continue                         # während einer Fahndung nur ein Wagen auf einmal, sonst fehlt der Platz für die Streifen (Auftrag 65)
 			_send_crew_unit(inc, kind, traffic)
 		elif st == "covered":
@@ -1609,7 +1604,8 @@ func _send_crew_unit(inc: Dictionary, kind: String, traffic: Node) -> void:
 		inc["since"] = float(inc["since"]) + 4.0           # später noch einmal
 		return
 	inc["state"] = "sent"
-	var u := {"role": kind, "veh": v, "state": "going", "t0": _clock, "target": node.global_position, "incident": inc, "crew": [], "treat": 0.0}
+	inc["by"] = _serial                                  # nur dieser Wagen darf den Fall zurückgeben (der vorige fährt vielleicht noch weg)
+	var u := {"serial": _serial, "role": kind, "veh": v, "state": "going", "t0": _clock, "target": node.global_position, "incident": inc, "crew": [], "treat": 0.0}
 	units.append(u)
 	if kind == "ems":
 		stats["ems_sent"] += 1

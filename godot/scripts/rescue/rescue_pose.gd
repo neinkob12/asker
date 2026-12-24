@@ -84,7 +84,9 @@ func walk(n: String, speed: float) -> void:
 	if clip != n:
 		play(n, true)
 	if _anim != null and clip == n:
-		clip_rate = clampf(speed / float((_lib.get_meta("stride", {}) as Dictionary).get(n, 1.0)), 0.25, 2.2)
+		# große Leute machen längere Schritte: Schrittlänge mal Körpergröße, sonst rutschen die Füße
+		var tall := get_skeleton().global_transform.basis.get_scale().y
+		clip_rate = clampf(speed / (float((_lib.get_meta("stride", {}) as Dictionary).get(n, 1.0)) * tall), 0.25, 2.2)
 
 
 func finished() -> bool:
@@ -155,13 +157,17 @@ func _process_modification() -> void:
 	var dt := clampf(time - _last, 0.0, 0.1)
 	_last = time
 	if not busy():
+		if ped.foot_lock != null:
+			ped.foot_lock.measure = false
 		for s: String in ["L", "R"]:
 			hands[s]["wrist"] = sk.global_transform * sk.get_bone_global_pose(_bone(sk, "DEF-hand." + s)).origin
 		return
 	weight = move_toward(weight, want, dt / B.FADE)
+	if ped.foot_lock != null:
+		ped.foot_lock.measure = weight > 0.5
 	if _anim != null and weight > 0.0:
 		_play(sk, dt)
-	_warp = move_toward(_warp, heading, dt * 5.0)
+	_warp = move_toward(_warp, heading, dt * (5.0 if absf(heading) > absf(_warp) else 2.6))      # zurück langsamer: Erst der eine Fuß setzt nach, dann der andere
 	if absf(_warp) > 0.01:
 		_turn_legs(sk)
 	if squat > 0.0:

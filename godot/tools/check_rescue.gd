@@ -184,6 +184,10 @@ func _through(j, plan: String, secs := 0.0) -> void:
 					print("       %s: %.0f %% auf %.1f m" % [k, 100.0 * f["by"][k][0] / f["by"][k][1], f["by"][k][1]])
 		var w := float(f["work"]) / maxf(float(f["work_t"]), 0.01)
 		ok(w < STAND_SLIP, "Füße von %s stehen bei der Arbeit" % f["who"], "%.3f m/s" % w)
+		if opts.has("genau"):
+			for k: String in f["at"]:
+				if f["at"][k][0] > 0.05:
+					print("       %s: %.2f m in %.1f s" % [k, f["at"][k][0], f["at"][k][1]])
 
 
 func _watch(j) -> void:
@@ -195,7 +199,7 @@ func _watch(j) -> void:
 			p.bone_name = n
 			a.ped.skeleton.add_child(p)
 			probes.append(p)
-		_feet.append({"who": a.role, "actor": a, "probes": probes, "last": [], "slip": 0.0, "way": 0.0, "by": {}, "work": 0.0, "work_t": 0.0, "pos": a.ped.global_position})
+		_feet.append({"who": a.role, "actor": a, "probes": probes, "last": [], "slip": 0.0, "way": 0.0, "by": {}, "at": {}, "work": 0.0, "work_t": 0.0, "pos": a.ped.global_position})
 
 
 ## Die Kamera bleibt bei den Leuten: Ab 30 m gilt eine Figur als fern, und wer nicht im Bild ist, wird seltener animiert.
@@ -239,6 +243,10 @@ func _look(j, dt: float) -> void:
 				f["way"] = float(f["way"]) + step
 			elif step < 0.02 * dt:                                # ganz langsames Nachrücken ist weder Gehen noch Arbeit
 				f["work"] = float(f["work"]) + least
+				var what := "%s %s" % [j.phase(), a.pose.clip if a.pose.weight > 0.5 else ("steht" if a.ped.steps.clip == "" else a.ped.steps.clip)]
+				var h: Array = (f["at"] as Dictionary).get_or_add(what, [0.0, 0.0])
+				h[0] += least
+				h[1] += dt
 				f["work_t"] = float(f["work_t"]) + dt
 		f["last"] = now
 		f["pos"] = a.ped.global_position

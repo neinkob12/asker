@@ -166,13 +166,14 @@ Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m d
   Für Druckmassage und Türgriff gab es keine freie Aufnahme, dort rechnet die Haltung selbst.
 - Abbruch bei Angriff, geklautem Wagen, weggelaufenem Verletzten oder fehlendem Weg: Alle sind sofort frei.
 
-**Dabei behoben:** Sanitäter blieben an Bordsteinen und zwischen Terrassenstühlen hängen; angefangene Gesten (kratzen, telefonieren) liefen im Einsatz weiter; der Tritt am Rettungswagen stand über die Flanke hinaus und warf Roller um.
+**Dabei behoben:** Sanitäter blieben an Bordsteinen und zwischen Terrassenstühlen hängen; angefangene Gesten (kratzen, telefonieren) liefen im Einsatz weiter; der Tritt am Rettungswagen stand über die Flanke hinaus und warf Roller um. Der Wagen zum Abholen eines Toten verlor seinen
+Fall, sobald der erste Wagen aus dem Bild fuhr. Während einer Fahndung kam ein zweiter Rettungswagen und nahm der Polizei den Platz für Ersatz weg. Füße rutschen beim Gehen jetzt höchstens 12 % des Wegs (vorher bis 16 %), auch bei 45 Bildern:
+Die Schrittlänge richtet sich nach der Körpergröße, und `PedFeet` misst selbst, welcher Fuß trägt.
 
 **Prüfungen ohne Fehler:** neu `check_rescue` (alle Teile, auch in der Stadt), `check_emergency`, `check_wanted`, `check_carfire`, `check_steps`, `check_contacts`, `check_autos`, `check_poles`, `check_systems`, `check_together`. **Rot, auf `main` genauso:**
 `check_traffic` („unter 1,5 ms je Bild“) und `check_wanted_stages` („dann kommt Ersatz“; einzeln aufgerufen fehlerfrei).
 
 **Offen**
-- Bei 45 Bildern je Sekunde rutschen die Füße 14 bis 16 % des Wegs statt unter 14 %. Das trifft alle Leute (`check_steps` mit 45), nicht nur diese.
 - Auf einem Bahnsteig, hinter Zäunen oder weit weg vom Spieler läuft nur der kurze alte Ablauf.
 - Der Wagen hält manchmal weit weg (gemessen: 65 m am Platz), dann laufen die Sanitäter die ganze Strecke. Den Halteplatz wählt der Verkehr.
 - Ein ganzer Transport dauert rund zwei Minuten. Ob das im Spiel zu lang wirkt, muss der Spieler sagen.
