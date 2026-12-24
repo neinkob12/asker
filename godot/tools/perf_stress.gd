@@ -157,23 +157,17 @@ func _initialize() -> void:
 				await _weather("storm")
 				_hour(23.0)
 			"wohnung", "hof":
-				var hb = load("res://scripts/home/home_balance.gd")
 				var home: Node = main.systems.get("home")
-				_player().global_position = home.to_global((hb.FLAT as Transform3D) * Vector3(0, 0.3, 0)) if home is Node3D else _player().global_position
-				if lage == "hof" or not home is Node3D:
-					main.systems["cheats"].collect()
-					for e in main.systems["cheats"].entries:
-						if String(e["label"]).to_lower().contains("wohnung" if lage == "wohnung" else "hof"):
-							print("           ", e["label"], ": ", (e["run"] as Callable).call())
-							break
+				home.go_inside()
+				if lage == "hof":
+					_player().global_position = home.to_world(Vector3(9.0, 0.3, 6.5))
 				for i in 120:
 					await process_frame
+				print("           in der Wohnung: %s, im Hof: %s" % [home.inside, home.in_yard])
 			"schlaegerei":
 				for p in _gather_crowd(8):
-					if p.has_method("take_hit"):
-						p.take_hit((p.global_position - _player().global_position).normalized(), 5.0, _player().global_position)
-						if p.has_method("start_fight"):
-							p.start_fight()
+					if p.has_method("confront"):
+						p.confront(_player().global_position, true)
 			"stand":
 				main.systems["saves"].load_path("res://data/saves/%s.json" % String(opts.get("stand", "boss")))
 			"dauer":

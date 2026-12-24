@@ -72,5 +72,17 @@ func _initialize() -> void:
 	t[50] = 80.0
 	var r: Dictionary = sys.summary(t)
 	ok(is_equal_approx(r["mean"], 10.35) and r["hitches"] == 1 and is_equal_approx(r["low"], 45.0) and r["worst"] == 80.0, "Mittel, langsamstes Prozent, längstes Bild, Ruckler")
+	# Vor dem Wechsel der Grafikstufe wartet der Hauptfaden auf Aufträge, die Netze anlegen (sonst blieb das Bild für immer stehen)
+	var pool: GDScript = load("res://scripts/pool_wait.gd")
+	var made := [0]
+	for k in 3:
+		pool.add(func() -> void:
+			for i in 40:
+				var m := ArrayMesh.new()
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+				OS.delay_msec(1)
+			made[0] += 1, "Prüfung")
+	pool.quiet()
+	ok(made[0] == 3, "PoolWait.quiet wartet auf alle offenen Aufträge (%d von 3)" % made[0])
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)

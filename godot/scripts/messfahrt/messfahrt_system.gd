@@ -355,7 +355,8 @@ func write_report() -> String:
 	lines.append("Messfahrt vom %s" % Time.get_datetime_string_from_system(false, true).left(16))
 	var card := RenderingServer.get_video_adapter_name()
 	lines.append("%s, %s" % [card if card != "" else "ohne Bild", OS.get_processor_name()])
-	lines.append("%d × %d, Speicher %d MB, Grafikspeicher %d MB" % [int(size.x), int(size.y), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0),
+	var ram := int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)      # zählt nur im Editor und in Testfassungen, sonst 0
+	lines.append("%d × %d, %sGrafikspeicher %d MB" % [int(size.x), int(size.y), "Speicher %d MB, " % ram if ram > 0 else "",
 			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)])
 	var by := {}
 	for r: Dictionary in results:
