@@ -68,6 +68,7 @@ const SYSTEMS := [
 	["climb", "res://scripts/climb/climb_system.gd"],              # Klettern: drüberschwingen, hochdrücken, hochziehen (Leertaste vor einem Hindernis)
 	["details", "res://scripts/details/details_system.gd"],        # Brechende Scheiben, Bremsspuren, Wasser, Fontänen, Strom (Auftrag 67)
 	["messfahrt", "res://scripts/messfahrt/messfahrt_system.gd"],  # Messfahrt im Pausenmenü: Bildrate auf dem eigenen Rechner messen (Auftrag 67)
+	["platz", "res://scripts/platz/platz_system.gd"],              # Vorzeige-Platz: neues Bild am Chlodwigplatz, Schalter im Pausenmenü (Auftrag 68)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]
 const TIPS := [
