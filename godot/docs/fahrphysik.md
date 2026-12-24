@@ -192,3 +192,10 @@ Alle Stellwerte oben in `physics_balance.gd`; das Gefühl kann erst der Spieler 
 
 Auto vor dir erzeugen (reihum alle Modelle) · Auto schwer beschädigen · Totalschaden-Test (Brand, Explosion) · Reifen platzen lassen · Kistenstapel vor dir ·
 Nächsten Passanten wegschleudern · Sturz-Test (aus 6 m).
+
+## Ein Rad genau an der Bordsteinkante (24.12.2026)
+
+Der Strahl eines Rades kann die senkrechte Seite des Steins treffen statt des Bodens. `_skip_curb_face` verwirft dann den Stoß und setzt das Tempo auf den
+Stand davor zurück. Das ist für einzelne Bilder gedacht: Rollt das Rad länger an der Kante entlang, ging so auch jedes Gasgeben verloren, das Auto sackte ein und
+kroch mit 0,6 m/s. Es rückt deshalb zusätzlich `CURB_FACE_STEP` (3 cm) zur Seite: hinauf, wenn es auf die Kante zurollt, sonst weg von ihr.
+Prüfung: `check_physics_plus -- --nur=curb` („Schräg an der Bordsteinkante entlang“, vorher 0,2 bis 3,3 m in 2,5 s, jetzt über 10 m).

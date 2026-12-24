@@ -1073,7 +1073,10 @@ func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
 			patrol.take_back(o)                  # unterwegs getroffen
 			continue
 		var d := TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, Vector2(o.global_position.x, o.global_position.z), Vector2.RIGHT, 0.3, 0.3)
-		if d < B.BOARD_REACH - 1.2 or (d < B.BOARD_REACH + 3.0 and late) or (away and d < 45.0):
+		# Steht er schon so nah an seiner Tür, wie man zu Fuß kommt, ist er drin (sonst wartete der ganze Wagen `BOARD_TIME` auf ihn)
+		var there := _nav_point(_door_pos(v, i)) if again or d < B.BOARD_REACH + 1.0 else Vector3.ZERO
+		var at_door := d < B.BOARD_REACH + 1.0 and _flat(o.global_position, there) < B.BOARD_AT_DOOR
+		if d < B.BOARD_REACH - 1.2 or at_door or (d < B.BOARD_REACH + 3.0 and late) or (away and d < 45.0):
 			(u["officers"] as Array).erase(o)
 			patrol.reserve.give(o)
 			v.crew += 1
@@ -1086,7 +1089,7 @@ func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
 		if d < B.BOARD_REACH + 0.8 and v.model != TrafficBalance.TEAM_MODEL:
 			_open_door(v, i, 0.8)
 		if again:
-			o.go_to(_nav_point(_door_pos(v, i)), B.BOARD_SPEED)
+			o.go_to(there, B.BOARD_SPEED)
 		rest.append(o)
 		i += 1
 	u["boarding"] = rest
