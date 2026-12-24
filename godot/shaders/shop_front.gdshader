@@ -30,7 +30,7 @@ void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(CUSTOM1.rgb * 2.0 - 1.0039);
 	if (platz_weg(v_world)) {
-		VERTEX = vec3(0.0, -60.0, 0.0);     // Auftrag 68: hier steht die neue Front
+		VERTEX = vec3(uintBitsToFloat(0x7fc00000u));     // Auftrag 68: hier steht die neue Front. Keine Zahl = das ganze Dreieck fällt weg, sonst spannt es sich als Bahn auf
 	}
 }
 

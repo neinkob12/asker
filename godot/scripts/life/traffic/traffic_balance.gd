@@ -139,8 +139,12 @@ const DIMS := {
 	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26], "mannschaftswagen": [3.02, 1.05], "rettungswagen": [3.05, 1.05],
 	"kompakt": [2.15, 0.98], "coupe": [2.28, 1.03],          # Auftrag 56
 	"minivan": [2.375, 1.0],
+	"muellwagen": [3.8, 1.23], "kehrmaschine": [2.15, 0.75], "koffer": [3.6, 1.225], "abschlepper": [3.7, 1.225],      # Auftrag 69 (Stadtbetrieb)
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28], "motorbike": [1.05, 0.4],
 }
+# --- Dienstwagen der Stadt (Auftrag 69, System `betrieb`): fahren als Autos mit, geschickt von `scripts/betrieb/service.gd`
+const SERVICE_MODEL := {"garbage": "muellwagen", "parcel": "van", "cargo": "koffer", "sweeper": "kehrmaschine", "tow": "abschlepper", "home": "klein", "away": "klein", "errand": "klein"}
+const SERVICE_PAINT := {"garbage": Color(0.93, 0.42, 0.05), "parcel": Color(0.86, 0.70, 0.10), "cargo": Color(0.88, 0.88, 0.86), "sweeper": Color(0.93, 0.42, 0.05), "tow": Color(0.80, 0.62, 0.06)}
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
 const EM_MODEL := {"police": "limousine", "ambulance": "rettungswagen", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
 const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
@@ -214,6 +218,9 @@ const PAINTS := [
 ]
 # --- Fahrdienste (Auftrag 66, `hail_brand.gd`, `ride_hail.gd`)
 const HAIL_DWELL := 9.0                    # s, so lange steht der Wagen am Rand, wenn niemand trödelt
+const SIGNAL_AHEAD := 26.0                 # m vor dem Abbiegen geht der Blinker an (Auftrag 69)
+const SIGNAL_ANGLE := 0.55                 # … ab so viel Biegung (rad)
+const NEVER_BLINKS := 12                   # so viele von hundert blinken nie
 const HAIL_BLINK := 14.0                   # m vor dem Halt gehen die Warnblinker an
 const HAIL_PULL := 34.0                    # m vor dem Halt zieht er nach rechts
 const HAIL_KERB := 0.1                     # so weit darf er dabei über seinen Streifen hinaus (m)

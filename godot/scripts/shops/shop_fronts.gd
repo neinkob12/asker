@@ -460,9 +460,15 @@ func hide_piece(p: Dictionary, on: bool) -> void:
 			s["gone"] = false
 
 
+## Auftrag 68: Am Platz zeigt `PlatzMoebel` ein neues Netz an dieser Stelle. Nur das Bild weicht, Plätze und Körper bleiben.
+func replace_piece(p: Dictionary, on: bool) -> void:
+	p["neu"] = on
+	_show_piece(p)
+
+
 func _hide_pieces(c: Dictionary) -> void:
 	for i in c["pieces"]:
-		if pieces[i]["hidden"]:
+		if pieces[i]["hidden"] or pieces[i].get("neu", false):
 			_show_piece(pieces[i])
 
 
@@ -470,7 +476,7 @@ func _show_piece(p: Dictionary) -> void:
 	var node := p["cell"]["node"] as MeshInstance3D
 	if node == null:
 		return
-	_write_runs(node.mesh, p["runs"], p["hidden"])
+	_write_runs(node.mesh, p["runs"], p["hidden"] or p.get("neu", false))
 	if int(p["solid"]) >= 0 and node.get_child_count() > 0:
 		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
 
@@ -692,7 +698,7 @@ func _show_parasol(p: Dictionary) -> void:
 	var node := c["node"] as MeshInstance3D
 	if node == null:
 		return
-	_write_runs(node.mesh, p["runs"], p["hidden"])
+	_write_runs(node.mesh, p["runs"], p["hidden"] or p.get("neu", false))
 	if node.get_child_count() > 0:
 		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
 
