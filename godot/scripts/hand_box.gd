@@ -29,6 +29,10 @@ const BEND_MAX := 34.0                # so weit knickt das Handgelenk höchstens
 const APART := 0.105                  # so weit bleibt die Gegenhand von Schlagfaust und Unterarm weg (m)
 const TUCK := [0.4, 0.42]              # gerade Schläge: Unterarm höchstens so weit quer, mindestens so weit steigend (abstehende Ellbogen füllen das Bild)
 const SWAY := 0.5                     # so viel vom Pendeln der Boxer zeigt die Deckung
+## Block (rechte Maustaste): dieselbe Deckung aus der Aufnahme, nur hoch und eng. Handgelenke vor den Schläfen, Unterarme fast senkrecht, Handrücken nach vorn.
+const BLOCK_AT := Vector3(0.095, -0.115, -0.36)
+const BLOCK_FORE := Vector3(-0.1, 1.0, -0.16)
+const BLOCK_GIVE := Vector3(-0.012, -0.03, 0.085)      # so weit drückt ein Schlag die Unterarme zu dir (m)
 const AIM_FROM := 0.25                # ab diesem Anteil des Wegs zum Treffer zieht das Ziel
 const AIM_BACK := 0.32                # so lange danach (s) lässt es wieder los
 const BRAKE := 0.3                    # so viel vom weiteren Weg bleibt der Faust gleich nach einem Treffer
@@ -54,9 +58,11 @@ var _seen: Array = [{}, {}]           # zuletzt gezeigte Lage je Arm, für das T
 var _speed: Array = [{}, {}]
 var _off: Array = [{}, {}]
 var _bump := true
+var _closed := false                  # Block oben
 var _active := false
 var _last := {}                       # Art → zuletzt gezeigte Aufnahme
 var _rate := 12.0
+var _give := Vector3.ZERO             # abgefangener Schlag: Feder der Unterarme (Weg, Tempo)
 
 
 static func enabled() -> bool:
@@ -114,7 +120,26 @@ static func count(k: String) -> int:
 
 ## Führt diese Bewegung gerade die Hände? (leere Hände in der Deckung oder in einem Faustschlag)
 func drives() -> bool:
-	return hands.mode == Hands.Mode.GUARD and (hands.punch_t < 0.0 or has(hands.punch_kind))
+	return hands.mode == Hands.Mode.BLOCK or (hands.mode == Hands.Mode.GUARD and (hands.punch_t < 0.0 or has(hands.punch_kind)))
+
+
+## Ein Schlag landet auf der Deckung.
+func block_hit(s: float) -> void:
+	_give.y = maxf(_give.y, 0.0) + 24.0 * s
+
+
+## Deckung zu: aus der ruhigen Deckung heraus gerechnet, das leichte Pendeln bleibt.
+func _block(x: PackedFloat32Array, i: int) -> Dictionary:
+	var a := _guard(x, i)
+	var mir := Vector3(-1.0 if i == 0 else 1.0, 1, 1)
+	var give := BLOCK_GIVE * _give.x * (1.0 if i == 0 else 0.8)
+	var w := (a["w"] as Vector3) * 0.4 + (HOME * 0.6 + BLOCK_AT - HOME + give) * mir
+	var fore := (BLOCK_FORE * mir).normalized().slerp(((a["w"] as Vector3) - (a["e"] as Vector3)).normalized(), 0.12)
+	fore = Quaternion(Vector3.RIGHT, 0.22 * _give.x) * fore
+	a["w"] = w
+	a["e"] = w - fore * HandMesh.elbow_z()
+	a["q"] = HandFight.hand_basis(fore, Vector3(0.55, 0.0, -0.85) * mir).get_rotation_quaternion()
+	return a
 
 
 ## Neuer Schlag: `pick` ≥ 0 nimmt genau diese Aufnahme (Prüfungen und Filme), sonst eine andere als beim letzten Mal.
@@ -258,11 +283,19 @@ static func _part(a: Dictionary, b: Dictionary) -> void:
 			b[k] = (b[k] as Vector3) + by
 
 
+## Ort vor dem Kopf → Raum der Hände. Der Blick dreht im Schlag mit (`cam_rot`): Ohne das träfe die Faust die Bildmitte und damit neben den Gegner.
+func _aim(v: Vector3) -> Vector3:
+	var turn := Basis.from_euler(hands.cam_rot * (PI / 180.0))
+	return Hands.from_cam(turn.inverse() * (v - hands.cam_pos))
+
+
 ## Lage beider Arme zur Zeit `t` des Schlags (ohne Übergang).
 func _pose(t: float) -> Array:
 	var x := _sample(t, clip, flip)
 	var side := hands.punch_side if hands.punch_t >= 0.0 else 1
 	if kind == "guard":
+		if hands.mode == Hands.Mode.BLOCK:
+			return [_block(x, 0), _block(x, 1)]
 		return [_guard(x, 0), _guard(x, 1)]
 	var hit := HandFight.hit_time(kind)
 	var reach := lerpf(REACH_OUT, REACH_BACK, smoothstep(0.0, 0.1, t - hit))
@@ -289,7 +322,7 @@ func _pose(t: float) -> Array:
 	var low := kind == "body"                         # tief: Der Arm sinkt früh, damit die Faust am Ende nach vorn geht und nicht nach unten
 	var w := smoothstep(0.0 if low else AIM_FROM, 0.75 if low else 1.0, t / hit) if t < hit else 1.0 - smoothstep(0.02, AIM_BACK, t - hit)
 	if w > 0.0:
-		var goal := Hands.from_cam(Vector3(0.0, -BODY_LOW if low else 0.0, -hands.punch_depth))
+		var goal := _aim(Vector3(0.0, -BODY_LOW if low else 0.0, -hands.punch_depth))
 		_shift(a, (goal - _knuckle(_arm(_sample(hit, clip, flip), side))) * w)
 	var home := smoothstep(BACK[0], BACK[1], t - hit)
 	for i in 2:
@@ -304,6 +337,12 @@ func _pose(t: float) -> Array:
 ## Ein Bild weiter. Danach stehen beide Arme in `out`.
 func step(dt: float) -> void:
 	_clock += dt
+	var g := HandFight.spring(Vector3(_give.x, 0, 0), Vector3(_give.y, 0, 0), Vector3.ZERO, 24.0, 0.45, dt)
+	_give = Vector3((g[0] as Vector3).x, (g[1] as Vector3).x, 0)
+	var closed := hands.mode == Hands.Mode.BLOCK
+	if closed != _closed:
+		_closed = closed
+		_bump = true
 	var striking := hands.punch_t >= 0.0
 	if not _active or (not striking and kind != "guard" and hands.charge <= 0.0):
 		_active = true
@@ -325,7 +364,7 @@ func step(dt: float) -> void:
 		_bump = false
 		var was := _pose(time - 1.0 / 60.0)
 		now = _pose(time)
-		_rate = 4.8 / HandFight.hit_time(kind) if striking else 11.0
+		_rate = 4.8 / HandFight.hit_time(kind) if striking else (20.0 if closed else 11.0)
 		for i in 2:
 			var c := _shown(i)
 			var off := {}

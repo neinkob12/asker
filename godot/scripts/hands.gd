@@ -1038,7 +1038,10 @@ func set_windup(amount: float) -> void:
 func block_hit(strength := 1.0) -> void:
 	var s := clampf(strength, 0.0, 2.0) if is_finite(strength) else 1.0
 	_block_push = clampf(_block_push + 0.8 * s, 0.0, 1.4)
-	_shock_v += Vector3(0.0, -0.25, 0.7) * s
+	if box != null:
+		box.block_hit(s)
+	else:
+		_shock_v += Vector3(0.0, -0.25, 0.7) * s
 	_cam_shock_v += Vector3(1.1, 0.0, 0.8) * HandsBalance.CAM_SHOCK * s
 
 
