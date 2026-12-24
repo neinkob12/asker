@@ -25,7 +25,7 @@ void fragment() {
 	float nah = 1.0 - smoothstep(2.5, 6.0, -VERTEX.z);
 	float finger = clamp(s.g + s.r * 0.25, 0.0, 1.0) * spuren * nah;
 	ALBEDO = mix(c, vec3(0.75, 0.76, 0.74), finger);
-	EMISSION = raum_spiegel(normalize(r)) * helligkeit * f * 0.9 * (1.0 - finger * 0.6);
+	EMISSION = raum_spiegel(normalize(r)) * helligkeit * umgebung * f * 0.9 * (1.0 - finger * 0.6);
 	ALPHA = clamp(COLOR.a + f * 0.55 + finger * 0.16, 0.0, 1.0);
 	ROUGHNESS = mix(0.08, 0.5, finger);
 	SPECULAR = 0.6;
