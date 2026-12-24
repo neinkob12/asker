@@ -170,8 +170,10 @@ Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m d
 Fall, sobald der erste Wagen aus dem Bild fuhr. Während einer Fahndung kam ein zweiter Rettungswagen und nahm der Polizei den Platz für Ersatz weg. Füße rutschen beim Gehen jetzt höchstens 12 % des Wegs (vorher bis 16 %), auch bei 45 Bildern:
 Die Schrittlänge richtet sich nach der Körpergröße, und `PedFeet` misst selbst, welcher Fuß trägt.
 
-**Prüfungen ohne Fehler:** neu `check_rescue` (alle Teile, auch in der Stadt), `check_emergency`, `check_wanted`, `check_carfire`, `check_steps`, `check_contacts`, `check_autos`, `check_poles`, `check_systems`, `check_together`. **Rot, auf `main` genauso:**
-`check_traffic` („unter 1,5 ms je Bild“) und `check_wanted_stages` („dann kommt Ersatz“; einzeln aufgerufen fehlerfrei).
+**Prüfungen auf dem Stand mit eingemischtem `main`, ohne Fehler:** neu `check_rescue` (alle Teile, auch in der Stadt, `ablauf` auch mit 45 Bildern), `check_wanted` (dazu `ems`, `ems2`), `check_wanted_stages`, `check_carfire`, `check_fire`, `check_steps`,
+`check_contacts`, `check_traffic`, `check_systems`, `check_together`, `load_all`. In `check_wanted` wartet `ems2` jetzt erst die Abfahrt ab und misst dann das Abräumen.
+**Rot:** `check_emergency` mit „Sirene an und zu hören“ (auf `main` in zwei von drei Läufen auch) und „sie stehen in einer Linie“. Letzteres kommt hier jedes Mal, auf `main` in einem von drei Läufen: An einer Stelle am Platz (Spieler bei 46, 72) bleiben Beamte vor ihrem
+Platz stehen, auch auf `main`; der neue Rettungswagen setzt den Spieler in der Prüfung nur immer dort ab. In einem von sieben Läufen fuhr dazu ein Mannschaftswagen nicht hinterher. Beides ist Sache der Polizei und hier nicht behoben.
 
 **Offen**
 - Auf einem Bahnsteig, hinter Zäunen oder weit weg vom Spieler läuft nur der kurze alte Ablauf.

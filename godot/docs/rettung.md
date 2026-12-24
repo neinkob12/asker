@@ -69,6 +69,5 @@ schließt sich. Danach kommt höchstens `TRIES_MAX`-mal ein neuer Wagen; so lang
 ## Offen
 
 - Bewegung nur als Bildfolge gesehen, keine Bildrate, Klang nicht gehört.
-- Bei 45 Bildern je Sekunde rutschen die Füße 14 bis 16 % statt unter 14 %. Dieselbe Ursache trifft alle Leute (`check_steps` mit `--fixed-fps 45`
-  meldet 24 Fehler bei normalen Passanten): Die Figur rückt in Physikschritten vor, die Haltung im Bildtakt.
+- Der Wagen hält manchmal weit weg (gemessen: 65 m am Platz), dann laufen die Leute die ganze Strecke. Den Halteplatz wählt der Verkehr.
 - Verletzte auf einem Bahnsteig oder hinter Zäunen bekommen nur den kurzen Ablauf.
