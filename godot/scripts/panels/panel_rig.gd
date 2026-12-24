@@ -209,9 +209,10 @@ func _share(mi: MeshInstance3D) -> void:
 
 
 func _dress(mi: MeshInstance3D) -> void:
+	var pane: Material = view.get_meta("scheibe") if view.has_meta("scheibe") else null
 	for s in mi.mesh.get_surface_count():
 		var part: String = mi.mesh.surface_get_name(s)
-		mi.set_surface_override_material(s, paint if part == "paint" and paint != null else (view.get_meta("scheibe", null) if part == "glass" else null))
+		mi.set_surface_override_material(s, paint if part == "paint" and paint != null else (pane if part == "glass" else null))
 
 
 ## Das Glas der Karosserie hat ein eigenes Material bekommen (Einschüsse, Leute: `TrafficCarBody`); es gilt auch für offene Türen.
