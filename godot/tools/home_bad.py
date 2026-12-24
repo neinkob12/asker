@@ -197,8 +197,8 @@ def handtuch():
     """Petrolfarbenes Handtuch an einem Chromhaken. Ursprung: Haken an der Wand."""
     p = S("wb_handtuch", ground=False, wear=0.0, ao=0.05)
     p.lathe("chrom", [(0.021, 0), (0.021, 0.004), (0.010, 0.008)], CHROM, seg=18, axis="z")
-    p.tube("chrom", smooth([(0, 0, 0.004), (0, -0.006, 0.026), (0, 0.004, 0.044), (0, 0.022, 0.048)], 4), 0.0050, CHROM, sides=8)
-    g = hang(0.80, 0.050, 0.235, 3.4, 0.024, name="petrol", droop=0.05)[::2, ::1]
+    p.tube("chrom", smooth([(0, 0, 0.0005), (0, -0.006, 0.026), (0, 0.004, 0.044), (0, 0.022, 0.048)], 4), 0.0050, CHROM, sides=8)
+    g = hang(0.80, 0.045, 0.140, 2.6, 0.022, name="petrol", droop=0.05)[::2, ::1]
     g = np.asarray(g) + np.array([0, 0.010, 0.006])
     c = np.array(srgb("#1f6f7a"))
     f = 0.86 + 0.28 * np.clip((g[..., 2] - 0.01) / 0.05, 0, 1)

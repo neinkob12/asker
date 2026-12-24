@@ -1035,10 +1035,10 @@ def eckkram():
     p = S("wk_eckkram", wear=0.05, ao=0.06)
     bottle(p, (-1.205, 0, -0.235), [(0.034, 0), (0.037, 0.004), (0.037, 0.130), (0.030, 0.155), (0.015, 0.172), (0.0145, 0.186)], "#e9e8e4", "k_etikett4", 0.030, 0.115, (0.017, 0.020, "#e4e2da"), seg=18, mat="plastik")
     bottle(p, (-1.110, 0, -0.245), [(0.030, 0), (0.033, 0.004), (0.033, 0.115), (0.027, 0.140), (0.013, 0.158), (0.0125, 0.172)], "#4a9ed0", "k_etikett3", 0.028, 0.100, (0.015, 0.018, "#e4e2da"), seg=18, mat="plastik")
-    p.place((-1.065, 0.0, -0.070), rot(-18))
+    p.place((-1.055, 0.0, 0.010), rot(-10))
     p.box("karton", (0, 0.048, 0), (0.088, 0.096, 0.088), "#b98a5a", bevel=0.0015)
     p.box("karton", (0, 0.0965, 0), (0.088, 0.0012, 0.020), "#a87a4c", n=0)
-    p.place((-0.957, 0, 0.055))
+    p.place((-0.950, 0, 0.095))
     p.lathe("keramik", [(0, 0), (0.030, 0), (0.034, 0.005), (0.055, 0.036), (0.058, 0.044)], "#c0443a", seg=24, crease=50)
     p.lathe("keramik", [(0.058, 0.044), (0.056, 0.0455), (0.052, 0.036), (0.028, 0.006), (0, 0.005)], "#ece8de", seg=24, crease=50)
     p.blob("essen", (0, 0.022, 0), (0.040, 0.012, 0.040), "#a85a3a", rough=0.15, seg=14, rings=7)
@@ -1372,7 +1372,7 @@ def wandstecker():
 
 def bild_strand():
     """Druck vom Abend am Strand, hochkant 0,50 × 0,70, ohne Rahmen, oben und unten eine schmale Leiste. Ursprung an der Wand, Mitte."""
-    p = S("wk_bild_strand", ground=False, wear=0.05, ao=0.02)
+    p = S("wk_bild_strand", ground=False, wear=0.05, ao=0.0)
     p.box("papier", (0, 0, 0.004), (0.500, 0.700, 0.004), "#cdbfae", bevel=0.0008)
     pic(p, "k_meer", (0, 0, 0.0063), (0.496, 0.694))
     for y in (-0.350, 0.350):

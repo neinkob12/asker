@@ -31,12 +31,12 @@ static func fill(m: ShopModels, _b: RoomBatch) -> void:
 	m.put("wk_topflappen", Vector3(26.1, Y + 1.5, KZ0))
 	m.put("wk_geschirrtuch", Vector3(26.3, Y + 1.5, KZ0))
 	# --- Tisch am Fenster voller Kleinkram (Flaschen, Dosen und Gläser dazwischen stehen in HomeRooms.KITCHEN_LITTER), Bürostuhl, Bistrostuhl
-	m.put("wk_tisch", Vector3(27.46, Y, -2.42))
-	m.put("wk_tischkram", Vector3(27.46, Y + TABLE, -2.42))
-	m.put("wk_buerostuhl", Vector3(27.6, Y, -3.24), -0.3, {"solid": true})
+	m.put("wk_tisch", Vector3(27.43, Y, -2.42))          # 3 cm Luft für den flachen Heizkörper
+	m.put("wk_tischkram", Vector3(27.45, Y + TABLE, -2.42))
+	m.put("wk_buerostuhl", Vector3(27.57, Y, -3.24), -0.3, {"solid": true})
 	m.put("wk_bistrostuhl", Vector3(27.39, Y, -1.72), PI - 0.12, {"solid": true})
 	# --- Fensterwand: Heizkörper, schwarze Platte mit Kram auf der Fensterbank, Kabel, Druck vom Strand am Abend
-	m.put("wk_fensterheizung", Vector3(KX1, Y, -2.65), -PI * 0.5)
+	m.put("wk_fensterheizung", Vector3(KX1, Y, -2.65), -PI * 0.5, {"scale": Vector3(1, 1, 0.6)})
 	m.put("wk_fensterbank", Vector3(27.98, SILL, -3.32), -PI * 0.5)
 	m.put("wk_wandkabel", Vector3(KX1, Y, -1.5), -PI * 0.5)
 	m.put("wk_wandstecker", Vector3(KX1, Y, -1.5), -PI * 0.5)
@@ -45,7 +45,7 @@ static func fill(m: ShopModels, _b: RoomBatch) -> void:
 	m.push(Vector3(27.74, Y, -0.92), -PI * 0.5)
 	m.put("wk_kuehlschrank", Vector3.ZERO)
 	m.put("wk_kuehlpflanzen", Vector3(-0.17, 1.84, 0.17))
-	m.put("wk_kuehldose", Vector3(0.0, 1.84, 0.03))
+	m.put("wk_kuehldose", Vector3(-0.05, 1.84, -0.03))
 	m.put("wk_kuehlkartons", Vector3(0.155, 1.84, 0.15), 0.04)
 	m.pop()
 	m.put("wk_beutel", Vector3(27.8, Y, -1.48), 0.15, {"solid": true})

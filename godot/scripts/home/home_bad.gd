@@ -27,7 +27,7 @@ static func fill(m: ShopModels, _b: RoomBatch) -> void:
 	m.pop()
 	# gefliester Rohrkasten in der Ecke, links davor das petrolfarbene Handtuch am Haken
 	m.put("wb_rohrkasten", Vector3(27.5, Y, TZ0 + 0.002))
-	m.put("wb_handtuch", Vector3(27.375, Y + 1.17, TZ0 + TILE))
+	m.put("wb_handtuch", Vector3(27.318, Y + 1.17, TZ0 + TILE))
 	# rechts an der Außenwand: Hängeschrank, darunter Wasseranschluss, Treteimer, grüne Kehrschaufel
 	m.push(Vector3(KX1 - TILE, Y, -4.92), -PI * 0.5)       # Front nach −x; längs: +x' = −z … gespiegelt, −x' = Waschbecken
 	m.put("wb_haengeschrank", Vector3.ZERO)
