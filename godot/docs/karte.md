@@ -111,6 +111,7 @@ vollständiges Netz auf **einer** Navigationskarte mit vier Regionen (`tools/bui
 - Der Verkehr hat keine Ampeln, deshalb gibt es auch für Fußgänger keine.
 - **Wer schlendert, bleibt oben** (Auftrag 66): Würde ihn das Ausweichen auf die Fahrbahn drängen, dreht er ab oder bleibt stehen (`Pedestrian._stay_on_walk`), vor einer kommenden Bahn auch auf
   dem Gehweg. Steht er doch auf der Straße (Schreck, Flucht, Gedränge), geht er als Erstes zurück (`_go_home`). Beides gilt für alle Straßen und Gleise, gefragt wird `NavPoints.on_road`.
+- **Etwas im Weg, das dem Netz fehlt** (Bank, Kasten, Aufsteller): Wer nicht vorankommt, geht daran entlang, erst zur Zielseite, dann zur anderen; nach 5 s sucht er ein neues Ziel (`Pedestrian._along_wall`, Werte `WALL_*` in `actor_balance.gd`).
 - **Bitte am Übergang** (`Crossings.wish`): Autos halten höchstens `WISH_TIME` (7 s) für einen Wartenden und gar nicht, solange ihn ohnehin die Bahn aufhält. Vorher warteten Auto und Mensch aufeinander, bis das
   Auto verschwand. Über Gleise wartet man länger, bevor man es lässt (`CROSS_RAIL_PATIENCE`).
 - **Rennende bremsen vor engen Ecken** (`Pedestrian._corner_pace`), sonst schossen Beamte darüber hinaus und blieben am Fahrkartenautomaten hängen.
