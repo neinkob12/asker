@@ -196,7 +196,7 @@ def rohrkasten():
 def handtuch():
     """Petrolfarbenes Handtuch an einem Chromhaken. Ursprung: Haken an der Wand."""
     p = S("wb_handtuch", ground=False, wear=0.0, ao=0.05)
-    p.lathe("chrom", [(0.021, 0), (0.021, 0.004), (0.010, 0.008)], CHROM, seg=18, axis="z")
+    p.lathe("chrom", [(0.021, 0), (0.021, 0.004), (0.010, 0.008), (0.004, 0.009)], CHROM, seg=18, axis="z")
     p.tube("chrom", smooth([(0, 0, 0.0005), (0, -0.006, 0.026), (0, 0.004, 0.044), (0, 0.022, 0.048)], 4), 0.0050, CHROM, sides=8)
     g = hang(0.80, 0.045, 0.140, 2.6, 0.022, name="petrol", droop=0.05)[::2, ::1]
     g = np.asarray(g) + np.array([0, 0.010, 0.006])
