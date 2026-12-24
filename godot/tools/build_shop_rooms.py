@@ -213,6 +213,17 @@ def columns(p, rng, dx):
 # ------------------------------------------------------------------------------------------------ Suche
 
 def plan():
+    """Alle Räume. Findet ein Laden an einer Hausecke keinen Platz, weil der Nachbar sie schon hat, weicht der Nachbar, und es geht von vorn los."""
+    fair = set()
+    while True:
+        rooms, why = search(fair)
+        more = {key for key, reason in why if "kein Platz" in reason} - fair
+        if not more:
+            return rooms, why
+        fair |= more
+
+
+def search(fair):
     placement = json.loads((DATA / "placement.json").read_text(encoding="utf-8"))
     kinds = {k["id"]: k for k in json.loads((DATA / "shop_kinds.json").read_text(encoding="utf-8"))["kinds"]}
     shops = json.loads((DATA / "shops.json").read_text(encoding="utf-8"))["shops"]
@@ -242,6 +253,9 @@ def plan():
     def world_poly(slot, g):
         return Polygon([world(slot, x, z) for x, z in g.exterior.coords])
 
+    def share(k, mine):                                       # der Streifen, den `mine` dem Laden `k` lassen muss: An Hausecken weicht, wer mehr Platz hat
+        return (own[k] if k in fair and mine not in fair else own[k].difference(own[mine].buffer(0.02))).buffer(-0.02)
+
     own = {key: world_poly(slot, box(-slot["w"] / 2, -(WALL + RESERVE), slot["w"] / 2, 0.0)) for _, key, _, slot in todo}
     done, rooms, turn, placed = [], [], {}, set()
     for far, key, kind, slot in todo:
@@ -254,7 +268,7 @@ def plan():
         best = None
         for hard in (False, True):
             others = [b for b in done if b.intersects(reach)]
-            others += [q.difference(own[key].buffer(0.02)).buffer(-0.02) for k, q in own.items() if k != key and k not in placed and q.intersects(reach)]
+            others += [share(k, key) for k, q in own.items() if k != key and k not in placed and q.intersects(reach)]
             near = [q for q in houses if q is not house and q.distance(mouth) < 14.0]
             free = house.buffer(-CLEAR).intersection(house.buffer(SLACK, join_style="mitre").buffer(-SIDE, join_style="mitre"))
             if others:
