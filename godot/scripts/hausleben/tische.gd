@@ -156,10 +156,10 @@ func _check(g: Dictionary) -> void:
 			_done(g)
 		return
 	var helfer := _sys.part("helfer")
-	var ready := left.filter(func(e: Dictionary) -> bool: return _fronts.piece_ready(e["front"]))
-	if ready.is_empty() or helfer == null or helfer.crew.size() >= B.HELP_MAX or not (helfer._of(g["shop"]) as Dictionary).is_empty():
+	var movable := left.filter(func(e: Dictionary) -> bool: return _fronts.piece_ready(e["front"]))
+	if movable.is_empty() or helfer == null or helfer.crew.size() >= B.HELP_MAX or not (helfer._of(g["shop"]) as Dictionary).is_empty():
 		return
-	_begin(g, ready, helfer)
+	_begin(g, movable, helfer)
 
 
 ## Was noch umzuräumen ist und sich gerade umräumen lässt.
