@@ -51,7 +51,7 @@ const DEFAULT := [[0.5, "push"]]
 ## Bekannte Arten nach Gruppe des Knotens. Neue Dinge melden sich mit einer dieser Gruppen oder der Marke `contact_kind`.
 const GROUPS := {"player": "player", "pedestrians": "person", "bodies": "person", "vehicles": "car", "trams": "tram", "fallen_bikes": "bike", "physprops": "light", "parked_cars": "car"}
 ## Möbel der Straße, die weder Mast noch loses Ding sind (`placement.json`): fest im Boden, oder flach (man fährt darüber)
-const FIXED_PROPS := ["bikestand", "bollard", "glasscont", "bench", "bench_grid", "bench_grid_red", "cabinet", "planterbox", "column", "ticket"]
+const FIXED_PROPS := ["column"]          # seit Auftrag 69 geben Poller, Bügel, Bänke und Kästen nach (`ObstaclesBalance.BREAK`)
 const SOFT_PROPS := ["manhole"]
 const HEAVY_FROM := 40.0                 # kg: ab hier zählt ein loses Ding als schwer
 

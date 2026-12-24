@@ -13,6 +13,7 @@ var _at := Vector3(1e9, 0, 0)
 var _t := 0.0
 var _hum: AudioStreamPlayer3D
 var _hum_o := -1
+var _dark := {}                          # Stromausfall: {"pos", "r", "left"}
 var _neon: Array[Dictionary] = []        # {light, mesh, mat, t, on, hum}
 var _neon_t := 0.0
 
@@ -20,6 +21,7 @@ var _neon_t := 0.0
 func setup(sys: HauslebenSystem) -> void:
 	_sys = sys
 	_teile = sys.part("teile")
+	Events.on("stromausfall", _on_blackout)
 	mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _fan()
@@ -32,7 +34,16 @@ func setup(sys: HauslebenSystem) -> void:
 	add_child(inst)
 
 
+func _exit_tree() -> void:
+	Events.off("stromausfall", _on_blackout)
+
+
+func _on_blackout(d: Dictionary) -> void:
+	_dark = {"pos": d["pos"], "r": float(d.get("radius", 60.0)), "left": B.BLACKOUT}
+
+
 func clear() -> void:
+	_dark.clear()
 	_fans.clear()
 	mm.visible_instance_count = 0
 	_at = Vector3(1e9, 0, 0)
@@ -146,8 +157,12 @@ func _signs(delta: float, eye: Vector3) -> void:
 	if _neon_t <= 0.0:
 		_neon_t = 1.3
 		_seek_signs(eye)
+	if not _dark.is_empty():
+		_dark["left"] = float(_dark["left"]) - delta
+		if float(_dark["left"]) <= 0.0:
+			_dark.clear()
 	for n in _neon:
-		var on: bool = _sys.night > 0.25 and _sys.open_at(n["def"])
+		var on: bool = _sys.night > 0.25 and _sys.open_at(n["def"]) and (_dark.is_empty() or (n["node"] as Node3D).global_position.distance_to(_dark["pos"]) > float(_dark["r"]))
 		if on != n["on"]:
 			n["on"] = on
 			n["t"] = 0.0

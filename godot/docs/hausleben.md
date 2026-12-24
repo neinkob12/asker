@@ -77,6 +77,8 @@ Ohne Mitarbeiter in Sicht (zu weit, Uhr gesprungen) wechselt alles still in den 
 |---|---|---|
 | `markise_moved` | sendet | `{key, shop, pos, out}`, Bewegung fertig |
 | `rain_roofs` | sendet | `{roofs: [{xf, half, back, front, top, dist}]}`, hört das System `life` |
+| `anprall` | hört | vom System `anprall`: Gitter scheppern, Markisen wackeln |
+| `stromausfall` | hört | `{pos, radius}`: Fenster und Leuchtreklame im Umkreis bleiben 90 s dunkel |
 | `markise_hit` | hört | `{pos, power}`, etwas stößt ans Gestell |
 | `gitter_moved` | sendet | `{key, shop, pos, open}` |
 | `gitter_hit` | hört | `{pos, power}` |

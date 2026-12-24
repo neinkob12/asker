@@ -24,6 +24,7 @@ func setup(sys: HauslebenSystem) -> void:
 		return
 	_front.mover = self
 	Events.on("gitter_hit", _on_hit)
+	Events.on("anprall", _on_crash)
 	Events.on("weapon_fired", _on_shot)
 	Events.on("vehicle_blast", _on_blast)
 
@@ -32,6 +33,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_front) and _front.mover == self:
 		_front.mover = null
 	Events.off("gitter_hit", _on_hit)
+	Events.off("anprall", _on_crash)
 	Events.off("weapon_fired", _on_shot)
 	Events.off("vehicle_blast", _on_blast)
 	if _mat != null:
@@ -239,6 +241,11 @@ func _on_hit(d: Dictionary) -> void:
 	var s := _near(d["pos"], 1.5)
 	if not s.is_empty():
 		shake(s, clampf(0.01 * float(d.get("power", 1.0)), 0.004, 0.03), 0.0)
+
+
+## Ein Fahrzeug ist gegen etwas gefahren (System `anprall`): Steht dort ein Gitter, scheppert es.
+func _on_crash(d: Dictionary) -> void:
+	_on_hit({"pos": d["pos"], "power": float(d.get("speed", 4.0)) * 0.4})
 
 
 func _on_shot(d: Dictionary) -> void:

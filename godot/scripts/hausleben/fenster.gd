@@ -36,6 +36,7 @@ var _again := 0.0
 func setup(sys: HauslebenSystem) -> void:
 	_sys = sys
 	_teile = sys.part("teile")
+	Events.on("stromausfall", _on_blackout)
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://shaders/hausleben_fenster.gdshader")
 	var quad := ArrayMesh.new()
@@ -59,6 +60,10 @@ func setup(sys: HauslebenSystem) -> void:
 	inst.material_override = _mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(inst)
+
+
+func _exit_tree() -> void:
+	Events.off("stromausfall", _on_blackout)
 
 
 func clear() -> void:
@@ -291,6 +296,19 @@ func startle(at: Vector3, r: float) -> int:
 		hold(o, "light", 1.0 if w < 0.09 else 0.5, randf_range(9.0, 30.0))
 		n += 1
 	return n
+
+
+## Ein Schaltkasten ist weg (System `anprall`): Im Umkreis wird es in den Fenstern dunkel, die nächsten zuerst.
+func _on_blackout(d: Dictionary) -> void:
+	if _sys.night < 0.4 or _teile == null or not _teile.ready_:
+		return
+	var at: Vector3 = d["pos"]
+	var list := Array(_teile.near("win", at, float(d.get("radius", 60.0)))).filter(func(o: int) -> bool: return (_teile.pos(o) as Vector3).y > B.WIN_FROM)
+	list.sort_custom(func(a: int, b: int) -> bool: return (_teile.pos(a) as Vector3).distance_squared_to(at) < (_teile.pos(b) as Vector3).distance_squared_to(at))
+	for o: int in list:
+		if not slots.has(o) and slots.size() >= mm.instance_count:
+			continue
+		hold(o, "light", 0.5, B.BLACKOUT + randf() * 6.0)
 
 
 func cheats(add: Callable, _place: Callable) -> void:

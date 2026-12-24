@@ -148,6 +148,7 @@ const DOOR_HOME := 0.45                  # Anteil, der nach Hause kommt statt lo
 
 const FAN_MAX := 24
 const FAN_RANGE := 32.0
+const BLACKOUT := 90.0                   # s: so lange bleiben Fenster und Leuchtreklame nach einem Stromausfall dunkel
 const NEON_MAX := 4
 const NEON_RANGE := 42.0
 const NEON_SHARE := 0.45

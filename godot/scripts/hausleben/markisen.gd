@@ -45,11 +45,13 @@ func setup(sys: HauslebenSystem) -> void:
 	_material(list[0])
 	Events.on("weapon_fired", _on_shot)
 	Events.on("markise_hit", _on_hit)
+	Events.on("anprall", _on_crash)
 
 
 func _exit_tree() -> void:
 	Events.off("weapon_fired", _on_shot)
 	Events.off("markise_hit", _on_hit)
+	Events.off("anprall", _on_crash)
 	for m in list:
 		if m.task >= 0:
 			PoolWait.done(m.task)
@@ -529,6 +531,11 @@ func _set_holes(m: Markise) -> void:
 
 
 ## Etwas Großes stößt an das Gestell (Bus am Bordstein, Wurf): Es schaukelt und rasselt.
+## Ein Fahrzeug ist gegen die Wand darunter gefahren (System `anprall`): Das ganze Gestell wackelt.
+func _on_crash(d: Dictionary) -> void:
+	_on_hit({"pos": (d["pos"] as Vector3) + Vector3(0, 1.6, 0), "power": float(d.get("speed", 4.0)) * 0.25})
+
+
 func _on_hit(d: Dictionary) -> void:
 	for m in _close:
 		if m.out > 0.2 and m.rail_point(0.5).distance_to(d["pos"]) < (m.b - m.a) * 0.5 + 1.0:

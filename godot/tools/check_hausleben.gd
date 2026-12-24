@@ -193,6 +193,9 @@ func _gitter(part: Node) -> void:
 	ok(float(s["shake"]) > 0.005, "Ein Schuss lässt das Blech scheppern")
 	await frames(120)
 	ok(float(s["shake"]) < 0.001 and part.moving.is_empty(), "und es beruhigt sich wieder")
+	ev.send("anprall", {"kind": "wall", "pos": mid, "dir": -out, "speed": 8.0, "by": "player"})
+	ok(float(s["shake"]) > 0.005, "Ein Auto fährt dagegen: Es scheppert")
+	await frames(150)
 	s["open"] = 1.0
 	s["goal"] = 0.0
 	part.moving.append(s)
@@ -317,6 +320,11 @@ func _fenster(part: Node) -> void:
 	ok(part.value(o, "open") > 0.1 and part.value(o, "open") < 1.0, "Ein Fenster geht sichtbar auf (%.2f)" % part.value(o, "open"))
 	ok(part.startle(main.player.global_position, 40.0) > 3, "Ein Knall in der Nacht: Licht geht aus")
 	part.clear()
+	ev.send("stromausfall", {"pos": main.player.global_position, "radius": 60.0})
+	await frames(90)
+	var dark: int = part.slots.values().filter(func(s: Object) -> bool: return absf(s.cur[3] - 0.5) < 0.01).size()
+	ok(dark > 20 and part.slots.size() <= 160, "Stromausfall: %d Fenster dunkel" % dark)
+	part.clear()
 	ok(part.slots.is_empty() or part.mm.visible_instance_count == 0, "Aufgeräumt")
 
 
@@ -391,6 +399,9 @@ func _technik(part: Node) -> void:
 	hour(21.5)
 	put((sys.part("helfer").places[ids[0]]["xf"] as Transform3D) * Vector3(0, 0.3, 5.0))
 	ok(await until(func() -> bool: return part._neon.any(func(n: Dictionary) -> bool: return n["on"]), 12.0), "Abends leuchtet sie")
+	ev.send("stromausfall", {"pos": main.player.global_position, "radius": 60.0})
+	await frames(10)
+	ok(not part._neon.is_empty() and part._neon.all(func(n: Dictionary) -> bool: return not n["on"]), "Stromausfall: Die Reklame ist aus")
 	part.clear()
 	ok(part._neon.is_empty(), "Aufgeräumt")
 
