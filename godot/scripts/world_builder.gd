@@ -22,7 +22,7 @@ const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "b
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
 const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
 var _arc_lamp: ArrayMesh = null
-const NO_COLLIDER := ["manhole", "drain", "bikewreck", "parasol"]
+const NO_COLLIDER := ["manhole", "drain", "bikewreck"]
 
 
 static func at(x: float, y: float, h: float = 0.0) -> Vector3:

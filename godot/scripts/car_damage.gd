@@ -25,6 +25,7 @@ var _rear_side := 1.0
 var _max_dent := 0.5
 var glass := CarGlass.new()                   # Zustand jeder Scheibe (Auftrag 63)
 var _charred := false
+var shell: ArrayMesh                           # ausgebranntes Gerippe (Auftrag 66, `CarWreck`): Beulen ändern daran nichts mehr
 var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
 var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
@@ -136,6 +137,9 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 
 
 func rebuild() -> void:
+	if shell != null:
+		mesh = shell
+		return
 	var out := ArrayMesh.new()
 	# Leistung (20.12.2026): Nur Punkte, die das Biegen oder ein fehlendes Teil überhaupt treffen kann, laufen durch `_bent`;
 	# der Rest wird übernommen. Vorher lief jeder Punkt (rund 6000 je Auto) zweimal je Unfall durch eine Skriptfunktion.
@@ -336,6 +340,11 @@ func max_shown_displacement() -> float:
 
 ## Alles wieder heil.
 func reset() -> void:
+	shell = null
+	if _charred:
+		_charred = false
+		for sf in _surfaces:
+			sf["mat"] = sf["clean"]
 	glass.clear()
 	for sf in _surfaces:
 		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
@@ -389,6 +398,9 @@ func paints() -> Array:
 
 ## Ausgebrannt: jede Fläche bekommt Ruß statt Lack, Lampen und Glas; wo Scheiben waren, sind dunkle Löcher.
 func char_all(soot: Material, hole: Material) -> void:
+	if not _charred:
+		for sf in _surfaces:
+			sf["clean"] = sf["mat"]
 	_charred = true
 	for sf in _surfaces:
 		sf["mat"] = hole if sf["name"] in ["glass", "light_front", "light_rear"] else soot

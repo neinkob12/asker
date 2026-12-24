@@ -12,7 +12,7 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 	var out := {
 		"model": v.model_name, "paint": v.paint_color.to_html(false), "pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
 		"yaw": snappedf(atan2(-f.x, -f.z), 0.001), "damage": snappedf(v.damage, 0.1), "front": snappedf(v.damage_front, 0.1),
-		"rear": snappedf(v.damage_rear, 0.1), "pull": snappedf(v.pull, 0.01), "glass": v.glass_level, "wrecked": v.wrecked,
+		"rear": snappedf(v.damage_rear, 0.1), "pull": snappedf(v.pull, 0.01), "glass": v.glass_level, "wrecked": v.wrecked, "burnt": v.has_exploded,
 		"lost": v.lost_parts.keys(), "flat": flat_wheels(v), "from": String(v.get_meta("stolen_from", "own")),
 	}
 	if v.glass_level > 0:
@@ -44,6 +44,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 		return null
 	var p := Vector3(float(a[0]), float(a[1]), float(a[2]))
 	var v: Vehicle = game.spawn_vehicle(model, Color.from_string(String(e.get("paint", "888888")), Color.GRAY), Transform3D(Basis(Vector3.UP, float(e.get("yaw", 0.0))), p))
+	var home: Node = game.systems.get("home")
+	CarSpot.settle(v, home.call("yard_spots", v) if home != null and home.has_method("yard_spots") else ([] as Array[Transform3D]))
 	v.set_meta("stolen_from", String(e.get("from", "own")))
 	HailBrand.apply_to(v, String(e.get("hail", "")))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)
@@ -72,6 +74,10 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	if bool(e.get("wrecked", false)):
 		v.wrecked = true                                 # Totalschaden, aber er brennt nicht noch einmal
 		v._doused = true
+		if bool(e.get("burnt", false)):                 # ausgebrannt (Auftrag 66): nur noch das Gerippe
+			v.has_exploded = true
+			CarFx.char_car(v)
+			CarWreck.burnt_out(v)
 	var kind := String(e.get("siren_kind", ""))
 	var box := _stolen_box(game)
 	if SIREN_KINDS.has(kind) and box != null:

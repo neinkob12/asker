@@ -499,8 +499,9 @@ func _update_focus() -> void:
 			focus = "E  Auto nehmen"
 			focus_target = c
 		elif c is Node and (c as Node).is_in_group("vehicles"):
-			focus = "E  Einsteigen"
-			focus_target = c
+			if not c.has_method("enterable") or c.call("enterable"):      # Auftrag 66: weder brennend noch Wrack
+				focus = "E  Einsteigen"
+				focus_target = c
 		elif c is Node and (c as Node).is_in_group("customers") and c.has_method("can_talk") and c.can_talk():
 			focus = "E  Ansprechen"
 			focus_target = c

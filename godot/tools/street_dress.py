@@ -20,6 +20,8 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
+import street_known
+
 DRIVE = ("primary", "secondary", "tertiary", "residential", "living_street")
 PLAZA = (-16.2, -30.0)          # hier und in der Severinstraße ist alles schon gesetzt
 PLAZA_R = 78.0
@@ -90,6 +92,26 @@ def quad(line, s0, s1, side, d0, d1):
     return Polygon(inner + outer[::-1])
 
 
+def beside(roads, x, y, off, walk, reach=16.0):
+    """Eine kartierte Stelle auf den Gehweg der Spielwelt gerückt, `off` hinter die Bordsteinkante: (x, y, nach außen x, y) oder None."""
+    p = Point(x, y)
+    if min((l.distance(p) for r, l in roads if r["class"] in DRIVE), default=99.0) > reach:
+        return None
+    r, line = min(((r, l) for r, l in roads if r["class"] in DRIVE), key=lambda e: e[1].distance(p) - e[0]["width"] / 2)
+    s = line.project(p)
+    for shift in (0.0, 1.0, -1.0, 2.0, -2.0, 3.5, -3.5):
+        if not 1.0 < s + shift < line.length - 1.0:
+            continue
+        cx, cy, ux, uy = frame(line, s + shift)
+        side = 1 if (x - cx) * uy - (y - cy) * ux >= 0 else -1
+        nx, ny = uy * side, -ux * side
+        for extra in (0.0, BAY):
+            q = (cx + nx * (r["width"] / 2 + extra + off), cy + ny * (r["width"] / 2 + extra + off))
+            if walk.contains(Point(q)):
+                return q[0], q[1], nx, ny
+    return None
+
+
 class Net:
     """Straßen zum Nachfragen: Einmündungen, Fußwege."""
 
@@ -139,9 +161,10 @@ def parking_bays(data, blocks, houses, avoid, sides_of, bus_lines, inside, car_m
             continue
         net.for_street(name)
         rng = seed_of("bucht", name, *r["line"][:2])
+        known = street_known.parking(r)
         for side in (1, -1):
-            if side in sides_of(r):
-                continue                                  # dort parken die Autos schon auf der Fahrbahn
+            if known[side] == "nein" or side in sides_of(r):
+                continue                                  # kein Parken kartiert, oder dort parken die Autos schon auf der Fahrbahn
             hw = r["width"] / 2
             s = 5.0
             chain = 0
@@ -290,6 +313,7 @@ def dress(placement, data, walkable, zones, roadside, houses, sides_of):
     makers = {"buegel": rack, "bench": single("bench", 0.62, "haus", 0.2, 1.6, 0.34), "planterbox": single("planterbox", 0.62, "haus", 0.3, 1.6, 0.35),
               "ticket": single("ticket", 0.45, "haus"), "litter": single("litter", 0.5, "haus", 0.3), "mailbox": single("mailbox", 0.5, "haus"),
               "column": single("column", 1.1, "haus", 0.6, 2.2)}
+    placed = _mapped(net, streets, makers, counts)
     for name in sorted(streets):
         parts = streets[name]
         total = sum(l.length for _, l in parts)
@@ -297,7 +321,7 @@ def dress(placement, data, walkable, zones, roadside, houses, sides_of):
         for what, make in makers.items():
             rng = seed_of(name, what)
             want = prof[what] * total / 100.0
-            want = int(want) + (1 if rng.random() < want - int(want) else 0)
+            want = int(want) + (1 if rng.random() < want - int(want) else 0) - placed.get((name, what), 0)
             for k in range(want):
                 for _ in range(14):
                     at = (k + rng.random()) * total / want           # gleichmäßig über die Straße, mit etwas Streuung
@@ -315,6 +339,32 @@ def dress(placement, data, walkable, zones, roadside, houses, sides_of):
     _signs(net, streets, edge, spots, put, sides_of, bays)
     _corners(net, spots, put, counts)
     return counts
+
+
+MAPPED = {"buegel": "buegel", "bench": "bank", "ticket": "automat", "litter": "papierkorb", "mailbox": "briefkasten", "column": "litfass"}
+
+
+def _mapped(net, streets, makers, counts):
+    """Zuerst, was vor Ort kartiert ist, an seiner Stelle (±4 m, damit es niemandem im Weg steht). {(Straße, Ding): Stück}"""
+    out = {}
+    for what, kind in MAPPED.items():
+        for x, y, _, name in street_known.things(kind):
+            p = Point(x, y)
+            if name not in streets or at_plaza(x, y):
+                continue
+            r, line = min(streets[name], key=lambda e: e[1].distance(p))
+            if line.distance(p) > r["width"] / 2 + 14.0:
+                continue
+            s = line.project(p)
+            cx, cy, ux, uy = frame(line, s)
+            side = 1 if (x - cx) * uy - (y - cy) * ux >= 0 else -1
+            rng = seed_of("kartiert", what, x, y)
+            for shift in (0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0):
+                if 4.0 < s + shift < line.length - 4.0 and makers[what](r, line, s + shift, side, rng):
+                    out[(name, what)] = out.get((name, what), 0) + 1
+                    counts["an kartierter Stelle"] = counts.get("an kartierter Stelle", 0) + 1
+                    break
+    return out
 
 
 def _signs(net, streets, edge, spots, put, sides_of, bays):
@@ -395,7 +445,7 @@ def marks(roads, sides_of, curb_gap, free, inside):
     """Flächen für die Farbe auf der Fahrbahn. `free` = Fahrbahn ohne Gleise und Gehweg."""
     net = Net(roads)
     out = []
-    n = {"Querstriche": 0, "Wartelinien": 0, "Tempo 30": 0}
+    n = {"Querstriche": 0, "Wartelinien": 0, "Tempo 30": 0, "Radstreifen": 0}
     for r, line in net.roads:
         if r["class"] not in DRIVE or line.length < 24:
             continue
@@ -409,6 +459,16 @@ def marks(roads, sides_of, curb_gap, free, inside):
                 if not net.side_road(x + nx * hw, y + ny * hw, line, 5.0):
                     out.append(LineString([(x + nx * a, y + ny * a), (x + nx * b, y + ny * b)]).buffer(0.05, cap_style="flat"))
                     n["Querstriche"] += 1
+        bike = street_known.bike(r)
+        for side in (1, -1):                                           # Radstreifen: Striche 1 m lang, 1 m Lücke, 1,6 m neben dem Bordstein
+            if not bike[side] or side in sides_of(r) or hw < 4.2:
+                continue
+            for s in np.arange(6.0, line.length - 7.0, 2.0):
+                (ax, ay, ux, uy), (bx, by, vx, vy) = frame(line, s), frame(line, s + 1.0)
+                d = hw - 1.6
+                if not net.side_road(ax + uy * side * hw, ay - ux * side * hw, line, 4.0):
+                    out.append(LineString([(ax + uy * side * d, ay - ux * side * d), (bx + vy * side * d, by - vx * side * d)]).buffer(0.06, cap_style="flat"))
+                    n["Radstreifen"] += 1
         if r["class"] in ("primary", "secondary") or r["width"] < 5.0:
             continue
         lanes = [(0.0, hw - 0.5)] if r.get("oneway") else [(0.3, hw - 0.4)]

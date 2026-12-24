@@ -20,9 +20,11 @@ static func of(thing: Node3D, rider := false) -> Dictionary:
 		key += "|fahrer"
 	if _things.has(key):
 		return _things[key]
-	var slabs: Array = []
+	var slabs: Array = thing.get_meta("contact_slabs", [])       # wer seine Form kennt, spart das Zerlegen der Netze
 	var model: Node3D = thing.get("model") if thing is TwoWheeler else ((thing as FallenBike).two.model if thing is FallenBike else null)
-	if model != null:
+	if not slabs.is_empty():
+		pass
+	elif model != null:
 		for part: Array in _bike_parts(model):
 			slabs.append_array(_slabs(part))
 	else:
@@ -51,6 +53,8 @@ static func of(thing: Node3D, rider := false) -> Dictionary:
 
 ## Gleiche Dinge teilen sich eine Form. Ein Wrack behält die des heilen Rads: Es liegt schon und wird nur noch geschoben.
 static func _key(thing: Node3D) -> String:
+	if thing.has_meta("contact_key"):
+		return thing.get_meta("contact_key")
 	var two: TwoWheeler = thing if thing is TwoWheeler else ((thing as FallenBike).two if thing is FallenBike else null)
 	if two != null:
 		return "zweirad|%s|%s" % [two.kind, str(two.get("look"))]
@@ -122,13 +126,25 @@ static func _slabs(tris: PackedVector3Array) -> Array:
 ## Berührt das Fahrzeug `model` das Ding irgendwo auf dem Weg dieses Schritts? `from`/`to`: Lage des Fahrzeugs am Anfang und Ende,
 ## `at`/`then`: Lage des Dings. Ergebnis leer oder {point (Welt), normal (Welt, vom Wagen weg), depth, local (im Raum des Wagens)}.
 static func touch(model: String, from: Transform3D, to: Transform3D, thing: Dictionary, at: Transform3D, then: Transform3D) -> Dictionary:
-	var bands := CarOutline.bands(model)
+	return touch_bands(CarOutline.bands(model), CarOutline.size_of(model), from, to, thing, at, then)
+
+
+## Zweirad samt Fahrer als Treffender: ein schmaler Kasten, so lang wie das Rad.
+static func touch_bike(half_length: float, from: Transform3D, to: Transform3D, thing: Dictionary, at: Transform3D, then: Transform3D) -> Dictionary:
+	var bands: Array = []
+	for b: Array in [[0.05, 0.7, 0.1], [0.7, RIDER_TO, 0.24]]:           # Räder, Lenker mit Fahrer
+		var w: float = b[2]
+		var l := half_length if b[0] < 0.5 else half_length * 0.55
+		bands.append({"y0": b[0], "y1": b[1], "hull": PackedVector2Array([Vector2(-w, -l), Vector2(w, -l), Vector2(w, l), Vector2(-w, l)])})
+	return touch_bands(bands, Vector3(0.5, RIDER_TO, half_length * 2.0), from, to, thing, at, then)
+
+
+static func touch_bands(bands: Array, size: Vector3, from: Transform3D, to: Transform3D, thing: Dictionary, at: Transform3D, then: Transform3D) -> Dictionary:
 	if bands.is_empty():
 		return {}
 	var a := from.affine_inverse() * at
 	var b := to.affine_inverse() * then
 	# grob: Umkreis gegen den Kasten des Wagens
-	var size := CarOutline.size_of(model)
 	var r: float = thing["r"]
 	if minf(absf(a.origin.x), absf(b.origin.x)) > size.x * 0.5 + r and a.origin.x * b.origin.x > 0.0:
 		return {}

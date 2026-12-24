@@ -17,7 +17,7 @@ const LEVEL_NAMES := ["aus", "wenig", "viel"]
 const LEVEL_SCALE := [0.0, 0.45, 1.0]
 const SPLASH_SIZE_SCALE := [0.0, 0.7, 1.0]      # Größe der Spritzer und Flecken
 ## Ab welcher Stufe es eine Sorte gibt (0 = nie ausgeschaltet nur durch „aus“).
-const MIN_LEVEL := {"drops": 1, "puddle": 1, "trail": 1, "wounds": 1, "vehicle": 1, "walls": 2, "prints": 2, "soak": 2}
+const MIN_LEVEL := {"drops": 1, "puddle": 1, "trail": 1, "wounds": 1, "vehicle": 1, "walls": 2, "prints": 2, "soak": 2, "mist": 2}
 
 # --- Obergrenzen der Pools (bei „viel“; Ringpuffer, der älteste weicht) ---
 const POOL_MAX := {
@@ -27,33 +27,43 @@ const POOL_MAX := {
 	"wall": 28,        # Spritzer an Wänden, Autos, Scheiben
 	"print": 56,       # Fußabdrücke in Blut
 	"vehicle": 24,     # Blut auf Fahrzeugen (alle zusammen)
-	"wound": 64,       # Wundmasken auf Figuren (alle zusammen, je Wunde zwei Teile: Kern und Durchnässung)
+	"wound": 36,       # Wunden auf Figuren (alle zusammen, `BodyWounds.MAX`)
 }
 const VEHICLE_BLOOD_PER_CAR := 6         # so viele Flecken trägt ein Fahrzeug höchstens
-const WOUNDS_PER_PED := 6                # Wunden je Figur (die älteste weicht)
+const WOUNDS_PER_PED := 8                # Wunden je Figur (die älteste weicht)
 const PUDDLE_MAX_DIST := 90.0            # weiter weg als das wächst eine Lache nicht mehr weiter (spart Rechnung)
 
 # --- Lebensdauer: bleiben `life` Sekunden stehen, verblassen dann in `fade` ---
-const LIFE := {"stain": 70.0, "drop": 55.0, "puddle": 120.0, "wall": 80.0, "print": 40.0, "vehicle": 150.0, "wound": 300.0}
-const FADE := {"stain": 35.0, "drop": 30.0, "puddle": 60.0, "wall": 40.0, "print": 25.0, "vehicle": 60.0, "wound": 40.0}
+const LIFE := {"stain": 70.0, "drop": 55.0, "puddle": 120.0, "wall": 80.0, "print": 40.0, "vehicle": 150.0}
+const FADE := {"stain": 35.0, "drop": 30.0, "puddle": 60.0, "wall": 40.0, "print": 25.0, "vehicle": 60.0}
 ## Sichtweite je Sorte (m): weiter weg ist das Teil aus (Godot blendet es selbst weich aus).
 const VIS_RANGE := {"stain": 70.0, "drop": 40.0, "puddle": 90.0, "wall": 55.0, "print": 30.0, "vehicle": 60.0, "wound": 35.0}
 const DRY_TIME := 45.0                   # so lange dauert es, bis frisches Blut dunkel und matt ist
-const COLOR_WET := Color(0.50, 0.02, 0.03)
-const COLOR_DRY := Color(0.20, 0.03, 0.025)
+const COLOR_WET := Color(0.62, 0.035, 0.04)
+const COLOR_DRY := Color(0.30, 0.055, 0.04)
 const TICK := 0.1                        # Takt der Rechnung (alle Flecken, Spuren, Lachen): ein Rundlauf, keine Tweens
 const PENDING_MAX := 90                  # so viele Tropfen sind gleichzeitig in der Luft (gedeckelt)
 const LAND_PER_TICK := 12                # so viele Tropfen landen höchstens je Takt (der Rest im nächsten; vermeidet Spitzen)
 
+## Bilder (`tools/build_blood.py`): Name im Code -> Datei in `assets/blood/`
+const PICTURES := {
+	"stain0": "fleck_0", "stain1": "fleck_1", "stain2": "fleck_2", "stain3": "fleck_3", "drop0": "tropfen_0", "drop1": "tropfen_1", "drop2": "tropfen_2",
+	"dash0": "strich_0", "dash1": "strich_1", "puddle0": "lache_0", "puddle1": "lache_1", "puddle2": "lache_2", "spray0": "wand_0", "spray1": "wand_1",
+	"spray2": "wand_2", "print": "sohle", "track": "reifen", "smear0": "schmier_0", "smear1": "schmier_1",
+}
+
 # --- Spritzer ---
-const DROPS_PER_SPURT := 6               # Tropfen je Treffer (bei „viel“), landen als kleine Flecken
+const DASH_FROM := 1.5                   # m/s waagerecht: schneller auftreffende Tropfen werden zu Strichen
+const MIST_FROM := 0.5                   # ab dieser Menge steht kurz ein feiner Nebel am Treffer (ein Stich macht keinen)
+const SMEAR_WIDTH := 0.24                # m: Schmierspur eines Kriechenden
+const DROPS_PER_SPURT := 9               # Tropfen je Treffer (bei „viel“), landen als kleine Flecken
 const DROP_SPEED_MIN := 1.4              # m/s
 const DROP_SPEED_MAX := 4.2
 const DROP_CONE := 0.55                  # Streuung der Richtung (0 = gerade)
-const DROP_SIZE_MIN := 0.05              # Durchmesser m
+const DROP_SIZE_MIN := 0.022             # Durchmesser m
 const DROP_SIZE_MAX := 0.14
 const WALL_SPLASH_RANGE := 2.4           # so weit hinter dem Treffer sucht der Strahl eine Wand/ein Auto
-const WALL_SPLASH_SIZE := 0.42           # Durchmesser m
+const WALL_SPLASH_SIZE := 0.73           # Durchmesser m
 const WALL_SPLASH_CHANCE := 0.85         # Wahrscheinlichkeit je Treffer, wenn dahinter eine Fläche ist
 const WALL_MIN_FACING := 0.25            # so frontal muss die Fläche zum Strahl stehen
 
@@ -82,10 +92,6 @@ const PLAYER_BLOODY_STEPS := 0.1         # so viel „Blut an den Händen“ bri
 
 # --- Wunden an der Figur (Radien der Körperteile in m, ohne Skalierung der Figur) ---
 const BODY_RADIUS := {"head": 0.095, "chest": 0.16, "belly": 0.14, "arm": 0.045, "leg": 0.075}
-const WOUND_SIZE_MIN := 0.07             # Durchmesser m bei leichtem Treffer
-const WOUND_SIZE_MAX := 0.16
-const SOAK_SIZE := 0.26                  # durchnässte Kleidung um die Wunde (Durchmesser m am Ende)
-const SOAK_GROW_TIME := 25.0
 
 # --- Blut auf dem Spieler (Ereignis `player_bloody`, `hands` baut den Hörer) ---
 const PLAYER_BLOODY_SHOT_NEAR := 5.0     # Schuss aus so kurzer Entfernung bespritzt Hände

@@ -35,6 +35,7 @@ var fronts: ShopFronts                # Ladenfronten mit Stühlen, Tischen, Obst
 var front_entries: Array = []         # ihre Stühle und Tische einzeln, dieselben Einträge je Tisch in `_front_sets`
 var _front_sets: Array = []
 var _clock := 0.0
+var _last_speed := 0.0
 var _shape_cache: Dictionary = {}
 var _phys_mats: Dictionary = {}
 var _jolts: Array = []                # parkende Autos, die gerade ruckeln (Auftrag 55)
@@ -123,7 +124,7 @@ func _add_front_pieces() -> void:
 		front_entries.append(e)
 
 
-func _tick_front(e: Dictionary, f: Vector3, reach: float) -> bool:
+func _tick_front(e: Dictionary, f: Vector3, reach: float, rush := false) -> bool:
 	var p: Dictionary = e["front"]
 	if e.has("gone"):
 		return false
@@ -135,7 +136,7 @@ func _tick_front(e: Dictionary, f: Vector3, reach: float) -> bool:
 		return false
 	var body: PropBody = raw
 	if body == null:
-		if _flat_d2(f, (e["xf"] as Transform3D).origin) > reach * reach or active_count >= Balance.PROP_MAX_ACTIVE or not fronts.piece_ready(p):
+		if _flat_d2(f, (e["xf"] as Transform3D).origin) > reach * reach or (active_count >= Balance.PROP_MAX_ACTIVE and not rush) or not fronts.piece_ready(p):
 			return false
 		if not bool(p["hidden"]) and fronts.piece_occupied(p):
 			return false
@@ -225,8 +226,8 @@ func _front_blocked(e: Dictionary) -> bool:
 			own = int(fronts.pieces[i]["solid"])
 	var blocked := false
 	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
-		if hit["collider"] == solids and int(hit["shape"]) == own:
-			continue
+		if hit["collider"] == solids and int(hit["shape"]) == own or (hit["collider"] as Node).is_in_group("front_loose"):
+			continue                                 # Auftrag 66: Schirmfuß und Stuhl dürfen sich berühren (`FrontThings` nimmt sie aus)
 		blocked = true
 		if hit["collider"] is StaticBody3D:
 			e["gone"] = true
@@ -328,22 +329,26 @@ func _physics_process(delta: float) -> void:
 	if not _jolts.is_empty():
 		_tick_jolts(delta)
 	_clock -= delta
+	# echtes Tempo, nicht aus dem Ort gerechnet: Ein Sprung (Respawn, Testmenü) sah sonst aus wie rasende Fahrt
+	var speed: float = speed_fn.call() if speed_fn.is_valid() else 0.0
+	if speed > _last_speed + 4.0:
+		_clock = 0.0                             # plötzlich schnell: Bis zum nächsten Takt stünde der erste Tisch noch wie eine Mauer da (Auftrag 66)
 	if _clock > 0.0 or not focus_fn.is_valid():
 		return
 	_clock = TICK
+	_last_speed = speed
 	var f: Vector3 = focus_fn.call()
 	var act2 := Balance.PROP_ACTIVATE_RADIUS * Balance.PROP_ACTIVATE_RADIUS
 	var deact2 := Balance.PROP_DEACTIVATE_RADIUS * Balance.PROP_DEACTIVATE_RADIUS
 	var started := 0
-	# echtes Tempo, nicht aus dem Ort gerechnet: Ein Sprung (Respawn, Testmenü) sah sonst aus wie rasende Fahrt
-	var speed: float = speed_fn.call() if speed_fn.is_valid() else 0.0
+	var rush := speed > 3.0                      # wer angefahren kommt, darf nie an einem Bild hängen bleiben: dann gilt die Obergrenze nicht
 	var reach := Balance.FRONT_REACH + minf(speed, 25.0) * Balance.FRONT_LOOKAHEAD
 	for s in _front_sets:
 		if not bool(s["busy"]) and _flat_d2(f, s["at"]) > (reach + 1.0) * (reach + 1.0):
 			continue                                 # Tisch und Stühle unberührt und weit weg: ein Vergleich für alle drei
 		var busy := false
 		for e in s["entries"]:
-			if (e["body"] != null or (started < MAX_ACTIVATIONS_PER_TICK and not PhysBudget.over_budget())) and _tick_front(e, f, reach):
+			if (e["body"] != null or (started < MAX_ACTIVATIONS_PER_TICK and (rush or not PhysBudget.over_budget()))) and _tick_front(e, f, reach, rush):
 				started += 1
 			busy = busy or e["body"] != null or e["still"] != null
 		s["busy"] = busy

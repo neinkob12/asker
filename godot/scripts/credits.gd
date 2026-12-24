@@ -6,6 +6,8 @@ extends RefCounted
 
 const CC_BY := ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]
 const CC0 := ["CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"]
+const CC_BY_SA := ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.de"]
+const DL_ZERO := ["Datenlizenz Deutschland Zero 2.0", "https://www.govdata.de/dl-de/zero-2-0"]
 const OFL := ["SIL Open Font License 1.1", "https://openfontlicense.org/"]
 
 ## [Überschrift, Einträge]; Eintrag: what, by, use, src (Quelle), lic [Name, Link], must
@@ -22,9 +24,8 @@ const GROUPS := [
 		{"what": "Constructing predictive models of human running (Messdaten)", "by": "Horst-Moritz Maus, Shai Revzen, John Guckenheimer, Christian Ludwig, Johann Reger, Andre Seyfarth",
 			"use": "Rennen der Leute, aus Messpunkten echter Läufer berechnet und für schnelles Rennen angepasst",
 			"src": "https://zenodo.org/records/4969580", "lic": CC0, "must": false},
-		{"what": "CMU Graphics Lab Motion Capture Database", "by": "Carnegie Mellon University (BVH-Fassung: Bruce Hahne)",
-			"use": "deine Faustschläge und deine Deckung, aus Aufnahmen echter Boxer berechnet. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
-			"src": "http://mocap.cs.cmu.edu", "lic": ["Freie Nutzung, auch kommerziell", "http://mocap.cs.cmu.edu/faqs.php"], "must": true},
+		{"what": "CMU Graphics Lab Motion Capture Database", "by": "Carnegie Mellon University Graphics Lab, BVH-Fassung von B. Hahne", "use": "Deine Faustschläge und deine Deckung in der Ich-Sicht (Aufnahmen 14_01 bis 14_03, 17_10), einzeln ausgeschnitten und angepasst. Dazu Wälzen am Boden, wenn die Kleidung brennt (Aufnahme 111_21), auf unsere Figuren übertragen und zur Schleife geschlossen. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+			"src": "http://mocap.cs.cmu.edu", "lic": ["Frei verwendbar, Nennung erbeten", "http://mocap.cs.cmu.edu/faqs.php"], "must": true},
 		{"what": "Universal Animation Library 1 und 2", "by": "Quaternius", "use": "Skelett der Figuren, Handlungen wie Werfen, Zielen, Fallen und Aufstehen",
 			"src": "https://quaternius.com", "lic": CC0, "must": false},
 	]],
@@ -33,6 +34,14 @@ const GROUPS := [
 			"src": "https://www.openstreetmap.org/copyright", "lic": ["Open Database License (ODbL) 1.0", "https://opendatacommons.org/licenses/odbl/1-0/"], "must": true},
 		{"what": "Overture Maps", "by": "Overture Maps Foundation", "use": "Aufbereitung der Kartendaten", "src": "https://overturemaps.org",
 			"lic": ["Quellen und Lizenzen", "https://docs.overturemaps.org/attribution/"], "must": true},
+		{"what": "Gebäudemodelle LoD2 und Gebäudereferenzen", "by": "Geobasis NRW", "use": "Traufhöhe, Firsthöhe und Dachform der Häuser, Hausnummern",
+			"src": "https://www.bezreg-koeln.nrw.de/geobasis-nrw", "lic": DL_ZERO, "must": false},
+		{"what": "Straßenfotos", "by": "die Mitwirkenden von Panoramax", "use": "nur angesehen: Vorlage für Häuser und Straßen, kein Bild steckt im Spiel",
+			"src": "https://panoramax.fr", "lic": CC_BY_SA, "must": true},
+		{"what": "Hausfotos aus Köln-Neustadt-Süd (Wikimedia Commons)", "by": "GeorgDerReisende", "use": "nur angesehen: Farbe, Material und Aufbau einzelner Häuser, kein Bild steckt im Spiel",
+			"src": "https://commons.wikimedia.org/wiki/User:GeorgDerReisende", "lic": CC_BY_SA, "must": true},
+		{"what": "Listen der Baudenkmäler in Köln-Altstadt-Süd und Köln-Neustadt-Süd", "by": "die Mitwirkenden der Wikipedia", "use": "welche Häuser Denkmäler sind und wann sie gebaut wurden",
+			"src": "https://de.wikipedia.org/wiki/Liste_der_Baudenkmäler_im_Kölner_Stadtteil_Neustadt-Süd", "lic": CC_BY_SA, "must": true},
 	]],
 	["Schrift", [
 		{"what": "Barlow", "by": "The Barlow Project Authors", "use": "Schrift aller Anzeigen, unverändert", "src": "https://github.com/jpt/barlow", "lic": OFL, "must": true},

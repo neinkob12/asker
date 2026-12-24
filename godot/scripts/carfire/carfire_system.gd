@@ -10,6 +10,7 @@ extends Node
 const B := preload("res://scripts/carfire/carfire_balance.gd")
 const BurningBus := preload("res://scripts/carfire/burning_bus.gd")
 
+var _warm_skin: ShaderMaterial          # hält den Shader im Speicher
 var game: Node
 var enabled := B.ENABLED
 var cars := {}                     # Instanz-ID -> {node, hp, max, stage, kind, model, smoke, evacuated, by}
@@ -19,7 +20,7 @@ var _pending: Array = []           # Kettenreaktion: {id, damage, left, by}
 var _clock := 0.0
 var _tick := 0.0
 var _alert: HudAlert
-var _warned_foot := {}
+var harm: FireHarm                 # Schaden, brennende Personen, Löschen (Auftrag 66)
 
 
 func setup(g: Node) -> void:
@@ -34,11 +35,18 @@ func setup(g: Node) -> void:
 	for m in CarFx.warm_meshes():
 		StreamWarmup.add_mesh(m)
 	StreamWarmup.add_material(CarFx.char_material())
+	StreamWarmup.add_material(CarWreck.material())
+	StreamWarmup.add_material(CarFx.haze_material())        # sonst steht das Flimmern beim ersten Brand kurz als schwarze Fläche da
+	_warm_skin = CarFx.burn_skin(Vector3.ZERO)
+	StreamWarmup.add_material(_warm_skin)
 	StreamWarmup.add_material(CarGlass.shard_material())
 	StreamWarmup.add_material(CarGlass.pane_material())
 	StreamWarmup.add_material(CarWheel.blur_material())
 	CarWheel.warm()
 	_build_hud()
+	harm = FireHarm.new()
+	add_child(harm)
+	harm.setup(g)
 
 
 func _exit_tree() -> void:
@@ -291,9 +299,12 @@ func _physics_process(delta: float) -> void:
 		if node == null or not is_instance_valid(node) or not node.is_inside_tree():
 			continue
 		var amount := float(p["damage"])
-		if burning_count() >= B.BURNING_MAX:                      # genug Feuer: das nächste raucht nur
+		if burning_count() >= B.BURNING_MAX:                      # genug Feuer auf einmal: das nächste fängt an, sobald eines explodiert ist
 			var rec := _record(node)
-			amount = minf(amount, float(rec["hp"]) - 5.0) if not rec.is_empty() else 0.0
+			if not rec.is_empty() and amount >= float(rec["hp"]):
+				p["left"] = 0.4
+				_pending.append(p)
+				continue
 		stats["chain"] += 1
 		hurt_engine(node, amount, String(p["by"]))
 	_tick -= delta
@@ -343,7 +354,7 @@ func clear() -> void:
 	fires.clear()
 	cars.clear()
 	_pending.clear()
-	_warned_foot.clear()
+	harm.clear()
 
 
 # ====================================================================================================== Anzeige
@@ -364,11 +375,17 @@ func _update_hud() -> void:
 		_alert.warn("Motor brennt", "E  Aussteigen", ceili((own as Vehicle).fire_left()))
 		return
 	var me: Vector3 = game.player_pos()
+	if harm.player_state() == "burn":
+		_alert.warn("Du brennst", "", -1)
+		return
 	for f in fires:
 		var left: float = f["node"].call("fire_left")
 		if left < PhysicsBalance.EXPLODE_WARN + 1.0 and (f["node"] as Node3D).global_position.distance_to(me) < B.HUD_NEAR:
 			_alert.warn("Weg hier, der Wagen explodiert")
 			return
+	if harm.player_state() == "heat":
+		_alert.warn("Raus aus dem Feuer")
+		return
 	_alert.off()
 
 

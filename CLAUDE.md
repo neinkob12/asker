@@ -537,7 +537,7 @@ mit Hof und Lager, `wohnung.md`), `feel` (Zufallsereignisse, Dinge zum Benutzen,
 Kästen, `hud.md`) und `saves` (**immer der letzte Eintrag**; Hauptmenü, Ladeseite, elf Testspielstände in `data/saves/`, neu mit `tools/build_saves.gd`,
 `spielstaende.md`). Dazu: Einsatzwagen und Mannschaftswagen, Autobrand und Explosion (`autobrand.md`), Tragen und Werfen von Möbeln, Bahn und Bus zum
 Mitfahren, Figuren mit richtigem Körper, Grafikstufen und Verdeckung (`leistung.md`).
-Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
+Regeln daraus: **Welt neu bauen** in dieser Reihenfolge: `build_world.py`, `curbs.py`, `build_occluders.py`, `build_lanes.py`, `build_tram.py`, `build_map.py`,
 `build_map_vector.py`, `build_street_net.py`, `--import`, `bake_navmesh.gd`, `build_shops.py`, `--import` (erzeugte Dateien nie von Hand mischen, sondern neu bauen).
 Zuhörer in `Events` und Abschnitte in `GameState` hängen an der Kennung ihres Besitzers: **Auf `Callable.is_valid()` ist bei Lambdas mit gelöschtem
 Besitzer kein Verlass** (Absturz mit Signal 11), ebenso stürzt ein Methodenaufruf auf eine freigegebene Figur ab (`check_events`, `check_freed`).
@@ -642,6 +642,10 @@ Auftrag 65, Session D „Stadt“ (23.12.2026, `godot/docs/karte.md`, „Straße
 Regeln (`tools/street_dress.py`: Profile je Straße, Parkbuchten im Gehweg mit Marke `bay`, Bügel, Bänke, Schilder, Markierungen; `tools/verges.py`: Ufergrün), nichts von Hand gestreut.
 Vermessen mit `measure_streets.py`, prüfen mit `check_streets.py` (beide lesen nur). **Neue Dinge in `placement.json` schneiden das Wegenetz nur, wenn sie in `BIG_PROPS` stehen
 (`build_street_net.py`): Ab rund 20.000 Flächen ist es beim Start zu spät fertig und niemand findet einen Weg** (`check_crossing`). Mehr Bänke heißt mehr Funde: danach `check_finds`.
+Auftrag 66 (Godot: Häuser nach Fotos und amtlichen Maßen, 23.12.2026, `docs/auftraege/66-godot-strassenfotos.md`, `godot/docs/strassenfotos.md`): Freie Quellen statt Google (Geobasis NRW LoD2, OSM, Panoramax,
+Wikimedia Commons). `photo_index.py` (wo gibt es Fotos, für jeden Ausschnitt), `house_facts.py` und `street_facts.py` schreiben Steckbriefe nach `tools/kiez/`, jede Angabe mit Sicherheit und Quelle; auf Fotos Gesehenes kommt von
+Hand in `suedstadt-gesehen.json`. `house_known.py` (Häuser) und `street_known.py` (Parken, Laternen, Bügel, Radstreifen) bauen danach die **ganze Karte**; erfundene Regeln gelten nur, wo nichts bekannt ist. Nach neuen Hausdaten genügen
+`house_facts.py`, `build_facades.py --alles`, `build_occluders.py` und `--import`, nach neuen Straßendaten der ganze Weltbau. **Welches Haus ein Foto zeigt, an lesbaren Hausnummern oder der Denkmalliste prüfen**: Blickrichtungen bei Panoramax sind teils falsch. **Fotos nur ansehen, nie ins Repo, nie als Textur;** Läden, Namen und Werbung bleiben erfunden. Hausnummern an Koordinaten prüfen: Auf Fotos verwechselt man leicht die Nachbarn.
 Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
 einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
 (`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
@@ -658,21 +662,31 @@ Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waff
 (`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
 Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 Echte Hände (Auftrag 66, `godot/docs/haende.md` „Echte Hände“): Stil `echt` (`-- --haende=echt`) mit eigenem Skelett in echten Maßen und gemalter Haut, Standard erst nach dem Ja des Spielers. Bauen mit `tools/build_hands_real.py`, danach `--import`. **Ein neuer Griff in `GRIPS` braucht für diesen Stil
-einen Blick**: Werte suchen mit `tools/tune_grips.gd`, eintragen in `REAL_GRIPS`, ansehen, dann `check_hands -- --haende=echt`. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
+einen Blick**: Alltagsgriffe mit `tools/tune_grips.gd`, Waffen mit `tools/fit_grips.py` (rechnet alle Gelenke gegen die sichtbare Waffe) suchen, eintragen in `REAL_GRIPS`, mit `lab_grips.gd --skelett` ansehen (Hilfslinien bis zur Schulter), dann
+`check_hands -- --haende=echt`. Der Unterarm liegt in Verlängerung der Waffe (`_straight_arm`), nie geknickt. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
+Stich- und Schusswunden (Auftrag 66, `godot/docs/blut.md` „Stich- und Schusswunden“): `BodyWounds` (`gore.body`) zeichnet Schnitt oder Einschussloch, wachsenden Fleck und Tropfen, die nicht aufhören, bis jemand hilft. **Wer mit einer
+Klinge trifft, setzt vorher `ped.blade_hit`**, sonst gibt es ein Einschussloch. Die Gesundheit regelt weiter nur `bleeding`. Prüfungen `check_knife -- --nur=wunden` und `check_gore`, Bilder `shot_wounds.gd`.
+Blutbilder (`assets/blood/`) sind Dicke und Normale statt Farbe, gebaut mit `tools/build_blood.py`, danach `--import`; Farbe, Glanz und Trocknen macht der Shader in `gore.gd`. Ansehen mit `shot_blood.gd` (auch `--nacht=1`).
 Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
 braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 Auftrag 66, Session H „Bordsteine und Fahrdienste“ (23.12.2026, `godot/docs/bordsteine.md`, `fahrdienste.md`): Nah am Betrachter besteht die Bordsteinkante aus einzelnen Steinen (`CurbStones` aus `data/curbs.bin`), fern
 und für Kollision und Wegenetz bleibt die einfache Kante in `ground.glb`. **`tools/curbs.py` läuft nach `build_world.py` und vor `--import`, `curbs.bin` gehört zu genau einem Boden** (`check_curbs`). Im Verkehr fahren die
 erfundenen Fahrdienste „Rüber“ und „Flitz“: Marken sind Daten in `HailBrand.BRANDS`, die Folie sitzt im Lack-Shader, der Halt ist `TrafficVeh.hail_stop`, die Fahrgäste führt `RideHail` (`check_ride_hail`, `--fixed-fps 60`). Die
 Tüte im Wind (`WindBag`) fliegt nur bei trockenem Wind. Offen: nur Standbilder gesehen, keine Bildrate, Klang nicht gehört.
-Haltestellen und Stau am Platz (Godot, 23.12.2026, `godot/docs/bahn.md`): Auf Wunsch des Spielers tragen Haltestellen ihre **echten Namen** und die Bahnen echte Linien (15, 16, unten 17); das ist die
-einzige Ausnahme von „Namen sind erfunden“, Logos bleiben draußen. Klingelt eine wartende Bahn, schickt sie das Ereignis `horn` und die Leute machen Platz. **Niemand darf nah am Gleis warten**
-(`Crossings.in_clearance`): Die Bahn hielte für ihn, er wartet auf die Bahn, und der ganze Platz steht. Übergänge wählt `Crossings.near` nur, wenn man sie auf dem Gehweg erreicht. Prüfung `check_crossing`.
 Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()`). Liegende Zweiräder hebt man erst auf (`riders/bike_lift.gd`, hängt an `Riding._take`; wer jemanden sofort draufsetzen will, ruft
 `mount`). Stürze (`player_crashes` → `_tumble`) rechnen mit dem Tempo **vor** dem Aufprall (`hit_velocity`), Leute vor dem Zweirad prüft `_check_player_bike` wie beim Auto. Prüfung `check_bikes`, Filme `film_crash.gd`, `film_lift.gd`.
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
+Vor den Läden (Nachtrag): Schirme, Auslagen, Säcke und Kartons sind Bild im Netz und werden in der Nähe zu Körpern (`obstacles/front_things.gd`, Schirm `parasol.gd`). **Eine neue Auslage braucht eine Zeile in `STANDS` und `FLAT`** (`obstacles_balance.gd`), sonst wird
+`check_contacts` rot. Prüfung `check_front_things`, Bilder `shot_wreck.gd --was=parasol,…` und in der Stadt `shot_terrace_hit.gd`.
+**Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
+Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
+Auftrag 66, Session D „Feuer“ (23.12.2026, `godot/docs/autobrand.md`): Feuer ist ein eigener Knoten `Blaze` (Gruppe `fires`) mit Schaden nach Abstand; gelöscht wird nur über das Ereignis `fire_douse`. Autos brennen in 8 s
+sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein Gerippe (`CarWreck`, Bus `BusWreck`). **Ablauf und Teile sind Daten in `wreck_balance.gd`**, Schaden in `fire_balance.gd`; nach einem neuen Automodell
+`check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
+Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
+ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
 Auftrag 67, Session „Schläge“ (Godot, 24.12.2026, `godot/docs/haende.md` „Schläge aus Aufnahmen“): Faustschläge und Deckung aus Boxaufnahmen (CMU, `tools/build_punches.py` → `data/schlaege.bin`, `HandBox`) sind **Vorschlag** (Pausenmenü „Neue Schläge“, `-- --schlag=neu`), Standard erst nach dem Ja des
 Spielers. Im Stil `echt` ist der Ärmel ein Stück (`HandSleeve`). Nach Änderungen `check_ego`, `check_melee_feel`, `check_melee_game` mit und ohne `--haende=echt --schlag=neu`, ansehen mit `shot_punch.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 

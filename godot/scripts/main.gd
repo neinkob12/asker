@@ -787,7 +787,8 @@ func _on_night(amount: float) -> void:
 	if kiosk != null:
 		kiosk.set_night(amount)
 	for v in vehicles.get_children():
-		(v as Vehicle).set_night(amount)
+		if v is Vehicle:                          # abgerissene Teile liegen im selben Knoten (Auftrag 66)
+			(v as Vehicle).set_night(amount)
 
 
 func _on_request_enter(collider: Node) -> void:
@@ -797,7 +798,7 @@ func _on_request_enter(collider: Node) -> void:
 	var gone: Array[RID] = []          # Auftrag 56: die Kulisse, die gerade verschwindet, zählt nicht als Boden unter dem neuen Auto
 	if collider is CollisionObject3D and not collider is Vehicle:
 		gone.append((collider as CollisionObject3D).get_rid())
-	if collider is Vehicle and (collider as Vehicle).has_exploded:      # Auftrag 56: ausgebranntes Wrack
+	if collider is Vehicle and not (collider as Vehicle).enterable():      # Auftrag 66: brennt oder ist ein Wrack
 		hud.toast("Da fährt nichts mehr.", "info")
 		return
 	if collider.has_meta("parked_car"):
