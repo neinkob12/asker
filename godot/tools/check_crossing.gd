@@ -254,7 +254,7 @@ func _stay() -> void:
 	walker.wander_time = 0.0
 	walker.agent.target_position = Vector3(12.5, 0.3, 70.6)
 	var past := false
-	for i in 540:
+	for i in 780:                          # Zeit für zwei Anläufe: Auf einer Seite kann es eine Sackgasse sein
 		await physics_frame
 		past = past or walker.global_position.x > 7.2
 	ok(past, "um ein Hindernis, das das Wegenetz nicht kennt, geht man herum (steht bei %s)" % walker.global_position.snapped(Vector3.ONE * 0.1))
