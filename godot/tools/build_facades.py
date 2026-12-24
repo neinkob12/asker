@@ -298,7 +298,12 @@ class Builder:
             self.one_wall(h, f, e, base, top_of, wand, zier)
         for ch in self.chain_list:
             self.trims(h, f, ch, zier)
+        self.on_top, self.zwerch = [], []
         self.roof(h, f, edges, dach, zier)
+        for piece, y in self.on_top:                    # erst jetzt stehen die Zwerchhäuser fest
+            self.roof_things(h, f, piece, y)
+        if h.use_gable:
+            self.skylights(h, f)
 
     def chains(self, edges, vor):
         """Aufeinanderfolgende Straßenwände zu Ketten; jede Wand kennt ihre Verlängerung an den Ecken (Gehrung des Vorsprungs)."""
@@ -766,10 +771,76 @@ class Builder:
         tri = idx.reshape(-1, 3)
         flip = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])[:, 1] < 0
         tri[flip] = tri[flip][:, [0, 2, 1]]
-        dach.add(pos, tri, (0, 1, 0), col=np.array([*(rgb * 0.8), 0.0], np.float32), uv=[(a, b) for a, b in verts])
+        dach.add(pos, tri, (0, 1, 0), col=np.array([*rgb, 0.0], np.float32), uv=[(a, b) for a, b in verts])
+
+    def roof_things(self, h, f, piece, y):
+        """Aufbauten auf dem Flachdach: Lichtkuppeln, Ausstieg, Lüfter, Solarmodule. Zahl nach der Fläche, Lage gewürfelt (eigener Strom)."""
+        inner = piece.buffer(-1.3)
+        if inner.is_empty or inner.area < 6 or h.style == CHURCH:
+            return
+        rng = random.Random(f"dach{h.cx:.1f},{h.cy:.1f},{piece.area:.0f}")
+        x0, y0, x1, y1 = inner.bounds
+        yaw = self.along(h)
+        spots = []
+        solar = inner.area > 40 and rng.random() < 0.05            # aus der Luft nicht sicher zu erkennen, deshalb nur eine Regel
+        for name, share, most, room in (("solar", 0.03 if solar else 0.0, 16, 1.4), ("lichtkuppel", 1 / 55, 7, 2.2), ("dachluke", 1 / 170, 2, 2.4), ("dachrohr", 1 / 60, 6, 1.4)):
+            want = min(most, int(inner.area * share + rng.random()))
+            for _ in range(want * 5):
+                if want <= 0:
+                    break
+                x, z = rng.uniform(x0, x1), rng.uniform(y0, y1)
+                if not inner.contains(Point(x, z)) or self.shared(piece, x, z) or any(math.hypot(x - a, z - b) < room + r for a, b, r in spots):
+                    continue
+                spots.append((x, z, room * 0.5))
+                self.out.part(name, x, y, -z, yaw, 1.0, 1.0, (1, 1, 1), rng.random())
+                self.count("Dachaufbau")
+                want -= 1
+
+    def shared(self, piece, x, y):
+        """Überlappt hier ein zweites Haus oder ein Zwerchhaus? (Sein Dach läge über unserem.)"""
+        p = Point(x, y)
+        if any(z.contains(p) for z in self.zwerch):
+            return True
+        return sum(self.houses.parts[k].distance(p) < 0.6 and self.houses.parts[k].intersection(piece).area > 0.5 for k in self.houses.tree.query(p.buffer(0.6))) > 1
+
+    @staticmethod
+    def along(h):
+        """Drehung parallel zur längsten Wand."""
+        pts = list(h.part.exterior.coords)
+        a, b = max(zip(pts, pts[1:]), key=lambda s: math.dist(*s))
+        return math.atan2(b[1] - a[1], b[0] - a[0])
+
+    def skylights(self, h, f):
+        """Dachfenster auf beiden Schrägen (auf der Straßenseite nur ohne Gauben); wenige Dächer tragen Solarmodule."""
+        slope = math.degrees(math.atan2(h.rise, h.half_w))
+        if h.rise < 1.6 or h.style == CHURCH or not 18 < slope < 60 or h.part.area < 45:
+            return
+        rng = random.Random(f"fenster{h.cx:.1f},{h.cy:.1f}")
+        step = min((25, 35, 45, 55), key=lambda s: abs(s - slope))
+        front = [e for e in self.chain_edges if e.par and e.typ == STREET]
+        inner = h.part.buffer(-0.9)
+        ts = [float(np.dot(np.array(p) - h.centre, h.d)) for p in h.part.exterior.coords]
+        solar = rng.random() < 0.06
+        for sgn in (1, -1):
+            n = h.nrm * sgn
+            if any(e.n[0] * n[0] + e.n[1] * n[1] > 0.8 for e in front) and (f.gauben_da is not False):
+                continue
+            yaw = math.atan2(n[0], -n[1])
+            at = (0.32, 0.66) if h.half_w > 4.5 else (0.5,)
+            for row, q in enumerate(at):
+                t = min(ts) + 1.2 + rng.random() * 1.2
+                while t < max(ts) - 1.0:
+                    x, y = h.centre + h.d * t + n * h.half_w * q
+                    panel = solar and row == 0 and sgn * -n[1] > -0.3
+                    if inner.contains(Point(x, y)) and not self.shared(h.part, x, y) and rng.random() < (0.95 if panel else 0.62 if row else 0.3):
+                        self.out.part(f"{'solar' if panel else 'dachfenster'}{step}", x, f.eave + h.roof_h((x, y)) + 0.03, -y, yaw, 1.0, 1.0, (1, 1, 1), rng.random())
+                        self.count("Solarmodul" if panel else "Dachfenster")
+                    t += 1.12 if panel else rng.uniform(1.7, 3.4)
 
     def roof(self, h, f, edges, dach, zier):
         part, rng = h.part, f.rng
+        flat_rgb = getattr(h, "roof_flat", h.roof_rgb * 0.8)
+        self.chain_edges = edges
         streets = sorted((e for e in edges if e.typ == STREET and e.ln > 3.4), key=lambda e: -e.ln)
         if h.use_gable:
             far = h.half_w if hasattr(h, "folds") else 400.0      # Steckbrief: Hinter der Dachfläche liegt ein flacher Anbau
@@ -792,14 +863,16 @@ class Builder:
                     rest = part.intersection(Polygon([tuple(q) for q in (a + along * big, a - along * big, a - along * big + h.nrm * sgn * big, a + along * big + h.nrm * sgn * big)]))
                     for piece in bw.polygons(rest):
                         if piece.area > 0.05:
-                            self.flat_roof(dach, piece, f.eave + 0.02, h.roof_rgb)
+                            self.flat_roof(dach, piece, f.eave + 0.02, flat_rgb)
+                            self.on_top.append((piece, f.eave + 0.02))
         else:
             top, piece_of = f.top - 0.02, part
             if h.mansard is not None:
                 h2 = SimpleNamespace(**{**h.__dict__, "eave": f.eave, "fronts": {}})
                 top, piece_of = bw.add_mansard(dach, h2, []), h.mansard
             for piece in bw.polygons(piece_of):
-                self.flat_roof(dach, piece, top - (0.25 if h.mansard is None else 0.0), h.roof_rgb)
+                self.flat_roof(dach, piece, top - (0.25 if h.mansard is None else 0.0), flat_rgb)
+                self.on_top.append((piece, top - (0.25 if h.mansard is None else 0.0)))
         if f.floors < 3 or h.kiosk:
             return
         roofed = h.use_gable or h.mansard is not None
@@ -869,6 +942,7 @@ class Builder:
         o = f.vor - 0.02
         P = lambda a, d: (e.p[0] + e.u[0] * a + e.n[0] * d, e.p[1] + e.u[1] * a + e.n[1] * d)  # noqa: E731
         a, m, b = t - w / 2, t, t + w / 2
+        self.zwerch.append(Polygon([P(a - 0.9, o), P(b + 0.9, o), P(b + 0.9, -deep - 0.9), P(a - 0.9, -deep - 0.9)]))
         n_w = 2 if w > 3.4 else 1
         hw = min(f.hw, w / n_w / 2 - 0.35)
         r = self.out.row(seed=f.seed, eave=peak + 1.0, gh=y0, fh=hz, bay=w / n_w, nb=n_w, off=0.0, rows=1, hw=hw, y0=0.55, y1=min(2.15, hz - 0.2), tief=0.18,

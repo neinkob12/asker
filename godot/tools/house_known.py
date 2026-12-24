@@ -30,6 +30,14 @@ def load(name="suedstadt"):
     return json.loads(path.read_text(encoding="utf-8"))["haeuser"] if path.exists() else []
 
 
+def roof_tone(c):
+    """Aus der Farbe im Luftbild (Mittagssonne im Juli) die Eigenfarbe des Dachs."""
+    from facade_plan import _hex, srgb
+    c = srgb(_hex(c))
+    grey = c.mean()
+    return (grey + (c - grey) * 0.85) * (0.6 if grey > 0.1 else 0.72)
+
+
 def ring_with(pts, h):
     """Außenring mit Zusatzpunkten dort, wo die Dachfläche knickt."""
     import build_world as bw
@@ -38,28 +46,34 @@ def ring_with(pts, h):
     return pts
 
 
+def roofs(name="suedstadt"):
+    path = KIEZ / f"{name}-daecher.json"
+    return json.loads(path.read_text(encoding="utf-8"))["daecher"] if path.exists() else []
+
+
 def _front(part, ring, fronts):
     """(p, q, Normale nach außen) der längsten Straßenwand und ob das Haus an eine zweite, anders gerichtete Straße grenzt."""
     import build_world as bw
     walls = []
-    for k in fronts:
+    for k in fronts or range(len(ring)):                # Hofhaus: die längste Wand gibt die Richtung vor
         p, q = ring[k], ring[(k + 1) % len(ring)]
         walls.append((math.dist(p, q), p, q, bw.wall_normal(part, p, q, math.dist(p, q))))
     walls.sort(key=lambda w: -w[0])
     main = walls[0]
-    corner = sum(w[0] for w in walls if w[3][0] * main[3][0] + w[3][1] * main[3][1] < 0.8) > 3.0
+    corner = bool(fronts) and sum(w[0] for w in walls if w[3][0] * main[3][0] + w[3][1] * main[3][1] < 0.8) > 3.0
     return main, corner
 
 
 def adapt(h, facts, cover):
     """Kopie des Hausplans mit den bekannten Maßen. Rückgabe (Plan, {Wand: Ladenfronten}) mit neu gezählten Wänden."""
     val = {k: v[0] for k, v in facts.items() if isinstance(v, list) and k not in ("adresse", "strasse")}
+    val["geraten"] = facts.get("bau", [0, ""])[1] == "geschätzt"      # nach den Nachbarn eingerichtet: Erker und Balkone würfelt weiter das Haus
     raw = list(h.part.exterior.coords)[:-1]
     old = ring_with(raw, h)
     main, corner = _front(h.part, old, h.fronts)
     n = SimpleNamespace(**h.__dict__)
     n.known = val
-    if "dachfarbe" in val:
+    if "dachfarbe" in val and not hasattr(h, "deckung"):
         from facade_plan import _hex, srgb
         n.roof_rgb = srgb(_hex(val["dachfarbe"]))
     eave = val.get("traufe")
@@ -78,7 +92,7 @@ def adapt(h, facts, cover):
     out = np.array(main[3])
     n.use_gable, n.mansard, n.rise, n.folds = False, None, 0.0, []
     n.top_flat = eave + 0.3
-    if floors >= 2 and not h.kiosk and rise > RIDGE_MIN and roof != "flat":
+    if (floors >= 2 or not h.fronts) and not h.kiosk and rise > RIDGE_MIN and roof != "flat":
         depth = max(np.dot(np.array(main[1]) - np.array(p), out) for p in raw)
         if roof == "giebel":
             axis, half = np.array([-out[1], out[0]]), None
@@ -150,6 +164,8 @@ def apply(houses, plans, cover, numbers, streets=STREETS, name="suedstadt"):
     book = load(name)
     if not book:
         return []
+    top = roofs(name)
+    top_tree = STRtree([Point(b["x"], b["y"]) for b in top])
     tree = STRtree([Point(b["x"], b["y"]) for b in book])
     done = []
     by_house = {}
@@ -157,11 +173,16 @@ def apply(houses, plans, cover, numbers, streets=STREETS, name="suedstadt"):
         by_house.setdefault(k, {})[wall] = spans
     for k in numbers:
         h = plans[k]
-        if not h.fronts or h.kiosk or h.style == CHURCH or home_yard.is_removed(h.part):
+        if h.style == CHURCH or home_yard.is_removed(h.part):
             continue
         if streets is not None and not set(streets) & set(h.fronts.values()):
             continue
         c = h.part.representative_point()
+        for i in top_tree.query(c, "dwithin", 0.3) if top else ():      # Dachfarben aus dem Luftbild, auch für Hofhäuser
+            h.roof_rgb, h.deckung = roof_tone(top[i]["farbe"]), top[i]["deckung"]
+            h.roof_flat = roof_tone(top[i].get("flach", top[i]["farbe"]))
+        if h.kiosk:
+            continue
         hit = [book[i] for i in tree.query(c, "dwithin", 0.3)]
         if not hit:
             continue

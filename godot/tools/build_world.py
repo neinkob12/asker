@@ -1600,7 +1600,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                           for p in (to_poly(w) for w in data["water"])]
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
                           "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"], "names": stops["names"],
-                          "aprons": stops["aprons"], "stairs": stops["stairs"], "displays": stops["displays"]}
+                          "aprons": stops["aprons"], "stairs": stops["stairs"], "displays": stops["displays"], "lamps": stops["lamps"]}
     return placement
 
 

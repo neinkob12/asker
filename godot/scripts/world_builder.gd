@@ -553,14 +553,14 @@ func _add_lamp_glows(parent: Node3D, heads: Array) -> void:
 			parent.add_child(mmi)
 
 
-func _add_lamp_light(parent: Node3D, pos: Vector3) -> void:
+func _add_lamp_light(parent: Node3D, pos: Vector3, tone := Color(1.0, 0.78, 0.5)) -> void:
 	var l := OmniLight3D.new()
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = LAMP_LIGHT_FADE
 	l.distance_fade_length = 12.0
 	l.position = pos
 	l.omni_range = 15.0
-	l.light_color = Color(1.0, 0.78, 0.5)
+	l.light_color = tone
 	l.light_energy = 0.0
 	l.omni_attenuation = 1.6
 	l.shadow_enabled = false
@@ -825,6 +825,39 @@ func _add_stop_boards(root: Node3D) -> void:
 		root.add_child(lbl)
 
 
+## Kelchlaternen der Bahnsteige (Auftrag 66, placement["stops"]["lamps"]: x, y, Höhe des Lichts, Richtung, Zahl der Kelche): fester Kern,
+## kaltweißes Licht aus demselben Budget wie die Straßenlaternen, dazu der Schein am Kelch.
+const STOP_LIGHT := Color(0.8, 0.9, 1.0)
+func _add_stop_lamps(root: Node3D, cores: Node3D) -> void:
+	var glows := {}                        # Zelle -> Köpfe
+	for q in placement["stops"].get("lamps", []):
+		var foot := at(q[0], q[1], 0.0)
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.08
+		cyl.height = 4.4
+		var cs := CollisionShape3D.new()
+		cs.shape = cyl
+		cs.position = foot + Vector3(0, 2.2, 0)
+		StreamCells.cell_body(cores, foot).add_child(cs)
+		stream.add_shape(cs, foot)
+		_add_lamp_light(root, foot + Vector3(0, float(q[2]), 0), STOP_LIGHT)
+		var key := Vector2i(floori(foot.x / GLOW_CELL), floori(foot.z / GLOW_CELL))
+		if not glows.has(key):
+			glows[key] = []
+		for k in int(q[5]):
+			var side := (k * 2 - 1) * 0.42 if int(q[5]) > 1 else 0.0
+			glows[key].append(Transform3D(Basis.IDENTITY, foot + Vector3(float(q[3]) * side, float(q[2]), -float(q[4]) * side)))
+	var halo := QuadMesh.new()
+	halo.size = Vector2(1.9, 1.9)
+	halo.material = Mats.lamp_glow(true, STOP_LIGHT)
+	for key in glows:
+		var mmi := multimesh_node("KelchSchein_%d_%d" % [key.x, key.y], halo, glows[key])
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 200.0
+		mmi.custom_aabb = AABB(Vector3(key.x * GLOW_CELL - 3, 0, key.y * GLOW_CELL - 3), Vector3(GLOW_CELL + 6, 8, GLOW_CELL + 6))
+		root.add_child(mmi)
+
+
 ## Haltestelle (Bahnsteige, Wartehäuschen, Schild, Tafel, Masten) aus assets/world/stops.glb und der Fahrdraht aus
 ## placement["stops"]["wires"]. Alles Feste bekommt Kollision, das Glas nicht.
 func _add_stops() -> void:
@@ -849,7 +882,10 @@ func _add_stops() -> void:
 				match m.resource_name:
 					"ad": Mats.register_emissive(m, 0.0, 0.7)
 					"screen": Mats.register_emissive(m, 0.05, 1.0)
+					"cup": Mats.register_emissive(m, 0.0, 1.7)
 					_: Mats.register_emissive(m, 0.1, 0.8)
+			elif Mats.PLATFORM_KINDS.has(m.resource_name):
+				mesh.surface_set_material(s, Mats.platform(m))
 			elif m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				mesh.surface_set_material(s, Mats.flat_from(m))
 		var copy := MeshInstance3D.new()
@@ -873,6 +909,7 @@ func _add_stops() -> void:
 		cs.position = foot + Vector3(0, 3.2, 0)
 		StreamCells.cell_body(cores, foot).add_child(cs)
 		stream.add_shape(cs, foot)
+	_add_stop_lamps(root, cores)
 	root.add_child(cores)
 	# Fahrdraht: dünne Linien in 5,5 m Höhe, ein Mesh für beide Gleise
 	var verts := PackedVector3Array()

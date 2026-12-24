@@ -226,7 +226,7 @@ def _apply_known(f, h):
     if "gaube" in v:
         f.gaube = GAUBE.get(v["gaube"], f.gaube)
         f.gauben_da = v["gaube"] != "keine"
-    if v.get("teil"):                                   # nur ein Teil der Front war zu sehen: übernehmen, was dasteht, den Rest weiter würfeln
+    if v.get("teil") or v.get("geraten"):                                   # nur ein Teil der Front war zu sehen: übernehmen, was dasteht, den Rest weiter würfeln
         for k in ("erker", "balkon", "loggia", "zwerch"):
             if k in v:
                 setattr(f, k, bool(v[k]))

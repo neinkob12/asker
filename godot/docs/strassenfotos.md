@@ -3,8 +3,8 @@
 Wunsch des Spielers: Jeder Bereich der Karte soll nach der Wirklichkeit gebaut werden, nicht nach erfundenen Regeln. Google Street View und
 Google Maps benutzen wir nicht: Ihre Bedingungen verbieten, Inhalte auszulesen und daraus nachzubauen. Stattdessen freie Quellen.
 
-**Stand (23.12.2026): die ganze Karte** (nach dem Ja des Spielers zur Probe). Höhe und Dach sind bei 1448 von 1463 Straßenhäusern gemessen, Farbe und Fassade bei 212 Adressen von Fotos
-abgelesen, 386 Hausteile stehen in der Denkmalliste. Alle übrigen Farben und Fassaden sind weiter erfunden, nur Höhe, Geschosse und Dach stimmen dort.
+**Stand (24.12.2026): die ganze Karte.** Von 1448 Straßenfronten sind 1096 nach einem Foto gebaut, 326 haben ein geschätztes Aussehen nach den Nachbarn (kein freies Foto, **nicht echt**), bei 26 fehlt
+eine Angabe. Höhe und Dachform sind bei fast allen Häusern gemessen, auch bei den 845 Häusern in den Höfen. Die Farbe von 2337 Dächern kommt aus dem Luftbild der Stadt.
 
 ## Quellen
 
@@ -15,13 +15,14 @@ abgelesen, 386 Hausteile stehen in der Denkmalliste. Alle übrigen Farben und Fa
 | OpenStreetMap (`api.openstreetmap.org`) | Geschosse, Parken, Radwege, Beläge, Bäume, Bügel, Laternen | ODbL 1.0 | offen |
 | Panoramax (`api.panoramax.xyz`) | Straßenfotos mit Ort, Blickrichtung, Datum | CC BY-SA 4.0 | offen; höchstens 1000 Fotos je Abfrage, darum kleinere Kacheln |
 | **Mapillary** (`graph.mapillary.com`) | 9.532 Straßenfotos auf unserer Karte, davon 2.813 als 360°-Bild (7680 × 3840, Mai bis September 2026), mit Lage und Drehung der Kamera | CC BY-SA 4.0 | kostenloser Schlüssel als Netzwerk-Geheimnis der Umgebung, nie im Chat oder Repo; Bilder kommen von `scontent-iad3-1.xx.fbcdn.net` |
+| **Stadt Köln, True Orthophoto 2022** (`geoportal.stadt-koeln.de`, `luftbild_2022`) | Luftbild mit 7,5 cm je Bildpunkt, Häuser ohne Kippung: Farbe und Deckung der Dächer | Datenlizenz Deutschland Zero 2.0 | offen; bricht oft ab, dann genügt ein neuer Versuch |
 | Listen der Baudenkmäler (Wikipedia) | Denkmal ja/nein, Baujahr | CC BY-SA 4.0 | offen |
 | Wikimedia Commons | Hausfotos mit Straße und Hausnummer im Namen | meist CC BY-SA 4.0 | offen, stark gedrosselt |
 
 Gesucht und nicht benutzbar (23.12.2026):
 
 - **Kameraauto der Stadt Köln** (Cyclomedia): nur für die Verwaltung, keine freie Lizenz gefunden. **Cityscapes**: nur für Forschung. **Global Streetscapes**: besteht nur aus Mapillary und KartaView.
-- **3D-Mesh NRW** (Luftbilder als texturiertes Modell, ganzes Land): von hier nicht erreichbar, Lizenz nicht geprüft. Ebenso Luftbilder und Laserscan (`opengeodata.nrw.de`, `wms.nrw.de`) und das Geoportal der Stadt.
+- **3D-Mesh NRW** (Luftbilder als texturiertes Modell, ganzes Land): von hier nicht erreichbar, Lizenz nicht geprüft. Ebenso der Laserscan (`opengeodata.nrw.de`, `wms.nrw.de`).
 - **KartaView**: falsches Zertifikat, die Prüfung wird nicht umgangen. **Mapilio**: Schnittstelle meldet Fehler.
 
 **Falle bei Panoramax:** Die Blickrichtung mancher Fahrten ist falsch (Serie vom 30.03.2025 am Ubierring und Karolingerring: überall 0 bis 20°, richtig sind etwa 74° und 122°). Welches Haus man sieht, deshalb an
@@ -36,6 +37,8 @@ erfunden, auch wenn sie auf dem Foto stehen. Quellen stehen in `scripts/credits.
 python3 tools/photo_index.py         Schritt 1: Wo gibt es Fotos? → tools/kiez/<name>-fotos.json, docs/fotos-<name>.md, docs/bilder/fotos-<name>.png
                                      tools/kiez/<name>-gesehen.json: von Hand nach dem Ansehen eintragen (eine Zeile je Haus)
 python3 tools/photo_fronts.py laden | lage | boegen     Hausfronten aus den 360°-Bildern gerade herausrechnen, beschriftet mit der amtlichen Adresse (zum Ablesen)
+python3 tools/photo_fronts.py … --rest=1     dasselbe für Häuser, die noch fehlen: auch schräge, ferne und gewöhnliche Fotos, bis zu drei Ansichten
+python3 tools/aerial.py laden | daecher --ordner=<Ordner außerhalb des Repos>     Dachfarben → tools/kiez/<name>-daecher.json
 python3 tools/house_facts.py         Schritt 2: Steckbrief je Haus   → tools/kiez/<name>-haeuser.json
 python3 tools/street_facts.py        Schritt 2: Steckbrief je Straße → tools/kiez/<name>-strassen.json
 python3 tools/build_facades.py --alles        Schritt 3: baut die Häuser danach (tools/house_known.py), dann godot --import
@@ -72,6 +75,20 @@ Deshalb zeigen die Bögen die Nachbarhäuser mit Nummer und Traufhöhe: **Zuordn
 
 Stand 24.12.2026: 1.002 Häuser auf 167 Bögen, davon 868 abgelesen, 134 weggelassen (verdeckt, eingerüstet, Zuordnung unklar). Insgesamt stehen 904 Adressen in `suedstadt-gesehen.json` (vorher 212). Gelesen haben zwei Helfer nach
 Anleitung, stichprobenweise gegengeprüft (neun Bögen). Ein neuer Ausschnitt braucht nur eine andere Kartenfläche in `kiez_data.AREA` und die drei Schritte `laden`, `lage`, `boegen`.
+
+## Häuser ohne Adresse und ohne Foto
+
+- Ein Hausteil ohne eigene Hausnummer steht in der Handdatei unter `@x,y` (sein Punkt aus `suedstadt-haeuser.json`). Ist die Lage unsicher, endet die Quelle auf „, Lage unsicher“.
+- Kein Foto: `guess_looks` (`house_facts.py`) übernimmt Bauzeit, Material, Farbe und Fenster **im Ganzen** von einem ähnlich hohen, gesehenen Haus bis 220 m entfernt, nie vom direkten Nachbarn (sonst
+  stünde es doppelt da). Sicherheit `geschätzt`, Quelle `nachbarn`. Erker und Balkone würfelt dort weiter `facade_plan.py`. **Solche Häuser nie als „nach Foto“ ausgeben.**
+
+## Dächer aus dem Luftbild (`tools/aerial.py`)
+
+Das Skript misst je Haus die Farbe innerhalb des Umrisses, Schräge und flachen Anbau getrennt, und ordnet die Deckung zu (`ziegel`, `schiefer`, `metall`, `kies`, `dunkel`, `gruen`). Schatten rechnet es heraus,
+Baumkronen über dem Dach lässt es weg. `house_known.roof_tone` macht daraus die Eigenfarbe. Die Kontrolle per Auge (Umrisse über dem Bild) passt; ganz verschattete Hofdächer bleiben grob.
+
+**Geregelt statt gesehen** sind die Dinge auf dem Dach: Dachfenster, Lichtkuppeln, Ausstiege, Lüfter (nach Fläche gewürfelt) und Solarmodule auf rund 6 % der Dächer. Module erkennt die Farbe nicht sicher, Schiefer im
+Schatten sieht genauso aus. `check_facades --alle` misst, ob jedes Teil auf der Dachfläche liegt.
 
 ## Einbau
 

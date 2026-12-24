@@ -34,7 +34,11 @@ STEPS, STEP_DEPTH = 2, 0.3                  # Stufen an der Rückseite (Steigung
 STEPS_ROOM = 0.3             # so viel Gehweg muss hinter der untersten Stufe frei bleiben
 SHELTER_SPAN = (-5.3, 3.2)   # von der Mitte des Bahnsteigs: hier stehen Automaten, Wartehäuschen und Plakat, also keine Stufen
 OPENINGS = (-21.0, -10.0, 10.0, 21.0)       # Bahnsteige mit Geländer: hier führen 3 m breite Stufen hindurch
+SIGN_BACK = 14.1             # Stationsschild hinter der Abfahrtstafel (tram_balance.gd, SIGN_BACK)
 DISPLAY_AT, DISPLAY_OFF = 6.4, PLATFORM_TO - 0.22   # Mast der Abfahrtstafel: längs von der Mitte, quer von der Gleisachse
+LAMPS = (-25.0, -12.5, 4.6, 14.5, 26.0)     # Kelchlaternen (nach Fotos des Spielers): Soll-Lage längs von der Mitte, alle 10 bis 15 m; die letzte hat zwei Kelche
+LAMP_OFF, LAMP_POLE, LAMP_CUP = PLATFORM_TO - 0.2, 3.85, 0.45     # quer von der Gleisachse, Höhe des Mastes, Höhe des Kelchs darüber
+BINS = (1, 3)                # neben diesen Laternen steht ein schmaler Abfallbehälter
 WIRE_H = 5.5
 MAST_STEP = 34.0
 TRAIN_LENGTH = 9.4 + 0.55 + 8.6 + 0.55 + 9.4 + 0.5 + 9.4 + 0.55 + 8.6 + 0.55 + 9.4   # zwei gekuppelte Wagen, transit.ts
@@ -68,8 +72,13 @@ M = {
     "ad": Material("ad", (0.80, 0.72, 0.58, 1), roughness=0.5, emissive=(0.5, 0.45, 0.36)),
     "ticket": Material("ticket", (0.36, 0.05, 0.045, 1), roughness=0.7),
     "dark": Material("dark", (0.05, 0.055, 0.06, 1), roughness=0.35),
-    "guide": Material("guide", (0.86, 0.85, 0.81, 1), roughness=0.85),
-    "slab": Material("slab", (0.52, 0.30, 0.22, 1), roughness=0.92),
+    # Belag der Bahnsteige: Muster aus shaders/bahnsteig.gdshader, UV in Metern (längs, quer)
+    "paver": Material("paver", (0.40, 0.395, 0.38, 1), roughness=0.9),
+    "studs": Material("studs", (0.115, 0.12, 0.125, 1), roughness=0.85),
+    "groove": Material("groove", (0.62, 0.50, 0.30, 1), roughness=0.85),
+    "post": Material("post", (0.42, 0.44, 0.45, 1), metallic=0.4, roughness=0.5),
+    "bin": Material("bin", (0.10, 0.105, 0.11, 1), roughness=0.6),
+    "cup": Material("cup", (0.86, 0.90, 0.92, 1), roughness=0.4, emissive=(0.80, 0.91, 1.0)),
 }
 
 
@@ -240,8 +249,8 @@ def build_platform(line, stop, walk, plat, furn, glass, info):
     for k in range(len(ss) - 1):
         a0, a1, b0, b1 = inner[k], inner[k + 1], outer[k], outer[k + 1]
         up = (0, 1, 0)
-        quad_facing(plat, M["concrete"], g(*a0, PLATFORM_TOP), g(*a1, PLATFORM_TOP), g(*b1, PLATFORM_TOP),
-                    g(*b0, PLATFORM_TOP), up)
+        quad_facing(plat, M["concrete"], g(*a0, PLATFORM_TOP - 0.004), g(*a1, PLATFORM_TOP - 0.004), g(*b1, PLATFORM_TOP - 0.004),
+                    g(*b0, PLATFORM_TOP - 0.004), up)
         # Wände: Gleisseite und Außenseite
         for (p0, p1, want) in ((a0, a1, (-1, 0, 0)), (b0, b1, (1, 0, 0))):
             x, y, dx, dy = at(line, ss[k])
@@ -256,14 +265,15 @@ def build_platform(line, stop, walk, plat, furn, glass, info):
         f1 = side(ss[k + 1], PLATFORM_FROM + 0.2)
         quad_facing(plat, M["edge"], g(*e0, PLATFORM_TOP + 0.008), g(*e1, PLATFORM_TOP + 0.008),
                     g(*f1, PLATFORM_TOP + 0.008), g(*f0, PLATFORM_TOP + 0.008), (0, 1, 0))
-    # Leitstreifen (helle Rippen) hinter der Kante und ein Band aus rötlichen Platten, wie an den echten Bahnsteigen (Auftrag 56)
+    # Belag wie auf den Fotos des Spielers: an der Kante dunkle Noppenplatten, dahinter der sandgelbe Rillenstreifen, dann Betonpflaster
     def band(mat, off0, off1, h):
         for k in range(len(ss) - 1):
-            quad_facing(plat, M[mat], g(*side(ss[k], off0), h), g(*side(ss[k + 1], off0), h),
-                        g(*side(ss[k + 1], off1), h), g(*side(ss[k], off1), h), (0, 1, 0))
-    band("slab", PLATFORM_FROM + 0.22, PLATFORM_FROM + 0.56, PLATFORM_TOP + 0.006)
-    for k in range(4):
-        band("guide", PLATFORM_FROM + 0.58 + k * 0.075, PLATFORM_FROM + 0.62 + k * 0.075, PLATFORM_TOP + 0.012)
+            u0, u1, w = ss[k] - frm, ss[k + 1] - frm, off1 - off0
+            plat.quad(M[mat], g(*side(ss[k], off1), h), g(*side(ss[k + 1], off1), h), g(*side(ss[k + 1], off0), h), g(*side(ss[k], off0), h),
+                      uvs=[(u0, w), (u1, w), (u1, 0.0), (u0, 0.0)])
+    band("studs", PLATFORM_FROM + 0.2, PLATFORM_FROM + 0.68, PLATFORM_TOP + 0.004)
+    band("groove", PLATFORM_FROM + 0.68, PLATFORM_FROM + 0.98, PLATFORM_TOP + 0.006)
+    band("paver", PLATFORM_FROM + 0.98, PLATFORM_TO, PLATFORM_TOP)
     # Sichtkante: heller Streifen oben an der Gleiswand, darunter liegt das Gleisbett gut einen halben Meter tiefer
     for k in range(len(ss) - 1):
         x, y, dx, dy = at(line, ss[k])
@@ -431,6 +441,44 @@ def build_platform(line, stop, walk, plat, furn, glass, info):
     info["solids"].append(rect(qx, qy, bdx, bdy, 0.16, 0.16))
     info["taken"].append((round(qx, 2), round(qy, 2), 0.5))
 
+    # --- Kelchlaternen: runder Mast hinten auf dem Bahnsteig, oben ein sechseckiger Trichter aus Milchglas mit flachem Deckel
+    def in_opening(s):
+        return stop["rail"] and any(st and ss[i] - 0.3 < s < ss[j] + 0.3 for st, i, j in runs)
+    keep_off = [(mid_s + DISPLAY_AT, 1.1), (mid_s + DISPLAY_AT - SIGN_BACK, 1.5), (to - 1.5, 1.2), (qs, 1.1), (qs - SIGN_BACK, 1.5)]
+    keep_off += [(12.0 + MAST_STEP * k, 1.2) for k in range(int(line.length / MAST_STEP) + 1)]
+    for n_l, want_s in enumerate(LAMPS):
+        for d in sorted(np.arange(-3.0, 3.01, 0.25), key=abs):
+            s = mid_s + want_s + float(d)
+            if frm + 0.8 < s < to - 0.8 and not in_opening(s) and all(abs(s - a) > r for a, r in keep_off):
+                break
+        else:
+            continue
+        x, y, ldx, ldy = at(line, s)
+        lx, ly = x + ldy * LAMP_OFF, y - ldx * LAMP_OFF
+        double = n_l == len(LAMPS) - 1
+        lamp_yaw = math.atan2(ldy, ldx)
+        furn.tube(M["post"], g(lx, ly, top), g(lx, ly, top + LAMP_POLE), 0.05, 8)
+        furn.tube(M["post"], g(lx, ly, top), g(lx, ly, top + 0.7), 0.075, 8)
+        furn.box(M["bin"], g(lx - ldy * 0.1, ly + ldx * 0.1, top + 1.5), (0.17, 0.3, 0.1), lamp_yaw)      # kleiner Schaltkasten
+        arms = (-0.42, 0.42) if double else (0.0,)
+        for a in arms:
+            cx_, cy_ = lx + ldx * a, ly + ldy * a
+            if double:
+                furn.tube(M["post"], g(lx, ly, top + LAMP_POLE - 0.12), g(cx_, cy_, top + LAMP_POLE), 0.03, 6)
+            cup(furn, (cx_, cy_), top + LAMP_POLE, lamp_yaw)
+        info["lamps"].append([round(lx, 2), round(ly, 2), round(top + LAMP_POLE + LAMP_CUP * 0.6, 2), round(ldx, 3), round(ldy, 3), len(arms)])
+        info["taken"].append((round(lx, 2), round(ly, 2), 0.4))
+        if n_l in BINS:
+            for d in (0.55, -0.55):
+                if not in_opening(s + d) and all(abs(s + d - a) > r * 0.8 for a, r in keep_off):
+                    bx_, by_ = lx + ldx * d, ly + ldy * d
+                    furn.box(M["bin"], g(bx_, by_, top + 0.45), (0.3, 0.8, 0.26), lamp_yaw)
+                    furn.box(M["post"], g(bx_, by_, top + 0.87), (0.34, 0.04, 0.3), lamp_yaw)
+                    furn.box(M["dark"], g(bx_ - ldy * 0.132, by_ + ldx * 0.132, top + 0.72), (0.2, 0.1, 0.01), lamp_yaw)
+                    info["solids"].append(rect(bx_, by_, ldx, ldy, 0.32, 0.28))
+                    info["taken"].append((round(bx_, 2), round(by_, 2), 0.5))
+                    break
+
     # --- zwei rote Automaten (Fahrkarten, daneben Snacks) mit dunkler Front zum Gleis
     for along, w, h_, d_ in ((-3.6, 0.62, 1.75, 0.42), (-4.6, 0.86, 1.9, 0.6)):
         tx_, ty_, tdx, tdy = at(line, mid_s + along)
@@ -445,13 +493,32 @@ def build_platform(line, stop, walk, plat, furn, glass, info):
         info["taken"].append((round(ux, 2), round(uy, 2), 0.6))
 
 
+def cup(furn, c, h, yaw):
+    """Leuchtender Trichter: unten schmal, oben breit, sechs Flächen, flacher Deckel."""
+    def ring(r, y):
+        return [(c[0] + r * math.cos(yaw + math.pi / 3 * k), y, -(c[1] + r * math.sin(yaw + math.pi / 3 * k))) for k in range(6)]
+    low, high = ring(0.075, h), ring(0.235, h + LAMP_CUP)
+    for k in range(6):
+        a, b = k, (k + 1) % 6
+        mid = ((low[a][0] + low[b][0]) / 2 - c[0], -0.15, (low[a][2] + low[b][2]) / 2 + c[1])
+        quad_facing(furn, M["cup"], low[a], low[b], high[b], high[a], mid)
+    for r, y, up in ((0.265, h + LAMP_CUP + 0.035, 1), (0.265, h + LAMP_CUP, -1)):
+        rim = ring(r, y)
+        tris = [[(c[0], y, -c[1]), rim[k], rim[(k + 1) % 6]] if up > 0 else [(c[0], y, -c[1]), rim[(k + 1) % 6], rim[k]] for k in range(6)]
+        furn.tri_list(M["post"], tris)
+    lo, hi = ring(0.265, h + LAMP_CUP), ring(0.265, h + LAMP_CUP + 0.035)
+    for k in range(6):
+        a, b = k, (k + 1) % 6
+        quad_facing(furn, M["post"], lo[a], lo[b], hi[b], hi[a], (lo[a][0] + lo[b][0] - 2 * c[0], 0, lo[a][2] + lo[b][2] + 2 * c[1]))
+
+
 def build_stops(roads, walk, bounds):
     """Gibt (Knoten, Info) zurück. Info: Bahnsteig-Flächen, belegte Punkte, Fahrdraht, Masten (alles Daten-Koordinaten)."""
     plat = Soup()
     furn = Soup()
     glass = Soup()
     info = {"platforms": [], "taken": [], "wires": [], "masts": [], "solids": [], "boards": [], "names": [],
-            "aprons": [], "stairs": [], "displays": []}
+            "aprons": [], "stairs": [], "displays": [], "lamps": []}
     lines = long_rails(roads)
     for stop in STOPS:
         for line in lines:
