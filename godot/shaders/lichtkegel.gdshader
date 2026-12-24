@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "platz.gdshaderinc"
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform float dunst : hint_range(0.0, 1.0) = 0.0;
@@ -21,5 +22,5 @@ void fragment() {
 	float hoch = pow(1.0 - clamp(UV.y * 2.0, 0.0, 1.0), 1.6);
 	float schwaden = 0.7 + 0.6 * vnoise(vec2(v_world.x + v_world.z, v_world.y * 1.3 - TIME * 0.12) * 1.4);
 	float nah = smoothstep(0.6, 3.0, -VERTEX.z);
-	ALBEDO = tint * seite * hoch * schwaden * nah * night * mix(0.16, 0.3, dunst) * probe_maske();
+	ALBEDO = tint * seite * hoch * schwaden * nah * night * mix(0.16, 0.3, dunst) * probe_maske() * (1.0 - 0.75 * platz_maske(v_world));   // am Vorzeige-Platz leuchtet der Dunst im Raum selbst
 }

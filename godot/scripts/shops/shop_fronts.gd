@@ -192,6 +192,7 @@ static func _tris_of(h: Dictionary) -> int:
 func _instance(c: Dictionary, mesh: ArrayMesh) -> MeshInstance3D:
 	var inst := _mesh_node(mesh)
 	inst.position = Vector3(float(c["x"]), 0.0, float(c["z"]))
+	inst.set_instance_shader_parameter("platz_zelle", 1.0)      # Auftrag 68: nur in Zellen weichen alte Fronten den neuen
 	add_child(inst)
 	return inst
 
@@ -244,7 +245,11 @@ func part(key: String, what: String) -> MeshInstance3D:
 	inst.name = {"gate": "Rollgitter", "inner": "Schaufenster"}.get(what, "Auslage")
 	inst.position = Vector3(float(it["x"]), 0.0, float(it["z"]))
 	inst.rotation.y = float(it["yaw"])
+	inst.set_instance_shader_parameter("platz_teil", {"gate": 1.0, "goods": 2.0}.get(what, 0.0))      # Auftrag 68
 	_solids(inst, h["solid"], Vector3.ZERO)
+	if what == "inner":
+		inst.add_to_group("front_inner")        # Auftrag 68: weicht den neuen Fronten am Platz
+		inst.set_meta("shop", String(it["shop"]))
 	if what == "goods":
 		for b in inst.get_children():
 			b.add_to_group("front_goods")          # Auftrag 66: `FrontThings` macht sie beim Anfahren lose

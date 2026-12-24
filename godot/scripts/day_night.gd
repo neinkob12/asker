@@ -30,6 +30,7 @@ const SUN_STEP := 0.0012                # Winkelschritt der Sonne im Bogenmaß (
 const GOLD_SUN := 0.95                  # Auftrag 56 (`gefuehl`): so viel stärker scheint die Sonne kurz vor dem Untergang
 const MOON := 0.4
 const AMBIENT_NIGHT := 0.46             # Umgebungslicht nachts (vorher 0,34 und sehr blau)
+var look: Node = null                   # Auftrag 68: Licht des Vorzeige-Platzes (scripts/platz/licht.gd), null = altes Bild
 var under := 0.0                        # Auftrag 62: 0 oben, 1 in der U-Bahn-Station (kein Himmel, keine Sonne, Kunstlicht)
 var sky_sets := 0                       # so oft wurde der Himmel neu gesetzt (Prüfung `check_perf_police`)
 var _sky_top := Color(-1, -1, -1)
@@ -206,6 +207,10 @@ func apply() -> void:
 		env.adjustment_saturation = 1.08
 		env.adjustment_contrast = 1.05
 		env.ambient_light_sky_contribution = 0.55
+	if look != null:
+		look.mood(elev, wx)
+	elif env.fog_light_energy != 1.0:
+		_plain()
 	if under > 0.0:
 		_below()
 	var n := new_night
@@ -225,6 +230,12 @@ func apply() -> void:
 	if absf(wet - _wet_shown) > 0.003:
 		_wet_shown = wet
 		Mats.set_wetness(wet)
+
+
+## Werte, die nur der Vorzeige-Platz verstellt, zurück auf den Stand davor.
+func _plain() -> void:
+	env.fog_light_energy = 1.0
+	sun.light_angular_distance = 0.0
 
 
 ## Unter der Erde (Auftrag 62): Umgebungslicht der Röhren statt Himmel, kaum Dunst, ruhige Belichtung; `under` mischt entlang der Treppe.
