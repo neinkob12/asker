@@ -35,7 +35,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		RetailProps.flush(R.m, "puppenhaus", Vector3(0, 0.46, 0.03))
 		R.spot(0.42, 0.55), {"h": 1.5, "front": 0.65, "name": "puppenhaus"})])
 	RetailProps.one_of(L, [wall.call(WHEELS)])
-	L.walls_with([wall.call(GAMES, {"max": 3}), wall.call(SOFT, {"max": 2}), wall.call(WHEELS, {"max": 2}), wall.call(["heftreihe", "farbtuben", "pinselreihe"], {"max": 1}), L.piece("ballkorb", {"max": 1, "front": 0.4, "w": 1.6}), L.piece("schaukelpferd", {"max": 1, "front": 0.4, "w": 1.6}),
+	L.walls_with([wall.call(GAMES, {"max": 3}), wall.call(SOFT, {"max": 1}), wall.call(WHEELS, {"max": 2}), wall.call(["heftreihe", "farbtuben", "pinselreihe"], {"max": 1}), L.piece("ballkorb", {"max": 1, "front": 0.4, "w": 1.6}), L.piece("schaukelpferd", {"max": 1, "front": 0.4, "w": 1.6}),
 		L.mod(0.7, 0.5, func(R: RoomLayout, _l: float) -> void:
 			R.m.put("hocker", Vector3(0, 0, 0.24), 0.0, {"solid": true, "tint": BRIGHT[v % 5]})
 			R.m.put("teddy_gross", Vector3(0, 0.445, 0.13), 0.1, {"scale": 0.75}), {"h": 1.1, "front": 0.4, "max": 1, "w": 1.2, "name": "teddy"}),

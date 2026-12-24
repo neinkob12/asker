@@ -42,8 +42,10 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, _acce
 		L.m.push(c.xf.origin, c.yaw)                               # Aufkleber wild auf der Thekenfront
 		var n := int(c.length / 0.4)
 		for i in n:
-			L.m.put("aufkleber_%d" % [0, 2, 3, 4, 5][(i + v) % 5], Vector3(-c.length * 0.5 + (i + 0.5) * c.length / n + rng.randf_range(-0.08, 0.08), rng.randf_range(0.42, 0.78), ShopModels.size_of("theke_" + String(["lack", "latten", "holz"][v % 3])).end.z + 0.003), 0.0,
-				{"roll": rng.randf_range(-0.5, 0.5), "shadow": false, "scale": 1.5})
+			var at := Vector3(-c.length * 0.5 + (i + 0.5) * c.length / n + rng.randf_range(-0.08, 0.08), rng.randf_range(0.42, 0.78), ShopModels.size_of("theke_" + String(["lack", "latten", "holz"][v % 3])).end.z + 0.003)
+			var roll := rng.randf_range(-0.5, 0.5)
+			if v % 3 != 2:                                          # die Holztheke hat vertiefte Felder, darauf hinge ein Aufkleber in der Luft
+				L.m.put("aufkleber_%d" % [0, 2, 3, 4, 5][(i + v) % 5], at, 0.0, {"roll": roll, "shadow": false, "scale": 1.5})
 		L.m.pop()
 	L.sign(title, lead.darkened(0.3), Color(1.0, 0.84, 0.5), "blech", 2.0)
 	var fridge := func(i: int) -> Dictionary: return L.piece("kuehlschrank_getraenke" if (i + v) % 2 == 0 else "kuehlschrank_getraenke_b", {"must": true, "ware": i, "look": 0.6, "sh": 1.5, "run": Vector2i(1, 2), "max": 2, "w": 2.0, "front": 0.45, "name": "kuehlschrank"})

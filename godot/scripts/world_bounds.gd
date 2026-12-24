@@ -12,7 +12,7 @@ extends RefCounted
 const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.1625, 0.1675)]   # (von, bis) Höhe in Metern
 const MAX_EDGE := 8.0              # längste Kante eines Boden-Dreiecks in der Kollision (Meter); unter Jolt reichen 8 (vorher 4, doppelte Ladezeit)
 const SLIVER_WIDTH := 0.02          # schmaler als 2 cm gilt als Splitter
-const DOOR_ROOM := Vector2(1.2, 1.9)       # Platz vor einer Ladentür: halbe Breite, Tiefe (Meter)
+const DOOR_ROOM := Vector2(1.2, 2.2)       # Platz vor einer Ladentür: halbe Breite, Tiefe (Meter)
 const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens (Meter)
 
 
@@ -198,7 +198,14 @@ static func door_bays(side: int) -> Array:
 		var over: bool = [box.end.x > area.end.x, box.position.x < area.position.x, box.end.y > area.end.y, box.position.y < area.position.y][side]
 		if over:
 			out.append(Vector2(box.position.x, box.end.x) if side >= 2 else Vector2(box.position.y, box.end.y))
-	return out
+	out.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var joined: Array = []                       # benachbarte Türen teilen sich eine Ausbuchtung
+	for b: Vector2 in out:
+		if not joined.is_empty() and b.x < (joined[-1] as Vector2).y + 1.0:
+			joined[-1].y = maxf((joined[-1] as Vector2).y, b.y)
+		else:
+			joined.append(b)
+	return joined
 
 
 ## Unsichtbare Wand über einem Streifen (x = entlang, y = quer), ohne Ladenräume und ohne `cuts`.

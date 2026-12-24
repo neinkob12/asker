@@ -41,3 +41,21 @@ tools/shot_shops_all.sh <Ordner> kiosk tuer,kasse,oben 2 && python3 tools/shot_s
 ```
 
 Blicke: `tuer`, `kasse`, `hinten` (vom Mitarbeiter zur Tür), `oben` (ohne Decke), `front` (von der Straße). **Zahlen reichen nicht: jeden Laden ansehen.**
+
+## Gemessen
+
+Aus `check_shop_models -- --alle` (24.12.2026, alle 378 Räume, ohne Bild, vier Prüfungen zugleich auf vier CPU-Kernen; allein gemessen dauert ein Raum im Mittel 65 bis 70 ms). Gebaut wird im Hilfsfaden. Eine Bildrate hat niemand gemessen.
+
+| | Mittel | höchstens |
+|---|---|---|
+| Netze je Raum | 18 | 33 |
+| Dreiecke | 101.000 | 260.000 (Grenze der Prüfung) |
+| Lampen | 5 | 8 |
+| Bauzeit | 69 ms | 174 ms |
+
+Die Formen: 109 Läden in L-Form, 71 mit Nische, 69 mit schräger Wand, 46 Rechtecke, 27 mit Hinterzimmer, 23 breit, 18 mit Trennwand, 8 mit Lager, 7 Schläuche; 13 bis 103 m². Galerien, Stufen und Podeste gibt es nicht.
+
+## Läden am Kartenrand
+
+Einige Häuser stehen auf dem Rand der Karte. Die unsichtbare Randwand (`WorldBounds.build_edge`) lässt Ladenräume frei (`room_cuts`) und weicht vor Türen, die an oder hinter ihr liegen, bis zum Ende des Bodens zurück (`door_bays`).
+Der Planer rechnet dieselben Wege wie das Spiel (`ShopGrid`), mit Wänden, Fächern und etwas mehr Körperbreite.

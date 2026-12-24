@@ -92,7 +92,9 @@ Rückmeldung des Spielers vom 23.12.2026: Ständer ohne Kontakt, Kabel, die nich
 
 Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite). Neue Modelle deshalb immer auch von der Seite und von unten ansehen (`shot_shops.gd --modelle=… --x=1.4 --y=-0.3`).
 
-## Die zehn Räume „Essen und Trinken“
+## Woran man die Räume erkennt
+
+Die ersten zehn Räume (Auftrag 64); seit Auftrag 67 sind es 46 Raumarten, und was in einem Laden steht, hängt von seinem Grundriss ab. Messwerte: `laeden-grundriss.md`.
 
 | Raum | Was man sofort sieht |
 |---|---|
@@ -107,23 +109,6 @@ Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite)
 
 Eigene erfundene Marken: Klüngel (Brause), Frostfritz (Eis), Siebenquell (Wasser). Jeder Laden würfelt Wand, Boden, Fliesen, Lampen und Wandschmuck aus seiner Kennung.
 Vor dem Platz `clerk` bleiben auf der Theke rund 40 cm frei: Dort laufen die Handgriffe aus `laeden-mitarbeiter.md`. Namen an der Wand mit `RetailProps.title`; keine Lampe davor hängen.
-
-### Gemessen, vorher → nachher
-
-Netze und Dreiecke aus `check_shop_models` (Zufallswert 7), Bauzeit ohne Bild auf vier CPU-Kernen (schwankt mit der Last; der erste Raum eines Laufs lädt die Modelle mit). Keine Bildrate: Hier gibt es keine Grafikkarte.
-
-| Raum | Netze | Dreiecke | Lampen | Bauzeit ms |
-|---|---|---|---|---|
-| doener | 12 → 17 | 9.922 → 84.000 | 4 → 7 | 11 → 38 |
-| imbiss | 14 → 17 | 19.406 → 90.700 | 8 → 8 | 7 → 39 |
-| nudel | 12 → 21 | 12.502 → 95.500 | 10 → 8 | 33 → 31 |
-| kneipe | 13 → 23 | 40.026 → 122.000 | 9 → 11 | 19 → 60 |
-| baeckerei | 12 → 16 | 14.182 → 82.300 | 6 → 7 | 9 → 56 |
-| baeckerei_cafe | 12 → 18 | 25.052 → 131.200 | 6 → 7 | 11 → 57 |
-| cafe | 12 → 17 | 12.896 → 107.600 | 7 → 7 | 25 → 66 |
-| kiosk | 13 → 17 | 18.006 → 78.400 | 4 → 6 | 12 → 40 |
-| spaeti | 12 → 18 | 33.080 → 92.200 | 4 → 7 | 13 → 48 |
-| supermarkt | 21 → 29 | 102.282 → 188.200 | 9 → 7 | 45 → 67 |
 
 ### Ansehen
 
@@ -161,26 +146,6 @@ Arbeit. Der Raum nennt seine Deckenhöhe als `"h"`.
 
 **Prüfungen:** `check_shop_retail.gd` (Maße, nichts schwebt, Budget, Warenfächer vor einem Möbel, Bauzeit; `-- --raeume=bank`), `check_shop_joints.py handel` (lose Teile in einem Modell, muss 0 melden).
 **Lose Teile:** `shopretail_dock.py` rückt beim Bauen alles an, was höchstens 26 mm neben seinem Nachbarn hängt (Modelle in `MODELLE`, neue dort eintragen), Ware im Aktionskorb fällt nach unten.
-
-### Vorher und nachher
-
-Draw Calls und Dreiecke aus `tools/shot_shops.gd … --nur=messen`. Bauzeit vorher aus demselben Skript, nachher der beste von drei Läufen in `check_shop_retail.gd`: Die beiden Zeiten sind
-nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zusätzlich, um die Modelle zu lesen (im Thread der Räume). Eine Bildrate wurde nicht gemessen (kein Rechner mit Grafikkarte).
-
-| Raum | Draw Calls | Dreiecke | Bauzeit (ms) |
-| --- | --- | --- | --- |
-| apotheke | 11 → 15 | 13.896 → 55.292 | 17,9 → 18,7 |
-| bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 16,0 |
-| blumen | 12 → 17 | 77.534 → 144.695 | 89,7 → 37,0 |
-| buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 22,8 |
-| drogerie | 18 → 25 | 67.988 → 152.508 | 95,2 → 31,3 |
-| elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 30,6 |
-| fahrrad | 11 → 16 | 16.968 → 115.828 | 21,9 → 53,1 |
-| friseur | 12 → 16 | 16.616 → 121.830 | 15,5 → 48,7 |
-| haushalt | 11 → 19 | 42.324 → 130.586 | 52,7 → 49,6 |
-| kleidung | 11 → 15 | 8.598 → 108.652 | 24,8 → 26,5 |
-| optiker | 12 → 15 | 5.608 → 77.498 | 17,4 → 23,6 |
-| waschsalon | 12 → 21 | 12.644 → 125.113 | 22,2 → 26,6 |
 
 **Sparen ohne sichtbaren Verlust:** `build_shop_retail.py` wirft bei Regalware, Regalen, Blumeneimern und Sträußen alle Dreiecke weg, die niemand sehen kann (`unsichtbar`: Strahlen aus allen möglichen
 Blickrichtungen, auch von oben, weil man klettern kann). Neue Ware für Regale bekommt einen Namen aus `VORN`, von allen Seiten Sichtbares einen aus `RUNDUM`. Gestapelte Schachteln

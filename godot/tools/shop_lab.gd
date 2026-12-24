@@ -153,6 +153,14 @@ static func faults(r: Dictionary, plan: Dictionary) -> Array[String]:
 		var f := _solid(q)
 		if f[2] > 0.4 and f[1] < 1.5:
 			hard.append(f[0])
+	for st: Dictionary in info["stations"]:                      # die Fächer sind dünne feste Körper vor der Ware (`ShelfSpot`)
+		var half := Vector3((st["size"] as Vector2).x * 0.5, 0, 0.03)
+		var turn := Basis(Vector3.UP, float(st["yaw"]))
+		var quad := PackedVector2Array()
+		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var c := (st["pos"] as Vector3) + turn * Vector3(half.x * k.x, 0, half.z * k.y)
+			quad.append(Vector2(c.x, c.z))
+		hard.append(quad)
 	for q: Rect2 in rects(info["path"], plan):
 		var lane := PackedVector2Array([q.position, Vector2(q.end.x, q.position.y), q.end, Vector2(q.position.x, q.end.y)])
 		for f: PackedVector2Array in hard:
