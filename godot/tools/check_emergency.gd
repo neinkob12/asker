@@ -274,10 +274,12 @@ func _steal() -> void:
 		await frames(12)
 		ok(veh.siren and not veh.horn and u["em"].light_active() and not tr.sim.player_siren.is_empty(), "L: Blaulicht an, der Verkehr macht Platz")
 		_press("siren_horn")
-		for i in 40:
+		# Im Stand heult sie nur in kurzen Stößen, und deren Takt läuft in echter Zeit (Klang), nicht in Bildern: ohne Bild rechnet das
+		# Spiel schneller, vier Spielsekunden lagen manchmal ganz in der Pause
+		var till := Time.get_ticks_msec() + 15000
+		await frames(6)
+		while Time.get_ticks_msec() < till and not (veh.horn and tr.sirens.audible().has(veh.id)):
 			await frames(6)
-			if tr.sirens.audible().has(veh.id):
-				break
 		ok(veh.horn and tr.sirens.audible().has(veh.id), "K: Sirene an und zu hören")
 		_press("blue_light")
 		await frames(12)
@@ -423,6 +425,13 @@ func _team() -> void:
 	car.test_input = Vector2(1.0, 0.0)
 	await frames(150)
 	print("   fährt %.1f m in 2,5 s, Höhe %.2f" % [from.distance_to(car.global_position), car.global_position.y])
+	if from.distance_to(car.global_position) < 4.0 and car._had_hit_contact:
+		# Er steht manchmal mit der Ecke vor einem Pfosten: dann rückwärts, wie man es auch täte. (An der Bordsteinkante darf er nicht
+		# hängen, das misst `check_physics_plus`.)
+		from = car.global_position
+		car.test_input = Vector2(-1.0, 0.0)
+		await frames(210)
+		print("   vorn steht etwas, rückwärts %.1f m in 3,5 s" % from.distance_to(car.global_position))
 	ok(from.distance_to(car.global_position) > 4.0, "er fährt")
 	main.exit_vehicle()
 	car.queue_free()
@@ -463,6 +472,7 @@ func _resume() -> void:
 	gs.set_attention(0.0)
 	main.player.global_position = Vector3(goal.x, 0.6, goal.y)
 	w.last_known = Vector3(goal.x, 0.0, goal.y)
+	main.patrol.arrest_pending = true            # keine Festnahme: Ein zweiter Wagen ist auch unterwegs, danach führen alle heim
 	var states := {}
 	var g := 0
 	while g < 1500 and int(w.stats.get("resumed", 0)) == 0:
@@ -474,8 +484,11 @@ func _resume() -> void:
 		states[String(u["state"])] = true
 		g += 1
 	ok(int(w.stats.get("resumed", 0)) == 1 and v.crew >= 1, "sie steigen ein und fahren hinterher (%d wieder drin, nach %.0f s, Zustände %s)" % [v.crew, g / 60.0, states.keys()])
+	ok(g < 900, "niemand hält das Einsteigen auf (%.0f s)" % (g / 60.0))
 	await _drive_in(u, 1500)
-	ok(String(u["state"]) == "arrived" and v.pos.distance_to(goal) < 70.0, "der Wagen kommt am neuen Ort an (%.0f m davor)" % v.pos.distance_to(goal))
+	# Steckt er im Stau, steigen sie dort aus und laufen den Rest, höchstens `EM_FOOT_LAST` weit
+	var near: float = TB.EM_FOOT_LAST if v.on_foot else 70.0
+	ok(String(u["state"]) == "arrived" and v.pos.distance_to(goal) < near, "der Wagen kommt am neuen Ort an (%.0f m davor%s)" % [v.pos.distance_to(goal), ", zu Fuß weiter" if v.on_foot else ""])
 	# leer stehen gelassen
 	for o in (u["officers"] as Array).duplicate():
 		if is_instance_valid(o):
@@ -484,6 +497,7 @@ func _resume() -> void:
 	v.crew = 0
 	w._release_unit(u)
 	ok(String(u["state"]) == "empty" and tr.sim.vehicles.has(v), "ohne Beamte fährt er nicht von allein los, er bleibt stehen")
+	main.patrol.arrest_pending = false
 	await calm()
 
 
