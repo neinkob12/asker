@@ -584,7 +584,7 @@ Auftrag 63 (Godot: fünf Sessions nach dem Probespielen, 23.12.2026): Plan, Zwei
 `tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 Session B daraus (`godot/docs/hindernisse.md`): System `obstacles`: Räder, E-Roller und Mopeds am Straßenrand sind mit E zu klauen (Art `moped` in `TwoWheeler`), fallen vor dem Auto um,
 Laternen, Eimer, Briefkästen und Schilder brechen ab einem Tempo (`BREAK`), Leute gehen über `WalkBlocks.steer` um alles herum. **Wer etwas Neues auf den Gehweg stellt, trägt es dort ein**
-(Weltmöbel und Kleinleben kommen von selbst hinein) und lässt `check_obstacles` laufen. Autos brauchen `continuous_cd`, sonst rutscht die Ecke bei 100 km/h durch Pfosten (`check_poles`).
+(Weltmöbel und Kleinleben kommen von selbst hinein, der Umriss wird aus dem Netz gemessen, `_walk_box`) und lässt `check_obstacles` laufen. Autos brauchen `continuous_cd`, sonst rutscht die Ecke bei 100 km/h durch Pfosten (`check_poles`).
 Session A „Haltestellen“ (`godot/docs/bahn.md`, „Bahnsteige und Tafeln“): Bahnsteige 0,60 m hoch mit Rampen und Stufen, das Gleis bleibt auf Straßenhöhe.
 **`PLATFORM_TOP` (`stops.py`), `LIFT` (`build_transit.py`) und `STOP_TOP` (`touch.gd`) immer zusammen ändern.** Abfahrtstafeln in `tram_boards.gd`, Prüfung `check_stops`
 (`--nur=masse,wege,leute,tafeln`), Bilder ohne Stadt `shot_stops.gd`. `underground_suedtor.py` braucht `trimesh` und `embreex`.
