@@ -56,6 +56,10 @@ Zweite Runde. Auslagen, oben vorher, unten nachher; darunter Giebel mit alter We
 ![Auslagen vorher und nachher](bilder/strasse_auslagen.jpg)
 ![Giebel und Severinstraße](bilder/strasse_runde2.jpg)
 
+Stuck, Fensterrahmen und Gesimse mit weichen Kanten:
+
+![Severinstraße, weiche Kanten](bilder/strasse_runde2_kanten.jpg)
+
 Scheiben von nah (Tag) und die Zeile am Abend, beide neu:
 
 ![Scheiben und Abend](bilder/strasse_scheiben.jpg)
@@ -72,6 +76,19 @@ Im eigenen Zweig ohne Teil A gemessen, gleicher Blick, einmal mit `platz 0` und 
 Texturspeicher: 347 MB vor diesem Teil, 554 MB danach. Ist das neue Bild einmal geladen, bleibt der Speicher auch nach dem Ausschalten belegt.
 Neue Dateien: rund 52 MB, die größte 24 MB. Zusammen mit dem Licht aus Teil A (Stand b5d5b7d2) sind es
 880 MB, am Platz 1,64 Mio. Dreiecke, in der Severinstraße 1,80 Mio.
+
+Zweite Runde, mit Licht, Bäumen und Autos (Stand 02c9e88b plus diese Änderungen). „Ohne“ heißt: neue Möbel und Wanddinge ausgeblendet:
+
+| Blick, 13 Uhr | Dreiecke | ohne | Aufrufe | ohne |
+|---|---|---|---|---|
+| Platz zur Torburg | 3,06 Mio. | 2,87 Mio. | 2360 | 2062 |
+| Severinstraße | 1,69 Mio. | 1,66 Mio. | 1498 | 1463 |
+
+Texturspeicher in beiden 1034 MB, für alle Teile zusammen. Neue Dateien dieses Teils jetzt rund 65 MB. Möbel und Wanddinge haben Detailstufen, die ein Auftrag im
+Hintergrund rechnet (`PlatzMoebel._read`); Stühle und Tische sind Pakete von 12 m, ab 20 m mit einfacher Form.
+
+**Kantennetze** (`platz_kanten.bin`): Die Dreiecke müssen wie in Godot gewickelt sein (glTF ist andersherum) und Normalen tragen, sonst sieht man Gesimse von
+innen, auch im alten Bild. Die Flächen eines Netzes erst ersetzen, wenn alle ihr Material haben. `check_platz` prüft beides (`Fassaden.edges_ok`).
 
 ## Was noch nach Spiel aussieht
 
@@ -90,6 +107,6 @@ Neue Dateien: rund 52 MB, die größte 24 MB. Zusammen mit dem Licht aus Teil A 
 - Bewegung: nur Standbilder gesehen. Ob beim Gehen etwas flimmert oder das Überblenden in den echten Raum auffällt, ist offen.
 - Die zweite Runde (Kanten, Wände, Möbel, Pflaster) ist nur am Tag angesehen, nicht nachts und nicht bei Regen. Umfallende neue Ständer und Tische
   sind geprüft (`check_front_things`), aber nie im Bild gesehen.
-- Ein Absturz in der Software-Grafikkarte (Lavapipe, beim Übersetzen eines Shaders) trat zweimal auf, sonst in keinem Lauf.
-- „Aus“ gegen den alten Stand verglichen: Häuser, Boden und Fronten sind am Tag gleich; Leute, Laub, Dunst und gestreamte Laden-Räume
+- Ein Absturz in der Software-Grafikkarte (Lavapipe, beim Übersetzen eines Shaders) trat dreimal auf, sonst in keinem Lauf.
+- „Aus“ gegen den Stand ohne die neuen Netze verglichen (Severinstraße, Tag): 0,09 % der Bildpunkte weichen sichtbar ab. Der Blick auf den Platz ist nicht so verglichen; Leute, Laub, Dunst und gestreamte Laden-Räume
   wechseln von Lauf zu Lauf.
