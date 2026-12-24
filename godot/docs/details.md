@@ -30,8 +30,43 @@ ohnehin zeichnen (`shaders/bruch.gdshaderinc` in `shop_glass`, `shop_front`, `fa
   Licht der nächsten fünf. Stößt ein Auto hart an einen Schaltkasten, sprüht er, und die Laternen im Umkreis gehen nacheinander aus.
   Das Dunkelschalten macht `ObstaclePoles.smash_lamp`; repariert wird wie bei Masten.
 
+## Himmel
+
+`sky_dome.gd` mit `himmel.gdshader`: eine eigene Kuppel mit ziehenden Wolken, Sonnenscheibe (steht dort, wo das Licht herkommt), Mond mit Phase
+und Sternen. Bewölkung kommt vom Wetter, bei schönem Wetter wechselt sie von Tag zu Tag (`fair_cover`). Sonnenauf- und -untergang färben die
+Wolken von unten. Unter der Erde ist die Kuppel aus. Eigene Kuppel statt Himmelsmaterial, weil sonst jede Wolkenbewegung die Spiegelungen der
+ganzen Stadt neu rechnen ließe.
+
+## Luft
+
+`air.gd`, Werte in `air_balance.gd`: Atem und Auspuff bei Kälte (nachts, morgens und bei Regen), Dampf aus einem Teil der Gullys, Küchenabluft
+über Lokalen, Laub und Papier hinter fahrenden Autos. **Eine neue Quelle ist eine Zeile in `PUFFS` und eine Stelle, die `puff` ruft.** Zwei
+Ringpuffer, den Weg rechnet der Shader (`dampf.gdshader`, `laub.gdshader`); Dampf wird vom Licht der Laternen getroffen. `beams.gd` zeichnet
+nachts die Lichtkegel vor den Scheinwerfern, in Regen und Nebel deutlicher.
+
+Achtung beim Bauen solcher Shader: Wer Punkte im Vertex-Teil selbst in den Kameraraum rechnet, braucht `skip_vertex_transform`. Nur `POSITION` zu
+setzen genügt nicht: Im Bild steht alles richtig, aber Licht und Abstand im Fragment-Teil rechnen mit falschen Orten.
+
+## Autos im Regen
+
+`car_screen.gd` kleidet jedes Automodell beim Laden ein: Es misst die Frontscheibe, tauscht die festen Wischer gegen zwei drehbare und setzt Glas
+(`autoscheibe.gdshader`) und Kunststoff (`autoplastik.gdshader`). `car_weather.gd` schreibt Nässe und Regen als Werte für alle Shader, treibt die
+Uhr der Wischer und führt je Auto in der Nähe zwei Werte: `schmutz` und `wischen`. Wischer laufen nur an fahrenden Autos und halten nur in der
+Ruhelage an. Schmutz wächst mit den Kilometern (schneller auf nasser Straße), Regen und Wasser waschen ihn ab; geparkte Autos haben ihren festen
+Stand aus dem Ort. Ein neues Automodell bekommt alles von selbst; `check_details --nur=autos` prüft, ob die Wischer gefunden wurden.
+Ansehen ohne Stadt: `tools/shot_wet_cars.gd`. Busse und Bahnen haben noch die festen Wischer.
+
+## Stoff im Wind
+
+`cloth.gd` hängt Fahnen und morgens Decken an Fenster, fest gewürfelt aus der Lage des Fensters. **Eine neue Art ist eine Zeile in `KINDS`.**
+
+## Rhein
+
+`river_life.gd`: Containerschiff und Ausflugsschiff (Daten in `SHIPS`) neben dem Frachter der Welt, mit Positionslichtern, Fensterlicht und
+Kielwasser; Nebelbänke von halb vier bis zehn Uhr morgens und bei Nebelwetter. Schwimmen und Versinken stehen in `wasser.md`.
+
 ## Prüfen und ansehen
 
-- `tools/check_details.gd -- --nur=glas,strom` (`--headless --fixed-fps 60`)
-- `tools/shot_details.gd -- --aus=/abs/ordner --szene=laden|haus|nacht|fontaene|laterne --stunde=15` (mit Stadt, im Fenster)
+- `tools/check_details.gd -- --nur=glas,strom,luft,autos` (`--headless --fixed-fps 60`)
+- `tools/shot_details.gd -- --aus=/abs/ordner --szene=laden|haus|fontaene|laterne|tuch|luft|autos|rhein --stunde=15 --wetter=rain` (mit Stadt, im Fenster)
 - Testmenü, Gruppe „Details“.
