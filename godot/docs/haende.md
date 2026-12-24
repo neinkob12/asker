@@ -432,7 +432,26 @@ Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlauf
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
-## Vorschläge für neue Arme (Auftrag 66, wartet auf die Wahl des Spielers)
+## Echte Hände (Auftrag 66, Stil `echt`, wartet auf das Ja des Spielers)
+
+Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„sehen irgendwie nicht aus wie Hände“*). Ansehen mit `-- --haende=echt`, Bild `bilder/haende-echt.jpg`. Standard bleibt `modell`.
+
+- **Warum die alten Hände falsch wirkten:** Alle hingen am ersten Skelett: Mittelhand 96 mm breit, vier fast gleich lange Finger. Der Stil `echt` hat eigene Gelenke in echten Maßen (Hand rund 20 cm lang, Finger verschieden lang) und nimmt die Form eines von Hand
+  geformten Körpers (Blender Studio, „Human Base Meshes“, CC0): Hand und Unterarm bis zum Ellbogen in einem Stück, 31.478 Dreiecke je Arm.
+- **Haut:** Farbe, Relief und Rauheit als Texturen (`assets/hands/haut_*.webp`), gerechnet, ohne Fotos: Falten an den Gelenken, Handlinien, Adern, Poren, Nägel. Shader `hand_echt.gdshader`: Rot läuft weiter in den Schatten als Blau, `direct_cap` und nahes Ausblenden wie bisher.
+  Der Hautton des Looks (`look["skin"]`) färbt die Textur (Bezug `HandsBalance.REAL_SKIN`).
+- **Jacke und Uhr:** `hand_stoff.gdshader` rechnet Gewebe und Strickbündchen; das Muster wird weich, bevor es flimmert. Uhr mit Zifferblatt und Zeigern (`HandMesh._real_watch`).
+- **Bauen:** `tools/build_hands_real.py` (rund 45 s, Quelle `tools/hands_src/hand_real.npz`), dann `--import`.
+- **Dicke** (Rückmeldung „einen Ticken dicker“): Faktoren in `tools/hands_real/export.py` (Finger 1,13, Daumen 1,10, Handteller 1,06 breit und 1,10 tief, Gelenk 1,09).
+- **Größe der Waffen:** `HandsBalance.REAL_WEAPONS`. Pistole und Revolver waren für eine echte Hand rund ein Zehntel zu groß gezeichnet; gemessen wird in echten Maßen.
+- **Griffe an Waffen** kommen aus einer Rechnung, nicht aus Probieren: `tools/export_grips.gd` schreibt Hand und Waffe heraus, `tools/fit_grips.py` (JAX) sucht Lage und 23 Gelenkwinkel zugleich, sodass Handfläche und Fingerkuppen
+  anliegen, der Sattel zwischen Daumen und Zeigefinger hinter dem Griff sitzt, der Zeigefinger am Abzug liegt und nichts in der **sichtbaren** Waffe steckt. Das Ergebnis steht als `"pose"` in `REAL_GRIPS`, Alltagsgriffe weiter über
+  `tools/tune_grips.gd`. **Abstand immer zur äußeren Oberfläche messen:** Waffen bestehen aus ineinandergesteckten Teilen; gegen die Innenflächen gemessen sahen 20 mm wie 5 mm aus.
+- **Gerader Arm** (Rückmeldung: „jeder hält die gerade“): `Hands._straight_arm` legt den Unterarm bei Schusswaffen in die Verlängerung der Hand (`ARM_IN_LINE`, `ELBOW_SINK`), solange die Waffe nach vorn zeigt; beim Nachladen blendet es aus.
+- **Ansehen:** `tools/lab_grips.gd -- --skelett --weit=1.6 --blicke=ich,rechts,oben` malt Fingerknochen, Schulter, Ellbogen, Handgelenk (blau) und die Richtung des Laufs (schwarz). **Nach jeder Änderung beides:** Bild ansehen und
+  `check_hands -- --haende=echt` laufen lassen. Die Prüfung misst mit `tools/skin_probe.gd` gegen die sichtbare Waffe (höchstens 5 mm, so viel gibt Haut nach) und ob sich die Daumen beider Hände schneiden. Die frühere Ausnahme von 21 mm ist weg.
+
+## Erste Vorschläge für neue Arme (Auftrag 66, dem Spieler gefiel keiner)
 
 Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
 

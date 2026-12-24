@@ -30,7 +30,7 @@ static func make(a: Armory) -> ThrownKnife:
 	k.add_to_group("thrown_knives")
 	k._g = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	var model := WeaponModels.build(WeaponDefs.KNIFE)
-	model.scale = Vector3.ONE * float(HandsBalance.WEAPONS["knife"]["scale"])       # so groß wie in der Hand
+	model.scale = Vector3.ONE * float(HandsBalance.weapon("knife")["scale"])       # so groß wie in der Hand
 	k.add_child(model)
 	for n: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		n.visibility_range_end = 60.0
@@ -107,6 +107,7 @@ func _strike(hit: Dictionary) -> void:
 	var point := _off_point() < KnifeBalance.POINT_DEG
 	var ped := Shot.ped_of(col)
 	var def := WeaponDefs.get_def(WeaponDefs.KNIFE).duplicate()
+	def["blade"] = point
 	def["damage"] = KnifeBalance.DAMAGE * (1.0 if point else KnifeBalance.FLAT_DAMAGE)
 	if ped != null or hit.has("zone"):
 		_strike_body(hit, ped, def, dir, pos, point)
