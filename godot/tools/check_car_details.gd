@@ -255,7 +255,92 @@ func _tires() -> void:
 
 
 func _panels() -> void:
-	pass
+	var part: Node = details.parts["panels"]
+	var cut_c = load("res://scripts/panels/panel_cut.gd")
+	var rig_c = load("res://scripts/panels/panel_rig.gd")
+	var x := -30.0
+	for model: String in cut_c._data:
+		var cut = cut_c.of(model)
+		var v := _car(model, x, 300.0)
+		x += 7.0
+		var whole := _tris(v.body_mi.mesh)
+		var rig: Node = rig_c.of(v)
+		rig._ensure(cut.kinds.keys())
+		var rest := _tris(v.body_mi.mesh)
+		var parts := 0
+		for k: String in cut.kinds:
+			var m: Mesh = v.car_damage.panel_meshes[k]
+			for s in m.get_surface_count():
+				if m.surface_get_name(s) != "liner":
+					parts += _surface_tris(m, s)
+		var want: Array = ["door_l", "door_r", "hood"]
+		want.append_array(["back_l", "back_r"] if cut._spec["back"]["kind"] == "doors" else ["trunk"])
+		var wide: Vector3 = (cut.kinds["door_l"]["box"] as AABB).size
+		ok(want.all(func(k: String) -> bool: return cut.kinds.has(k)) and rest + parts == whole and parts > 200 and wide.z > 0.8 and wide.y > 0.7,
+			"%s: %s, kein Dreieck verloren (%d + %d), Tür %.2f × %.2f m" % [model, ",".join(cut.kinds.keys()), rest, parts, wide.z, wide.y])
+		v.queue_free()
+	await frames(2)
+	# Regeln: welcher Stoß öffnet was
+	for e: Array in [["hood", 7.5, Vector3(0, 0.6, -2.3)], ["trunk", 7.5, Vector3(0, 0.6, 2.3)], ["door_l", 7.0, Vector3(-0.95, 0.6, -0.3)], ["door_rr", 7.0, Vector3(0.95, 0.6, 0.7)]]:
+		var v := _car("limousine", 0.0, 300.0)
+		await frames(3)
+		v.take_hit(4.0, v.to_global(e[2]))
+		await frames(2)
+		var calm: bool = rig_c.of(v, false) == null
+		v.take_hit(e[1], v.to_global(e[2]))
+		await frames(1)
+		var rig: Node = rig_c.of(v, false)
+		var sprung: bool = rig != null and rig.panels.has(e[0]) and rig.panels[e[0]]["loose"]
+		ok(calm and sprung, "%s springt bei %.1f m/s auf, bei 4 m/s nicht" % [e[0], e[1]])
+		if sprung:
+			var most := 0.0
+			for i in 50:
+				await process_frame
+				most = maxf(most, rig.panels[e[0]]["open"])
+			ok(most > 0.2 and most <= float(rig.cut.kinds[e[0]]["max"]) + 0.001, "... und schwingt auf %.0f°" % rad_to_deg(most))
+			var before: int = part.stats["torn"]
+			v.take_hit(10.5, v.to_global(e[2]))
+			await frames(1)
+			ok(part.stats["torn"] > before and v.lost_parts.has(e[0]), "... beim nächsten harten Treffer ist sie ab")
+			var leaf: Node3D = null
+			for b: Node in get_nodes_in_group("car_parts"):
+				if String(b.name).contains(e[0]):
+					leaf = b
+			ok(leaf != null and leaf.global_position.distance_to(v.global_position) < 5.0 and _tris(leaf.get_child(1).mesh) > 40 and rig._bays.size() > 0, "... als echtes Blech, dahinter liegt ein Raum")
+		v.queue_free()
+		await frames(2)
+	# Fahren: klappert, schwingt in der Kurve
+	var d := _car("kombi", 0.0, 420.0, 12.0)
+	await _drive(d, 10, 0.5)
+	var r: Node = rig_c.of(d)
+	for k: String in ["door_l", "door_r", "hood", "trunk"]:
+		r.spring(k, 1.5)
+	r.hits = 0
+	await _drive(d, 200, 0.7)
+	ok(r.hits > 3, "lose Teile schlagen beim Fahren an (%d-mal)" % r.hits)
+	await _drive(d, 40, 0.3, 1.0)
+	var out := [0.0, 0.0]
+	for i in 40:
+		await _drive(d, 1, 0.3, 1.0)
+		out[0] = maxf(out[0], r.panels["door_l"]["open"])
+		out[1] = maxf(out[1], r.panels["door_r"]["open"])
+	ok(maxf(out[0], out[1]) > 0.25 and minf(out[0], out[1]) < 0.3, "in der Kurve geht die äußere Tür auf, die innere bleibt zu (links %.0f°, rechts %.0f°)" % [rad_to_deg(out[0]), rad_to_deg(out[1])])
+	ok(load("res://scripts/saves/vehicle_state.gd").loose_parts(d).size() == 4, "der Spielstand merkt sich lose Teile")
+	d.repair()
+	await frames(2)
+	ok(rig_c.of(d, false) == null and _tris(d.body_mi.mesh) == _tris(load("res://scripts/car_models.gd").parts("kombi")["body"]), "repariert: alles wieder an seinem Platz")
+	d.queue_free()
+
+
+func _tris(m: Mesh) -> int:
+	var n := 0
+	for s in m.get_surface_count():
+		n += _surface_tris(m, s)
+	return n
+
+
+func _surface_tris(m: Mesh, s: int) -> int:
+	return floori((m.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3.0)
 
 
 func _police() -> void:

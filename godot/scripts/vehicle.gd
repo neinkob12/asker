@@ -178,6 +178,7 @@ func setup(model: String, paint: Color) -> void:
 	var mi := MeshInstance3D.new()
 	var body_mesh := info["body"] as ArrayMesh
 	car_damage = CarDamage.new()
+	car_damage.cut = PanelCut.of(model_name)
 	car_damage.setup(body_mesh, paint, aabb)       # eigene Kopie je Auto: Lackfarbe und Beulen gehören nur diesem Fahrzeug
 	mi.mesh = car_damage.mesh
 	add_child(mi)
@@ -944,7 +945,7 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 	dir.y *= 0.3
 	car_damage.dent(local_point, dir, amount, false)        # das Mesh baut `set_bend` gleich danach (einmal je Unfall)
 	car_damage.set_bend(smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_front), smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_rear), local_point.x)
-	body_mi.mesh = car_damage.mesh
+	show_body()
 	shake = clampf(shake + amount * Balance.CAR_SHAKE_PER_DAMAGE, 0.0, 1.0)
 	var vol := clampf(-12.0 + amount * 0.2, -12.0, 4.0)
 	if driven:
@@ -955,6 +956,14 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 	damaged.emit(amount, damage)
 	if damage >= PhysicsBalance.WRECK_DAMAGE and not wrecked:
 		_become_wreck()
+
+
+## Nach jeder Änderung an `car_damage`: das neue Netz zeigen, auch das der losen Teile (`PanelRig`).
+func show_body() -> void:
+	body_mi.mesh = car_damage.mesh
+	var rig := PanelRig.of(self, false)
+	if rig != null:
+		rig.take_meshes()
 
 
 ## Folgen eines harten Aufpralls: Überschlag bei Seitenstoß, Scheiben, Teile, Reifen, Fahrer (alles mit Schalter).
@@ -1002,7 +1011,7 @@ func repair() -> void:
 	pull = 0.0
 	car_damage.reset()
 	car_damage.set_glass_state(0)
-	body_mi.mesh = car_damage.mesh
+	show_body()
 	if smoke != null:
 		smoke.emitting = false
 	wrecked = false
@@ -1010,6 +1019,9 @@ func repair() -> void:
 	has_exploded = false
 	glass_level = 0
 	lost_parts.clear()
+	var rig := PanelRig.of(self, false)
+	if rig != null:
+		rig.free()
 	_fire_t = 0.0
 	_burn_t = 0.0
 	_doused = false

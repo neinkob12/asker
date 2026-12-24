@@ -217,3 +217,27 @@ func _mode_flat(model: String) -> void:
 	tires.queue_free()
 	v.queue_free()
 	await process_frame
+
+
+## Alles offen, von vier Seiten; `--auf=hood,door_l` nur diese Teile, `--winkel=0.6` Öffnung als Anteil.
+func _mode_doors(model: String) -> void:
+	var v := _car(model, Vector3(0, 0, 100))
+	v.set_driver(false)
+	for i in 30:
+		await physics_frame
+	var rig: Node = load("res://scripts/panels/panel_rig.gd").of(v)
+	var want: Array = Array(String(opts["auf"]).split(",")) if opts.has("auf") else rig.cut.kinds.keys()
+	rig._ensure(want)
+	var share := float(opts.get("winkel", "0.8"))
+	for k: String in want:
+		if rig.panels.has(k):
+			rig.panels[k]["open"] = float(rig.cut.kinds[k]["max"]) * share
+			rig.panels[k]["node"].transform.basis = Basis(rig.cut.kinds[k]["axis"], rig.panels[k]["open"])
+	rig.set_process(false)
+	print("Teile ", rig.cut.kinds.keys())
+	var c := v.global_position
+	for e: Array in [[Vector3(-4.2, 1.9, -3.8), Vector3(0, 0.7, -0.4)], [Vector3(-3.4, 1.3, 1.2), Vector3(0, 0.7, -0.1)], [Vector3(1.2, 1.7, 4.9), Vector3(0, 0.8, 1.6)], [Vector3(1.0, 1.8, -3.9), Vector3(0, 0.7, -1.4)]]:
+		_look(c + e[0], c + e[1])
+		await _snap()
+	v.queue_free()
+	await process_frame

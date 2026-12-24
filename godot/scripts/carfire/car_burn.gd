@@ -81,6 +81,6 @@ func _do(v: Vehicle, s: Dictionary) -> void:
 		"hood":
 			v.car_damage.set_bend(1.0, v.car_damage._bend_rear, v._rng.randf_range(-1.0, 1.0))
 			v.apply_impulse(Vector3.UP * v.mass * 0.5, v.global_basis * Vector3(0, 0, -v.size.z * 0.4))
-	v.body_mi.mesh = v.car_damage.mesh
+	v.show_body()
 	if s.has("boom"):
 		CarFx.boom(CarFx.holder(v), v.to_global(Vector3(0.0, v.car_damage.hood_y, -v.size.z * 0.36)), float(s["boom"]))

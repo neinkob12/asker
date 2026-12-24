@@ -113,7 +113,7 @@ static func glass_thrown(v: Vehicle, pos: Vector3) -> void:
 static func show_glass(v: Vehicle) -> void:
 	v.glass_level = maxi(v.glass_level, v.car_damage.glass.level())
 	v.car_damage.rebuild()
-	v.body_mi.mesh = v.car_damage.mesh
+	v.show_body()
 
 
 ## Glaskrümel: Würfelchen rieseln aus der Scheibe `p`; fällt sie ganz heraus (`amount` 0), bleibt ein Häufchen auf der Straße liegen.
@@ -222,23 +222,33 @@ static func pile_mesh() -> ArrayMesh:
 
 # --- Teile ---
 
+## Stoßstangen. Türen, Haube und Klappe: `details/car_panels.gd` (Auftrag 67).
 static func parts_crash(v: Vehicle, impact: float, local_pt: Vector3) -> void:
 	if impact >= PhysicsBalance.PART_BUMPER_IMPACT:
 		if local_pt.z < -v.size.z * 0.25 and not v.lost_parts.has("bumper_f"):
 			drop_part(v, "bumper_f", impact)
 		elif local_pt.z > v.size.z * 0.25 and not v.lost_parts.has("bumper_r"):
 			drop_part(v, "bumper_r", impact)
-	if impact >= PhysicsBalance.PART_DOOR_IMPACT and absf(local_pt.x) > v.size.x * 0.3 and absf(local_pt.z) < v.size.z * 0.3:
-		var kind := "door_l" if local_pt.x < 0.0 else "door_r"
-		if not v.lost_parts.has(kind):
-			drop_part(v, kind, impact)
 
 
 ## Löst ein Teil vom Auto: Die Karosserie bekommt an der Stelle eine Lücke (`CarDamage.lose_part`), das Teil fliegt als Körper davon.
+## Türen, Haube und Klappe sind das echte Blech des Modells mit seinen Beulen (Auftrag 67), dahinter liegt ein Raum (`PanelRig`).
 static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
+	var leaf: Mesh = null
+	var leaf_at := Transform3D.IDENTITY
+	var rig := PanelRig.of(v) if not kind.begins_with("bumper") else null
+	if rig != null and rig.has(kind):
+		rig._ensure([kind])
+		leaf = v.car_damage.panel_meshes.get(kind)
+		leaf_at = rig.leaf_transform(kind)
 	v.lost_parts[kind] = true
-	v.car_damage.lose_part(kind)
-	v.body_mi.mesh = v.car_damage.mesh
+	if rig != null:
+		v.car_damage.open_parts.erase(kind)
+		v.car_damage.lose_part(kind)
+		rig.drop(kind)
+	else:
+		v.car_damage.lose_part(kind)
+	v.show_body()
 	var sz := v.size
 	var local_pos := Vector3.ZERO
 	var dims := Vector3.ONE
@@ -259,6 +269,11 @@ static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
 			local_pos = Vector3(side * (sz.x * 0.5 - 0.04), v.car_damage.base_y + 0.82, v.car_damage.hood_back_z * 0.25 + v.car_damage.trunk_front_z * 0.25)
 			out_dir = Vector3(side, 0.4, 0)
 			color = v.paint_color
+	if leaf != null:
+		var box := leaf.get_aabb()
+		dims = box.size.max(Vector3(0.05, 0.05, 0.05))
+		local_pos = box.get_center()
+		out_dir = {"hood": Vector3(0, 1.0, 0.5), "trunk": Vector3(0, 0.9, 0.7)}.get(kind, Vector3(-1.0 if kind.ends_with("l") else 1.0, 0.4, 0.2))
 	var body := RigidBody3D.new()
 	body.name = "Teil_" + kind
 	body.mass = 14.0 if kind.begins_with("bumper") else 22.0
@@ -275,18 +290,22 @@ static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
 	cs.shape = bs
 	body.add_child(cs)
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = dims
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.45 if kind.begins_with("door") else 0.8
-	mat.metallic = 0.35 if kind.begins_with("door") else 0.0
-	bm.material = mat
-	mi.mesh = bm
+	if leaf != null:
+		mi.mesh = leaf
+		mi.position = -local_pos
+	else:
+		var bm := BoxMesh.new()
+		bm.size = dims
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.roughness = 0.45 if kind.begins_with("door") else 0.8
+		mat.metallic = 0.35 if kind.begins_with("door") else 0.0
+		bm.material = mat
+		mi.mesh = bm
 	body.add_child(mi)
 	body.add_to_group("car_parts")
 	holder(v).add_child(body)
-	body.global_transform = v.global_transform * Transform3D(Basis.IDENTITY, local_pos)
+	body.global_transform = (leaf_at if leaf != null else v.global_transform) * Transform3D(Basis.IDENTITY, local_pos)
 	var world_dir := (v.global_transform.basis * out_dir).normalized()
 	body.linear_velocity = v.linear_velocity * 0.7 + world_dir * PhysicsBalance.PART_KICK * clampf(impact / 12.0, 0.6, 1.6)
 	body.angular_velocity = Vector3(v._rng.randf_range(-4.0, 4.0), v._rng.randf_range(-4.0, 4.0), v._rng.randf_range(-4.0, 4.0))
@@ -685,7 +704,7 @@ static func char_car(v: Vehicle) -> void:
 	v.glass_level = 2
 	v.car_damage.set_glass_state(2)
 	v.car_damage.char_all(char_material(), hole_material())
-	v.body_mi.mesh = v.car_damage.mesh
+	v.show_body()
 	for mi in v.find_children("*", "MeshInstance3D", true, false):      # Lack, Glas, Lampen, Kennzeichen: alles verkohlt
 		if (mi as MeshInstance3D).mesh != null and mi != v.body_mi and not (v.fire != null and is_instance_valid(v.fire) and v.fire.is_ancestor_of(mi)):
 			(mi as MeshInstance3D).material_override = char_material()
