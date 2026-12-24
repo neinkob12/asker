@@ -100,6 +100,9 @@ func born(e: Dictionary, what: String, node: MeshInstance3D) -> void:
 func _goal(e: Dictionary, closed: bool) -> float:
 	var own := HauslebenSystem.luck(e["key"], 12)
 	if closed:
+		var tables := _sys.part("tische")
+		if tables != null and tables.waiting(e["shop"]):
+			return 1.0                                       # erst kommen die Tische herein
 		if _sys.open_at(e["kind_def"], B.GATE_EARLY * (0.4 + own)):
 			return 1.0 if own > 0.45 else B.GATE_HALF      # jemand ist schon da und macht alles fertig
 		return 0.0
@@ -113,6 +116,10 @@ func _far(e: Dictionary) -> float:
 
 
 # --- Ablauf ----------------------------------------------------------------------------------------------------------------------------------
+
+func pace() -> int:
+	return 1 if not moving.is_empty() else 8
+
 
 func tick(delta: float) -> void:
 	if _front == null:

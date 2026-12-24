@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Auftrag 69 E (docs/hausleben.md). Ohne Bild, in Teilen (sie dürfen nebeneinander laufen):
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_hausleben.gd -- [--nur=markisen,gitter,helfer,auslagen,schilder,fenster,bewohner,technik,tueren]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_hausleben.gd -- [--nur=markisen,gitter,helfer,auslagen,tische,schilder,fenster,bewohner,technik,tueren]
 
 var fails := 0
 var checks := 0
@@ -24,10 +24,12 @@ func frames(n: int) -> void:
 		await process_frame
 
 
-## Wartet auf etwas, das ein Hilfsfaden baut: in echter Zeit, höchstens `sec` Sekunden.
+## Wartet höchstens `sec` Sekunden, in echter Zeit (was ein Hilfsfaden baut) und in Spielzeit (was sich bewegt): Unter Last vergeht sonst zu wenig davon.
 func until(test: Callable, sec := 20.0) -> bool:
 	var end := Time.get_ticks_msec() + int(sec * 1000.0)
-	while Time.get_ticks_msec() < end:
+	var n := 0
+	while Time.get_ticks_msec() < end or n < int(sec * 60.0):
+		n += 1
 		if test.call():
 			return true
 		await process_frame
@@ -54,7 +56,7 @@ func _initialize() -> void:
 	main.day_night.running = false
 	gs.weekday = 1
 	weather("clear")
-	for part: String in ["markisen", "gitter", "helfer", "auslagen", "schilder", "fenster", "bewohner", "technik", "tueren"]:
+	for part: String in ["markisen", "gitter", "helfer", "auslagen", "tische", "schilder", "fenster", "bewohner", "technik", "tueren"]:
 		if (only == "" or only.split(",").has(part)) and sys.parts.has(part) and has_method("_" + part):
 			print(part)
 			await call("_" + part, sys.parts[part])
@@ -118,7 +120,7 @@ func _markisen(part: Node) -> void:
 	await frames(60 * 12)
 	ok(k.water > 0.02, "Auf dem Tuch sammelt sich Wasser (%.2f)" % k.water)
 	var life: Node = main.systems["life"]
-	ok(not life.rain_fx.roofs.is_empty() and k.covers(main.player.global_position), "Darunter fällt kein Regen (%d Dächer gemeldet)" % life.rain_fx.roofs.size())
+	ok(not life.rain_fx.roofs.is_empty() and k.covers(main.player.global_position), "Darunter fällt kein Regen (%d Dächer gemeldet, Spieler bei %s, Tuch %.2f)" % [life.rain_fx.roofs.size(), k.xf.affine_inverse() * main.player.global_position, k.out])
 	k.water = 0.7
 	k.out = 1.0
 	k.hold = 0.0
@@ -227,7 +229,7 @@ func _helfer(part: Node) -> void:
 	ok(await until(func() -> bool: return part.stats["came"] > 0, 12.0), "und steht vor der Tür")
 	var ped: Variant = part.crew[0]["ped"] if not part.crew.is_empty() else null
 	ok(ped != null and is_instance_valid(ped) and ped.has_meta("keep_live"), "Der Streamer lässt die Figur stehen")
-	ok(await until(func() -> bool: return not part.heaps.is_empty() and float(part.heaps[0]["size"]) > 0.4, 45.0), "Ein Kehrhaufen liegt da")
+	ok(await until(func() -> bool: return not part.heaps.is_empty() and float(part.heaps[0]["size"]) > 0.4, 45.0), "Ein Kehrhaufen liegt da (%s)" % [part.crew.map(func(c: Dictionary) -> Array: return [c["job"], c["steps"].size(), c["steps"][0].slice(0, 2) if not c["steps"].is_empty() else [], c["t"], c["ped"].state, xf.affine_inverse() * c["ped"].global_position, c["hand"].strokes, part.heaps])])
 	ok(part.stats["err"] < 0.08, "Hände am Besen (Fehler %.3f m)" % part.stats["err"])
 	if not part.heaps.is_empty():
 		ev.on("kehrhaufen_zertreten", func(_d: Dictionary) -> void: got["heap"] = true)
@@ -304,20 +306,75 @@ func _auslagen(part: Node) -> void:
 	part.clear()
 
 
+func _tische(part: Node) -> void:
+	_quiet_crew()
+	hour(13.0)
+	ok(await until(func() -> bool: return not part.groups.is_empty(), 20.0), "Lokale mit Tischen: %d" % part.groups.size())
+	var pieces := 0
+	for g: Dictionary in part.groups:
+		pieces += g["entries"].size()
+	ok(pieces > 200, "%d Stücke zugeordnet" % pieces)
+	var fits: Array = part.groups.filter(func(q: Dictionary) -> bool: return q["entries"].size() in range(3, 8) and sys.open_at(q["place"]["def"], 0.0) and not sys.open_at(q["place"]["def"], 10.9))
+	var g: Dictionary = fits[0]
+	put((g["place"]["xf"] as Transform3D) * Vector3(1.0, 0.3, 9.0))
+	await frames(120)
+	ok(g["entries"].all(func(e: Dictionary) -> bool: return not e.has("drin")), "Mittags steht alles draußen (%s)" % g["shop"])
+	var h := 13.0
+	while sys.open_at(g["place"]["def"], h - 13.0) and h < 27.0:
+		h += 0.02
+	ev.on("tische_geraeumt", func(d: Dictionary) -> void: got["tische"] = d["out"])
+	var early: float = minf(B.TABLE_EARLY.x + B.TABLE_EARLY.y * g["entries"].size(), B.TABLE_EARLY.z)
+	var from := 13.0
+	while from < h - early - 0.15:
+		from += 0.2
+		hour(from)
+		await frames(4)
+	for k in 6:                                      # hier fängt es an, der Laden ist noch offen
+		hour(h - early - 0.1 + 0.03 * k)
+		await frames(20)
+	await until(func() -> bool: return not g["on"], 10.0)
+	ok(sys.open_at(g["place"]["def"], 0.0) and not g["on"], "Kurz vor Ladenschluss geht es los")
+	ok(part.waiting(g["shop"]), "Das Rollgitter wartet darauf")
+	part.stats["carried"] = 0
+	var inside: bool = await until(func() -> bool: return g["entries"].all(func(e: Dictionary) -> bool: return e.has("drin")), 200.0)
+	ok(inside and part.stats["carried"] > 2, "Jemand trägt alles hinein (%d getragen, %d draußen)" % [part.stats["carried"], g["entries"].filter(func(e: Dictionary) -> bool: return not e.has("drin")).size()])
+	await frames(60)
+	ok(got.get("tische") == false, "Ereignis gemeldet")
+	ok(g["entries"].all(func(e: Dictionary) -> bool: return e["front"]["hidden"] and e["body"] == null), "Nichts bleibt als Bild oder Körper stehen")
+	hour(5.0)
+	await frames(20)
+	ok(part.groups.all(func(q: Dictionary) -> bool: return part._left(q).is_empty()), "Um fünf ist nirgends mehr etwas draußen")
+	var shade: Dictionary = {}
+	for q: Dictionary in part.groups:
+		if not q["parasols"].is_empty():
+			shade = q
+	put((shade["parasols"][0]["p"]["xf"] as Transform3D) * Vector3(2.5, 0.3, 2.5))
+	ok(await until(func() -> bool: return is_instance_valid(shade["parasols"][0]["node"]) and shade["parasols"][0]["node"].fold == 1.0, 30.0), "Schirme sind nachts zugeklappt")
+	hour(13.0)
+	await frames(30)
+	ok(part.groups.all(func(q: Dictionary) -> bool: return part._left(q).is_empty()) and shade["parasols"][0]["p"]["hidden"] == false, "Mittags steht alles wieder da")
+	part.clear()
+	ok(part.groups.is_empty(), "Aufgeräumt")
+
+
 func _schilder(part: Node) -> void:
 	_quiet_crew()
 	hour(12.0)
 	var id := "bonnerstr-13-cafe"
 	put((sys.part("helfer").places[id]["xf"] as Transform3D) * Vector3(0, 0.3, 4.0))
-	ok(await until(func() -> bool: return not part.signs.is_empty(), 10.0), "Türschilder hängen (%d)" % part.signs.size())
-	if part.signs.is_empty():
+	var close := func(q: Variant) -> bool: return is_instance_valid(q) and (q as Node3D).global_position.distance_to(main.player.global_position) < 8.0
+	ok(await until(func() -> bool: return part.signs.values().any(close), 10.0), "Türschilder hängen (%d)" % part.signs.size())
+	var all: Array = part.signs.values().filter(close)      # Schilder eines früheren Teils hängen womöglich noch weit weg
+	if all.is_empty():
 		return
-	var s: Object = part.signs.values()[0]
+	all.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(main.player.global_position) < b.global_position.distance_squared_to(main.player.global_position))
+	var s: Object = all[0]
 	var was: float = s.goal
 	ev.on("tuerschild_gedreht", func(_d: Dictionary) -> void: got["sign"] = true)
 	part.by_player(s)
 	await frames(120)
-	ok(s.goal != was and absf(s.side - s.goal) < 0.01 and got.has("sign"), "Der Spieler dreht es um")
+	ok(is_instance_valid(s) and s.goal != was and absf(s.side - s.goal) < 0.01 and got.has("sign"), "Der Spieler dreht es um (%s)" % [[s.goal, s.side, s.wait, s.hired, got.has("sign"), s.shop] if is_instance_valid(s) else ["weg", main.player.global_position]])
 	part.clear()
 
 
@@ -355,6 +412,7 @@ func _bewohner(part: Node) -> void:
 	await until(func() -> bool: return teile.ready_, 20.0)
 	put(Vector3(-40, 0.3, -120))
 	hour(12.0)
+	await frames(5)                                # der Zeitsprung räumt alle ab, erst danach rufen wir jemanden
 	await until(func() -> bool: return part.pool.size() >= 4, 20.0)
 	ok(part.pool.size() >= 4, "Vorrat an Figuren (%d)" % part.pool.size())
 	for kind: String in ["win", "balkon"]:
@@ -365,7 +423,23 @@ func _bewohner(part: Node) -> void:
 		var a: Dictionary = part.live[-1]
 		ok(await until(func() -> bool: return a["phase"] == "do" and float(a["t"]) > 1.2, 12.0), "tut etwas (%s)" % a["act"])
 		await frames(30)
-		ok(a["p"]["hand"].err < 0.07, "Hände sitzen (%.3f m)" % a["p"]["hand"].err)
+		ok(a["p"]["hand"].weight > 0.99 and a["p"]["hand"].err < 0.07, "Hände sitzen (%.3f m)" % a["p"]["hand"].err)
+	# Die Grafikstufe fällt, während jemand dort steht: Niemand darf eingefroren stehen bleiben
+	put(Vector3(-40, 0.3, -120))
+	if part.live.is_empty():
+		part._someone("win", 600)
+	var level: int = B.PARTS["bewohner"]["level"]
+	var lvl: GDScript = load("res://scripts/graphics_level.gd")
+	var was_step: int = lvl.current.step
+	for i in lvl.LADDER.size():
+		if int(lvl.LADDER[i]["level"]) > level:
+			lvl.current.step = i
+			break
+	await frames(3)
+	ok(lvl.current.step != was_step and part.live.is_empty() and not part.appear("win", 0, "sill"), "Grafikstufe fällt: Keiner bleibt eingefroren stehen")
+	lvl.current.step = was_step
+	await until(func() -> bool: return part.pool.size() >= 3, 20.0)
+	part._someone("win", 600)
 	# Schuss: alle weg
 	ev.send("weapon_fired", {"pos": main.player.global_position, "dir": Vector3.UP, "weapon": "pistol", "by": "player", "loudness": 1.0, "silent": false})
 	ok(await until(func() -> bool: return part.live.is_empty(), 6.0), "Nach einem Schuss ist keiner mehr am Fenster")
@@ -395,7 +469,7 @@ func _bewohner(part: Node) -> void:
 		await frames(30)
 		ok(b["phase"] == "dead", "Wer oben erschossen wird, hängt über der Bank")
 	part.clear()
-	ok(part.live.is_empty() and part.pool.is_empty(), "Aufgeräumt")
+	ok(part.live.is_empty() and part.pool.all(func(p: Dictionary) -> bool: return not p["busy"] and not p["state"]["dead"] and not p["fig"].visible), "Aufgeräumt, die Figuren warten im Vorrat")
 
 
 func _technik(part: Node) -> void:

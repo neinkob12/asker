@@ -48,6 +48,7 @@ class Klopfer extends StaticBody3D:
 
 
 var doors := {}                          # Nummer -> {node, angle, want, until, knock}
+var _night := -1.0
 var trips: Array[Dictionary] = []
 var stats := {"out": 0, "in": 0, "knocks": 0}
 var _sys: HauslebenSystem
@@ -117,10 +118,16 @@ func open(o: int, sec: float) -> Dictionary:
 	return d
 
 
+func pace() -> int:
+	return 1 if not doors.is_empty() or not trips.is_empty() else 8
+
+
 func tick(delta: float) -> void:
 	if _teile == null or not _teile.ready_:
 		return
-	_mat.set_shader_parameter("night", _sys.night)
+	if absf(_sys.night - _night) > 0.004:
+		_night = _sys.night
+		_mat.set_shader_parameter("night", _night)
 	for o: int in doors.keys():
 		_swing(o, doors[o], delta)
 	for t in trips.duplicate():
@@ -156,11 +163,14 @@ func _swing(o: int, d: Dictionary, delta: float) -> void:
 ## Eine Haustür, die man sehen kann und vor der Platz ist.
 func _pick(from: float, to: float) -> int:
 	var me := _sys.player_pos()
-	var list := Array(_teile.near("tuer", me, to)).filter(func(o: int) -> bool:
+	var list := Array(_teile.near("tuer", me, to))
+	list.shuffle()
+	for o: int in list:                             # die erste passende: Jede Prüfung kostet eine Frage an die Physik
 		var at: Vector3 = _teile.pos(o)
 		var d := at.distance_to(me)
-		return d > from and absf(at.y - me.y) < 1.5 and not doors.has(o) and (me - at).dot(_teile.outward(o)) > d * 0.15 and _clear(o))
-	return list[_rng.randi() % list.size()] if not list.is_empty() else -1
+		if d > from and absf(at.y - me.y) < 1.5 and not doors.has(o) and (me - at).dot(_teile.outward(o)) > d * 0.15 and _clear(o):
+			return o
+	return -1
 
 
 ## Vor der Tür ist Gehweg und nichts im Weg.
@@ -179,6 +189,7 @@ func _clear(o: int) -> bool:
 func _figure(at: Vector3, yaw: float) -> Pedestrian:
 	var ped: Pedestrian = Reserve.civilian(_sys.game, KIND, self, 69900 + _rng.randi() % 900, at)
 	ped.set_meta("keep_live", true)
+	_sys.trade(ped)
 	ped.look_yaw = yaw
 	ped.face(yaw)
 	return ped
@@ -219,6 +230,8 @@ func _run(t: Dictionary, delta: float) -> void:
 	if ped != null and (not is_instance_valid(ped) or _upset(ped, t)):
 		_street(t)
 		return
+	if ped != null and (ped as Pedestrian).cam_dist > 10.0:
+		(ped as Pedestrian).lod_every = maxi((ped as Pedestrian).lod_every, 2)
 	match String(t["phase"]):
 		"open":
 			if float(t["t"]) > 0.7:

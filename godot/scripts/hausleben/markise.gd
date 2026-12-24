@@ -41,6 +41,7 @@ var swing := 0.0                         # Ruck, federt aus
 var swing_v := 0.0
 var water := 0.0
 var cranked := 0.0                       # Kurbelumdrehungen, die noch anstehen (treibt jemand an der Kurbel)
+var slow := false                        # wird gerade nur zehnmal je Sekunde gerechnet
 var manned := false                      # an der Kurbel steht jemand: fährt nur, solange gedreht wird
 var holes: Array = []                    # [Meter längs, Meter ab Rohr, Radius, Zeit]
 var node: MeshInstance3D = null

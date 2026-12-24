@@ -17,6 +17,16 @@ static func stream(base: String) -> AudioStream:
 	return _streams[base]
 
 
+const ALL := ["auslage_ab", "auslage_rollen", "decke", "fegen", "fenster_auf", "fenster_zu", "giessen", "gitter_halt", "gitter_hand", "gitter_motor", "gitter_scheppern",
+		"gitter_schlag", "haustuer_auf", "haustuer_zu", "klimageraet", "klopfen", "markise_guss", "markise_halt", "markise_kurbel", "markise_motor", "neon", "neon_zucken",
+		"rollladen", "spruehen", "tuch_riss", "vorhang", "wischen"]
+
+## Alles beim Laden holen (3 MB): Beim ersten Abspielen mitten im Spiel dauerte das ein langes Bild.
+static func warm() -> void:
+	for base: String in ALL:
+		pick(base)
+
+
 static func pick(base: String) -> AudioStream:
 	var one := stream(base)
 	if one != null:
