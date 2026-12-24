@@ -93,6 +93,7 @@ const OVERRUN_WHEEL_OFFSET := 0.7       # seitlicher Abstand der Räder von der 
 const OVERRUN_BLOOD := 0.55              # Blutmenge je Achse (1 = ein Treffer)
 
 # --- Umgebung ---
+const FRIGHT_DELAY := Vector3(0.14, 0.03, 0.22)      # s, bis ein Umstehender losrennt: Grundzeit, je Meter Abstand, Streuung je Person
 const PANIC_RADIUS := 16.0               # so nah erschrecken andere Passanten und laufen weg
 const CRIME_SEEN_SEVERITY := 55.0        # Schwere des Verbrechens `run_over`, getötet: `KILL_SEVERITY`
 const KILL_SEVERITY := 90.0

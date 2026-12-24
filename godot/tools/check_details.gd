@@ -19,9 +19,14 @@ func ok(v: bool, what: String) -> void:
 	print(("  ok   " if v else "  FEHLT ") + what)
 
 
+## Wartet `n` Sechzigstel Spielzeit, gleich wie viele Bilder das sind: Ohne `--fixed-fps` und unter Last dauert ein Bild mal kürzer, mal länger,
+## und die Physik hinkt der Bildzeit hinterher. Weiter geht es erst, wenn beide so weit sind.
 func frames(n: int) -> void:
-	for i in n:
+	var goal := Engine.get_physics_frames() + n
+	var run := 0.0
+	while run < n / 60.0 - 0.0001 or Engine.get_physics_frames() < goal:
 		await process_frame
+		run += root.get_process_delta_time()
 
 
 func _count(kind: String) -> Callable:
@@ -226,8 +231,8 @@ func _street(g: Node) -> void:
 	main.add_child(ball)
 	ball.global_position = at + Vector3(0.2, 0.6, 0)
 	var top := 0.0
-	for i in 90:
-		await process_frame
+	for i in 90:                      # Physikschritte, nicht Bilder: Unter Last ist ein Bild mal kürzer, mal länger als ein Schritt
+		await physics_frame
 		top = maxf(top, ball.global_position.y - at.y)
 	ok(top > 1.4, "wirft Leichtes hoch (%.1f m)" % top)
 	ball.queue_free()
@@ -370,6 +375,16 @@ func _air(sys: Node) -> void:
 	ok(air.stats["gully"] > 5, "nachts dampft der Gully (%d)" % air.stats["gully"])
 	ok(air.stats["breath"] > 0, "und die Leute hauchen (%d)" % air.stats["breath"])
 	ok(air.stats["exhaust"] > 0, "Auspuff raucht (%d)" % air.stats["exhaust"])
+	for i in 20:                             # ein Auto in Fahrt suchen: Im Stau oder an der Ampel wirbelt nichts
+		if air.stats["leaves"] > 0:
+			break
+		var fast: Node3D = null
+		for v: Node3D in sys.cars():
+			if v.get("veh") != null and v.veh.model in load("res://scripts/car_models.gd").NAMES and (fast == null or v.veh.speed > fast.veh.speed):
+				fast = v
+		if fast != null:
+			main.player.global_position = fast.global_position - fast.global_basis.z * 8.0 + fast.global_basis.x * 5.0 + Vector3(0, 0.4, 0)
+		await frames(40)
 	ok(air.stats["leaves"] > 0, "hinter Autos wirbelt Laub (%d)" % air.stats["leaves"])
 
 
