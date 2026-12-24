@@ -1,59 +1,78 @@
-"""Wandregal, Metallkiste, Turnschuhe, Rucksack, Korblampe, Lichtschalter (Auftrag 67)."""
+"""Würfelregal mit Rahmen, Metallkiste, Turnschuhe, Rucksack, Kleiderständer, Korblampe, Lichtschalter (Auftrag 67), nach dem Video des Spielers."""
 import math
 from functools import partial
 
 import numpy as np
 
-from home_zimmer_stoff import bogen, gitter, loft, normals
+from home_zimmer_stoff import bogen, gelegt, gitter, kissen, loft, normals
 from shopkit import Shop, mix, rot, seed
 
-SCHWARZ, WEISS, HOLZ = "#1e1e20", "#e6e3dc", "#a88055"
-
-
-def cells(s):
-    # vier kleine Bilder: gedämpfte Hügel, Wasser, Formen
-    for i, (h, a, b, c) in enumerate((("#cfc9b8", "#a7a48f", "#7f8574", "#5f6a5e"), ("#d3c8b4", "#b7a98d", "#8c9a9c", "#6e7f84"), ("#c8c4b8", "#9ea39b", "#a08d74", "#6b6253"), ("#d6d0c0", "#c2a98a", "#94917f", "#6a6d62"))):
-        im, d = s.cell("wz_bild%d" % i, 72, 112, h)
-        d.ellipse((40 - i * 7, 18 + i * 4, 56 - i * 7, 34 + i * 4), fill=a)
-        r = seed("bild%d" % i)
-        for k, f in enumerate((a, b, c)):
-            y = 52 + k * 18
-            d.polygon([(0, 112), (0, y + int(r.integers(-8, 8)))] + [(x, y + int(r.integers(-9, 9))) for x in (18, 36, 54)] + [(72, y + int(r.integers(-8, 8))), (72, 112)], fill=f)
+SCHWARZ, HELL = "#1e1e20", "#e6e3dc"
 
 
 def regal():
-    """Brett 1,75 × 0,20 auf zwei Winkeln, darauf sieben Rahmen und vier Dosen. Ursprung: Wand, Mitte des Bretts."""
-    p = Shop("wz_wandregal", ground=False, ao=0.06)
+    """Weißes Würfelregal 2 × 2 auf kleinen Füßen, 0,70 breit, 0,79 hoch, 0,37 tief; oben vier schwarze Rahmen mit leerem Passepartout, Teller, Schälchen.
+    In den Fächern Stoff, ein Korb und Tüten. Ursprung: Boden, Mitte, Rückseite bei z = -0,185."""
+    p = Shop("wz_regal", ao=0.14)
     p.wear = 0.15
-    p.box("lack", (0, 0, 0.1005), (1.75, 0.028, 0.199), "#dedbd3", bevel=0.002)
-    for x in (-0.70, 0.70):
-        p.box("stahl", (x, -0.0735, 0.0025), (0.026, 0.119, 0.004), "#b0b4b8", n=0)
-        p.box("stahl", (x, -0.0160, 0.083), (0.026, 0.004, 0.160), "#b0b4b8", n=0)
-        p.tube("stahl", [(x, -0.118, 0.006), (x, -0.075, 0.075), (x, -0.020, 0.148)], 0.006, "#b0b4b8", sides=6, flat=0.6)
-        for y in (-0.045, -0.105):
-            p.lathe("chrom", [(0.006, 0), (0.0045, 0.002), (0, 0.0024)], "#8f9397", seg=8, axis="z", center=(x, y, 0.0044))
-    rng = seed("regal")
-    for i in range(7):
-        h = float(rng.uniform(0.125, 0.20))
-        c = SCHWARZ if i % 3 else HOLZ
-        t = rot(float(rng.uniform(-8, 8)), -7)
-        z = 0.045
-        p.place((0.75 - i * 0.17, 0.0145 + 0.0008, z), t)
-        w, r = 0.12, 0.013
+    W, H, D, U, t, i = 0.70, 0.79, 0.37, 0.10, 0.034, 0.014
+    for x in (-1, 1):
+        for z in (-1, 1):
+            p.box("blech", (x * (W / 2 - 0.022), U / 2, z * (D / 2 - 0.022)), (0.028, U, 0.028), "#d5d2ca", bevel=0.002)
+        p.box("lack", (x * (W / 2 - t / 2), (U + H) / 2, 0), (t, H - U, D), HELL, bevel=0.0015)
+    for y in (U + t / 2, H - t / 2):
+        p.box("lack", (0, y, 0), (W if y > 0.5 else W - 2 * t, t, D), HELL, bevel=0.0015)
+    m = (U + H) / 2
+    p.box("lack", (0, m, 0), (W - 2 * t, i, D - 0.004), HELL, bevel=0.001)
+    for y0, y1 in ((U + t, m - i / 2), (m + i / 2, H - t)):
+        p.box("lack", (0, (y0 + y1) / 2, 0), (i, y1 - y0, D - 0.004), HELL, bevel=0.001)
+    p.box("matt", (0, m, -D / 2 + 0.003), (W - 2 * t, H - U - 2 * t, 0.004), "#cbc8c0", n=0)
+    fw = (W - 2 * t - i) / 2
+    fx = (fw + i) / 2
+    # oben links dunkler Stoff und heller, oben rechts Graues über einem Korb; unten weiße Tasche, dunkle Decke
+    y = m + i / 2 + 0.001
+    for k, (c, mt, h) in enumerate((("#26262a", "strick", 0.075), ("#3a3c42", "stoff", 0.060), ("#1f1f22", "strick", 0.065))):
+        gelegt(p, mt, fw - 0.05 - 0.01 * k, 0.29, h, c, (-fx + 0.005 * k, y, 0.01), key="r%d" % k)
+        y += h
+    korb(p, (fx, m + i / 2 + 0.001, 0.0), 0.245, 0.26, 0.150, "#b7a489")
+    kissen(p, "stoff", 0.235, 0.24, 0.13, "#85837d", "rk1", at=(fx, m + 0.105, 0.0), turn=rot(8, 4))
+    korb(p, (fx, U + t + 0.001, 0.0), 0.255, 0.27, 0.190, "#d8d3c6")
+    kissen(p, "stoff_fein", 0.24, 0.25, 0.13, "#d6d2c7", "rk2", at=(fx, U + t + 0.135, 0.0), turn=rot(-5, 3))
+    y = U + t + 0.001
+    for k, (c, mt, h) in enumerate((("#4c4a48", "strick", 0.095), ("#8b8781", "strick", 0.085))):
+        gelegt(p, mt, fw - 0.05, 0.30, h, c, (-fx, y, 0.0), key="u%d" % k)
+        y += h
+    # oben drauf
+    rng = seed("rahmen")
+    for k in range(4):
+        w, h, r = 0.105, 0.150, 0.010
+        p.place((-0.265 + k * 0.128, H + 0.0011, -0.085 + float(rng.uniform(-0.01, 0.01))), rot(float(rng.uniform(-7, 7)), -8))
         for s in (-1, 1):
-            p.box("lack" if i % 3 else "eiche", (s * (w - r) / 2, h / 2, 0), (r, h, 0.014), c, bevel=0.002)
-            p.box("lack" if i % 3 else "eiche", (0, h / 2 + s * (h - r) / 2, 0), (w - 2 * r, r, 0.014), c, bevel=0.002)
-        p.box("karton", (0, h / 2, -0.003), (w - 0.012, h - 0.012, 0.006), "#8a7458", n=0)
-        p.box("papier", (0, h / 2, 0.0012), (w - 2 * r, h - 2 * r, 0.0016), "#dcd7c9", n=0)
-        p.label("wz_bild%d" % (i % 4), (0, h / 2, 0.0022), (w - 2 * r - 0.024, h - 2 * r - 0.026))
-        p.box("karton", (0, h * 0.30, -0.013), (0.030, h * 0.58, 0.003), "#4a4034", n=0, turn=rot(0, 12))
+            p.box("lack", (s * (w - r) / 2, h / 2, 0), (r, h, 0.014), SCHWARZ, bevel=0.0015)
+            p.box("lack", (0, h / 2 + s * (h - r) / 2, 0), (w - 2 * r, r, 0.014), SCHWARZ, bevel=0.0015)
+        p.box("karton", (0, h / 2, -0.004), (w - 0.012, h - 0.012, 0.004), "#6b5a45", n=0)
+        p.box("papier", (0, h / 2, 0.002), (w - 2 * r + 0.002, h - 2 * r + 0.002, 0.0084), "#dedad0", n=0)
+        p.box("karton", (0, h * 0.30, -0.018), (0.028, h * 0.60, 0.003), "#2a2826", n=0, turn=rot(0, 14))
     p.place()
-    for i, (c, k) in enumerate((("#a5383a", "#b9bdc0"), (WEISS, "#c9c5ba"), ("#4a6a88", "#b9bdc0"), ("#c39c36", "#b9bdc0"))):
-        h = 0.10 + 0.03 * (i % 2)
-        at = (-0.47 - i * 0.09, 0.014, 0.10)
-        p.lathe("lack", [(0.0255, 0), (0.0275, 0.003), (0.0275, h - 0.014)], c, seg=20, center=at)
-        p.lathe("alu", [(0.0290, h - 0.016), (0.0290, h - 0.002), (0.0275, h), (0, h)], k, seg=20, center=at)
+    c = (0.225, H, 0.065)                                                    # Teller
+    p.lathe("keramik", [(0.045, 0), (0.048, 0.003), (0.092, 0.012), (0.096, 0.016), (0.093, 0.0165), (0.060, 0.008), (0, 0.007)], "#dedbd3", seg=28, center=c)
+    c = (0.010, H, 0.075)                                                    # Schälchen mit Kram
+    p.lathe("keramik", [(0.026, 0), (0.030, 0.002), (0.050, 0.022), (0.052, 0.026), (0.049, 0.026), (0.028, 0.007), (0, 0.006)], "#3f6b52", seg=22, center=c)
+    for k, (x, z, f) in enumerate(((0.010, 0.006, "#a83a38"), (-0.014, 0.010, "#c9c3b4"), (0.0, -0.014, "#8a3130"))):
+        p.blob("plastik", (c[0] + x, H + 0.019, c[2] + z), (0.014, 0.011, 0.014), f, seg=10, rings=6)
+    p.lathe("keramik", [(0.022, 0), (0.026, 0.004), (0.027, 0.045), (0.025, 0.045), (0.023, 0.008), (0, 0.007)], "#dcd8cd", seg=20, center=(-0.140, H, 0.080))
+    p.solid((0, H / 2, 0), (W, H, D))
     return p
+
+
+def korb(p, at, w, d, h, farbe):
+    """Weicher Korb: runde Ecken, Wand mit Dicke, Wulst am Rand."""
+    x0, y0, z0 = at
+    def ring(k, y, n=20):
+        return [(x0 + w / 2 * k * math.copysign(abs(math.cos(a)) ** 0.45, math.cos(a)), y0 + y, z0 + d / 2 * k * math.copysign(abs(math.sin(a)) ** 0.45, math.sin(a))) for a in np.linspace(0, math.tau, n, endpoint=False)]
+    loft(p, "geflecht", [ring(0.90, 0), ring(0.97, h * 0.10), ring(1.0, h * 0.5), ring(0.98, h)], farbe, (True, False))
+    r = np.array(ring(0.965, h))
+    p.tube("geflecht", np.vstack([r, r[:1]]), 0.0065, mix(farbe, "#000000", 0.12), sides=6, cap=False)
 
 
 def kiste():
@@ -61,18 +80,18 @@ def kiste():
     p = Shop("wz_metallkiste", ao=0.16)
     p.wear = 0.45
     gr, dk, st = "#465038", "#3c4531", "#8f9397"
-    p.rbox("lack", (0, 0.174, 0), (0.78, 0.340, 0.40), gr, bevel=0.010, n=2)
-    p.rbox("lack", (0, 0.3755, 0), (0.80, 0.069, 0.42), gr, bevel=0.012, n=2)
+    p.rbox("lack", (0, 0.174, 0), (0.78, 0.340, 0.40), gr, bevel=0.010, n=1)
+    p.rbox("lack", (0, 0.3755, 0), (0.80, 0.069, 0.42), gr, bevel=0.012, n=1)
     p.box("lack", (0, 0.3435, 0), (0.808, 0.008, 0.428), dk, bevel=0.002)
     for y in (0.085, 0.215):                                                # waagrechte Sicken rundum
         for s in (-1, 1):
-            p.rbox("lack", (0, y, s * 0.200), (0.70, 0.026, 0.010), gr, bevel=0.0048, n=2)
-            p.rbox("lack", (s * 0.390, y, 0), (0.010, 0.026, 0.32), gr, bevel=0.0048, n=2)
+            p.rbox("lack", (0, y, s * 0.200), (0.70, 0.026, 0.010), gr, bevel=0.0048, n=1)
+            p.rbox("lack", (s * 0.390, y, 0), (0.010, 0.026, 0.32), gr, bevel=0.0048, n=1)
     for x in (-0.24, 0, 0.24):                                              # Deckel
         p.rbox("lack", (x, 0.410, 0), (0.026, 0.008, 0.33), gr, bevel=0.0038, n=1)
     for sx in (-1, 1):                                                      # Eckwinkel
         for sz in (-1, 1):
-            p.box("blech", (sx * 0.372, 0.022, sz * 0.182), (0.044, 0.040, 0.044), dk, bevel=0.005)
+            p.box("blech", (sx * 0.372, 0.022, sz * 0.182), (0.044, 0.040, 0.044), dk, bevel=0.005, n=0)
     for x in (-0.25, 0.25):                                                 # Kistenverschluss: Platte, Bügel, Hebel, Haken
         p.box("stahl", (x, 0.294, 0.2025), (0.044, 0.046, 0.004), st, bevel=0.001)
         p.box("stahl", (x, 0.372, 0.2125), (0.036, 0.026, 0.004), st, bevel=0.001)
@@ -141,10 +160,15 @@ def turnschuhe():
         n = normals(pos, tri)
         if n[na * 15 + na // 4][1] < 0:
             n, tri = -n, tri[:, [0, 2, 1]]
-        q.add("leder", pos, n, tri, np.array(col))
+        c3 = np.array(col)                                                  # Farbe je Viereck: scharfe Kante zwischen Leder, Ferse und Einstieg
+        vier = np.concatenate([np.stack([a, b, b + na, a + na], -1).reshape(-1, 4)] * 2)
+        def fq(v):
+            k = c3[v]
+            return loch if (np.abs(k - loch).sum(1) < 1e-6).sum() >= 3 else dunkel if (np.abs(k - dunkel).sum(1) < 1e-6).sum() >= 3 else weiss
+        q.add("stoff_fein", pos[tri].reshape(-1, 3), n[tri].reshape(-1, 3), np.arange(tri.size).reshape(-1, 3), np.repeat([fq(v) for v in vier], 3, axis=0))
         for e, d in ((0, -1), (nz - 1, 1)):
             m = g[e].mean(axis=0)
-            q.add("leder", np.vstack([[m], g[e]]), [(0, 0, d)] * (na + 1), [(0, 1 + j, 1 + (j + 1) % na) for j in range(na)], np.vstack([[col[e * na]], col[e * na:e * na + na]]))
+            q.add("stoff_fein", np.vstack([[m], g[e]]), [(0, 0, d)] * (na + 1), [(0, 1 + j, 1 + (j + 1) % na) for j in range(na)], np.vstack([[col[e * na]], col[e * na:e * na + na]]))
         # Zunge und Schnürung
         zu = [[(innen(-0.1) + w * k, y + 0.0016 * (1 - k * k), zq) for k in (-1, -0.5, 0, 0.5, 1)] + [(innen(-0.1) + w * k, y - 0.004, zq - 0.002) for k in (1, 0, -1)]
               for w, y, zq in ((0.019, 0.066, 0.044), (0.020, 0.084, 0.018), (0.021, 0.098, -0.006), (0.019, 0.112, -0.020))]
@@ -164,7 +188,7 @@ def turnschuhe():
 
 
 def rucksack():
-    """Schwarzer Rucksack, lehnt mit dem Rücken nach hinten: 0,30 breit, 0,17 tief, 0,50 hoch; Vorfach mit Reißverschluss, Schlaufe."""
+    """Dunkler Rucksack, 0,32 breit, 0,50 hoch: hinten (−z) graue Rückenpolster und Tragegurte mit Querriemen, vorn ein Fach mit Reißverschluss."""
     p = Shop("wz_rucksack", ao=0.14)
     p.wear = 0.0
     c = "#232326"
@@ -195,60 +219,121 @@ def rucksack():
     p.tube("stoff", bogen([(-0.045, 0.462, -0.020), (-0.036, 0.500, -0.024), (0, 0.512, -0.026), (0.036, 0.500, -0.024), (0.045, 0.462, -0.020)], 4), 0.0095, "#2f2f33", sides=8, flat=0.45)
     for s in (-1, 1):
         q = bogen([(s * 0.050, 0.440, -0.050), (s * 0.078, 0.420, -0.094), (s * 0.096, 0.30, -0.112), (s * 0.108, 0.16, -0.104), (s * 0.122, 0.06, -0.066)], 3)
-        p.tube("stoff", q, np.interp(np.linspace(0, 1, len(q)), [0, 0.2, 0.7, 1], [0.022, 0.028, 0.024, 0.010]), "#29292c", sides=8, flat=0.35)
+        p.tube("stoff", q, np.interp(np.linspace(0, 1, len(q)), [0, 0.2, 0.7, 1], [0.022, 0.028, 0.024, 0.010]), "#85878a", sides=8, flat=0.35)
+        p.rbox("stoff", (s * 0.060, 0.215, -0.0800), (0.070, 0.25, 0.018), "#4a4c50", bevel=0.008, n=1)
+    for y, z in ((0.335, -0.112), (0.205, -0.109)):
+        p.tube("stoff", bogen([(-0.100, y, z), (0, y - 0.006, z - 0.004), (0.100, y, z)], 3), 0.0105, "#7b7d80", sides=6, flat=0.35)
+    p.box("plastik", (0, 0.329, -0.1165), (0.034, 0.024, 0.008), "#2a2a2c", bevel=0.003)
     return p
 
 
 def korblampe(an):
-    """Pendelleuchte: Baldachin, Kabel, Fassung, Korb aus flachen Bändern (zwei Lagen über Kreuz, abwechselnd oben und unten). Ursprung an der Decke."""
+    """Pendelleuchte wie eine Flasche ohne Boden: enger Hals, weiter Bauch, dicht geflochten, unten ein dunkler Ring und ein offener Rand. Ursprung an der Decke."""
     p = Shop("wz_korblampe_" + ("an" if an else "aus"), ground=False, ao=0.0)
     p.wear = 0.0
-    p.lathe("plastik", [(0, -0.026), (0.020, -0.026), (0.046, -0.012), (0.050, 0.0)], "#2a2622", seg=22)
-    p.tube("stoff", [(0, -0.02, 0), (0, -0.30, 0), (0, -0.565, 0)], 0.0033, "#26221e", sides=6)
-    p.lathe("nussbaum", [(0, -0.655), (0.021, -0.655), (0.023, -0.650), (0.022, -0.600), (0.017, -0.580), (0.006, -0.560), (0.0034, -0.555)], "#7a5636", seg=18)
-    glut = 0.34 if an else 0.0
-    prof = np.array([(-0.600, 0.052), (-0.625, 0.080), (-0.65, 0.103), (-0.72, 0.133), (-0.80, 0.157), (-0.88, 0.176), (-0.96, 0.190), (-1.030, 0.191)])
-    yy = np.linspace(-0.605, -1.028, 15)
-    rr = np.interp(-yy, -prof[:, 0], prof[:, 1])
-    stroh = ("#d6a468", "#c8925a", "#dcb077", "#cd9a60")
-    m = 18
-    p.glow = glut
-    for richtung in (-1, 1):
+    p.lathe("plastik", [(0, -0.026), (0.020, -0.026), (0.046, -0.012), (0.050, 0.0)], "#dedbd2", seg=22)
+    y0, L, R = -0.45, 0.62, 0.188                                           # Oberkante, Länge, Radius
+    p.tube("stoff", [(0, -0.02, 0), (0, -0.25, 0), (0, y0 - 0.30, 0)], 0.0033, "#dcd8cc", sides=6)
+    p.lathe("plastik", [(0, y0 - 0.375), (0.021, y0 - 0.375), (0.023, y0 - 0.370), (0.022, y0 - 0.320), (0.015, y0 - 0.300), (0.0034, y0 - 0.290)], "#e2dfd6", seg=16)
+    prof = np.array([(0, .37), (.10, .375), (.17, .42), (.24, .55), (.32, .70), (.42, .84), (.55, .94), (.70, .995), (.80, 1.0), (1.0, .985)])
+
+    def rad(t):
+        return np.interp(t, prof[:, 0], prof[:, 1]) * R
+    g = 0.30 if an else 0.0
+    farben = ("#d3a065", "#c8925a", "#d9ac72", "#cb985e")
+    m = 26                                                                  # Rippen
+
+    def band(pts, nn, quer, b, farbe):
+        """Flaches Band mit Vorder- und Rückseite."""
+        pts, nn, quer = (np.asarray(v, float) for v in (pts, nn, quer))
+        e = len(pts)
+        i = np.arange(e - 1)
+        tri = np.concatenate([np.stack([i, i + 1, e + i + 1], 1), np.stack([i, e + i + 1, e + i], 1)])
+        pos = np.vstack([pts - quer * b, pts + quer * b])
+        if np.cross(pos[tri[0, 1]] - pos[tri[0, 0]], pos[tri[0, 2]] - pos[tri[0, 0]]) @ nn[0] < 0:
+            tri = tri[:, [0, 2, 1]]
+        n2 = np.vstack([nn, nn])
+        p.add("eiche", pos + n2 * 0.0006, n2, tri, farbe)
+        p.add("eiche", pos - n2 * 0.0006, -n2, tri[:, [0, 2, 1]], mix(farbe, "#ffffff", 0.10))
+    p.glow = g
+    for k in range(m):                                                      # senkrechte Rippen
+        a = math.tau * k / m
+        t = np.concatenate([np.linspace(0.005, 0.80, 10)])
+        r = rad(t)
+        d = np.array((math.cos(a), 0, math.sin(a)))
+        band(d * r[:, None] + np.outer(y0 - t * L, (0, 1, 0)), np.tile(d, (len(t), 1)), np.tile((-math.sin(a), 0, math.cos(a)), (len(t), 1)), 0.0033, farben[k % 4])
+    n = 22                                                                  # umlaufende Halme, über und unter den Rippen
+    for i in range(n):
+        t = 0.012 + (0.775 - 0.012) * i / (n - 1)
+        a = np.linspace(0, math.tau, m + 1)
+        w = np.where(np.arange(m + 1) % 2 == i % 2, 1, -1) * 0.0030
+        r = rad(t) + w
+        d = np.column_stack([np.cos(a), 0 * a, np.sin(a)])
+        steig = (rad(t + 0.01) - rad(t - 0.01)) / (0.02 * L)
+        quer = np.column_stack([-d[:, 0] * steig, np.ones(len(a)), -d[:, 2] * steig])
+        quer /= np.linalg.norm(quer, axis=1, keepdims=True)
+        band(d * r[:, None] + np.outer(np.full(len(a), y0 - t * L) + 0.0012 * np.sin(a * 3 + i * 2.1), (0, 1, 0)), d, quer, 0.0072, farben[(i * 3) % 4])
+    for s in (-1, 1):                                                       # offener Rand: schräge Halme über Kreuz
         for k in range(m):
-            pts, nn = [], []
-            for i, (y, r) in enumerate(zip(yy, rr)):
-                a = math.tau * k / m + richtung * i * math.pi / m * 0.5
-                kreuz = (i % 4)                                             # an jeder zweiten Lage kreuzen sich die Bänder
-                hoch = {0: 1, 1: 0, 2: -1, 3: 0}[kreuz] * richtung * (1 if k % 2 == 0 else 1)
-                q = r + 0.0022 * hoch
-                pts.append((q * math.cos(a), y, q * math.sin(a)))
-                nn.append((math.cos(a), 0.35, math.sin(a)))
-            pts, nn = np.array(pts), np.array(nn)
-            nn /= np.linalg.norm(nn, axis=1, keepdims=True)
-            d = np.gradient(pts, axis=0)
-            quer = np.cross(d, nn)
-            quer /= np.linalg.norm(quer, axis=1, keepdims=True)
-            b = 0.0062
-            e = pts.shape[0]
-            tri = []
-            for i in range(e - 1):
-                tri += [(i, i + 1, e + i + 1), (i, e + i + 1, e + i)]
-            tri = np.array(tri)
-            pos = np.vstack([pts - quer * b, pts + quer * b])
-            f = np.cross(pos[tri[0, 1]] - pos[tri[0, 0]], pos[tri[0, 2]] - pos[tri[0, 0]])
-            if f @ nn[0] < 0:
-                tri = tri[:, [0, 2, 1]]
-            n2 = np.vstack([nn, nn])
-            c = stroh[(k * 7 + (richtung > 0)) % 4]
-            p.add("eiche", pos + n2 * 0.0005, n2, tri, c)
-            p.add("eiche", pos - n2 * 0.0005, -n2, tri[:, [0, 2, 1]], mix(c, "#ffffff", 0.12))
-    for y, r, d in ((-0.602, 0.052, 0.0050), (-0.655, 0.1065, 0.0032), (-0.80, 0.1605, 0.0032), (-0.93, 0.1875, 0.0032), (-1.029, 0.191, 0.0062)):
-        p.tube("eiche", [(r * math.cos(a), y, r * math.sin(a)) for a in np.linspace(0, math.tau, 25)], d, "#c08c52", sides=6, cap=False)
-    for k in range(3):                                                      # Tragstern an der Fassung
+            a = math.tau * (k + np.linspace(0, 1.6 * s, 4)) / m
+            t = np.linspace(0.815, 0.985, 4)
+            d = np.column_stack([np.cos(a), 0 * a, np.sin(a)])
+            pts = d * (rad(t) + s * 0.0014)[:, None] + np.outer(y0 - t * L, (0, 1, 0))
+            v = np.gradient(pts, axis=0)
+            q = np.cross(v, d)
+            band(pts, d, q / np.linalg.norm(q, axis=1, keepdims=True), 0.0030, farben[(k + 1) % 4])
+    def reif(t, dicke, farbe, flach=1.0, extra=0.0):
+        r = rad(t) + extra
+        p.tube("eiche", [(r * math.cos(a), y0 - t * L, r * math.sin(a)) for a in np.linspace(0, math.tau, 33)], dicke, farbe, sides=6, cap=False)
+    p.glow = g * 0.15
+    for t in (0.797, 0.812):
+        reif(t, 0.0060, "#6b4526", extra=0.001)
+    p.glow = g
+    reif(0.990, 0.0065, "#c9945a")
+    reif(0.004, 0.0050, "#b98850")
+    for k in range(3):                                                      # Tragstern im Hals
         a = k * math.tau / 3
-        p.rod("eisen", (0.015 * math.cos(a), -0.604, 0.015 * math.sin(a)), (0.052 * math.cos(a), -0.602, 0.052 * math.sin(a)), 0.0018, "#2a2622", sides=5)
+        p.rod("eisen", (0.012 * math.cos(a), y0 - 0.306, 0.012 * math.sin(a)), (rad(0.30) * 0.98 * math.cos(a), y0 - 0.186, rad(0.30) * 0.98 * math.sin(a)), 0.0016, "#b9b5aa", sides=5)
     p.glow = 3.0 if an else 0.0
-    p.lathe("licht" if an else "keramik", [(0.0, -0.785), (0.018, -0.780), (0.030, -0.765), (0.0345, -0.745), (0.031, -0.720), (0.019, -0.690), (0.0145, -0.668), (0.0145, -0.652)], "#ffdb99" if an else "#e9e4d6", seg=20)
+    yb = y0 - 0.375
+    p.lathe("licht" if an else "keramik", [(0.0, yb - 0.108), (0.020, yb - 0.102), (0.036, yb - 0.084), (0.041, yb - 0.062), (0.036, yb - 0.040), (0.022, yb - 0.016), (0.0145, yb + 0.002)], "#ffdb99" if an else "#e9e4d6", seg=20)
+    return p
+
+
+def staender():
+    """Schmaler weißer Ständer aus Rohr neben der Küchentür, darüber graue Kleider. Ursprung: Boden, Mitte; Breite x."""
+    p = Shop("wz_kleiderstaender", ao=0.12)
+    p.wear = 0.1
+    w = "#dcdad3"
+    for s in (-1, 1):
+        for z in (-1, 1):
+            p.tube("lack", [(s * 0.235, 0.004, z * 0.150), (s * 0.235, 0.42, z * 0.018), (s * 0.235, 0.74, -z * 0.085)], 0.0085, w, sides=8)
+            p.lathe("gummi", [(0.012, 0), (0.012, 0.022), (0.009, 0.024)], "#cfccc4", seg=10, center=(s * 0.235, 0, z * 0.148))
+    for z in (-0.085, 0.085):
+        p.rod("lack", (-0.235, 0.74, z), (0.235, 0.74, z), 0.0085, w, sides=8)
+    for z, y in ((-0.112, 0.14), (0.112, 0.14)):
+        p.rod("lack", (-0.235, y, z), (0.235, y, z), 0.0065, w, sides=8)
+    # Tücher über den Stangen: vorn und hinten ungleich lang, mit Falten
+    for i, (x, z, br, vorn, hint, c, mat) in enumerate(((-0.105, 0.085, 0.235, 0.40, 0.30, "#8b8b84", "stoff"), (0.115, 0.085, 0.215, 0.33, 0.38, "#a3a29a", "strick"), (0.02, -0.085, 0.35, 0.36, 0.42, "#6f716c", "stoff"))):
+        g, tri = gitter(19, 15)
+        u, v = g[:, 0] * 2 - 1, g[:, 1]
+        l = v * (vorn + hint) - hint                                        # Lauf über die Stange
+        rr = 0.0125
+        bogenl = rr * math.pi / 2
+        th = np.clip(l / rr, -math.pi / 2, math.pi / 2)
+        tief = np.maximum(np.abs(l) - bogenl, 0)
+        amp = np.minimum(tief / 0.12, 1)
+        f = np.sin(u * 7.5 + i * 2 + np.sign(l) * 0.8) * 0.014 + np.sin(u * 15 + i) * 0.005
+        yy = 0.74 + rr * np.cos(th) - tief + 0.020 * np.sin(u * 3 + i) * amp
+        zz = z + rr * np.sin(th) + np.sign(l) * amp * (0.010 + 0.018 * np.minimum(tief / 0.3, 1)) + f * amp
+        xx = x + u * br / 2 * (1 - 0.10 * amp + 0.05 * np.sin(tief * 9 + i))
+        q = np.column_stack([xx, yy, zz])
+        n = normals(q, tri)
+        ob = np.abs(l) < 0.01
+        if n[ob][:, 1].sum() < 0:
+            tri, n = tri[:, [0, 2, 1]], -n
+        p.add(mat, q + n * 0.002, n, tri, c)
+        p.add(mat, q - n * 0.002, -n, tri[:, [0, 2, 1]], mix(c, "#000000", 0.12))
     return p
 
 
@@ -262,4 +347,4 @@ def schalter():
     return p
 
 
-BUILD = [regal, kiste, turnschuhe, rucksack, partial(korblampe, True), partial(korblampe, False), schalter]
+BUILD = [regal, kiste, turnschuhe, rucksack, staender, partial(korblampe, True), partial(korblampe, False), schalter]

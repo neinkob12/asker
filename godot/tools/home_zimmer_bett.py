@@ -80,7 +80,7 @@ def decke():
         g, tri = gitter(nu, nv)
         rest = np.column_stack([g[:, 0] * W, g[:, 1] * L])
         rand = np.minimum(np.minimum(rest[:, 0], W - rest[:, 0]), np.minimum(rest[:, 1], L - rest[:, 1]))
-        dick = staerke(rand)[:, None] + 0.002
+        dick = staerke(rand)[:, None] - 0.003
         q = rest * (0.90, 0.88)
         falte = 0.05 * welle(rest, 1.4, "decke-hoch", 1) + 0.045 * np.abs(welle(rest, 1.7, "decke-grat", 2)) + 0.02 * np.sin(welle(rest, 0.9, "decke-weg") * 5 + rest[:, 1] * 9)
         x = -0.665 + q[:, 0] + 0.05 * welle(rest, 1.2, "decke-x")
@@ -128,7 +128,7 @@ def bett():
     # Seiten, Auflageleisten, Leisten des Lattenrosts
     for s in (-1, 1):
         p.box("lack", (s * 0.715, 0.27, 0), (0.028, 0.17, 1.99), WEISS, bevel=0.005, n=1)
-        p.box("kiefer", (s * 0.687, 0.235, 0), (0.028, 0.03, 1.98), "#c8a478", n=0)
+        p.box("kiefer", (s * 0.687, 0.2410, 0), (0.028, 0.03, 1.98), "#c8a478", n=0)
         for z in (-0.93, 0.93):
             p.lathe("chrom", [(0.009, 0), (0.009, 0.002), (0.005, 0.0035), (0, 0.0025)], "#a9adb0", seg=10, axis="x", center=(s * 0.729 if s > 0 else -0.7325, 0.27, z))
     for k in range(13):

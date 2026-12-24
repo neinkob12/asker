@@ -63,7 +63,7 @@ def heizkoerper():
         p.rod("lack", (-0.44, y, 0.074), (0.44, y, 0.074), 0.0175, WEISS, sides=12)
     for s in (-1, 1):                                                       # Halter an der Wand
         for y in (0.22, 0.62):
-            p.box("lack", (s * 0.28, y, 0.022), (0.022, 0.030, 0.046), WEISS, bevel=0.003)
+            p.box("lack", (s * 0.32, y, 0.032), (0.022, 0.030, 0.064), WEISS, bevel=0.003)
     # Ventil und Thermostat, Vorlauf; Rücklauf auf derselben Seite
     y = oben - 0.020
     p.rod("messing", (0.43, y, 0.074), (0.468, y, 0.074), 0.0125, "#b9bdc0", sides=12)

@@ -1,16 +1,17 @@
-"""Schreibtisch mit Rechner und Drehstuhl (Auftrag 67). Tisch: Breite x, der Stuhl steht bei +z, die Wand liegt bei z = -0,34; Platte 0,758."""
+"""Schreibtisch mit zwei Bildschirmen, Rechner, Router und Drehstuhl (Auftrag 67), nach dem Video des Spielers. Tisch: Breite x, der Stuhl steht bei +z,
+die Wand liegt bei z = -0,34; Platte 0,758. Rechte Hand (Maus, Regal) = +x."""
 import math
+from functools import partial
 
 import numpy as np
 from shapely.geometry import box as rechteck
 
 import shopkit
 from home_zimmer_stoff import bogen, gitter, loft, normals, polster
-from shopkit import Shop, disc, fit_text, mix, rot, rrect, seed
+from shopkit import Shop, mix, rot, rrect, seed
 
 TOP = 0.758
-SCHWARZ, DUNKEL, GRAU = "#1e1e20", "#2b2b2e", "#55575b"
-GRUEN = "#38e060"
+SCHWARZ = "#1e1e20"
 
 
 def cells(s):
@@ -34,6 +35,18 @@ def cells(s):
         d.ellipse((538, y, 554, y + 16), fill="#6d7585")
         d.rectangle((562, y + 2, 562 + int(r.integers(30, 62)), y + 5), fill="#a6acb8")
         d.rectangle((562, y + 10, 562 + int(r.integers(20, 50)), y + 12), fill="#737b8a")
+    # zweiter Schirm: blaugraue Fläche, links eine Leiste mit Zeilen, unten heller Streifen
+    im, d = s.cell("wz_schirm2", 480, 270, "#5d6c78")
+    for y in range(270):
+        k = y / 270
+        d.line((0, y, 480, y), fill=tuple(int(a + (b - a) * k) for a, b in zip((74, 88, 100), (132, 148, 160))))
+    d.rectangle((0, 0, 118, 270), fill="#48545f")
+    for k in range(11):
+        w = int(r.integers(34, 78))
+        d.rectangle((12, 16 + k * 22, 24, 28 + k * 22), fill=("#a8b4bd", "#8a6f6a", "#7f9a8c")[k % 3])
+        d.rectangle((30, 19 + k * 22, 30 + w, 23 + k * 22), fill="#b9c3ca")
+    d.polygon([(118, 200), (250, 160), (360, 190), (480, 130), (480, 270), (118, 270)], fill="#8fa0ab")
+    d.rounded_rectangle((300, 34, 372, 52), 4, fill="#c9d1d6")
     im, d = s.cell("wz_zettel", 120, 170, "#ece8dd")
     d.rectangle((12, 14, 70, 20), fill="#55534e")
     y = 34
@@ -70,9 +83,8 @@ def stecker(p, at, turn=None, c="#1c1c1e"):
 
 def tisch():
     p = Shop("wz_schreibtisch", ao=0.16)
-    p.wear = 0.33
-    p.box("matt", (0, TOP - 0.014, 0), (1.60, 0.028, 0.66), "#2a2827", bevel=0.004, n=2)
-    p.lathe("plastik", [(0.032, 0), (0.032, 0.0015), (0.026, 0.0018), (0.024, -0.004), (0, -0.004)], SCHWARZ, seg=20, center=(-0.36, TOP, -0.27))
+    p.wear = 0.25
+    p.box("eiche", (0, TOP - 0.014, 0), (1.60, 0.028, 0.66), "#a87a4e", bevel=0.003, n=2)
     for x in (-0.74, 0.74):
         for z in (-0.28, 0.28):
             p.box("blech", (x, 0.372, z), (0.045, 0.716, 0.045), SCHWARZ, bevel=0.004)
@@ -80,96 +92,80 @@ def tisch():
         p.box("blech", (x, 0.7, 0), (0.030, 0.045, 0.52), SCHWARZ, bevel=0.003)
     for z in (-0.28, 0.28):
         p.box("blech", (0, 0.7, z), (1.44, 0.045, 0.030), SCHWARZ, bevel=0.003)
-    # Kabelkorb unter der Platte mit Steckdosenleiste
+    # Steckdosenleiste unter der Platte an der hinteren Zarge
     p.wear = 0.1
-    for z in (-0.265, -0.225, -0.185):
-        p.rod("eisen", (-0.42, 0.632, z), (0.42, 0.632, z), 0.0022, "#3a3a3d", sides=5)
-    for k in range(8):
-        x = -0.42 + k * 0.12
-        p.tube("eisen", [(x, 0.70, -0.268), (x, 0.634, -0.266), (x, 0.630, -0.225), (x, 0.634, -0.183), (x, 0.660, -0.181)], 0.0018, "#3a3a3d", sides=4)
-    p.box("plastik", (0.02, 0.652, -0.225), (0.38, 0.034, 0.052), "#d9d6cc", bevel=0.004)
+    p.box("plastik", (0.02, 0.652, -0.250), (0.38, 0.050, 0.034), "#d9d6cc", bevel=0.004)
     for k in range(5):
         x = -0.115 + k * 0.062
-        p.lathe("plastik", [(0, 0.001), (0.017, 0.001), (0.019, 0.0045), (0.021, 0.003)], "#bdb9ae", seg=14, center=(x, 0.6665, -0.225))
+        p.lathe("plastik", [(0, 0.001), (0.017, 0.001), (0.019, 0.0045), (0.021, 0.003)], "#bdb9ae", seg=14, axis="z", center=(x, 0.652, -0.2335))
         if k < 4:
-            c = ("#1c1c1e", "#1c1c1e", "#26262a", "#1c1c1e")[k]
-            p.lathe("plastik", [(0.0165, 0.0015), (0.0165, 0.020), (0.012, 0.0255), (0, 0.026)], c, seg=14, center=(x, 0.6665, -0.225))
-    p.glow = 1.8
-    p.box("licht", (0.19, 0.6695, -0.225), (0.012, 0.004, 0.020), "#e2502e", n=0)
-    p.glow = 0.0
-    # Schreibunterlage aus Stoff mit gekettelter Kante
+            p.lathe("plastik", [(0.0165, 0.0015), (0.0165, 0.020), (0.012, 0.0255), (0, 0.026)], "#1c1c1e", seg=14, axis="z", center=(x, 0.652, -0.2335))
+    # Schreibunterlage, lang und schwarz
     p.wear = 0.0
-    p.place((0, TOP, 0.055), rot(0, -90))
-    p.plate("stoff_fein", rrect(0.95, 0.42, 0.014, (0, 0)), 0.0, 0.0026, "#2c2d31", bevel=0.001)
+    p.place((0.12, TOP, 0.150), rot(0, -90))
+    p.plate("stoff_fein", rrect(0.90, 0.33, 0.014, (0, 0)), 0.0, 0.0022, "#26272b", bevel=0.001)
     p.place()
-    # Wanddose, Hauptkabel aus der Leiste
     dose(p, (-0.55, 0.30, -0.34))
     p.box("plastik", (-0.55, 0.30, -0.33), (0.02, 0.02, 0.004), "#d9d6cc", n=0)
     stecker(p, (-0.55, 0.30, -0.3335))
-    kabel(p, [(-0.55, 0.272, -0.3195), (-0.55, 0.19, -0.315), (-0.50, 0.10, -0.31), (-0.42, 0.11, -0.300), (-0.38, 0.40, -0.285), (-0.36, 0.60, -0.262), (-0.30, 0.645, -0.235), (-0.169, 0.652, -0.225)], 0.0036)
-    # Bildschirmkabel (Strom, Signal) durch die Durchführung in den Korb und zum Rechner
-    kabel(p, [(-0.012, 0.955, -0.232), (-0.03, 0.86, -0.262), (-0.20, 0.785, -0.300), (-0.335, 0.772, -0.285), (-0.355, 0.748, -0.268), (-0.34, 0.69, -0.24), (-0.22, 0.695, -0.21), (-0.115, 0.690, -0.225)])
-    kabel(p, [(0.012, 0.955, -0.232), (0.02, 0.85, -0.270), (-0.18, 0.778, -0.308), (-0.34, 0.768, -0.292), (-0.368, 0.745, -0.276), (-0.33, 0.655, -0.25), (0.05, 0.645, -0.258), (0.36, 0.64, -0.265), (0.47, 0.50, -0.325), (0.53, 0.40, -0.318), (0.545, 0.36, -0.272)])
-    # Rechner: Netzkabel
-    kabel(p, [(0.071, 0.690, -0.225), (0.10, 0.705, -0.22), (0.30, 0.665, -0.235), (0.44, 0.50, -0.31), (0.52, 0.22, -0.325), (0.56, 0.11, -0.310), (0.56, 0.095, -0.272)], 0.0034)
-    # Tastatur, Maus, Boxen: über die Hinterkante bzw. durch die Durchführung
-    kabel(p, [(0.05, TOP + 0.010, 0.098), (0.045, TOP + 0.0055, 0.05), (-0.05, TOP + 0.0055, -0.06), (-0.22, TOP + 0.003, -0.20), (-0.345, TOP + 0.004, -0.255), (-0.358, TOP - 0.02, -0.27), (-0.35, 0.68, -0.262), (-0.30, 0.645, -0.255), (0.10, 0.640, -0.262), (0.40, 0.62, -0.28), (0.50, 0.42, -0.318), (0.575, 0.34, -0.272)], 0.0018)
-    kabel(p, [(-0.27, TOP + 0.012, 0.115), (-0.275, TOP + 0.0055, 0.06), (-0.30, TOP + 0.003, -0.16), (-0.36, TOP + 0.004, -0.245), (-0.366, TOP - 0.02, -0.27), (-0.36, 0.66, -0.264)], 0.0014)
-    kabel(p, [(-0.62, TOP + 0.05, -0.243), (-0.61, TOP + 0.006, -0.262), (-0.50, TOP + 0.003, -0.285), (-0.375, TOP + 0.004, -0.262), (-0.364, TOP - 0.02, -0.262), (-0.35, 0.65, -0.25)], 0.0018)
-    kabel(p, [(0.62, TOP + 0.05, -0.243), (0.60, TOP + 0.006, -0.270), (0.30, TOP + 0.003, -0.290), (-0.10, TOP + 0.003, -0.296), (-0.345, TOP + 0.004, -0.284), (-0.356, TOP - 0.02, -0.272), (-0.34, 0.66, -0.262)], 0.0018)
-    # Zettel, flach, damit Glas und Schachtel darauf stehen können
-    for c, x, z, a, y in (("wz_zettel", 0.565, 0.155, -4, 0.0004), ("wz_zettel", 0.555, 0.150, 5, 0.0008)):
+    kabel(p, [(-0.55, 0.272, -0.3195), (-0.55, 0.19, -0.315), (-0.50, 0.10, -0.31), (-0.42, 0.11, -0.300), (-0.34, 0.40, -0.30), (-0.28, 0.60, -0.285), (-0.22, 0.650, -0.255), (-0.169, 0.652, -0.250)], 0.0036)
+    # Kabel gehen hinter der Platte hinunter in die Leiste
+    for k, (x, y, z) in enumerate(((-0.20, 0.965, -0.232), (0.46, 0.965, -0.200), (0.10, 0.83, -0.305), (-0.60, 0.775, -0.243))):
+        sx = -0.115 + k * 0.062
+        weg = [(x, y, z), (x + 0.01, y - 0.05, z - 0.045)] + ([(x + 0.01, 0.80, -0.318)] if y > 0.9 else []) + [(x * 0.8 + sx * 0.2, TOP - 0.02, -0.3355), (x * 0.4 + sx * 0.6, 0.62, -0.320), (sx + 0.02, 0.585, -0.250), (sx, 0.600, -0.205), (sx, 0.640, -0.202), (sx, 0.652, -0.209)]
+        kabel(p, weg)
+    # Tastatur und Maus: flach nach hinten zum Rechner
+    kabel(p, [(-0.10, TOP + 0.010, 0.080), (-0.08, TOP + 0.0055, 0.04), (0.00, TOP + 0.003, -0.05), (0.06, TOP + 0.003, -0.12), (0.075, TOP + 0.010, -0.150)], 0.0018)
+    kabel(p, [(0.355, TOP + 0.012, 0.095), (0.35, TOP + 0.0055, 0.05), (0.27, TOP + 0.003, -0.03), (0.17, TOP + 0.003, -0.10), (0.125, TOP + 0.010, -0.150)], 0.0014)
+    # Karten und Zettel neben dem Router, flach
+    for c, x, z, a, y in (("wz_zettel", -0.44, -0.02, -14, 0.0004), ("wz_zettel", -0.455, 0.00, 12, 0.0008)):
         p.place((x, TOP + y, z), rot(a, -90))
-        p.label(c, (0, 0, 0), (0.148, 0.21), mat="papier")
+        p.label(c, (0, 0, 0), (0.105, 0.148), mat="papier")
     p.place()
     p.solid((0, 0.38, 0), (1.6, 0.76, 0.66))
     return p
 
 
-def monitor():
-    """Steht auf der Tischplatte; Ursprung = Mitte des Fußes."""
-    p = Shop("wz_monitor", ao=0.10)
-    p.wear = 0.15
+def monitor(name="wz_monitor", bild="wz_schirm"):
+    """Schmaler schwarzer Bildschirm, 0,61 × 0,36; Ursprung = Mitte des Fußes auf der Platte."""
+    p = Shop(name, ao=0.08)
+    p.wear = 0.1
     p.place((0, 0, 0), rot(0, -90))
-    p.plate("blech", rrect(0.27, 0.19, 0.02), 0.0, 0.008, "#2e2f32", bevel=0.002)
+    p.plate("blech", rrect(0.23, 0.17, 0.02), 0.0, 0.008, "#232326", bevel=0.002)
     p.place()
-    p.tube("blech", bogen([(0, 0.006, -0.055), (0, 0.10, -0.062), (0, 0.28, -0.060), (0, 0.42, -0.058)], 3), [0.026] * 10, "#2e2f32", sides=12, flat=0.45)
-    p.lathe("blech", [(0.034, 0), (0.034, 0.004), (0.026, 0.008)], "#38393d", seg=20, center=(0, 0.006, -0.055))
-    p.box("plastik", (0, 0.40, -0.046), (0.11, 0.11, 0.026), "#26272a", bevel=0.008)
-    y = 0.422
-    p.box("plastik", (0, y, -0.012), (0.70, 0.36, 0.042), "#232427", bevel=0.018, n=2)      # Rücken
-    p.box("plastik", (0, y, 0.010), (0.82, 0.478, 0.020), "#1b1b1d", bevel=0.005, n=2)
-    p.glow = 0.95
-    p.label("wz_schirm", (0, y + 0.004, 0.0206), (0.80, 0.452))
-    p.glow = 2.0
-    p.box("licht", (0.37, y - 0.2335, 0.0202), (0.010, 0.0022, 0.0012), "#bfe6ff", n=0)
+    p.tube("blech", bogen([(0, 0.006, -0.045), (0, 0.10, -0.050), (0, 0.22, -0.048), (0, 0.32, -0.046)], 3), [0.022] * 10, "#232326", sides=12, flat=0.45)
+    p.box("plastik", (0, 0.32, -0.036), (0.10, 0.10, 0.022), "#1f1f22", bevel=0.006)
+    y = 0.315
+    p.box("plastik", (0, y - 0.02, -0.010), (0.40, 0.20, 0.034), "#1f1f22", bevel=0.014, n=2)
+    p.box("plastik", (0, y, 0.006), (0.614, 0.362, 0.016), "#1b1b1d", bevel=0.004, n=2)
+    p.glow = 0.62
+    p.label(bild, (0, y + 0.004, 0.0146), (0.600, 0.340))
     p.glow = 0.0
-    for k in range(7):                                                       # Lüftungsschlitze hinten
-        p.box("matt", (0, y + 0.10 + k * 0.009, -0.0334), (0.34, 0.0035, 0.001), "#0f0f10", n=0)
+    for k in range(5):
+        p.box("matt", (0, y + 0.03 + k * 0.009, -0.0274), (0.20, 0.0035, 0.001), "#0f0f10", n=0)
     return p
 
 
 def tastatur():
-    """Tastatur und Maus auf der Unterlage: Ursprung = Mitte des Tischs in der Platte (gleiche Maße wie der Tisch)."""
+    """Helle Tastatur mit bunten Tasten (Mint, Rosa, Creme) und Licht darunter, etwas schräg. Ursprung = Mitte des Tischs in Höhe der Platte."""
     p = Shop("wz_tastatur", ao=0.03)
-    p.wear = 0.1
-    y0 = 0.0026
-    p.place((0.05, y0, 0.17), rot(0, 3.5))
-    p.box("plastik", (0, 0.009, 0), (0.440, 0.016, 0.142), "#1c1c1f", bevel=0.004, n=2)
-    p.box("alu", (0, 0.0172, 0), (0.432, 0.0012, 0.134), "#38393d", n=0)
-    p.glow = 1.1                                                             # Lichtstreifen rundum
-    for k in range(22):
-        c = _regenbogen(k / 22, 0.75, 1.0)
-        for s in (-1, 1):
-            p.box("licht", (-0.209 + k * 0.0199, 0.008, s * 0.0709), (0.0199, 0.003, 0.0012), c, n=0)
-    u, z0 = 0.0190, -0.0555
-    reihen = [[1] * 13 + [2] + [None, 1, 1], [1.5] + [1] * 12 + [1.5] + [None, 1, 1], [1.75] + [1] * 11 + [2.25] + [None, 1, 1], [1.25] + [1] * 11 + [2.75] + [None, 1, 1], [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25] + [None, 1, 1]]
-    ges = 15 + 0.5 + 2
-    b = 0.426 / ges
+    p.wear = 0.0
+    y0 = 0.0022
+    p.place((-0.10, y0, 0.185), rot(-4, 3.5))
+    p.box("plastik", (0, 0.009, 0), (0.392, 0.016, 0.142), "#e4e1da", bevel=0.004, n=2)
+    # Boden zwischen den Tasten leuchtet in Regenbogenfarben
+    p.glow = 0.55
+    for k in range(20):
+        p.box("licht", (-0.1805 + k * 0.019, 0.0170, 0), (0.019, 0.0012, 0.128), _regenbogen(0.92 - k / 20 * 0.95, 0.80, 0.85), n=0)
+    p.glow = 0.0
+    u, z0 = 0.0212, -0.0530
+    reihen = [[1] * 13 + [2] + [1], [1.5] + [1] * 12 + [1.5] + [1], [1.75] + [1] * 11 + [2.25] + [1], [2.25] + [1] * 10 + [1.75] + [1, 1], [1.25, 1.25, 1.25, 6.25, 1, 1, 1] + [1, 1, 1]]
+    b = 0.380 / 16
     pos, nrm, col, tri = [], [], [], []
+    mint, rosa, creme = (np.array(shopkit.srgb(c)) for c in ("#8fd3bd", "#e3a0a0", "#e6e0cf"))
 
     def taste(x, z, w, h, c):
-        a, e, t = w / 2 - 0.0007, 0.0085, 0.0016
+        a, e, t = w / 2 - 0.0012, 0.0092, 0.0018
         uu = [(-a, 0, -e), (a, 0, -e), (a, 0, e), (-a, 0, e)]
         oo = [(-a + t, h, -e + t * 0.7), (a - t, h, -e + t * 0.7), (a - t, h - 0.0008, e - t * 1.3), (-a + t, h - 0.0008, e - t * 1.3)]
         n0 = len(pos)
@@ -180,51 +176,121 @@ def tastatur():
             pos.append(q)
             nrm.append((np.sign(q[0]), 0.35, np.sign(q[2])))
         for q in range(n0, n0 + 8):
-            pos[q] = (pos[q][0] + x, pos[q][1] + 0.0172, pos[q][2] + z)
-            col.append(np.array(c) * (1.0 if q < n0 + 4 else 0.62))
+            pos[q] = (pos[q][0] + x, pos[q][1] + 0.0174, pos[q][2] + z)
+            col.append(np.array(c) * (1.0 if q < n0 + 4 else 0.80))
         tri.extend([(n0, n0 + 1, n0 + 2), (n0, n0 + 2, n0 + 3)])
         for k in range(4):
             i, j = k, (k + 1) % 4
             tri.extend([(n0 + i, n0 + j, n0 + 4 + j), (n0 + i, n0 + 4 + j, n0 + 4 + i)])
     for r, reihe in enumerate(reihen):
-        x = -0.213
-        for w in reihe:
-            if w is None:
-                x += 0.5 * b
-                continue
-            taste(x + w * b / 2, z0 + 0.018 + r * u, w * b, 0.0085 - 0.0012 * min(r, 3) + (0.001 if r == 4 else 0), _regenbogen((x + 0.213) / 0.426 * 0.92 + r * 0.025, 0.62, 0.92))
+        x = -0.190
+        for i, w in enumerate(reihe):
+            rand = i == 0 or i >= len(reihe) - 2
+            f = mint if rand or r == 0 and i > 11 else rosa if (i + r) % 7 in (1, 2) and r in (0, 1, 3) else creme
+            taste(x + w * b / 2, z0 + 0.0095 + r * u * 1.03, w * b, 0.0092 - 0.0012 * min(r, 3) + (0.001 if r == 4 else 0), f)
             x += w * b
-    x = -0.213
-    for k in range(17):                                                      # obere Reihe
-        if k in (1, 5, 9, 13):
-            x += 0.35 * b
-        taste(x + b * 0.46, z0 - 0.0035, b * 0.94, 0.0085, _regenbogen((x + 0.213) / 0.426 * 0.92 - 0.02, 0.62, 0.92))
-        x += b * 0.945
-    p.glow = 0.30
     p.add("plastik", pos, nrm, tri, np.clip(np.array(col), 0, 1))
-    p.glow = 0.0
     for s in (-1, 1):
-        p.box("gummi", (s * 0.17, 0.0008, 0.055), (0.03, 0.0020, 0.010), "#111112", n=0)
-    # Maus: gewölbt, zwei Tasten, Rad, Lichtring
-    p.place((-0.27, y0, 0.17), rot(-6))
+        p.box("gummi", (s * 0.15, 0.0008, 0.055), (0.03, 0.0020, 0.010), "#111112", n=0)
+    p.place()
+    return p
+
+
+def maus():
+    """Weiß-rosa Maus, gewölbt, zwei Tasten, Rad, zwei rosa Lichtstreifen."""
+    p = Shop("wz_maus", ao=0.02)
+    p.wear = 0.0
     g, t = gitter(13, 17)
     q = np.sin((g * 2 - 1) * math.pi / 2)
     a, v = q[:, 0], q[:, 1]
-    w = 0.031 * (1 - 0.10 * np.exp(-(v + 0.1) ** 2 / 0.1))
+    w = 0.032 * (1 - 0.10 * np.exp(-(v + 0.1) ** 2 / 0.1))
     k2 = np.maximum(np.abs(a), np.abs(v))
     r2 = np.where(k2 > 1e-6, np.hypot(a, v) / np.maximum(k2, 1e-6), 1)
     x, z = a / r2 ** 0.75 * w, v / r2 ** 0.9 * 0.061
-    h = 0.004 + (0.034 - 0.006 * v ** 2 + 0.005 * v) * np.clip((1 - np.abs(a) ** 3.5) * (1 - np.abs(v) ** 3.0), 0, 1) ** 0.5
-    h -= 0.0014 * np.exp(-(a / 0.05) ** 2) * (v < -0.05)
+
+    def hoch(a, v):
+        return 0.004 + (0.034 - 0.006 * v ** 2 + 0.005 * v) * np.clip((1 - np.abs(a) ** 3.5) * (1 - np.abs(v) ** 3.0), 0, 1) ** 0.5
+    h = hoch(a, v) - 0.0014 * np.exp(-(a / 0.05) ** 2) * (v < -0.05)
     m = np.column_stack([x, h, z])
     nn = normals(m, t)
-    p.add("plastik", m, nn * np.sign(nn[:, 1].sum()), t, "#222225")
-    p.place((-0.27, y0, 0.17), rot(-6))
+    p.add("plastik", m, nn * np.sign(nn[:, 1].sum()), t, "#e3d9dc")
     p.lathe("gummi", [(0.0068, -0.0032), (0.0078, -0.002), (0.0078, 0.002), (0.0068, 0.0032)], "#3a3a3e", seg=14, axis="x", center=(0, 0.0315, -0.030))
-    ring = np.array([(w1 * math.sin(k), 0.0044, 0.0605 * math.cos(k)) for k, w1 in ((j * math.tau / 24, 0.0308) for j in range(25))])
-    p.glow = 1.6
-    p.tube("licht", ring * (0.97, 1, 0.99), 0.0014, "#e64fc8", sides=4, cap=False)
+    p.glow = 1.3
+    for s in (-1, 1):
+        vv = np.linspace(-0.25, 0.72, 9)
+        aa = s * np.linspace(0.30, 0.62, 9)
+        rr = np.hypot(aa, vv) / np.maximum(np.maximum(np.abs(aa), np.abs(vv)), 1e-6)
+        p.tube("licht", np.column_stack([aa / rr ** 0.75 * 0.0315, hoch(aa, vv) + 0.0003, vv / rr ** 0.9 * 0.061]), 0.0022, "#ec4fe0", sides=5)
     p.glow = 0.0
+    p.place()
+    return p
+
+
+def kleinkram():
+    """Router mit rotem Deckel, Kopfhörer, Stofftier, Spielecontroller, heller Stoffballen in der Ecke. Ursprung wie die Tastatur."""
+    p = Shop("wz_tisch_kram", ao=0.05)
+    p.wear = 0.0
+    # Router: weiß, dunkelroter Deckel, Lüftungsschlitze, zwei grüne Lämpchen, liegt schräg
+    p.place((-0.63, 0, -0.165), rot(8))
+    p.rbox("plastik", (0, 0.021, 0), (0.245, 0.036, 0.165), "#e0ddd4", bevel=0.012, n=2)
+    p.rbox("plastik", (0.008, 0.0385, 0.010), (0.205, 0.008, 0.122), "#7c2227", bevel=0.0035, n=2)
+    for k in range(9):
+        p.box("matt", (-0.092 + k * 0.023, 0.0392, -0.066), (0.014, 0.001, 0.010), "#8b8880", n=0)
+    p.glow = 1.5
+    for x in (0.045, 0.080):
+        p.box("licht", (x, 0.0430, 0.062), (0.022, 0.0012, 0.0042), "#7dff3a", n=0)
+    p.glow = 0.0
+    for x in (-0.09, 0.09):
+        p.box("gummi", (x, 0.0018, 0), (0.02, 0.0036, 0.12), "#2a2a2c", n=0)
+    # kleine weiße Dose auf den Karten
+    p.place((-0.45, 0.0012, -0.015), rot(10))
+    p.box("plastik", (0, 0.010, 0), (0.078, 0.020, 0.090), "#e2dfd6", bevel=0.006, n=2)
+    p.box("matt", (0, 0.0203, 0), (0.024, 0.0008, 0.028), "#4a4a4c", n=0)
+    # Kopfhörer, liegt
+    p.place((-0.50, 0, 0.235), rot(150))
+    w = np.linspace(-0.12, math.pi + 0.12, 17)
+    q = np.column_stack([0.083 * np.cos(w), 0.034 + 0.004 * np.sin(w), -0.088 * np.sin(w)])
+    p.tube("plastik", q, 0.0085, "#242427", sides=8, flat=0.5)
+    p.tube("leder", q[4:13] * (0.93, 1, 0.93) + (0, 0.0, 0), 0.0075, "#303034", sides=8)
+    for s in (-1, 1):
+        prof = [(0.036, -0.004), (0.036, 0.008), (0.030, 0.014), (0, 0.014)]
+        p.lathe("plastik", prof if s > 0 else [(r, -y) for r, y in prof[::-1]], "#242427", seg=18, axis="x", center=(s * 0.083, 0.037, 0.016))
+        ring = [(s * 0.076, 0.037 + 0.025 * math.cos(b), 0.016 + 0.025 * math.sin(b)) for b in np.linspace(0, math.tau, 15)]
+        p.tube("leder", ring, 0.0105, "#303034", sides=7, cap=False)
+    # Stofftier: grau-weiß, sitzt am Router
+    p.place((-0.745, 0, 0.02), rot(35))
+    fell, hell, dkl = "#8f8b84", "#d8d4ca", "#3c3936"
+    p.blob("stoff", (0, 0.044, 0), (0.040, 0.046, 0.036), fell, seg=14, rings=9)
+    p.blob("stoff", (0, 0.040, 0.012), (0.028, 0.034, 0.028), hell, seg=12, rings=8)
+    p.blob("stoff", (0, 0.106, 0.006), (0.038, 0.032, 0.033), hell, seg=14, rings=9)
+    p.blob("stoff", (0, 0.094, 0.034), (0.014, 0.011, 0.014), hell, seg=10, rings=6)
+    p.blob("matt", (0, 0.099, 0.047), (0.005, 0.004, 0.004), "#1b1b1d", seg=8, rings=5)
+    for s in (-1, 1):
+        p.blob("stoff", (s * 0.017, 0.110, 0.029), (0.012, 0.010, 0.009), dkl, seg=8, rings=6)
+        p.blob("keramik", (s * 0.016, 0.111, 0.0365), (0.0035, 0.0035, 0.003), "#121213", seg=6, rings=5)
+        p.blob("stoff", (s * 0.028, 0.136, 0.002), (0.012, 0.014, 0.007), fell, seg=8, rings=6)
+        p.blob("stoff", (s * 0.040, 0.060, 0.012), (0.012, 0.028, 0.013), fell, seg=8, rings=6)
+        p.blob("stoff", (s * 0.024, 0.013, 0.034), (0.014, 0.013, 0.024), fell, seg=8, rings=6)
+    # Controller, weiß
+    p.place((0.615, 0, 0.225), rot(-20))
+    ringe = []
+    for t in np.linspace(-1, 1, 15):
+        b = 0.022 + 0.016 * abs(t) ** 1.5 - 0.030 * max(abs(t) - 0.75, 0)
+        zc = 0.030 * abs(t) ** 2.2
+        hh = 0.0165 - 0.004 * abs(t) ** 2 - 0.028 * max(abs(t) - 0.80, 0)
+        ringe.append([(t * 0.072, 0.0185 - 0.004 * abs(t) + hh * math.sin(w), zc + b * math.cos(w)) for w in np.linspace(0, math.tau, 14, endpoint=False)])
+    loft(p, "plastik", ringe, "#e4e2db", (True, True))
+    for x, z in ((-0.040, -0.004), (0.020, 0.012)):
+        p.lathe("gummi", [(0.0075, 0.028), (0.0060, 0.036), (0.0085, 0.039), (0.0080, 0.042), (0, 0.041)], "#2c2c2e", seg=12, center=(x, 0, z))
+    for x, z, c in ((0.044, -0.006, "#c9b23c"), (0.036, 0.002, "#3f6da0"), (0.052, 0.002, "#b0393a"), (0.044, 0.010, "#4a8a5a")):
+        p.lathe("plastik", [(0.0036, 0.026), (0.0036, 0.0325), (0, 0.033)], c, seg=8, center=(x, 0, z))
+    # heller gemusterter Ballen, lehnt hinten in der Ecke
+    p.place((0.735, 0.0, -0.215), rot(-20, -9))
+    ringe = []
+    for i, t in enumerate(np.linspace(0, 1, 9)):
+        k = (0.80, 0.97, 1, 1, 0.98, 1, 0.99, 0.95, 0.72)[i]
+        ringe.append([(0.062 * k * math.copysign(abs(math.cos(w)) ** 0.7, math.cos(w)), 0.008 + 0.40 * t, 0.040 * k * math.copysign(abs(math.sin(w)) ** 0.7, math.sin(w))) for w in np.linspace(0, math.tau, 16, endpoint=False)])
+    loft(p, "geflecht", ringe, "#b09a7c", (True, True))
     p.place()
     return p
 
@@ -234,117 +300,19 @@ def _regenbogen(t, s, v):
     return colorsys.hsv_to_rgb(t % 1.0, s, v)
 
 
-def luefter(p, c, r, turn=None, licht=GRUEN, blaetter=9, n=20):
-    """Lüfter, schaut nach +z: Rahmenring leuchtet, sieben bis neun geschwungene Blätter, Nabe."""
-    old = (np.array(p.at), np.array(p.turn))
-    t = np.eye(3) if turn is None else turn
-    p.place(old[1] @ np.asarray(c, float) + old[0], old[1] @ t)
-    p.lathe("plastik", [(r, 0.018), (r, 0), (r * 1.06, 0), (r * 1.06, 0.018)], "#17181a", seg=n, axis="z")
-    p.glow = 2.4
-    p.lathe("licht", [(r * 1.055, 0.0183), (r * 0.945, 0.0183), (r * 0.94, 0.013)], licht, seg=n, axis="z")
-    p.glow = 0.45
-    pos, nrm, tri = [], [], []
-    for k in range(blaetter):
-        a0 = math.tau * k / blaetter
-        b = len(pos)
-        for i in range(4):
-            q = 0.30 + 0.60 * i / 3
-            for j, z in ((0, 0.011), (1, 0.005)):
-                a = a0 + 0.20 * i / 3 + j * (0.42 - 0.03 * i)
-                pos.append((q * r * math.cos(a), q * r * math.sin(a), z))
-                nrm.append((0.3 * math.sin(a), -0.3 * math.cos(a), 1))
-        for i in range(3):
-            q = b + i * 2
-            tri += [(q, q + 1, q + 3), (q, q + 3, q + 2)]
-    p.add("plastik", pos, nrm, tri, mix("#2f3a33", licht, 0.35))
-    p.glow = 0.0
-    p.lathe("plastik", [(r * 0.33, 0.002), (r * 0.33, 0.013), (r * 0.28, 0.015), (0, 0.015)], "#1c1d1f", seg=12, axis="z")
-    p.place(*old)
-
-
 def rechner():
-    """Gehäuse 0,21 × 0,46 × 0,44: Front +z mit drei Lüftern, Glas an der Seite -x (zum Zimmer), Anschlüsse hinten."""
+    """Kleiner schwarzer Rechner, steht hinter den Bildschirmen auf der Platte: 0,19 × 0,38 × 0,17."""
     p = Shop("wz_rechner", ao=0.08)
-    p.wear = 0.12
-    W, H, D, t = 0.21, 0.44, 0.44, 0.004
-    c = "#1d1e20"
-    for x in (-0.08, 0.08):
-        for z in (-0.17, 0.17):
-            p.box("gummi", (x, 0.010, z), (0.030, 0.020, 0.045), "#111112", bevel=0.003)
-    y = 0.02
-    p.box("blech", (0, y + t / 2, 0), (W, t, D), c, bevel=0.001)
-    p.box("blech", (0, y + H - t / 2, 0), (W, t, D), c, bevel=0.001)
-    p.box("blech", (W / 2 - t / 2, y + H / 2, 0), (t, H - 2 * t, D), c, n=0)
-    p.box("blech", (0, y + H / 2, -D / 2 + t / 2), (W - 2 * t, H - 2 * t, t), "#242528", n=0)
-    for s in (-1, 1):                                                         # Kantenleisten
-        p.box("blech", (s * (W / 2 - 0.006), y + H / 2, D / 2 - 0.006), (0.012, H, 0.012), c, bevel=0.002)
-        p.box("blech", (0, y + H / 2 + s * (H / 2 - 0.006), D / 2 - 0.006), (W - 0.024, 0.012, 0.012), c, bevel=0.002)
-    p.box("blech", (-W / 2 + 0.006, y + H / 2, -D / 2 + 0.006), (0.012, H, 0.012), c, bevel=0.002)
-    # Front: Gitter vor drei Lüftern
-    for k in range(3):
-        luefter(p, (0, y + 0.082 + k * 0.138, D / 2 - 0.032), 0.060)
-        p.box("blech", (0, y + 0.013 + k * 0.138, D / 2 - 0.022), (W - 0.02, 0.012, 0.016), c, n=0)
-    p.box("blech", (0, y + 0.427, D / 2 - 0.022), (W - 0.02, 0.012, 0.016), c, n=0)
-    for k in range(13):
-        x = -0.084 + k * 0.014
-        p.box("blech", (x, y + H / 2, D / 2 - 0.0035), (0.0022, H - 0.022, 0.003), "#2a2b2e", n=0)
-    # Innen: Platine, Netzteilblende, Grafikkarte, Kühler, Speicher, Kabel
-    p.box("matt", (W / 2 - 0.012, y + 0.25, -0.04), (0.004, 0.30, 0.25), "#1f2f2a", n=0)
-    p.box("blech", (0.0, y + 0.052, -0.03), (W - 0.016, 0.092, 0.37), "#26272a", bevel=0.002)
-    p.box("plastik", (0.02, y + 0.175, -0.045), (0.12, 0.045, 0.27), "#2d2f33", bevel=0.005)
-    p.box("alu", (0.02, y + 0.1985, -0.045), (0.118, 0.002, 0.268), "#5a5d61", n=0)
-    p.glow = 2.2
-    p.box("licht", (-0.0405, y + 0.186, -0.045), (0.0015, 0.004, 0.22), GRUEN, n=0)
-    p.glow = 0.0
-    for k in range(7):
-        p.box("alu", (0.005 + k * 0.010, y + 0.33, -0.06), (0.0022, 0.12, 0.10), "#8f9397", n=0)
-    luefter(p, (-0.006, y + 0.33, -0.06), 0.052, turn=rot(-90), n=18, blaetter=7)
-    for k in range(4):
-        p.box("alu", (0.070, y + 0.33, 0.012 + k * 0.011), (0.050, 0.125, 0.005), "#3a3c40", n=0)
-        p.glow = 1.6
-        p.box("licht", (0.0435, y + 0.33, 0.012 + k * 0.011), (0.004, 0.125, 0.005), mix(GRUEN, "#7ad7ff", k / 5), n=0)
-        p.glow = 0.0
-    for k in range(4):
-        p.tube("gummi", bogen([(0.05, y + 0.098, 0.105 + k * 0.007), (0.02, y + 0.16, 0.115 + k * 0.007), (0.04, y + 0.26, 0.095 + k * 0.007), (0.088, y + 0.29, 0.075 + k * 0.007)], 3), 0.0028, "#3c4f44", sides=5)
-    luefter(p, (0.0, y + 0.33, -D / 2 + 0.024), 0.052, turn=rot(0), n=18)
-    # Glas
-    p.alpha = 0.20
-    p.box("glas", (-W / 2 + 0.0015, y + H / 2, 0), (0.003, H - 0.024, D - 0.024), "#40464a", n=0)
-    p.box("matt", (-W / 2 + 0.0035, y + H / 2, -D / 2 + 0.016), (0.002, H - 0.024, 0.008), "#141415", n=0)
-    p.box("matt", (-W / 2 + 0.0035, y + H / 2, D / 2 - 0.016), (0.002, H - 0.024, 0.008), "#141415", n=0)
-    for yy in (0.030, H - 0.030):
-        for z in (-0.195, 0.195):
-            p.lathe("chrom", [(0.006, 0), (0.006, 0.003), (0, 0.0035)], "#7d8084", seg=10, axis="x", center=(0, 0, 0)) if False else p.rod("chrom", (-W / 2 - 0.003, y + yy, z), (-W / 2 + 0.004, y + yy, z), 0.006, "#7d8084", sides=10)
-    # Rückseite: Netzbuchse, Anschlüsse, Slotbleche mit Kabelsteckern
-    p.box("matt", (0, y + 0.075, -D / 2 - 0.001), (0.05, 0.032, 0.004), "#111112", n=0)
-    p.box("plastik", (0, y + 0.075, -D / 2 - 0.018), (0.024, 0.018, 0.036), "#1b1b1d", bevel=0.004)
-    p.box("matt", (0.065, y + 0.33, -D / 2 - 0.0005), (0.04, 0.15, 0.002), "#5f6266", n=0)
-    for k in range(5):
-        p.box("matt", (0.065, y + 0.275 + k * 0.026, -D / 2 - 0.0016), (0.014, 0.012, 0.002), "#1a1c22", n=0)
-        p.box("blech", (-0.02, y + 0.13 + k * 0.020, -D / 2 - 0.0005), (0.12, 0.014, 0.002), "#4a4c50", n=0)
-    p.box("plastik", (-0.015, y + 0.335 - 0.0, -D / 2 - 0.0), (0.001, 0.001, 0.002), "#1b1b1d", n=0)
-    p.box("plastik", (-0.015, 0.36, -D / 2 - 0.012), (0.022, 0.012, 0.030), "#1b1b1d", bevel=0.003)
-    p.box("plastik", (0.015, 0.34, -D / 2 - 0.012), (0.014, 0.008, 0.030), "#1b1b1d", bevel=0.002)
-    p.rod("chrom", (0.07, y + H - 0.001, 0.19), (0.07, y + H + 0.002, 0.19), 0.007, "#8b8e92", sides=12)
-    return p
-
-
-def box_():
-    """Aktivbox, 0,11 × 0,20 × 0,12, vorn +z."""
-    p = Shop("wz_box", ao=0.05)
     p.wear = 0.15
-    p.box("matt", (0, 0.102, 0), (0.11, 0.196, 0.118), "#252527", bevel=0.005, n=2)
-    p.box("matt", (0, 0.102, 0.0595), (0.102, 0.186, 0.003), "#1c1c1e", bevel=0.001)
-    for x in (-0.04, 0.04):
-        for z in (-0.045, 0.045):
-            p.lathe("gummi", [(0.008, 0), (0.008, 0.005)], "#111112", seg=8, center=(x, 0, z))
-    p.lathe("gummi", [(0.043, 0.0), (0.043, 0.002), (0.040, 0.003), (0.037, 0.0055), (0.034, 0.003), (0.031, 0.0015)], "#26272a", seg=26, axis="z", center=(0, 0.074, 0.0608))
-    p.lathe("matt", [(0.031, 0.0015), (0.013, -0.0002)], "#4c4c50", seg=26, axis="z", center=(0, 0.074, 0.0608))
-    p.lathe("matt", [(0.013, -0.0002), (0.011, 0.004), (0.006, 0.0066), (0, 0.0072)], "#333336", seg=16, axis="z", center=(0, 0.074, 0.0608))
-    p.lathe("alu", [(0.022, 0), (0.022, 0.0015), (0.017, 0.002), (0.012, 0.0008)], "#3a3b3e", seg=20, axis="z", center=(0, 0.152, 0.0608))
-    p.lathe("matt", [(0.012, 0.0008), (0.008, 0.0038), (0, 0.0052)], "#55555a", seg=14, axis="z", center=(0, 0.152, 0.0608))
-    p.rod("chrom", (0.036, 0.022, 0.060), (0.036, 0.022, 0.068), 0.006, "#8b8e92", sides=12)
-    p.box("matt", (0, 0.06, -0.0595), (0.06, 0.05, 0.002), "#101011", n=0)
+    p.box("blech", (0, 0.194, 0), (0.19, 0.372, 0.165), "#1d1e20", bevel=0.005, n=2)
+    for x in (-0.07, 0.07):
+        p.box("gummi", (x, 0.005, 0), (0.022, 0.010, 0.13), "#111112", n=0)
+    p.box("matt", (0, 0.200, 0.0830), (0.172, 0.345, 0.002), "#17181a", n=0)
+    for k in range(14):
+        p.box("blech", (0, 0.055 + k * 0.021, 0.0845), (0.150, 0.005, 0.002), "#2a2b2e", n=0)
+    for k in range(3):
+        p.box("matt", (-0.045 + k * 0.045, 0.030, 0.0842), (0.015, 0.007, 0.002), "#0d0d0e", n=0)
+    p.box("matt", (0, 0.10, -0.0830), (0.05, 0.03, 0.002), "#0d0d0e", n=0)
     return p
 
 
@@ -410,4 +378,4 @@ def stuhl():
     return p
 
 
-BUILD = [tisch, monitor, tastatur, rechner, box_, stuhl]
+BUILD = [tisch, monitor, partial(monitor, "wz_monitor2", "wz_schirm2"), tastatur, maus, kleinkram, rechner, stuhl]

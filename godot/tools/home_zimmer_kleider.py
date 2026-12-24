@@ -32,4 +32,4 @@ def einzeln(name, liste, streu=0.0):
     return p
 
 
-BUILD = [haufen, partial(einzeln, "wz_shirt_paar", [("shirt", WEISS), ("shirt", ROT)], 0.06), partial(einzeln, "wz_shirt_schwarz", [("shirt", SCHWARZ)])]
+BUILD = [haufen, partial(einzeln, "wz_shirt_paar", [("shirt", ROT), ("shirt", WEISS)], 0.05), partial(einzeln, "wz_shirt_schwarz", [("shirt", SCHWARZ)])]
