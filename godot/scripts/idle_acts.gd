@@ -34,6 +34,9 @@ const ARM_POSES := {
 	# Auftrag 63: Fäuste oben (Deckung) und Ausholen neben der Schulter
 	"guard_main": {"anchor": "DEF-head", "at": Vector3(0.10, -0.10, 0.21), "pole": Vector3(0.45, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5},
 	"guard_off": {"anchor": "DEF-head", "at": Vector3(0.08, -0.13, 0.30), "pole": Vector3(0.45, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5},
+	# Deckung mit geschlossenen Fäusten (Auftrag 67), passend zum Beginn und Ende der Schläge aus Aufnahmen (`PedBox`)
+	"box_main": {"anchor": "DEF-head", "at": Vector3(0.12, -0.10, 0.20), "pole": Vector3(0.35, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5, "fist": true},
+	"box_off": {"anchor": "DEF-head", "at": Vector3(0.12, -0.12, 0.31), "pole": Vector3(0.35, -1.0, 0.0), "wobble": Vector3(0.012, 0.02, 0.015), "freq": 1.5, "fist": true},
 	"grab": {"anchor": "DEF-spine.003", "at": Vector3(0.10, -0.06, 0.50), "pole": Vector3(0.5, -1.0, -0.1)},     # Beamter greift nach dem Arm
 	"windup": {"anchor": "DEF-spine.003", "at": Vector3(0.30, 0.08, -0.12), "pole": Vector3(0.8, -0.3, -1.0)},
 }

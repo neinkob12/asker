@@ -37,6 +37,52 @@ func frames(n: int) -> void:
 		tick += 1
 
 
+## Schalter „Neue Schläge“ im Pausenmenü: wirkt sofort, auch mitten im Schlag und mitten im Kampf, ohne Sprung ins Leere; wird gemerkt.
+func _switch() -> void:
+	print("== Schalter „Neue Schläge“")
+	var tg: Dictionary = {}
+	for t in main.menus.pause_toggles:
+		if t["label"] == "Neue Schläge":
+			tg = t
+	ok(not tg.is_empty() and main.menus.pause_toggles[0] == tg, "steht im Pausenmenü ganz oben bei den Schaltern")
+	if tg.is_empty():
+		return
+	var before := int((tg["get"] as Callable).call())
+	var ped = PedClass.new()
+	main.peds.add_child(ped)
+	ped.setup(500)
+	ped.temper = "fight"
+	ped.global_position = pl.global_position - pl.global_transform.basis.z * 1.2
+	(tg["set"] as Callable).call(0)
+	ped.confront(pl.global_position, true)
+	for round_no in 6:
+		var want := (round_no + 1) % 2
+		pl.hands.punch(round_no % 2, "hook")
+		await frames(3 + round_no)
+		(tg["set"] as Callable).call(want)
+		var fine := true
+		for i in 70:
+			await frames(1)
+			for a in pl.hands.arms:
+				fine = fine and a.global_transform.is_finite()
+		ok(fine and (pl.hands.box != null) == (want == 1) and int((tg["get"] as Callable).call()) == want and pl.hands.punch_t < 0.0,
+			"mitten im Schlag auf %s: gilt sofort, der Schlag läuft zu Ende" % ["aus", "an"][want])
+	(tg["set"] as Callable).call(1)
+	var seen := false
+	for i in 240:
+		await frames(1)
+		seen = seen or String(ped.box.clip).begins_with("kampf/")
+	ok(seen and ped.anim_player.has_animation_library(&"kampf"), "wer schon kämpft, schlägt nach dem Einschalten mit den Aufnahmen")
+	(tg["set"] as Callable).call(before)
+	ped.queue_free()
+	var path := "user://check_schlaege.cfg"
+	HandBox.remember(true, path)
+	var yes := HandBox.remembered(path)
+	HandBox.remember(false, path)
+	ok(yes and not HandBox.remembered(path), "die Wahl wird gemerkt")
+	DirAccess.remove_absolute(path)
+
+
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--bilder="):
@@ -69,6 +115,7 @@ func _initialize() -> void:
 		await _pictures()
 	else:
 		await _run()
+		await _switch()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 

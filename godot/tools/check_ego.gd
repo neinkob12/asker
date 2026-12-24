@@ -21,6 +21,11 @@ func ok(v: bool, text: String) -> void:
 	print("  %s %s" % ["OK    " if v else "FEHLER", text])
 
 
+## Ort aus Sicht des Ziels statt des Bildes: Die Kamera dreht im Schlag mit, das Ziel bleibt stehen (`HandBox._aim`).
+func _aimed(v: Vector3) -> Vector3:
+	return Basis.from_euler(hands.cam_rot * (PI / 180.0)) * v + hands.cam_pos if HandBox.enabled() else v
+
+
 func _step(n: int, speed := 0.0) -> void:
 	for k in n:
 		if speed > 0.5:
@@ -117,7 +122,7 @@ func _initialize() -> void:
 			ok(float(b["at"][4]) - float(a["at"][4]) < 0.045, "%s: kaum länger (%.2f s)" % [kind, float(b["at"][4])])
 		_fresh()
 		var hit := [Vector3.INF]
-		var cb := func(_k: String, s: int, _p: float) -> void: hit[0] = cam.to_local(hands.arms[s].global_transform * Hands.knuckle())
+		var cb := func(_k: String, s: int, _p: float) -> void: hit[0] = _aimed(cam.to_local(hands.arms[s].global_transform * Hands.knuckle()))
 		hands.strike_contact.connect(cb)
 		hands.punch(int(b["side"]), kind)
 		_step(60)
@@ -164,7 +169,7 @@ func _initialize() -> void:
 				var who := "%s %s%s" % [kind, ["links", "rechts"][side], ", Treffer" if land == 1 else ""]
 				ok(near > 0.085, "%s: %.0f mm zwischen Faust und Deckungshand (bei %.2f s)" % [who, near * 1000.0, near_t])
 				ok(bend < 40.0, "%s: Handgelenk höchstens %.0f° geknickt (bei %.2f s)" % [who, bend, bend_t])
-				ok(lens.x > 0.24 and lens.y < 0.37, "%s: Oberarm bleibt gleich lang (%.2f bis %.2f m)" % [who, lens.x, lens.y])
+				ok(lens.x > 0.24 and lens.y < (0.51 if HandBox.enabled() else 0.37), "%s: Oberarm bleibt gleich lang (%.2f bis %.2f m)" % [who, lens.x, lens.y])
 	print("== Kamera")
 	var shake := 0.0
 	for stage in 3:

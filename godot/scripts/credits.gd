@@ -30,7 +30,7 @@ const GROUPS := [
 		{"what": "Constructing predictive models of human running (Messdaten)", "by": "Horst-Moritz Maus, Shai Revzen, John Guckenheimer, Christian Ludwig, Johann Reger, Andre Seyfarth",
 			"use": "Rennen der Leute, aus Messpunkten echter Läufer berechnet und für schnelles Rennen angepasst",
 			"src": "https://zenodo.org/records/4969580", "lic": CC0, "must": false},
-		{"what": "CMU Graphics Lab Motion Capture Database", "by": "Carnegie Mellon University Graphics Lab, BVH-Fassung von B. Hahne", "use": "Wälzen am Boden, wenn die Kleidung brennt (Aufnahme 111_21), auf unsere Figuren übertragen und zur Schleife geschlossen. Die Datenbank entstand mit Förderung der NSF (EIA-0196217).",
+		{"what": "CMU Graphics Lab Motion Capture Database", "by": "Carnegie Mellon University Graphics Lab, BVH-Fassung von B. Hahne", "use": "Deine Faustschläge und deine Deckung in der Ich-Sicht (Aufnahmen 14_01 bis 14_03, 17_10), die Hiebe mit Schläger, Latte und Eisen (124_07, 80_71) und die Schläge der Leute, einzeln ausgeschnitten und angepasst. Dazu Wälzen am Boden, wenn die Kleidung brennt (Aufnahme 111_21), auf unsere Figuren übertragen und zur Schleife geschlossen. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
 			"src": "http://mocap.cs.cmu.edu", "lic": ["Frei verwendbar, Nennung erbeten", "http://mocap.cs.cmu.edu/faqs.php"], "must": true},
 		{"what": "Universal Animation Library 1 und 2", "by": "Quaternius", "use": "Skelett der Figuren, Handlungen wie Werfen, Zielen, Fallen und Aufstehen",
 			"src": "https://quaternius.com", "lic": CC0, "must": false},
