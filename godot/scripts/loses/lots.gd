@@ -163,6 +163,16 @@ func _set_out(s: Dictionary) -> bool:
 	var hit := space.intersect_ray(down)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.9 or (hit["position"] as Vector3).y > (s["door"] as Vector3).y + 0.3:
 		return false
+	# steht dort schon ein Zeitungsständer, eine Auslage, ein Schild oder jemand?
+	if s["crate"] == "" or not crates.has(s["crate"]):
+		var room := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.5, 0.9, 0.24) if s["crate"] != "" else Vector3(0.12, 0.9, 0.1)
+		room.shape = box
+		room.transform = Transform3D(Basis(across, Vector3.UP, -face), (hit["position"] as Vector3) + face * 0.07 + Vector3(0, 0.55, 0))
+		room.collision_mask = 0xFFFFFFFF & ~2                     # alles außer dem Spieler
+		if not space.intersect_shape(room, 1).is_empty():
+			return false
 	var th: Node = _sys.call("throwing")
 	if th == null:
 		return false

@@ -635,6 +635,9 @@ func _flyer() -> void:
 	th._refresh_held()
 	var n := 0
 	# nur Leute in der Nähe: Wer weit weg ist, wird vom Streamer weggeräumt und wirft dann nichts mehr weg
+	for i in 2:                                            # zwei eigene, falls nach den Wegen quer durch die Stadt noch niemand hier ist
+		var one: Node = load("res://scripts/wanted/figure_reserve.gd").civilian(main, "pruefung", main, 5200 + i, fl.home + Vector3(3 + i, 0, 2))
+		one.state = 0
 	for tries in 40:
 		for p in get_nodes_in_group("pedestrians"):
 			if p.state == 0 and p.role == "civil" and p != fl.ped and p.skeleton != null and not p.has_meta("feel") and fl._hand_free(p) and p.global_position.distance_to(pl.global_position) < 45.0 and n < 4:
@@ -711,6 +714,8 @@ func _geld() -> void:
 
 
 func _near_free(reach: float) -> Node:
+	main.player.global_position = main.spawn_point + Vector3(0, 0.2, 0)       # die Teile davor enden irgendwo in der Stadt
+	await frames(30)
 	for tries in 60:
 		for p in get_nodes_in_group("pedestrians"):
 			if p.global_position.distance_to(main.player_pos()) < reach and main.systems["alltag"].is_free(p) and p.skeleton != null:
@@ -789,8 +794,10 @@ func _kiste() -> void:
 	var was: Array = things.map(func(t: Node3D) -> Vector3: return t.global_position)
 	var car: Node = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(out, Vector3.UP, -along).orthonormalized(), at + out * 1.0 + Vector3(0, 0.3, 0)))
 	main.enter_vehicle(car)
-	car.linear_velocity = along * 6.0
-	await frames(90)
+	for i in 24:                                           # anschieben: Je nach Laden steht noch anderes im Weg
+		car.linear_velocity = along * 6.0
+		await frames(1)
+	await frames(70)
 	ok(not lots.crates.has(which), "das Auto räumt die Kiste ab")
 	var moved := 0
 	for i in things.size():

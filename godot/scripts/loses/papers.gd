@@ -21,6 +21,7 @@ var _free: Array[int] = []
 var _filled := {}                        # Feld → true
 var _todo: Array = []                    # [Ort (y offen), Art, Zufall]
 var _cells: Array[Vector2i] = []        # Felder, die noch gewürfelt werden
+var _doors := {}                         # Feld → [Vector3] Ladentüren (erst beim ersten Bedarf gelesen)
 var _posts := {}                         # Feld → [Vector3] Laternen, Schilder und Säulen
 var _dice := RandomNumberGenerator.new()
 var _part := 0
@@ -303,6 +304,28 @@ func _lay_next(me: Vector3) -> void:
 		_first = false
 
 
+func _at_front(p: Vector3) -> bool:
+	if _doors.is_empty():
+		_doors[Vector2i(999999, 0)] = []
+		var systems: Variant = _sys.get("game").get("systems")
+		var shops: Variant = (systems as Dictionary).get("shops") if systems is Dictionary else null
+		if shops != null and shops.has_method("all_shops"):
+			for shop: Object in shops.call("all_shops"):
+				var d: Variant = shop.get("door_pos")
+				if d is Vector3:
+					var k := Vector2i(floori(d.x / B.CELL), floori(d.z / B.CELL))
+					if not _doors.has(k):
+						_doors[k] = []
+					(_doors[k] as Array).append(d)
+	var c := Vector2i(floori(p.x / B.CELL), floori(p.z / B.CELL))
+	for x in range(c.x - 1, c.x + 2):
+		for z in range(c.y - 1, c.y + 2):
+			for d: Vector3 in _doors.get(Vector2i(x, z), []):
+				if Vector2(d.x - p.x, d.z - p.z).length_squared() < B.HANG_FRONT * B.HANG_FRONT:
+					return true
+	return false
+
+
 func _hung_now() -> int:
 	var n := 0
 	for s in awake:
@@ -336,7 +359,7 @@ func _hang_up(p: Vector3, c: Vector2i, side: float, e: Array, me: Vector3) -> bo
 	_query.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(_query)
 	_query.collision_mask = MASK
-	if hit.is_empty() or absf((hit["normal"] as Vector3).y) > 0.3:
+	if hit.is_empty() or absf((hit["normal"] as Vector3).y) > 0.3 or side >= 0.45 and _at_front(hit["position"]):
 		return false
 	var s := make(["flyer", "zeitung", "bon"][int(float(e[2]) * 997.0) % 3], (hit["position"] as Vector3) + (hit["normal"] as Vector3) * 0.012, float(e[2]))
 	if s == null:
@@ -514,7 +537,7 @@ func _touch(s: PaperSheet, hit: Dictionary, air: Vector3, dt: float) -> void:
 			s.spin += hn.cross(low) * 0.6
 		return
 	var push := -air.dot(hn)
-	if absf(hn.y) < 0.6 and awake.size() < B.AWAKE_ALL and _rng.randf() < (B.HANG_CATCH if push > B.HANG_WIND else 0.12) + 0.5 * s.wet and not on_car:
+	if absf(hn.y) < 0.6 and awake.size() < B.AWAKE_ALL and _rng.randf() < (B.HANG_CATCH if push > B.HANG_WIND else 0.12) + 0.5 * s.wet and not on_car and not _at_front(s.pos):
 		s.state = PaperSheet.HANGS
 		s.n = hn
 		s.left = _rng.randf_range(B.HANG_TIME.x, B.HANG_TIME.y) * (1.0 + 3.0 * s.wet)

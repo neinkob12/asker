@@ -125,6 +125,16 @@ func _collect(dt: float) -> void:
 		if float(k["wait"]) > 0.0:
 			continue
 		var goal: PaperSheet = k["goal"]
+		if bool(k.get("down", false)):                      # unten angekommen: einstecken und wieder hoch
+			k["down"] = false
+			_stoop(p, false)
+			k["wait"] = 0.55
+			k["goal"] = null
+			if goal != null and goal.slot >= 0:
+				papers.call("remove", goal)
+				grabbed += 1
+				k["got"] = int(k["got"]) + 1
+			continue
 		if goal == null or goal.slot < 0:
 			goal = null
 			var bd := 400.0
@@ -140,6 +150,14 @@ func _collect(dt: float) -> void:
 		var to := Vector2(goal.pos.x - p.global_position.x, goal.pos.z - p.global_position.z).length()
 		if to < 1.1 and goal.pos.y - p.global_position.y < 1.9:
 			p.face(p.yaw_to(goal.pos))
+			if goal.pos.y - p.global_position.y < 0.5 and _pose(p) != null:
+				p.stand_still(false)
+				p.stand_timer = 3.0
+				p.stand_yaw = p.yaw_to(goal.pos)
+				k["down"] = true
+				k["wait"] = 0.7
+				_stoop(p, true)
+				continue
 			p.play_action(&"Interact")
 			papers.call("remove", goal)
 			grabbed += 1
@@ -149,6 +167,24 @@ func _collect(dt: float) -> void:
 		else:
 			p.go_to(Vector3(goal.pos.x, p.global_position.y, goal.pos.z), 3.1)
 			k["wait"] = 0.4
+
+
+## Haltung des Systems `alltag` (Rücken vor, in die Knie, Hand zum Boden); ohne `alltag` greift die Figur nur nach vorn.
+func _pose(p: Pedestrian) -> Object:
+	var systems: Variant = _sys.get("game").get("systems")
+	var daily: Variant = (systems as Dictionary).get("alltag") if systems is Dictionary else null
+	return daily.call("poser", p) if daily != null and daily.has_method("poser") else null
+
+
+func _stoop(p: Pedestrian, down: bool) -> void:
+	var ap := _pose(p)
+	if ap == null:
+		return
+	ap.set("rate", 6.0)
+	ap.set("bend", 0.85 if down else 0.0)
+	ap.set("squat", 0.24 if down else 0.0)
+	ap.set("nod", 0.25 if down else 0.0)
+	ap.call("set_arm", "main", "boden" if down else "tasche_b")
 
 
 func _wanted(s: PaperSheet, except: int) -> bool:
@@ -161,6 +197,9 @@ func _wanted(s: PaperSheet, except: int) -> bool:
 func _let_go(i: int, p: Pedestrian) -> void:
 	_keen.remove_at(i)
 	if p != null:
+		var ap := _pose(p)
+		if ap != null:
+			ap.call("rest")
 		for m in ["geldregen", "feel", "keep_live"]:
 			if p.has_meta(m):
 				p.remove_meta(m)

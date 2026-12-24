@@ -201,9 +201,12 @@ func _sammeln() -> void:
 	var ped: Node3D = await _someone()
 	var mo: Node = sys.parts["money"]
 	mo.rain(ped.global_position + Vector3(2.0, 2.0, 0.6), Vector3.ZERO)
-	for i in 80:
-		await _go(6)
-		if mo.grabbed > 0:
+	for i in 200:
+		cam.look_at_from_position(ped.global_position + Vector3(2.4, 1.5, 2.0), ped.global_position + Vector3(0, 0.7, 0))
+		cam.make_current()                                  # wer nicht im Blick ist, bekommt keine gerechnete Haltung
+		await _go(2)
+		if not mo._keen.is_empty() and bool(mo._keen[0].get("down", false)) and float(mo._keen[0]["wait"]) < 0.35:
+			ped = instance_from_id(mo._keen[0]["id"])
 			break
 	var at := ped.global_position
 	print("  eingesammelt ", mo.grabbed)
@@ -212,12 +215,23 @@ func _sammeln() -> void:
 
 func _tauben() -> void:
 	var pig: Node = sys.parts["birds"]._pigeons()
-	var at: Vector3 = pig.homes[0]
-	_stand(at + Vector3(7, 0.2, 0))
-	await _go(90)
+	var at: Vector3 = main.player_pos()
+	for h: Vector3 in pig.homes:
+		if h.distance_to(main.player_pos()) < 60.0:
+			at = h
+	print("  Futterplatz ", at, " Spieler ", main.player_pos())
+	_stand(at + Vector3(5, 0.2, 0))
+	await _go(40)
 	var bread: Node3D = sys.throwing().spawn("bread", at + Vector3(0.5, 0.1, 0.5), Vector3.ZERO)
 	bread.thrown = true
-	await _go(330)
+	for i in 10:                                           # vier sitzen schon in der Nähe, der Rest ist die Regel
+		await _go(12)
+		if i == 0:
+			print("  Tauben da: ", pig.enabled_now)
+			for g in pig.birds.slice(0, 5):
+				g.mode = 0
+				g.crow = false
+				g.pos = bread.global_position + Vector3(sin(g.seed_phase * 9.0), 0, cos(g.seed_phase * 9.0)) * 1.6
 	at = bread.global_position if is_instance_valid(bread) else at
 	await _snap(at + Vector3(1.5, 0.9, 1.3), at + Vector3(0, 0.05, 0), 50.0)
 
