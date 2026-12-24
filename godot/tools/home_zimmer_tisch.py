@@ -15,20 +15,20 @@ SCHWARZ = "#1e1e20"
 
 
 def cells(s):
-    # Bildschirm: helle Seite mit Textzeilen, oben ein blaugrauer Balken, dunkle Spalte (Aufteilung wie bisher), erfundene Oberfläche
-    im, d = s.cell("wz_schirm", 640, 360, "#dfe2e6")
+    # Bildschirm: dunkelblaue Seite mit Textzeilen, oben ein blaugrauer Balken, dunkle Spalte (Aufteilung wie bisher), erfundene Oberfläche
+    im, d = s.cell("wz_schirm", 640, 360, "#1f2740")
     r = seed("schirm")
-    d.rectangle((0, 0, 640, 30), fill="#5b6478")
-    d.rectangle((524, 0, 640, 360), fill="#39404e")
+    d.rectangle((0, 0, 640, 30), fill="#2d3654")
+    d.rectangle((524, 0, 640, 360), fill="#171d31")
     for k in range(3):
-        d.rounded_rectangle((12 + k * 92, 8, 92 + k * 92, 30), 4, fill="#dfe2e6" if k == 0 else "#727b8e")
-        d.rectangle((22 + k * 92, 17, 62 + k * 92, 20), fill="#7c8088" if k == 0 else "#a9afbb")
+        d.rounded_rectangle((12 + k * 92, 8, 92 + k * 92, 30), 4, fill="#1f2740" if k == 0 else "#3b4566")
+        d.rectangle((22 + k * 92, 17, 62 + k * 92, 20), fill="#b4bcd6" if k == 0 else "#a9afbb")
     for k in range(12):
         y, w = 52 + k * 23, int(r.integers(130, 350))
         x = 250 - w // 2
         while w > 6:
             q = min(int(r.integers(14, 46)), w)
-            d.rectangle((x, y, x + q, y + 5), fill="#80848c")
+            d.rectangle((x, y, x + q, y + 5), fill=("#8e98bd", "#7a86b4", "#a78fc0")[k % 3])
             x, w = x + q + 6, w - q - 6
     for k in range(9):
         y = 22 + k * 36
