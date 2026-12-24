@@ -3,7 +3,7 @@ extends SceneTree
 ## Streifen-, Rettungs- und Löschwagen klauen (Aufbau, Schrift, Blaulicht und Sirene bleiben und lassen sich schalten, die Besatzung in
 ## Uniform steigt aus, Beamte schießen statt zu fliehen, die Fahndung steigt), leere Wagen, Bedrohen, Mannschaftswagen mit Linie,
 ## wieder einsteigen und hinterherfahren, stehen gelassene Autos als Hindernis, Sterne unter der Uhr bei mehreren Auflösungen.
-##   godot --headless --path godot --script tools/check_emergency.gd      (Teile: -- --only=siren,steal,team,resume,hud)
+##   godot --headless --path godot --script tools/check_emergency.gd      (Teile: -- --only=siren,steal,team,detour,resume,hud)
 
 var failures := 0
 var checks := 0
@@ -74,6 +74,8 @@ func _run() -> void:
 		await _steal()
 	if part("team"):
 		await _team()
+	if part("detour"):
+		await _detour()
 	if part("resume"):
 		await _resume()
 	if part("hud"):
@@ -432,6 +434,12 @@ func _team() -> void:
 		car.test_input = Vector2(-1.0, 0.0)
 		await frames(210)
 		print("   vorn steht etwas, rückwärts %.1f m in 3,5 s" % from.distance_to(car.global_position))
+		if from.distance_to(car.global_position) < 4.0:
+			# zwischen zwei Fahrradbügeln: zur Fahrbahn hin herauslenken
+			from = car.global_position
+			car.test_input = Vector2(0.6, 1.0)
+			await frames(210)
+			print("   nach links heraus %.1f m in 3,5 s" % from.distance_to(car.global_position))
 	ok(from.distance_to(car.global_position) > 4.0, "er fährt")
 	main.exit_vehicle()
 	car.queue_free()
@@ -439,6 +447,37 @@ func _team() -> void:
 
 
 # ====================================================================================================== wieder einsteigen
+
+## Steht ein Einsatzwagen im Stau, sucht er einen anderen Weg. Der muss am selben Einsatzort enden (früher am Kartenrand) und darf kein Kilometer
+## Umweg sein.
+func _detour() -> void:
+	print("== Anderer Weg im Stau")
+	await calm()
+	var changed := 0
+	var off := 0.0
+	var longest := 0.0
+	for at in [Vector2(0, 31), Vector2(60, 150), Vector2(-150, 60), Vector2(66, 84), Vector2(-45, 95), Vector2(150, 30), Vector2(-60, -20)]:
+		for k in 4:
+			var v = tr.sim.spawn_emergency("police", at)
+			if v == null:
+				await lapse(10, 20)
+				continue
+			await lapse(4 + k * 5, 10)
+			if tr.sim.vehicles.has(v) and not v.arrived and v.turn_t < 0.0 and v.target_rs > v.rs + 60.0:
+				var old: Vector2 = tr.sim.pursuit.target_pos(v)
+				var rest: float = v.target_rs - v.rs
+				var way: Array = v.route.duplicate()
+				tr.sim.pursuit._other_way(v)
+				if v.turn_t < 0.0 and v.route != way:
+					changed += 1
+					off = maxf(off, tr.sim.pursuit.target_pos(v).distance_to(old) if v.target_rs >= 0.0 else INF)
+					longest = maxf(longest, v.target_rs - v.rs - rest)
+			if tr.sim.vehicles.has(v):
+				tr.sim.remove_vehicle(v, "test")
+	ok(changed >= 3, "neue Wege gefunden (%d)" % changed)
+	ok(off < 1.0, "der neue Weg führt zum selben Einsatzort (%.1f m daneben)" % off)
+	ok(longest < TB.EM_DETOUR + 1.0, "und nicht weit herum (höchstens %.0f m länger)" % longest)
+
 
 func _resume() -> void:
 	print("== Wieder einsteigen und hinterher")

@@ -250,6 +250,15 @@ Bild: `tools/shot_firetruck.gd`.
   weiter, der Bus bis zur nächsten Lücke; danach geht es normal weiter. Gleiches gilt für den Spieler im geklauten Einsatzwagen (`sim.player_siren`).
 - **Einsatzwagen** (`traffic_pursuit.gd`): Ein Seitenplan sucht Platz neben Stehenden, auch auf der Gegenspur, dem Gleis und dem Bordstein. Kommt er
   nicht durch, setzt er zurück, sucht einen neuen Weg oder die Besatzung steigt aus und läuft. Vor den Augen des Spielers verschwindet nichts.
+  Der neue Weg endet am selben Einsatzort (`_other_way`; früher nahm er das Ende des ganzen Weges und fuhr bis zum Kartenrand) und ist höchstens
+  `EM_DETOUR` länger. Prüfung `check_emergency -- --only=detour`.
+- **Wer Platz macht und nicht überholt wird**, schleicht höchstens `EM_YIELD_PATIENCE`, fährt dann `EM_YIELD_RUN` normal voraus und versucht es wieder.
+  Vorher kroch der ganze Zug minutenlang mit 1,3 m/s. Gemessen an 160 Fahrten eines Mannschaftswagens: alle kommen an, im Mittel 24 s, längstens 70 s.
+- **Aussteigen im Gleisbereich:** Vor den Haltelinien am Platz durfte die Besatzung nie aussteigen; der Wagen stand dort zwei Minuten und verschwand
+  (`STUCK_REMOVE_NEAR`). Nach zwei vergeblichen Runden steigen sie jetzt auch dort aus (`_may_leave`). Weit weg und ungesehen (mehr als 130 m, 25 s Stillstand)
+  wird ein Wagen weiterhin entfernt, dafür schickt die Fahndung Ersatz.
+- **Übernommene Wagen in Pfosten oder Bügeln** (`CarSpot.nudge` in `main.spawn_vehicle`): Der Verkehr kennt keine festen Dinge am Rand und parkt manchmal darin. Wer so
+  einen Wagen klaut, hing obendrauf fest; jetzt rückt er höchstens 1,6 m ab, zuerst zur Fahrbahn. Offen: `check_poles --teil=verkehr` ist deshalb weiter rot.
 - **Seitenlage:** `home_lat(v)` ist die Ruhelage in der Spur (Räder rechts, Busse nach `_kerb` an den Bordstein), `_lat_aim(v)` das Ziel mit Ausweichen.
 - **Stehen gelassene Autos** des Spielers sind Hindernisse (`CAR_RANGE`), der Verkehr fährt vorbei.
 - **Kreuzungen:** `EM_PATIENCE` und `EM_DEFER_STILL` verhindern, dass Streife und Querverkehr aufeinander warten.

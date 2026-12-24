@@ -116,6 +116,9 @@ var _decel := 0.0                    # geglättete Verzögerung (m/s²)
 var wheel_flat: Array[bool] = [false, false, false, false]
 var wrecked := false                # Totalschaden: Motor tot
 var flooded := false                # im Rhein: Motor aus, niemand steigt mehr ein (Auftrag 67, setzt `floaters.gd`)
+var _firm := Transform3D.IDENTITY    # hier stand es zuletzt auf allen Rädern (`_catch_fall`)
+var _has_firm := false
+var _firm_t := 0.0
 var burning := false
 var has_exploded := false
 var lost_parts: Dictionary = {}     # abgefallene Teile ("bumper_f", "bumper_r", "door_l", "door_r")
@@ -264,6 +267,7 @@ func setup(model: String, paint: Color) -> void:
 ## vier Rädern gemessen wird, Tempo sofort übernommen, der Aufbau ruhig. So wackelt beim Einsteigen nichts (Auftrag 56). `xf`: Lage der
 ## Kulisse (Ursprung am Boden), `ignore`: Körper, die gerade verschwinden (die Kulisse selbst). Ohne Boden in Reichweite fällt das Auto.
 func place(xf: Transform3D, vel := Vector3.ZERO, ignore: Array[RID] = []) -> bool:
+	_has_firm = false                          # umgesetzt: die alte Stelle gilt nicht mehr (`_catch_fall`)
 	global_transform = xf.orthonormalized()
 	linear_velocity = vel
 	angular_velocity = Vector3.ZERO
@@ -420,6 +424,7 @@ func _physics_process(delta: float) -> void:
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
 	_roll_free = maxf(_roll_free - delta, 0.0)
 	_update_damage_effects(delta)
+	_catch_fall(delta)
 	_skip_curb_face()
 	_update_body_motion(delta)
 	_measure_motion()
@@ -1174,6 +1179,22 @@ func obstacle_info() -> Dictionary:
 	var d := Vector2(fwd.x, fwd.z)
 	return {"pos": Vector2(global_position.x, global_position.z), "dir": d.normalized() if d.length() > 0.1 else Vector2.RIGHT,
 			"hl": size.z * 0.5, "hw": size.x * 0.5, "kind": "wreck"}
+
+
+## Durch den Boden gedrückt (ein anderes Auto oder Wrackteile steckten in ihm): zurück an den letzten Ort, an dem es auf allen Rädern stand.
+## Das `SafetyNet` kennt nur den Spieler zu Fuß, im Auto fiele er endlos.
+func _catch_fall(delta: float) -> void:
+	_firm_t += delta
+	if _firm_t >= PhysicsBalance.FIRM_EVERY:
+		_firm_t = 0.0
+		if global_transform.basis.y.y > 0.9 and wheels.all(func(w: VehicleWheel3D) -> bool: return w.is_in_contact()):
+			_firm = global_transform
+			_has_firm = true
+	if not _has_firm or flooded or global_position.y >= minf(WorldDepth.fall_limit(global_position), _firm.origin.y - PhysicsBalance.FIRM_DROP):
+		return
+	place(_firm.translated(Vector3(0.0, 0.05, 0.0)))
+	reset_physics_interpolation()
+	CarSpot.settle(self)
 
 
 ## Flackernde und ausgefallene Scheinwerfer, Rauch aus der Haube.

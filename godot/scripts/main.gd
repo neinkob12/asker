@@ -841,6 +841,7 @@ func spawn_vehicle(model: String, paint: Color, xf: Transform3D, velocity := Vec
 	if v is BusVehicle:
 		(v as BusVehicle).board(self, cabin)
 	v.place(xf, velocity, ignore)
+	CarSpot.nudge(v, velocity, ignore)              # steckt es in einem Pfosten, rückt es davon ab
 	v.set_night(day_night.night)
 	return v
 

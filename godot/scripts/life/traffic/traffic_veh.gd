@@ -104,6 +104,7 @@ var job := 0                       # Kennung des Einsatzes beim Besteller (nur d
 var em_yield := false              # weicht gerade einem Einsatzfahrzeug hinter sich aus
 var em_pass := false               # ein Einsatzfahrzeug fährt gerade an einem Ausweichenden vorbei (versetzt nach links)
 var em_gap := INF                  # Abstand des Einsatzfahrzeugs hinter mir, solange ich ausweiche
+var em_crept := 0.0                # so lange schleiche ich schon vor ihm her, ohne dass er vorbeikommt (s)
 var on_foot := false               # angekommen, weil es nicht weiterging: die Beamten laufen den Rest (Auftrag 56)
 var by_player := false             # der Spieler sitzt am Steuer (nur bei dem Stellvertreter seines Wagens, Auftrag 56)
 # --- Seitenplan und Entklemmen (`TrafficPursuit`, Auftrag 56)
