@@ -12,7 +12,9 @@ uniform sampler2D bild_a : filter_linear_mipmap, repeat_enable;
 uniform sampler2D bild_b : filter_linear_mipmap, repeat_enable;
 uniform sampler2D bild_grau : filter_linear_mipmap, repeat_enable;
 uniform vec3 boden = vec3(0.2);                // was von unten zurückkommt (nur für Licht und Spiegelung, der Horizont ist verbaut)
-uniform vec3 schein : source_color = vec3(1.0, 0.55, 0.25);
+uniform vec3 schein : source_color = vec3(1.0, 0.74, 0.52);
+uniform vec3 ton_a = vec3(1.0);
+uniform vec3 ton_b = vec3(1.0);
 uniform vec3 decke_farbe = vec3(1.0);
 uniform float stand = 0.0;
 
@@ -25,9 +27,9 @@ vec3 halbkugel(sampler2D bild, vec3 d, float dreh, float krumm, float lod) {
 void sky() {
 	vec3 d = EYEDIR;
 	float lod = AT_CUBEMAP_PASS || AT_HALF_RES_PASS || AT_QUARTER_RES_PASS ? 3.0 : 0.0;
-	vec3 c = halbkugel(bild_a, d, platz_himmel.x, platz_himmel_hoch.x, lod) * platz_himmel_hell.x;
+	vec3 c = halbkugel(bild_a, d, platz_himmel.x, platz_himmel_hoch.x, lod) * platz_himmel_hell.x * ton_a;
 	if (platz_himmel.z > 0.001) {
-		c = mix(c, halbkugel(bild_b, d, platz_himmel.y, platz_himmel_hoch.y, lod) * platz_himmel_hell.y, platz_himmel.z);
+		c = mix(c, halbkugel(bild_b, d, platz_himmel.y, platz_himmel_hoch.y, lod) * platz_himmel_hell.y * ton_b, platz_himmel.z);
 	}
 	if (platz_himmel.w > 0.001) {
 		c = mix(c, halbkugel(bild_grau, d, 0.6, 1.0, lod) * platz_himmel_hell.z * decke_farbe, platz_himmel.w);

@@ -4,22 +4,24 @@ extends Node
 ## `level`. Aus heißt: beide rufen nichts auf, und `_restore` stellt alles zurück, was `DayNight` nicht selbst jedes Mal setzt.
 
 ## Stimmung nach Höhe der Sonne (Grad). sun = Stärke, col = Farbe der Sonne, exp = Belichtung, fog = Dunst, vol = Dunst im Raum.
-const MOODS := [
-	{"at": 30.0, "sun": 4.8, "col": Color(1.0, 0.925, 0.80), "exp": 0.70, "fog": 0.0011, "vol": 0.0016, "sat": 1.06, "glow": 0.35},
-	{"at": 14.0, "sun": 4.4, "col": Color(1.0, 0.84, 0.64), "exp": 0.80, "fog": 0.0014, "vol": 0.0022, "sat": 1.06, "glow": 0.4},
-	{"at": 5.0, "sun": 3.0, "col": Color(1.0, 0.64, 0.36), "exp": 1.10, "fog": 0.0020, "vol": 0.0040, "sat": 1.05, "glow": 0.5},
-	{"at": 0.0, "sun": 0.7, "col": Color(1.0, 0.47, 0.22), "exp": 1.7, "fog": 0.0026, "vol": 0.0050, "sat": 1.04, "glow": 0.6},
-	{"at": -4.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.9, "fog": 0.0030, "vol": 0.0055, "sat": 1.04, "glow": 0.7},
-	{"at": -13.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.35, "fog": 0.0035, "vol": 0.0080, "sat": 1.05, "glow": 0.8},
+static var MOODS := [
+	{"at": 30.0, "sun": 4.8, "col": Color(1.0, 0.925, 0.80), "exp": 0.78, "fog": 0.0011, "vol": 0.0016, "sat": 1.06, "glow": 0.35},
+	{"at": 14.0, "sun": 4.4, "col": Color(1.0, 0.84, 0.64), "exp": 0.86, "fog": 0.0014, "vol": 0.0022, "sat": 1.06, "glow": 0.4},
+	{"at": 5.0, "sun": 3.0, "col": Color(1.0, 0.64, 0.36), "exp": 1.10, "fog": 0.0015, "vol": 0.0024, "sat": 1.05, "glow": 0.5},
+	{"at": 0.0, "sun": 0.7, "col": Color(1.0, 0.47, 0.22), "exp": 1.7, "fog": 0.0019, "vol": 0.0030, "sat": 1.04, "glow": 0.6},
+	{"at": -4.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.9, "fog": 0.0024, "vol": 0.0045, "sat": 1.04, "glow": 0.7},
+	{"at": -13.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.5, "fog": 0.0024, "vol": 0.0042, "sat": 1.05, "glow": 0.8},
 ]
 const Himmel := preload("res://scripts/platz/licht/himmel.gd")
 const Regen := preload("res://scripts/platz/licht/regen.gd")
+const Rueck := preload("res://scripts/platz/licht/rueck.gd")
+const Laeden := preload("res://scripts/platz/licht/laeden.gd")
 const MOON := 0.05
-const LAMP := Color(1.0, 0.80, 0.58)      # Laternen: warmweißes LED statt Natrium-Orange
+const LAMP := Color(1.0, 0.85, 0.67)      # Laternen: warmweißes LED statt Natrium-Orange
 const LAMP_BUDGET := 32                  # so viele Laternen brennen wirklich (ohne Schatten, die Grafikkarte sortiert sie nach Feldern)
-const LAMP_GAIN := 2.0
+const LAMP_GAIN := 4.0
 const WHITE := 8.0                       # AgX: ab hier ist es weiß
-const CONTRAST := 1.35
+const CONTRAST := 1.45
 
 var sys: Node
 var dn: DayNight
@@ -27,6 +29,8 @@ var env: Environment
 var sky := Sky.new()
 var himmel: RefCounted = Himmel.new()
 var regen: Node3D
+var rueck: Node3D
+var laeden: Node3D
 var active := false
 var _old_sky: Sky
 var _old := {}
@@ -38,7 +42,7 @@ func setup(s: Node) -> void:
 	sys = s
 	dn = s.game.day_night
 	env = dn.env
-	for a in OS.get_cmdline_user_args():     # nur zum Ausprobieren: `--licht_gi=aus|sdfgi`, `--licht_kante=msaa|taa|fsr`
+	for a in OS.get_cmdline_user_args():     # nur zum Ausprobieren: `--licht_gi=voxel|aus|sdfgi`, `--licht_kante=msaa|taa|fsr`
 		if String(a).begins_with("--licht_"):
 			var kv := String(a).trim_prefix("--licht_").split("=", true, 1)
 			_opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -49,6 +53,12 @@ func setup(s: Node) -> void:
 	regen = Regen.new()
 	add_child(regen)
 	regen.setup(s.game.systems.get("life"))
+	rueck = Rueck.new()
+	add_child(rueck)
+	rueck.setup()
+	laeden = Laeden.new()
+	add_child(laeden)
+	laeden.setup(s.game.systems.get("shops"))
 	_old_sky = env.sky
 	for k: String in ["tonemap_mode", "tonemap_agx_white", "tonemap_agx_contrast", "glow_bloom", "glow_hdr_scale", "glow_blend_mode", "glow_normalized", "glow_strength", "fog_sky_affect", "fog_aerial_perspective",
 			"fog_sun_scatter", "ssao_intensity", "ssao_radius", "ssao_power", "ssao_light_affect", "ssil_radius", "ssil_intensity", "sdfgi_enabled", "volumetric_fog_length", "volumetric_fog_ambient_inject",
@@ -83,6 +93,9 @@ func apply(on: bool) -> void:
 	else:
 		_restore()
 	regen.apply(on)
+	if not on:
+		laeden.off()
+		rueck.apply(false, false)
 	for l: Light3D in _game().world.lights:
 		if on:
 			if not _lamp_old.has(l):
@@ -104,6 +117,9 @@ func tick(delta: float) -> void:
 	if active:
 		regen.licht = maxf(himmel.light * 0.9, 0.05)
 		regen.tick(delta)
+		laeden.night = clampf(dn.night * 1.3 - 0.1, 0.0, 1.0) * (1.0 - dn.under)
+		laeden.tick(delta)
+		rueck.tick(himmel.light + dn.sun.light_energy * 0.3)
 
 
 func _restore() -> void:
@@ -115,7 +131,12 @@ func _restore() -> void:
 ## Von `GraphicsLevel.apply`, nachdem die Stufe ihre Werte gesetzt hat.
 func level(l: Dictionary, vp: Viewport) -> void:
 	var high := int(l["guete"]) >= 2
-	var gi := String(_opts.get("gi", "aus"))
+	edges(String(_opts.get("kante", "msaa")), vp)
+	var gi := String(_opts.get("gi", "voxel"))
+	if high and env.ssr_enabled:
+		env.ssr_max_steps = 96
+	rueck.apply(true, high and gi == "voxel")
+	RenderingServer.gi_set_use_half_resolution(true)
 	env.sdfgi_enabled = gi == "sdfgi" and high
 	if env.sdfgi_enabled:
 		env.sdfgi_cascades = 5
@@ -127,13 +148,15 @@ func level(l: Dictionary, vp: Viewport) -> void:
 		env.sdfgi_energy = float(_opts.get("gienergie", "1.0"))
 	if high and _game().world.lamp_budget != null:
 		_game().world.lamp_budget.budget = LAMP_BUDGET
-	match String(_opts.get("kante", "msaa")):
-		"taa":
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.use_taa = true
-		"fsr":
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+
+
+## Kanten: `msaa` wie im Bestand, `taa`, oder `fsr` (FSR 2 in voller Auflösung).
+func edges(how: String, vp: Viewport) -> void:
+	vp.use_taa = how == "taa"
+	if how != "msaa":
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+	if how == "fsr":
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 
 
 static func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
@@ -171,8 +194,8 @@ func mood(elev: float, wx: Dictionary) -> void:
 	var haze: float = himmel.light * 0.55
 	env.fog_light_color = Color(0.86, 0.94, 1.0).lerp(Color(1.0, 0.86, 0.72), smoothstep(16.0, 2.0, elev) * 0.5)
 	env.fog_light_energy = haze
-	env.fog_density = float(m["fog"]) + float(wx.get("fog_add", 0.0)) * 0.6
-	env.volumetric_fog_density = float(m["vol"]) + float(wx.get("fog_add", 0.0)) * 0.9
+	env.fog_density = float(m["fog"]) + float(wx.get("fog_add", 0.0)) * 0.4
+	env.volumetric_fog_density = float(m["vol"]) + float(wx.get("fog_add", 0.0)) * 0.5
 	env.volumetric_fog_albedo = Color(0.92, 0.95, 1.0)
 
 

@@ -80,7 +80,7 @@ func reload() -> void:
 	var old: Node = licht()
 	if old != null:
 		sys._ticks.erase(old)
-	for p: String in ["res://scripts/platz/licht/himmel.gd", "res://scripts/platz/licht/regen.gd", "res://scripts/platz/licht.gd"]:
+	for p: String in ["res://scripts/platz/licht/himmel.gd", "res://scripts/platz/licht/regen.gd", "res://scripts/platz/licht/rueck.gd", "res://scripts/platz/licht/laeden.gd", "res://scripts/platz/licht.gd"]:
 		if ResourceLoader.exists(p):
 			ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_REPLACE)
 	var n: Node = (load("res://scripts/platz/licht.gd") as GDScript).new()

@@ -9,6 +9,7 @@ const STATES := [
 	[-5.0, "blau", 0.17, 12.0],
 	[-13.0, "nacht", 0.05, 18.0],
 ]
+const TON := {"gold": Vector3(1.03, 1.02, 0.84)}      # nimmt dem Abend den rosa Schleier
 const GRAY := 0.62                       # Helligkeit der geschlossenen Decke am Tag (Teil von „tag“)
 const STEP := 0.035                      # so weit darf sich der Himmel ändern, bevor die Spiegelung neu gerechnet wird
 
@@ -47,6 +48,8 @@ func update(elev: float, sun_az: float, moon_az: float, cover: float, flash: flo
 		_names = [a[1], b[1]]
 		sky_mat.set_shader_parameter("bild_a", _tex[a[1]])
 		sky_mat.set_shader_parameter("bild_b", _tex[b[1]])
+		sky_mat.set_shader_parameter("ton_a", TON.get(a[1], Vector3.ONE))
+		sky_mat.set_shader_parameter("ton_b", TON.get(b[1], Vector3.ONE))
 		_last.clear()
 	_az = [sun_az, moon_az if b[1] == "nacht" else sun_az]
 	var show := maxf(elev, 1.0)
@@ -70,6 +73,6 @@ func update(elev: float, sun_az: float, moon_az: float, cover: float, flash: flo
 	if moved:
 		_last = now
 		refreshes += 1
-		sky_mat.set_shader_parameter("decke_farbe", Vector3.ONE.lerp(Vector3(1.25, 0.95, 0.72), night))
+		sky_mat.set_shader_parameter("decke_farbe", Vector3.ONE.lerp(Vector3(1.06, 0.97, 0.90), night))
 		sky_mat.set_shader_parameter("boden", Vector3(0.2, 0.19, 0.18))
 		sky_mat.set_shader_parameter("stand", float(refreshes))
