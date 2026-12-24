@@ -58,6 +58,7 @@ def _roll(h, rng, own_color):
     f = SimpleNamespace()
     known = _known_kind(h, rng) if hasattr(h, "known") else None
     f.kind = k = kind_of(h, rng) if known is None else known
+    f.ziegel = known is not None and h.known.get("material") == "klinker"       # sichtbarer Ziegel, auch am Nachkriegsbau und unter Stuck
     f.achsen, f.front_ln, f.unten, f.gauben_da, f.gaube_rgb = None, 0.0, None, None, None
     f.floors = h.floors
     bands = h.style in (BANDS, BANDS_RUST, BANDS_BLUE)
@@ -108,7 +109,9 @@ def _roll(h, rng, own_color):
     if own_color is not None:
         f.wall = np.asarray(own_color, np.float64)
         if hasattr(h, "known"):
-            f.wall = _brick(f.wall) if k == BS else _calm(f.wall)
+            f.wall = _brick(f.wall) if k == BS or f.ziegel else _calm(f.wall)
+            if f.ziegel:
+                f.mat = 1 if float(f.wall.mean()) > 0.2 else 0 if rng.random() < 0.5 else 2        # gelbe Steine bekommen die helle Ziegelkarte
     elif k == BS:
         f.wall = srgb(rng.choice(KLINKER)) * rng.uniform(0.92, 1.08)
     elif k == NS:
@@ -145,6 +148,7 @@ def _roll(h, rng, own_color):
     f.gaube = {GZ: rng.choice(["g_giebel", "g_rund"]), NS: "g_rund", BS: "g_giebel", AB: rng.choice(["g_giebel", "g_schlepp"]), NK: "g_schlepp"}[k]
     f.seed = (math.floor(rng.random() * 1024.0) + 0.5) / 1024.0
     f.rng = rng
+    f.mat = getattr(f, "mat", int(f.seed * 97) % 3)
     if hasattr(h, "known"):
         _apply_known(f, h)
     return f
@@ -160,6 +164,8 @@ def _known_kind(h, rng):
     """Haustyp aus dem, was bekannt ist: Material vom Foto, sonst die gemessene Geschosshöhe (hoch = Altbau, niedrig = Nachkrieg)."""
     v = h.known
     if v.get("bau") in BAU:                                       # auf dem Foto erkannt
+        if v["bau"] == "klinker" and v.get("sturz") == "gerade" and v.get("gurt") == 2 and "schmuck" in v and h.floors >= 3:
+            return GZ                                             # Ziegelwand mit Rahmungen und Gesimsen aus Stuck: Gründerzeit, die Wand bleibt Ziegel
         return BAU[v["bau"]]
     if v.get("material") == "klinker":
         return BS
