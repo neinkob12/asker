@@ -22,6 +22,7 @@ var _talk := 0.0
 var ready_now := false                   # Modelle, Tiere und Klänge sind geladen (im Hintergrund, sonst stockte das Bild 0,3 s)
 var _task := -1
 var _keep: Array = []
+var clock := 0.0                         # Spielsekunden, seit das System läuft (hält bei Pause an)
 var eye := Vector3.ZERO                  # Kamera, einmal je Bild
 var ahead := Vector3.FORWARD
 var _posers := {}                        # Kennung der Figur -> AlltagPose (ihr Takt läuft hier)
@@ -101,6 +102,7 @@ func _process(delta: float) -> void:
 	if not bool(game.get("game_ready")):
 		return
 	_talk = maxf(_talk - delta, 0.0)
+	clock += delta
 	for id: int in _posers.keys():
 		var p: Variant = _posers[id]
 		if not is_instance_valid(p):
@@ -198,11 +200,14 @@ func alive(v: Variant) -> bool:
 
 
 ## Freie Figur (Besitzregel, docs/zusammenspiel.md): schlendert, wartet oder steht herum und gehört gerade niemandem.
+## Wer aus dem gemeinsamen Vorrat kommt (Marke `reserve`: Busgäste, Fahrgäste, Straßenmenschen), gehört dem System, das ihn geholt hat: Sonst schickt
+## es ihn an die Haltestelle zurück, während er hier in der Schlange stehen soll, und er läuft minutenlang hin und her.
 func is_free(ped: Pedestrian) -> bool:
 	return ped.role == "civil" and not ped.dead and ped.detail < 2 and ped.climber == null and not ped.is_protected() and not ped.wounded and not ped.bleeding \
 			and not ped.has_meta("crew") and not ped.has_meta("feel") and not ped.has_meta("alltag") and not ped.has_meta("interactable") and not ped.has_meta("keep_live") \
 			and not ped.is_in_group("customers") and not ped.is_in_group("clerks") and not ped.is_in_group("life_people") \
-			and not String(ped.name).begins_with("Fahrgast") and not String(ped.name).begins_with("Wart") \
+			and not ped.has_meta("reserve") \
+			and not String(ped.name).begins_with("Fahrgast") and not String(ped.name).begins_with("Busgast") and not String(ped.name).begins_with("Wart") \
 			and ped.cross.is_empty() and ped.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND]
 
 
@@ -228,7 +233,7 @@ func let_go(ped: Variant) -> void:
 	if not is_instance_valid(ped):
 		return
 	var p := ped as Pedestrian
-	for m in ["alltag", "feel", "keep_live"]:
+	for m in ["alltag", "feel", "keep_live", "schlange"]:
 		if p.has_meta(m):
 			p.remove_meta(m)
 	var ap := poser(p, false)
