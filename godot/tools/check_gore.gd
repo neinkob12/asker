@@ -178,7 +178,7 @@ func _initialize() -> void:
 	ok(EV.count("ped_wounded") == 1, "Ereignis ped_wounded kam")
 	ok(gore.count_of("stain") >= 1, "Fleck am Boden (%d)" % gore.count_of("stain"))
 	ok(gore.count_of("drop") >= 3, "Tropfen sind gelandet (%d)" % gore.count_of("drop"))
-	ok(gore.wound_marks_of(t1) == 2, "Wundmaske und Durchnässung an der Figur (%d)" % gore.wound_marks_of(t1))
+	ok(gore.wound_marks_of(t1) == 1 and gore.body.of(t1)[0].soak != null and not gore.body.of(t1)[0].blade, "ein Einschuss mit Fleck an der Figur (%d)" % gore.wound_marks_of(t1))
 	ok(EV.count("player_bloody") == 0, "Schuss aus 6 m: noch kein Blut an den Händen (Grenze %.0f m)" % GoreBalance.PLAYER_BLOODY_SHOT_NEAR)
 	ok(t1.bleeding and t1.health < Balance.PED_HEALTH * GoreBalance.BLEED_BELOW and EV.count("ped_bleeding") >= 1, "blutet: Gesundheit %.1f → %.1f, Ereignis ped_bleeding" % [h0, t1.health])
 	ok(t1.hold_part in ["chest", "belly"] and t1.state == PedClass.State.FLEE, "Hand an der Wunde und Flucht (%s, %d)" % [t1.hold_part, t1.state])
@@ -248,7 +248,10 @@ func _initialize() -> void:
 	await frames(4)
 	shoot(few_ped, 1.2)
 	gore.advance(1.0)
-	ok(gore.wound_marks_of(few_ped) == 1 and gore.count_of("wall") == 0, "wenig: Wundmaske ohne Durchnässung, keine Wandspritzer")
+	ok(gore.wound_marks_of(few_ped) == 1 and gore.count_of("wall") == 0, "wenig: Einschuss, keine Wandspritzer")
+	gore.body.of(few_ped)[0].age = 60.0
+	gore.body._grow(gore.body.of(few_ped)[0])
+	ok(gore.body.of(few_ped)[0].stage < gore.body.STAGES_FEW, "wenig: Der Fleck bleibt klein (Stufe %d von %d)" % [gore.body.of(few_ped)[0].stage + 1, gore.body.STAGES])
 	few_ped.global_position = ahead(95.0, 95.0)
 	sys.set_blood_level(2)
 
@@ -302,11 +305,43 @@ func _initialize() -> void:
 	var step := 0.35
 	var from := spot + Vector3(0, 0.05, 1.5)
 	var player_blood0: int = EV.count("player_bloody")
-	for i in 40:
+	for i in 62:
 		pl.global_position = from + Vector3(0, 0, -step * float(i))
 		gore.advance(0.1)
 	var prints: int = gore.count_of("print") - before
-	ok(prints >= 4 and prints <= 12, "Spieler tritt in Blut: %d Fußabdrücke (≈ 8 bis zum Versiegen)" % prints)
+	ok(prints >= 14 and prints <= 30, "Spieler tritt in Blut: %d Fußabdrücke (gut 20 bis zum Versiegen)" % prints)
+	var seen := {}
+	for m in gore._list("print"):
+		if m.active:
+			seen[m.tex.substr(0, 4) + ("" if m.tex.begins_with("step") else m.tex.right(1))] = true
+	ok(seen.has("step") and seen.has("sole0") and seen.has("sole1") and seen.has("sole2"), "Spritzer beim Reintreten, Sohlen satt, klar und fast leer (%s)" % str(seen.keys()))
+	var slips := 0
+	for m in gore._list("drop"):
+		slips += 1 if m.active and m.tex.begins_with("smear") else 0
+	ok(slips >= 1 and slips <= 8, "Ausrutscher und verwischte Abdrücke nur am Anfang der Spur (%d)" % slips)
+	for i in 30:
+		pl.global_position += Vector3(0, 0, -0.35)
+		gore.advance(0.1)
+	var end_prints: int = gore.count_of("print")
+	for i in 20:
+		pl.global_position += Vector3(0, 0, -0.35)
+		gore.advance(0.1)
+	ok(gore.count_of("print") == end_prints, "danach ist die Sohle leer (%d Abdrücke)" % end_prints)
+	# Schwall einer Schrotladung
+	gore.clear_all()
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 0.1)
+	ok(gore.mark_count() == 0 and gore._pending.is_empty(), "eine einzelne Schrotkugel macht keinen Schwall")
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	var air: int = gore._pending.size()
+	ok(gore.count_of("stain") == 1 and air >= 20, "Schrot: Fächer am Boden und %d Tropfen in der Luft" % air)
+	for i in 12:
+		gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	ok(gore._pending.size() <= GoreBalance.PENDING_MAX, "auch zwölf Ladungen bleiben unter der Grenze (%d)" % gore._pending.size())
+	gore.level = 0
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	ok(gore.mark_count() == 0 and gore._pending.is_empty(), "Stufe aus: auch Schrot zeigt nichts Rotes")
+	gore.level = 2
+	gore.stain_at(spot, 1.2)
 	ok(EV.count("player_bloody") > player_blood0, "Tritt in Blut: player_bloody (Hände)")
 	pl.global_position = p0
 	await frames(2)
@@ -570,7 +605,7 @@ func _initialize() -> void:
 			node_counts.append(nodes_total())
 		peds_wound = maxi(peds_wound, gore.wound_marks_of(tgt))
 	ok(node_counts.size() == 2 and node_counts[0] == node_counts[1], "Knotenzahl nach 300 und nach 600 Treffern gleich (%s)" % str(node_counts))
-	ok(peds_wound <= GoreBalance.WOUNDS_PER_PED * 2, "Wunden je Figur höchstens %d (Teile %d)" % [GoreBalance.WOUNDS_PER_PED, peds_wound])
+	ok(peds_wound <= GoreBalance.WOUNDS_PER_PED, "Wunden je Figur höchstens %d (%d)" % [GoreBalance.WOUNDS_PER_PED, peds_wound])
 	ok(gore.count_of("wound") <= int(GoreBalance.POOL_MAX["wound"]) and gore.count_of("vehicle") <= int(GoreBalance.POOL_MAX["vehicle"]), "Wunden und Fahrzeugblut unter ihren Obergrenzen (%d, %d)" % [gore.count_of("wound"), gore.count_of("vehicle")])
 	for kind in GoreBalance.POOL_MAX:
 		var cap: int = int(GoreBalance.POOL_MAX[kind])

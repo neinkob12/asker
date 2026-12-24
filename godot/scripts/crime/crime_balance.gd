@@ -21,7 +21,7 @@ const BLOOD_STAINS_MAX := 40
 const BULLET_HOLES_MAX := 60
 const STAIN_LIFETIME := 70.0             # so lange bleibt ein Fleck stehen, dann verblasst er
 const STAIN_FADE := 35.0                 # Dauer des Verblassens
-const SPURT_PARTICLES := 14
+const SPURT_PARTICLES := 26
 const EFFECT_POOL := 6                   # Teilchenquellen je Art, die der Reihe nach benutzt werden
 const BLOOD_VIGNETTE := 0.55             # Stärke des roten Bildrands bei einem Treffer auf den Spieler
 
