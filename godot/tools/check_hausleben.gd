@@ -179,12 +179,14 @@ func _gitter(part: Node) -> void:
 	print("  schließt um ", snappedf(h, 0.01), ", Stand davor ", s["open"])
 	hour(h + 0.02)
 	var seen: Array = []
-	for i in 60 * 22:
+	for i in 60 * 70:                         # so lange, weil jemand vor der Tür stehen kann: Dann wartet das Gitter
 		await process_frame
 		if i % 60 == 0:
 			seen.append(snappedf(s["open"], 0.01))
-	ok(s["open"] == 0.0 and front.part_of(e["key"], "gate") != null, "Nach Ladenschluss ist es unten")
-	ok(seen.filter(func(v: float) -> bool: return v > 0.0 and v < 1.0).size() >= 2, "Es fährt sichtbar herunter %s" % str(seen.slice(0, 8)))
+		if i > 60 * 22 and s["open"] == 0.0:
+			break
+	ok(s["open"] == 0.0 and front.part_of(e["key"], "gate") != null, "Nach Ladenschluss ist es unten (%.2f, %d-mal stand jemand darunter)" % [s["open"], part.stats["blocked"]])
+	ok(seen.filter(func(v: float) -> bool: return v > 0.0 and v < 1.0).size() >= 2, "Es fährt sichtbar herunter %s" % str(seen.filter(func(v: float) -> bool: return v < 1.0).slice(0, 8)))
 	var node: MeshInstance3D = s["node"]
 	ok(node.material_override == part._mat and part._mat.shader.code.contains("gitter.x"), "Eigener Shader hängt daran")
 	var mid := node.global_transform * Vector3(node.get_aabb().get_center().x, 1.0, 0.24)
@@ -398,10 +400,12 @@ func _technik(part: Node) -> void:
 	ok(ids.size() > 8, "%d Läden mit Leuchtreklame" % ids.size())
 	hour(21.5)
 	put((sys.part("helfer").places[ids[0]]["xf"] as Transform3D) * Vector3(0, 0.3, 5.0))
-	ok(await until(func() -> bool: return part._neon.any(func(n: Dictionary) -> bool: return n["on"]), 12.0), "Abends leuchtet sie")
+	ok(await until(func() -> bool: return part._neon.any(func(n: Dictionary) -> bool:
+		return n["on"] and (n["node"] as Node3D).global_position.distance_to(main.player.global_position) < 20.0), 12.0), "Abends leuchtet sie")
 	ev.send("stromausfall", {"pos": main.player.global_position, "radius": 60.0})
 	await frames(10)
-	ok(not part._neon.is_empty() and part._neon.all(func(n: Dictionary) -> bool: return not n["on"]), "Stromausfall: Die Reklame ist aus")
+	var close: Array = part._neon.filter(func(n: Dictionary) -> bool: return (n["node"] as Node3D).global_position.distance_to(main.player.global_position) < 58.0)
+	ok(not close.is_empty() and close.all(func(n: Dictionary) -> bool: return not n["on"]), "Stromausfall: Die Reklame ist aus")
 	part.clear()
 	ok(part._neon.is_empty(), "Aufgeräumt")
 
