@@ -62,12 +62,17 @@ static func group_of(bone: String) -> int:
 static func hulls(look: Dictionary) -> Array:
 	if not _loaded:
 		_load()
-	var key := PersonLook.key(look)
+	var own := LeuteModell.id_of(look) if LeuteModell.active else ""          # Auftrag 68: realistische Leute haben eigene Hüllen
+	var key := own if own != "" else PersonLook.key(look)
 	if _cache.has(key):
 		return _cache[key]
 	var ext: Array = []
 	ext.resize(GROUPS.size() * SLICES)
-	for n in PersonModel.part_names(look, 0):
+	if own != "":
+		var mine: Dictionary = LeuteModell.hulls(own)
+		for g: int in mine:
+			ext[g] = mine[g]
+	for n in (PersonModel.part_names(look, 0) if own == "" else []):
 		for part: String in [String(n)] + Array(PersonModel._index.get(n, {}).get("with", [])):
 			var d: Dictionary = _data.get(part, {})
 			for g: int in d:
