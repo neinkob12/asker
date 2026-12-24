@@ -590,9 +590,10 @@ static func _shapes(body: Node3D, kind: String, parts: Dictionary, cut: float) -
 
 func _parts_of(p: Dictionary, mesh: Mesh) -> Dictionary:
 	if p["kind"] != "sign":
-		if not _parts.has(p["kind"]):
-			_parts[p["kind"]] = _cut(p["kind"], mesh)
-		return _parts[p["kind"]]
+		var key := String(p["kind"]) + ("|platz" if mesh.has_meta("platz") else "")      # am Vorzeige-Platz andere Netze (Auftrag 68)
+		if not _parts.has(key):
+			_parts[key] = _cut(p["kind"], mesh)
+		return _parts[key]
 	if not p.has("parts"):
 		p["parts"] = _cut("sign", mesh)
 	return p["parts"]

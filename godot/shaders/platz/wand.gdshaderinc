@@ -14,6 +14,9 @@ void platz_wand(vec2 w, float seed, bool ziegel, bool stein, float alter, float 
 	vec4 s = platz_flaeche(uv, feld, dx, dy);
 	float gross = vnoise(w * 0.33 + shift) * 0.6 + vnoise(w * 1.3 + shift) * 0.4;
 	vec3 a = albedo;
+	// Heller Putz ist in der Sonne höchstens 0,54, gestaucht statt gekappt und VOR dem Schmutz: Eine Grenze danach bügelte ihn auf hellen Wänden weg.
+	float hell = max(a.r, max(a.g, a.b));
+	a *= hell > 0.3 ? (0.3 + 0.24 * (1.0 - exp(-(hell - 0.3) / 0.24))) / hell : 1.0;
 	if (ziegel) {
 		// die Farbe des Hauses bleibt, die Karte bringt Unterschiede je Stein und die Fugen
 		float grau = dot(c.rgb, vec3(0.3, 0.5, 0.2));
@@ -45,10 +48,18 @@ void platz_wand(vec2 w, float seed, bool ziegel, bool stein, float alter, float 
 	float oben = 0.35 + 0.65 * smoothstep(top - 5.0, top, w.y);
 	a *= mix(vec3(1.0), vec3(0.58, 0.55, 0.5), smoothstep(0.48, 0.85, fahne) * oben * (0.3 + 0.6 * alter));
 	a *= mix(vec3(0.9, 0.885, 0.86), vec3(1.04, 1.035, 1.03), gross);
+	if (!ziegel) {
+		// Zeichnung für die Ferne, alles größer als 0,3 m: wolkiger Anstrich, Bahnen vom Streichen je Gerüstlage, vergrauter Regenschatten
+		float wolke = vnoise(w * vec2(0.55, 0.8) + shift * 2.0) * 0.5 + vnoise(w * vec2(1.9, 2.3) + shift) * 0.3 + vnoise(w * vec2(4.3, 1.1) + shift) * 0.2;
+		a *= 0.84 + 0.3 * smoothstep(0.25, 0.75, wolke);
+		float lage = w.y / 2.05 + seed * 3.0 + (vnoise(vec2(w.x * 0.7, seed * 9.0)) - 0.5) * 0.12;
+		a *= 1.0 + 0.09 * (hash21(vec2(floor(lage), seed * 77.0)) - 0.5) - 0.07 * smoothstep(0.42, 0.5, abs(fract(lage) - 0.5)) * smoothstep(0.4, 0.6, gross);
+		float grau = smoothstep(0.5, 0.78, vnoise(vec2(w.x * 0.8 + seed * 60.0, w.y * 0.3)) * 0.7 + vnoise(w * 2.7 + shift) * 0.3);
+		a = mix(a, a * vec3(0.76, 0.755, 0.74), grau * (0.45 + 0.55 * alter));
+	}
 	float feucht = 0.3 + 0.75 * vnoise(vec2(w.x * 0.9 + seed * 20.0, 3.0)) + 0.18 * vnoise(w * 5.0);
 	a *= mix(vec3(1.0), vec3(0.62, 0.59, 0.54), 0.75 * (1.0 - smoothstep(feucht - 0.25, feucht + 0.1, w.y)));
 	a *= mix(vec3(1.0), vec3(0.45, 0.42, 0.38), exp(-max(w.y - 0.14, 0.0) * 9.0) * 0.8);
-	// heller Putz bleibt unter 0,65, sonst brennt er im neuen Licht aus
 	a *= min(1.0, 0.62 / max(max(a.r, max(a.g, a.b)), 0.001));
 	albedo = a;
 }

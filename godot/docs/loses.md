@@ -60,6 +60,8 @@ Neu bauen: `tools/build_loses_atlas.py`, `build_loses_things.py`, `build_loses_a
 - Eine Kiste mit Kartons oder Säcke sind die Kartonhaufen des Spiels (`hindernisse.md`); reißen sie auf, fliegt Papier heraus.
 - Verteilt fest je Tag und Feld von 9 m, höchstens 170 Bögen (niedrig 70), höchstens 26 fliegen zugleich, ein Zeichenaufruf.
 - Es hebt ab, wenn Wind, Bö oder Fahrtsog am Boden stärker sind als sein Gewicht; Bus und Bahn ziehen stärker als ein Auto, ein Läufer schwach.
+- Vor einer Wand trägt der Wind es nach oben, dort bleibt es hängen (bis über Kopfhöhe). Bis zu zwölf Bögen hängen schon an Hauswänden, Laternen und
+  Schildern, wenn man in eine Straße kommt; an Ladenfronten nicht, dort steht die Verkleidung vor der Wand (`HANG_FRONT`).
 - Es bleibt an Wand und Zaun hängen, fährt auf Autos mit, wird im Regen schwer und klebt.
 - E hebt ein Blatt auf (genau hinsehen). Geldscheine gehen in die Tasche.
 - Die alten Papier-Partikel aus `life` und `finds` ruhen, solange es einen Knoten der Gruppe `loose_papers` gibt.
@@ -71,18 +73,21 @@ Farbdosen, Flaschen und Bälle daneben. Fährt der Spieler hindurch, ist die Kis
 
 - **Treten:** einfach dagegenlaufen. Der Ball fliegt weiter als alles andere, auf Wiese rollt nichts weit, bergab rollt es von selbst. Rollt ein Ball
   zu jemandem, spielt er ihn oft zurück. Reifen drücken Dosen platt.
+- **Hunde** (System `alltag`) hören auf `ball_rolls`: Sie laufen so weit die Leine reicht zum Ball, bellen und stupsen ihn an, ängstliche weichen aus.
 - **Laubhaufen** unter etwa jedem vierten Baum: jeder Schritt nimmt Blätter mit, ein Auto fegt ihn weg, morgen liegt ein neuer da.
-- **Flyerverteilung:** 9:30 bis 20 Uhr am Platz, jeden Tag an einer von vier Stellen, bei Regen nicht. Knapp die Hälfte nimmt einen, davon werfen ihn
+- **Belegte Leute:** Wer Geld sammelt, trägt `feel = "geldregen"` und `keep_live`; jeder Weg hinaus führt über `_let_go`, sonst stünde er für immer.
+- **Flyerverteilung:** (nur wer die Haupthand frei hat, nimmt einen) 9:30 bis 20 Uhr am Platz, jeden Tag an einer von vier Stellen, bei Regen nicht. Knapp die Hälfte nimmt einen, davon werfen ihn
   zwei Drittel nach ein paar Metern weg. Erschreckt, umgerannt oder getroffen: Der Stapel fliegt in die Luft.
 - **Tauben** fliegen auf, wenn neben ihnen etwas aufschlägt. Ein hingeworfenes Brötchen lockt sie an, bis nur Krümel bleiben.
 - **Plakate** des Kleinlebens (an Kästen, Masten, Wänden): E reißt sie ab, Streifen des Bogens und Kleister bleiben (`loses_rest.gdshader`). Die Aushänge neben Ladentüren sind fest.
-- **Geldregen:** Auswahlrad (Tab) › Werfen › „Geld werfen“, 50 €. Bis zu sechs Leute sammeln ein, der Spieler darf mitmachen.
+- **Geldregen:** Auswahlrad (Tab) › Werfen › „Geld werfen“, 50 €. Bis zu sechs Leute bücken sich danach (Haltung aus `alltag`), der Spieler darf mitmachen.
 
 ## Ereignisse
 
 Neu geschickt: `throwable_landed {pos, kind, speed, surface, body}`, `thing_kicked {kind, pos, speed}`, `ball_returned {ped, pos}`,
 `prop_crashed {kind, pos, vel, speed, body}` (getragenes Ding schlägt nach einem Wurf auf), `sack_torn {pos, vel}`, `paper_taken {kind, value, pos, tag}`,
-`poster_torn {pos, count}`, `flyer_taken {pos}`, `flyers_burst {pos}`, `money_rained {pos, amount, people}`.
+`poster_torn {pos, count}`, `flyer_taken {pos}`, `flyers_burst {pos}`, `money_rained {pos, amount, people}`,
+`ball_rolls {ball, kind, pos, speed}` (höchstens alle 0,35 s je Ball). Von `alltag`: `dog_ball {animal, pos}` (Hund stupst den Ball).
 Erweitert: `throwable_shattered` trägt jetzt auch `mess`, `surface`, `node`; `throwable_hit` bei Weichem `mood` (`schaut`, `läuft`, `wütend`, `beamter`);
 `thrown` auch `body`.
 Gehört: `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt Papier und Laub weg), `vehicle_exploded`, `pole_broken`, `weather_changed`.
@@ -91,7 +96,7 @@ Gehört: `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt P
 
 ## Prüfen und Ansehen
 
-- `tools/check_loses.gd` (`-- --nur=papier,liste,wurf,rollen,flyer,plakat,haufen,geld`), dazu `check_actions`, `check_actions_edge`, `check_carry`, `check_finds`.
+- `tools/check_loses.gd` (`-- --nur=papier,liste,wurf,rollen,flyer,plakat,haufen,geld,hund,kiste,haengen`), dazu `check_actions`, `check_actions_edge`, `check_carry`, `check_finds`.
 - `tools/film_loses.gd` (Papier als Bildfolge), `shot_loses.gd` (Dinge in der Hand, am Boden, Flecken), beide ohne Stadt; `shot_loses_live.gd` im Spiel
   (langsam: mehrere Minuten je Szene). `tools/measure_loses.gd` misst die Kosten je Teil.
 - Gemessen (24.12.2026, ohne Bild): 0,17 bis 0,27 ms je Bild im Mittel, höchste Spitze 0,5 ms. `perf_stress.gd` schwankt um rund 1 ms je Lauf, mit
@@ -99,5 +104,4 @@ Gehört: `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt P
 
 ## Offen
 
-Nur an Standbildern und kurzen Bildfolgen beurteilt: Klang hat niemand gehört, Bildrate nicht gemessen. An hohen Wänden hängt Papier fast nur unten.
-Hunde reagieren nicht auf Bälle.
+Nur an Standbildern und kurzen Bildfolgen beurteilt: Klang hat niemand gehört, Bildrate nicht gemessen.

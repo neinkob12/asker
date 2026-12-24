@@ -7,6 +7,7 @@ extends Node3D
 ## Essen liegt nie auf dem Pflaster, sondern in einer flachen Klappkiste (halb hoch): Plätze darin (quer, vor), Boden der Kiste
 const IN_CRATE := ["egg", "tomato", "onion", "apple", "orange", "banana", "bread", "yogurt", "milk", "pickles", "tennis"]
 const CRATE_SLOTS := [Vector2(-0.16, 0.05), Vector2(0.0, 0.05), Vector2(0.16, 0.05), Vector2(-0.16, -0.08), Vector2(0.0, -0.08), Vector2(0.16, -0.08)]
+const WALL_FROM := 1.3                 # m hinter dem Türpunkt beginnt, was als Hauswand gilt
 const CRATE_FLOOR := 0.05               # m: die Ware liegt auf Papier, so sieht man sie über den Rand
 const CRATE_SCALE := Vector3(1.0, 0.5, 1.0)
 const B := preload("res://scripts/loses/loses_balance.gd")
@@ -15,6 +16,8 @@ var spots: Array = []                    # {id, kind, pos, yaw, look}
 var live := {}                           # id → Throwable
 var taken := {}                          # id → Tag
 var crates := {}                         # Gruppe → MeshInstance3D
+var _again := {}                         # verstellte Stelle → Zeit, ab der es noch einmal versucht wird
+var _clock := 0.0
 var spilled := 0
 var _sys: Node
 var _t := 0.0
@@ -34,12 +37,12 @@ func setup(sys: Node) -> void:
 
 
 static func _warm_models() -> void:
-	ShopModels.warm()
-	ShopModels.dressed("klappkiste")
+	var keys := ["klappkiste"]
 	for kind: String in ThrowList.ITEMS:
 		var view := String(ThrowList.ITEMS[kind]["view"])
-		if view.begins_with("laden:") and ShopModels.has(view.get_slice(":", 1)):
-			ShopModels.dressed(view.get_slice(":", 1))
+		if view.begins_with("laden:"):
+			keys.append(view.get_slice(":", 1))
+	LosesModels.warm_shop(keys)
 
 
 func _exit_tree() -> void:
@@ -97,6 +100,7 @@ func _plan(count := 0) -> void:
 
 func step(delta: float) -> void:
 	_t += delta
+	_clock += delta
 	if _t < 0.1:
 		return
 	_t = 0.0
@@ -128,14 +132,14 @@ func step(delta: float) -> void:
 		_ram(car)
 	if live.size() >= B.LOT_MAX:
 		return
-	for k in 40:
+	for k in mini(160, spots.size()):
 		_at = (_at + 1) % spots.size()
 		var s: Dictionary = spots[_at]
-		if live.has(s["id"]) or taken.has(s["id"]) or (s["door"] as Vector3).distance_squared_to(me) > B.LOT_RANGE * B.LOT_RANGE:
+		if live.has(s["id"]) or taken.has(s["id"]) or float(_again.get(s["id"], 0.0)) > _clock or (s["door"] as Vector3).distance_squared_to(me) > B.LOT_RANGE * B.LOT_RANGE:
 			continue
 		if _set_out(s):
 			return                                       # höchstens einer je Durchgang
-		taken[s["id"]] = _day
+		_again[s["id"]] = _clock + 12.0                      # da steht gerade jemand oder etwas: später noch einmal
 
 
 ## Stellt ein Ding neben die Tür an die Hauswand. Gibt false zurück, wenn dort kein Platz ist.
@@ -149,17 +153,27 @@ func _set_out(s: Dictionary) -> bool:
 	var way := PhysicsRayQueryParameters3D.create(from, from + across * float(s["side"]), 1 | 4 | PhysProps.LAYER | 128)
 	if not space.intersect_ray(way).is_empty():
 		return false
-	# an die Hauswand rücken: Die Tür liegt je nach Haus vor oder hinter ihr
+	# an die Hauswand rücken: Sie liegt rund 1,74 m hinter dem Türpunkt. Was der Strahl davor trifft, ist ein Tisch oder ein Ständer
 	var line: Vector3 = s["door"] + across * float(s["side"]) + Vector3(0, 0.35, 0)
-	var back := PhysicsRayQueryParameters3D.create(line + face * 1.3, line - face * 1.2, 1)
+	var back := PhysicsRayQueryParameters3D.create(line + face * 1.0, line - face * 2.4, 1 | PhysProps.LAYER | 128)
 	var wall := space.intersect_ray(back)
-	if wall.is_empty() or (wall["normal"] as Vector3).dot(face) < 0.8:
+	if wall.is_empty() or (wall["normal"] as Vector3).dot(face) < 0.8 or ((wall["position"] as Vector3) - line).dot(face) > -WALL_FROM:
 		return false
 	var p := (wall["position"] as Vector3) - Vector3(0, 0.35, 0) + face * float(s["out"])
 	var down := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.9, 0), p + Vector3(0, -0.8, 0), 1 | PhysProps.LAYER | 128)
 	var hit := space.intersect_ray(down)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.9 or (hit["position"] as Vector3).y > (s["door"] as Vector3).y + 0.3:
 		return false
+	# steht dort schon ein Zeitungsständer, eine Auslage, ein Schild oder jemand?
+	if s["crate"] == "" or not crates.has(s["crate"]):
+		var room := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.5, 0.9, 0.24) if s["crate"] != "" else Vector3(0.12, 0.9, 0.1)
+		room.shape = box
+		room.transform = Transform3D(Basis(across, Vector3.UP, -face), (hit["position"] as Vector3) + face * 0.07 + Vector3(0, 0.55, 0))
+		room.collision_mask = 0xFFFFFFFF & ~2                     # alles außer dem Spieler
+		if not space.intersect_shape(room, 1).is_empty():
+			return false
 	var th: Node = _sys.call("throwing")
 	if th == null:
 		return false
@@ -182,7 +196,7 @@ func _crate(id: String, at: Transform3D) -> void:
 	if crates.has(id):
 		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = ShopModels.dressed("klappkiste")
+	mi.mesh = LosesModels.shop_mesh("klappkiste")
 	mi.visibility_range_end = B.LOT_DROP + 6.0
 	add_child(mi)
 	mi.global_transform = Transform3D(at.basis.orthonormalized().scaled_local(CRATE_SCALE), at.origin)
@@ -247,6 +261,7 @@ func _drop_all() -> void:
 
 
 func clear() -> void:
+	_again.clear()
 	_drop_all()
 	taken.clear()
 	_day = -1
