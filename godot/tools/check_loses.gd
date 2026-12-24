@@ -417,6 +417,26 @@ func _rollen() -> void:
 	var n0: int = roll.kicked
 	roll._kick(pl.global_position, Vector3(0, 0, -5))
 	ok(roll.kicked == n0 + 1 and ball.linear_velocity.length() > 5.0, "der Fuß schießt den Ball (%.1f m/s)" % ball.linear_velocity.length())
+	# Tauben
+	var birds: Node = sys.parts["birds"]
+	var pig: Node = birds._pigeons()
+	var bread: Node = th.spawn("bread", at + Vector3(-6, 0.02, 4), Vector3.ZERO)
+	bread.thrown = true
+	await frames(20)
+	for pg in pig.birds.slice(0, 4):
+		pg.mode = 0
+		pg.crow = false
+		pg.pos = bread.global_position + Vector3(2.0, 0, 0.3)
+	var ate := 0
+	while ate < 60 and pig.birds[0].pos.distance_to(bread.global_position) > 0.3:
+		ate += 1
+		birds._feed(bread, pig)
+		for pg in pig.birds.slice(0, 4):
+			pg.pos += Vector3(pg.walk_dir.x, 0, pg.walk_dir.y) * 0.1
+	ok(ate < 60, "ein Brötchen lockt Tauben an")
+	birds._on_landed({"kind": "stone", "pos": pig.birds[0].pos})
+	ok(birds.scared > 0, "ein Stein daneben verscheucht sie (%d)" % birds.scared)
+	bread.queue_free()
 	# Zurückspielen
 	var ped: Node = null
 	for n in get_nodes_in_group("pedestrians"):

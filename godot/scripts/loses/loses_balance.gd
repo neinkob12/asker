@@ -9,6 +9,7 @@ const PARTS := {
 	"splats": {"file": "res://scripts/loses/splats.gd", "level": 3},
 	"rolling": {"file": "res://scripts/loses/rolling.gd", "level": 3},
 	"lots": {"file": "res://scripts/loses/lots.gd", "level": 3},
+	"birds": {"file": "res://scripts/loses/birds.gd", "level": 3},
 	"piles": {"file": "res://scripts/loses/piles.gd", "level": 3},
 	"flyers": {"file": "res://scripts/loses/flyer_man.gd", "level": 3},
 	"posters": {"file": "res://scripts/loses/posters.gd", "level": 3},
@@ -126,6 +127,10 @@ const PILE_R := 0.75                     # m: Radius eines vollen Haufens
 const PILE_STEP := 0.09                  # so viel nimmt ein Schritt mit …
 const PILE_CAR := 0.6                    # … und so viel ein Reifen
 const POSTER_REACH := 1.9
+const BIRD_SCARE := 3.2                  # m: so nah muss etwas aufschlagen, damit Tauben auffliegen
+const BIRD_BREAD_SCARE := 0.5
+const BIRD_SMELL := 9.0                  # m: so weit kommen sie für ein Brötchen
+const BIRD_PECKS := 45
 const FLYER_HOURS := Vector2(9.5, 20.0)
 const FLYER_RANGE := 75.0
 const FLYER_TAKE := 0.45                 # so viele Passanten nehmen einen Flyer

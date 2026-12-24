@@ -5,7 +5,7 @@ extends Node3D
 ## Ein MultiMesh, feste Plätze je Tag.
 
 const B := preload("res://scripts/loses/loses_balance.gd")
-const LEAVES := 150
+const LEAVES := 260
 
 var spots: Array = []                    # {pos (ohne Höhe), yaw, size}
 var left := {}                           # Nummer → was noch da ist (0..1), fehlt = 1
@@ -32,12 +32,12 @@ func setup(sys: Node) -> void:
 	mi.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 200, 6000))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	get_node("/root/Events").call("on", "fire_exploded", _on_blast)
+	get_node("/root/Events").call("on", "vehicle_exploded", _on_blast)
 	get_node("/root/Events").call("on", "street_swept", _on_swept)
 
 
 func _exit_tree() -> void:
-	get_node("/root/Events").call("off", "fire_exploded", _on_blast)
+	get_node("/root/Events").call("off", "vehicle_exploded", _on_blast)
 	get_node("/root/Events").call("off", "street_swept", _on_swept)
 
 
@@ -71,6 +71,7 @@ static func _mesh() -> ArrayMesh:
 	leaf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	leaf.alpha_scissor_threshold = 0.5
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf.albedo_color = Color(0.86, 0.8, 0.76)
 	leaf.vertex_color_use_as_albedo = true
 	leaf.roughness = 0.85
 	mesh.surface_set_material(0, leaf)
