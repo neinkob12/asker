@@ -18,11 +18,18 @@ func _initialize() -> void:
 	var axes: Array[Vector3] = []
 	for a: Vector3 in BodyHit.AXES:
 		axes.append(a.normalized())
+	# Auftrag 68: Hüllen der realistischen Leute (`-- --leute`), aus allen Flächen ihres nahen Netzes, in eine eigene Datei
+	var leute := OS.get_cmdline_user_args().has("--leute")
+	var names: Array = LeuteDaten.PEOPLE.keys() if leute else PersonModel._index.keys()
+	if leute:
+		group.clear()
+		for b: String in LeuteModell.bone_names():
+			group.append(BodyHit.group_of(b))
 	var out := {}
-	for part: String in PersonModel._index:
+	for part: String in names:
 		if "@" in part:
 			continue
-		var arr := PersonModel._part(part)
+		var arr: Array = LeuteModell.joined(part) if leute else PersonModel._part(part)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES]
@@ -72,10 +79,11 @@ func _initialize() -> void:
 					e[k * 2 + 1] = maxf(e[k * 2 + 1], -s)
 			d[g] = e
 		out[part] = d
-	var f := FileAccess.open(BodyHit.FILE, FileAccess.WRITE)
+	var file := LeuteModell.HULLS if leute else BodyHit.FILE
+	var f := FileAccess.open(file, FileAccess.WRITE)
 	f.store_var(out)
 	f.close()
-	print("%d Teile, %d Byte" % [out.size(), FileAccess.get_file_as_bytes(BodyHit.FILE).size()])
+	print("%d Teile, %d Byte" % [out.size(), FileAccess.get_file_as_bytes(file).size()])
 	root_n.free()
 	quit()
 

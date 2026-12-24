@@ -21,6 +21,15 @@ const SIDED := ["DEF-shoulder", "DEF-upper_arm", "DEF-forearm", "DEF-hand", "DEF
 	"DEF-thumb.01", "DEF-thumb.02", "DEF-thumb.03", "DEF-f_index.01", "DEF-f_index.02", "DEF-f_index.03", "DEF-f_middle.01", "DEF-f_middle.02", "DEF-f_middle.03",
 	"DEF-f_ring.01", "DEF-f_ring.02", "DEF-f_ring.03", "DEF-f_pinky.01", "DEF-f_pinky.02", "DEF-f_pinky.03"]
 
+const OLD := &"leute_alt"      # Marke am Knoten: was vorher dran war
+const GROUP := &"leute_modelle"
+const HULLS := DIR + "huellen.bin"
+## Wer das neue Aussehen bekommt (Kleidung der Rolle); Uniformen, Schürzen und Warnwesten bleiben, wie sie sind
+const OUTFITS := ["civil", "customer"]
+
+static var active := false     # nur `scripts/platz/figuren.gd` schaltet es ein; Prüfskripte sehen immer die alten Figuren
+static var _hulls := {}
+static var _pools := {}
 static var _skin: Skin
 static var _tex := {}
 static var _mesh := {}
@@ -52,12 +61,109 @@ static func mesh(id: String, lv: int) -> ArrayMesh:
 	return _mesh[k]
 
 
+static func bone_names() -> Array:
+	var names := BONES.duplicate()
+	for b: String in SIDED:
+		names.append(b + ".L")
+		names.append(b + ".R")
+	return names
+
+
+## Alle Flächen des nahen Netzes in einem Feld (für die Trefferhüllen).
+static func joined(id: String) -> Array:
+	var m := mesh(id, 0)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	out[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array()
+	out[Mesh.ARRAY_BONES] = PackedInt32Array()
+	out[Mesh.ARRAY_INDEX] = PackedInt32Array()
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var base: int = out[Mesh.ARRAY_VERTEX].size()
+		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_BONES]:
+			out[k].append_array(a[k])
+		for q: int in a[Mesh.ARRAY_INDEX]:
+			out[Mesh.ARRAY_INDEX].append(q + base)
+	return out
+
+
+static func hulls(id: String) -> Dictionary:
+	if _hulls.is_empty():
+		var f := FileAccess.open(HULLS, FileAccess.READ)
+		if f != null:
+			_hulls = f.get_var()
+	return _hulls.get(id, {})
+
+
+## Welcher Mensch zu diesem Aussehen gehört (fest aus dem Aussehen, gleicher Seed = gleiche Person), "" = keiner.
+static func id_of(look: Dictionary) -> String:
+	if not OUTFITS.has(String(look.get("outfit", ""))) or look.has("work"):
+		return ""
+	var key := "%s%d%d" % [look["sex"], int(look["age"]), _shade_of(look)]
+	if not _pools.has(key):
+		_pools[key] = _pool(String(look["sex"]), int(look["age"]), _shade_of(look))
+	var list: Array = _pools[key]
+	return list[hash("leute%d" % int(look["seed"])) % list.size()]
+
+
+## Hautstufe 0 hell, 1 mittel, 2 dunkel.
+static func _shade_of(look: Dictionary) -> int:
+	var l := (look["colors"]["skin"] as Color).get_luminance()
+	return 0 if l > 0.62 else (1 if l > 0.40 else 2)
+
+
+## Alle Menschen gleichen Geschlechts, die in Hautton und Alter am besten passen.
+static func _pool(sex: String, age: int, shade: int) -> Array:
+	var best := 99
+	var out := []
+	for id: String in LeuteDaten.PEOPLE:
+		var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
+		if b["sex"] != sex:
+			continue
+		var d := absi(int(b.get("shade", 0)) - shade) * 3 + absi(int(b.get("age", 1)) - age)
+		if d < best:
+			best = d
+			out.clear()
+		if d == best:
+			out.append(id)
+	return out
+
+
+## Farben aus dem alten Aussehen, damit dieselbe Person ihre Haar- und Kleiderfarbe behält.
+static func colors_of(look: Dictionary, id: String) -> Dictionary:
+	var out := {}
+	var c: Dictionary = look["colors"]
+	var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
+	if int(b.get("shade", 0)) == 0 and not b.has("grey"):
+		out["hair"] = (c["hair"] as Color).srgb_to_linear().lerp(b["hair"], 0.4).linear_to_srgb()
+	for k: String in LeuteDaten.PEOPLE[id].get("dye", {}):
+		out[k] = c[LeuteDaten.PEOPLE[id]["dye"][k]]
+	return out
+
+
+## Bringt eine Figur auf den Stand des Schalters (beim Betreten des Baums und beim Umschalten).
+static func sync(model: Node) -> void:
+	if not model.is_in_group(GROUP):
+		model.add_to_group(GROUP)
+	if active == dressed(model):
+		return
+	if not active:
+		undress(model)
+		return
+	var look: Dictionary = model.get_meta("look", {})
+	var id := id_of(look)
+	if id != "":
+		dress(model, id, colors_of(look, id))
+
+
+static func materials_of(model: Node) -> Array:
+	return model.get_meta("leute_mats", [])
+
+
 static func skin_of(sk: Skeleton3D) -> Skin:
 	if _skin == null:
-		var names := BONES.duplicate()
-		for b: String in SIDED:
-			names.append(b + ".L")
-			names.append(b + ".R")
+		var names := bone_names()
 		_skin = Skin.new()
 		_skin.set_bind_count(names.size())
 		for i in names.size():
@@ -122,7 +228,7 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		var mi := sk.get_node_or_null(NODES[lv]) as MeshInstance3D
 		if mi == null:
 			continue
-		mi.set_meta("alt", [mi.mesh, mi.skin, mi.material_override, mi.visibility_range_begin, mi.visibility_range_end, mi.visibility_range_begin_margin, mi.visibility_range_end_margin])
+		mi.set_meta(OLD, [mi.mesh, mi.skin, mi.material_override, mi.visibility_range_begin, mi.visibility_range_end, mi.visibility_range_begin_margin, mi.visibility_range_end_margin])
 		var m := mesh(id, lv)
 		var kinds := []
 		for i in m.get_surface_count():
@@ -139,6 +245,8 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		mi.visibility_range_end = [NEAR, MID, 0.0][lv]
 	model.set_meta("leute", id)
 	model.set_meta("leute_mats", mats.values())
+	for m: ShaderMaterial in mats.values():
+		PersonModel.follow(m)
 
 
 static func undress(model: Node) -> void:
@@ -147,9 +255,9 @@ static func undress(model: Node) -> void:
 	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	for n: String in NODES:
 		var mi := sk.get_node_or_null(n) as MeshInstance3D
-		if mi == null or not mi.has_meta("alt"):
+		if mi == null or not mi.has_meta(OLD):
 			continue
-		var a: Array = mi.get_meta("alt")
+		var a: Array = mi.get_meta(OLD)
 		for i in mi.get_surface_override_material_count():
 			mi.set_surface_override_material(i, null)
 		mi.mesh = a[0]
@@ -159,6 +267,6 @@ static func undress(model: Node) -> void:
 		mi.visibility_range_end = a[4]
 		mi.visibility_range_begin_margin = a[5]
 		mi.visibility_range_end_margin = a[6]
-		mi.remove_meta("alt")
+		mi.remove_meta(OLD)
 	model.remove_meta("leute")
 	model.remove_meta("leute_mats")
