@@ -691,6 +691,8 @@ ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüf
 Auftrag 67, Session D „Wiesen“ (Godot, 24.12.2026, `godot/docs/wiesen.md`): Alle Grasflächen aus Fotos (CC0) mit Parkwegen, Laub und Trittstellen, nah am Spieler Halme im Wind, die sich unter Füßen, Reifen und
 Liegenden biegen (`scripts/wiese/`, Drücken mit `Halme.press`), Hecken als Kästen, Bäume im Park ohne Steinring. **Nach jedem Neubau der Welt `tools/build_wiese.py` laufen lassen** (vor `--import`), sonst stehen Halme auf dem Weg
 (`check_wiesen`). `Halme.share` und `menge` in `halm.gdshader` immer zusammen ändern. Wind kommt aus dem globalen Shaderwert `wind` (`Wiese.set_wind`). Offen: nur Standbilder gesehen, keine Bildrate.
+Parkbänke (`bench_grid`) und Mülleimer (`litter` silbern, `litter_park` grün) stehen an echten Stellen aus OpenStreetMap und Straßenfotos: `tools/park_benches.py` und danach `tools/litter_bins.py`, **beide nach
+jedem Neubau der Welt und vor `build_wiese.py`**. `WorldBuilder` mischt sie erst beim Laden dazu: Wer Möbel sucht, liest `world.placement`, nie die Datei `placement.json`.
 
 ## Architektur in Kürze
 

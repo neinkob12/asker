@@ -6,8 +6,8 @@ extends SceneTree
 ## Ausgang 1 bei Fehlern.
 
 const DECK := 70.0                      # m über der Stadt: eine leere, ebene Bahn
-const KINDS := ["scooter", "scooter_liegt", "scooter_quer", "bike", "bike_liegt", "moped", "moped_liegt", "fahrer", "fahrer_quer", "gestuerzt", "chair", "table", "veh_bike", "bin240", "litter", "sign", "lantern", "mailbox"]
-const POLES := ["litter", "sign", "lantern", "mailbox"]
+const KINDS := ["scooter", "scooter_liegt", "scooter_quer", "bike", "bike_liegt", "moped", "moped_liegt", "fahrer", "fahrer_quer", "gestuerzt", "chair", "table", "veh_bike", "bin240", "litter", "litter_park", "sign", "lantern", "mailbox"]
+const POLES := ["litter", "litter_park", "sign", "lantern", "mailbox"]
 const LIFT_MAX := 0.16                  # m, die der Wagen steigen darf
 const TILT_MAX := 5.0                   # Grad
 const YAW_MAX := 6.0                    # Grad

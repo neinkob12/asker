@@ -17,7 +17,7 @@ var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 ## Möbel, die bewegliche Körper werden (`PhysProps`): {model, mm, mesh, aabb, xfs}. Sie bleiben als MultiMesh stehen, bis jemand nahe kommt.
 var phys_sources: Array = []
 
-const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "bin240", "signal", "sign_round",
+const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "litter_park", "bin240", "signal", "sign_round",
 		"sign_triangle", "sign_square", "sign_wide", "stopsign", "glasscont"]
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
 const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
@@ -33,6 +33,7 @@ func build() -> void:
 	var f := FileAccess.open("res://data/placement.json", FileAccess.READ)
 	placement = JSON.parse_string(f.get_as_text())
 	_add_park_benches()
+	_swap_bins()
 	_make_stream()
 	_add_ground()
 	_add_buildings()
@@ -355,6 +356,22 @@ func _add_park_benches() -> void:
 		(placement["props"] as Array).append_array(data["props"])
 
 
+## Mülleimer an echten Stellen (Auftrag 67, tools/litter_bins.py): nimmt die nach Regel verteilten dort heraus und stellt die gefundenen auf.
+func _swap_bins() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/litter_bins.json"))
+	if not (data is Dictionary):
+		return
+	var away := {}
+	for e: Array in data["weg"]:
+		away[Vector2(e[0], e[1])] = true
+	var keep := []
+	for p: Dictionary in placement["props"]:
+		if p["model"] != "litter" or not away.has(Vector2(p["x"], p["y"])):
+			keep.append(p)
+	keep.append_array(data["props"])
+	placement["props"] = keep
+
+
 func _add_gate_bollards() -> void:
 	var x: float = GATE_ROW["from"]
 	while x <= float(GATE_ROW["to"]):
@@ -484,7 +501,7 @@ static func multimesh_node(node_name: String, mesh: Mesh, xfs: Array) -> MultiMe
 func _prop_range(model: String) -> float:
 	if model == "lantern" or model == "mast" or model == "signal":
 		return StreamBalance.PROP_RANGE_LANTERN
-	if ["hydrant", "bollard", "mailbox", "litter", "manhole", "drain", "bikestand", "glasscont", "ticket", "sign_round", "sign_square", "sign_triangle"].has(model):
+	if ["hydrant", "bollard", "mailbox", "litter", "litter_park", "manhole", "drain", "bikestand", "glasscont", "ticket", "sign_round", "sign_square", "sign_triangle"].has(model):
 		return StreamBalance.PROP_RANGE_SMALL
 	return StreamBalance.PROP_RANGE
 

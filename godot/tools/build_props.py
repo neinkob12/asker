@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import shapely
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -91,38 +92,145 @@ def bin240(p):
     p.place()
 
 
+def _oval(rx, rz, n=44, e=2.35):
+    """Ringpunkte (x, z) und Normalen einer etwas kantigen Ellipse."""
+    t = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    c, s = np.sin(t), np.cos(t)
+    q = np.c_[rx * np.sign(c) * np.abs(c) ** (2 / e), rz * np.sign(s) * np.abs(s) ** (2 / e)]
+    d = np.roll(q, -1, axis=0) - np.roll(q, 1, axis=0)
+    nn = np.c_[-d[:, 1], d[:, 0]]
+    nn *= np.sign((nn * q).sum(axis=1))[:, None]
+    return q, nn / np.linalg.norm(nn, axis=1, keepdims=True)
+
+
+def _band(p, mat, q, nn, low, high, color, n_low=None):
+    """Senkrechte Wand entlang eines geschlossenen Rings (x, z); `low`, `high` = Höhe je Punkt."""
+    m = len(q)
+    low, high = np.broadcast_to(low, m), np.broadcast_to(high, m)
+    pos = np.r_[np.c_[q[:, 0], low, q[:, 1]], np.c_[q[:, 0], high, q[:, 1]]]
+    nrm = np.tile(np.c_[nn[:, 0], np.zeros(m), nn[:, 1]], (2, 1))
+    tri = [t for i in range(m) for t in ((i, (i + 1) % m, (i + 1) % m + m), (i, (i + 1) % m + m, i + m))]
+    p.add(mat, pos, nrm, tri, color)
+
+
+def _slab(p, mat, poly, top, slope, color):
+    """Fläche über dem Grundriss (x, z) auf der schrägen Ebene y = top + slope * z, schaut nach oben."""
+    q = Prop("x")
+    q.sheet(mat, poly, 0.0, color)
+    for v, _, tri, _, _ in q.parts[mat]:
+        p.add(mat, np.c_[v[:, 0], top + slope * v[:, 1], v[:, 1]], np.tile((0, 1, -slope), (len(v), 1)), tri, color)
+
+
 @model
 def litter(p):
-    """Abfalleimer am Pfosten: gelochter Korb, orange Haube mit Einwurf, Ascher, Schelle. Der Pfosten steht hinten (−z)."""
-    orange, grey = "#e0680f", "#474d50"
-    p.lathe("metal", [(0.075, 0), (0.075, 0.012), (0.05, 0.03), (0.034, 0.045), (0.03, 0.06), (0.03, 1.09), (0.026, 1.112), (0, 1.12)], ZINC, 14, 40, (0, 0, -0.30))
-    screws(p, [(0.052 * math.cos(a), 0.012, -0.30 + 0.052 * math.sin(a)) for a in (0.8, 2.4, 3.9, 5.5)], 0.008, STEEL, "y", 0.01)
-    p.lathe("plastic", [(0.0, 0.40), (0.165, 0.40), (0.18, 0.42), (0.203, 0.80), (0.212, 0.805), (0.212, 0.835), (0.204, 0.84)], grey, 26, 32)
-    for y in (0.47, 0.60, 0.73):
-        r = 0.18 + (y - 0.42) * 0.06
-        p.lathe("plastic", [(r + 0.002, y - 0.012), (r + 0.008, y - 0.006), (r + 0.008, y + 0.006), (r + 0.002, y + 0.012)], grey, 26, 50)
-    for k in range(14):                                                                  # Schlitze
-        a = 2 * math.pi * k / 14
-        for y in (0.535, 0.665):
-            r = 0.182 + (y - 0.42) * 0.06
-            p.rbox("plastic", (r * math.sin(a), y, r * math.cos(a)), (0.020, 0.075, 0.008), BLACK, 0.003, 0, turn=rot(yaw=math.degrees(a)))
-    # Haube: Zylinderwand mit Einwurf vorn, gewölbter Deckel
-    p.lathe("plastic", [(0.208, 0.84), (0.208, 0.965)], orange, 20, 30, arc=(62, 298))
-    p.lathe("plastic", [(0.200, 0.965), (0.200, 0.84)], BLACK, 20, 30, arc=(62, 298))
-    p.lathe("plastic", [(0.200, 0.842), (0.0, 0.842)], BLACK, 20, 30)
-    p.lathe("plastic", [(0.198, 0.955), (0.215, 0.955), (0.221, 0.965), (0.221, 0.982), (0.205, 1.004), (0.14, 1.028), (0.05, 1.04), (0, 1.041)], orange, 28, 42)
-    p.lathe("plastic", [(0.200, 0.838), (0.214, 0.842), (0.214, 0.862), (0.206, 0.868), (0.200, 0.862)], orange, 14, 30, arc=(-62, 62))
-    p.rbox("metal", (0.0, 1.045, 0.0), (0.10, 0.014, 0.07), STEEL, 0.005)                # Ascher
-    for y in (0.50, 0.93):                                                               # Schellen zum Pfosten
-        p.rbox("metal", (0, y, -0.238), (0.10, 0.035, 0.085), STEEL, 0.007)
-        p.lathe("metal", [(0.040, y - 0.018), (0.040, y + 0.018)], STEEL, 14, 40, (0, 0, -0.30))
-    p.place((0, 0.60, 0.2065), rot(pitch=-3.4))
-    p.sheet("print", rrect(0.12, 0.10, 0.012), 0.012, orange)
-    person = unary_union([disc(0.011, 14, (-0.018, 0.030)), LineString([(-0.018, 0.016), (-0.018, -0.010), (-0.028, -0.036)]).buffer(0.006),
-                          LineString([(-0.018, -0.010), (-0.006, -0.036)]).buffer(0.005), LineString([(-0.018, 0.010), (0.010, 0.000)]).buffer(0.004),
-                          Polygon([(0.014, -0.006), (0.040, -0.006), (0.036, -0.036), (0.018, -0.036)])])
-    p.sheet("print", person, 0.0145, WHITE)
+    """Kölner Straßenmülleimer nach Foto: ovaler Körper aus gebürstetem Edelstahl auf einem Standfuß, schräge Haube mit rundem Einwurf nach vorn
+    (+z), Grat mit zwei Scharnieren, dahinter die Tür mit Fuge und Schloss, im Einwurf der graue Müllsack. Ohne Schrift und Aufkleber."""
+    steel, dull = "#949592", "#828381"
+    ridge, top = -0.085, 1.050                                                           # Grat: Tiefe und Höhe
+    front, back = -0.74, 0.62                                                            # Gefälle nach vorn und hinten
+    height = lambda z: np.where(z > ridge, top + front * (z - ridge), top + back * (z - ridge))
+    p.lathe("metal", [(0.105, 0), (0.105, 0.010), (0.075, 0.014), (0.062, 0.05), (0.052, 0.20), (0.050, 0.292)], "#5f615f", 18, 34)
+    screws(p, [(0.088 * math.cos(a), 0.010, 0.088 * math.sin(a)) for a in (0.8, 2.36, 3.93, 5.5)], 0.008, STEEL, "y", 0.010)
+    q, nn = _oval(0.205, 0.255)
+    # Ein Ringpunkt sitzt genau auf dem Grat, sonst schneidet die Wand die Kante ab
+    for sgn in (-1, 1):
+        k = min((i for i in range(len(q)) if q[i, 0] * sgn > 0), key=lambda i: abs(q[i, 1] - ridge))
+        q[k, 1] = ridge
+    _band(p, "metal", q * 0.985, nn, 0.284, 0.292, dull)
+    _band(p, "metal", q, nn, 0.290, height(q[:, 1]), steel)
+    _slab(p, "metal", Polygon(q * 0.985), 0.284, 0.0, dull)
+    pos = np.c_[q[:, 0] * 0.985, np.full(len(q), 0.284), q[:, 1] * 0.985]                # Unterseite
+    p.add("metal", np.r_[pos, [(0, 0.284, 0)]], np.tile((0, -1, 0), (len(q) + 1, 1)), [(i, (i + 1) % len(q), len(q)) for i in range(len(q))], dull)
+    # Haube: vorn mit Einwurf, hinten geschlossen, beide mit überstehendem Rand
+    rim = Polygon(q).buffer(0.007, 6)
+    hole = Polygon(q).buffer(-0.046, 8).intersection(box(-1, ridge + 0.055, 1, 1)).buffer(-0.022, 6).buffer(0.022, 6)
+    t = 0.010
+    fr, bk = rim.intersection(box(-1, ridge, 1, 1)), rim.intersection(box(-1, -1, 1, ridge))
+    _slab(p, "plastic", fr.difference(hole), top + t - front * ridge, front, "#8b8d8c")
+    _slab(p, "plastic", bk, top + t - back * ridge, back, "#8b8d8c")
+    r = np.array(shapely.segmentize(rim, 0.03).exterior.coords)[:-1]
+    d = np.roll(r, -1, axis=0) - np.roll(r, 1, axis=0)
+    rn = np.c_[d[:, 1], -d[:, 0]]
+    rn *= np.sign((rn * r).sum(axis=1))[:, None]
+    rn /= np.linalg.norm(rn, axis=1, keepdims=True)
+    _band(p, "metal", r, rn, height(r[:, 1]) - 0.006, height(r[:, 1]) + t, dull)
+    # Einwurf: umgelegter Rand, darin der Müllsack in Falten, unten dunkel
+    h = np.array(shapely.segmentize(hole, 0.016).exterior.coords)[:-1]
+    mid = h.mean(axis=0)
+    hd = np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)                                  # senkrecht zum Rand, zur Mitte hin
+    inn = np.c_[hd[:, 1], -hd[:, 0]]
+    inn *= np.sign((inn * (mid - h)).sum(axis=1))[:, None]
+    inn /= np.linalg.norm(inn, axis=1, keepdims=True)
+    _band(p, "metal", h, inn, height(h[:, 1]) - 0.012, height(h[:, 1]) + t, dull)
+    m = len(h)
+    fold = 0.010 * np.sin(np.arange(m) * 2 * math.pi * 9 / m) + 0.005 * np.sin(np.arange(m) * 2 * math.pi * 23 / m + 1.0)
+    rows, cols = [], []
+    for depth, inset, shade in ((0.006, -0.004, 0.62), (0.05, 0.012, 0.50), (0.12, 0.030, 0.30), (0.20, 0.055, 0.10)):
+        pt = h + inn * (inset + fold * min(depth / 0.05, 1.0))[:, None]
+        rows.append(np.c_[pt[:, 0], height(h[:, 1]) + (float(height(mid[1])) - height(h[:, 1])) * min(depth / 0.2, 1.0) * 0.6 - depth, pt[:, 1]])
+        cols.append(np.array(lin("#c3c8ca"))[None, :] * (shade * (1.0 + 18.0 * fold))[:, None])
+    k = len(rows)
+    tri = [t3 for j in range(k - 1) for i in range(m) for t3 in ((j * m + i, j * m + (i + 1) % m, (j + 1) * m + i), (j * m + (i + 1) % m, (j + 1) * m + (i + 1) % m, (j + 1) * m + i))]
+    fn = np.clip(np.gradient(fold) * 60.0, -0.7, 0.7)[:, None] * np.c_[-inn[:, 1], inn[:, 0]] + inn
+    bag = np.tile(np.c_[fn[:, 0], np.full(m, 0.25), fn[:, 1]], (k, 1))
+    for sgn in (1, -1):                                                                  # beidseitig: in den Ecken schlagen die Falten um
+        p.add("plastic", np.concatenate(rows), sgn * bag, tri, np.clip(np.concatenate(cols), 0.004, 1.0))
+    low = rows[-1]
+    p.add("plastic", np.r_[low, [(mid[0], low[:, 1].mean() - 0.03, mid[1])]], np.tile((0, 1, 0), (m + 1, 1)), [(i, (i + 1) % m, m) for i in range(m)], "#0d0f10")
+    # Fuge der Tür über beide Seiten, Schloss, Scharniere am Grat
+    for sgn in (-1, 1):
+        k = max((i for i in range(len(q)) if abs(q[i, 1] - ridge) < 1e-9 and q[i, 0] * sgn > 0), key=lambda i: abs(q[i, 0]))
+        x = q[k, 0]
+        p.rbox("metal", (x + sgn * 0.0005, 0.667, ridge), (0.004, 0.752, 0.0035), "#1d1f1f", 0.0005, 0)
+        p.rbox("metal", (x + sgn * 0.001, 0.667, ridge - 0.0065), (0.006, 0.752, 0.009), "#a2a4a3", 0.0015, 0)
+    x = 0.2045
+    p.lathe("metal", [(0.0135, 0.0), (0.0135, 0.0025), (0.0105, 0.003)], "#a2a4a3", 14, 40, (x - 0.001, 0.905, -0.030), axis="x")
+    p.lathe("rubber", [(0.0108, 0.0), (0.0108, 0.0022), (0, 0.0022)], BLACK, 12, 40, (x - 0.001, 0.905, -0.030), axis="x")
+    tilt = math.degrees(math.atan(-front))
+    for sx in (-0.095, 0.095):
+        p.rbox("metal", (sx, top + t + 0.004 + front * 0.022, ridge + 0.022), (0.050, 0.008, 0.042), dull, 0.002, 0, turn=rot(pitch=tilt))
+        p.tube("metal", [(sx - 0.027, top + t + 0.005, ridge), (sx + 0.027, top + t + 0.005, ridge)], 0.0075, "#5f615f", 8)
+
+
+@model
+def litter_park(p):
+    """Kölner Parkmülleimer nach Foto: runder Korb aus grünem Gitterrost um einen dunklen Innenbehälter, kegelige Haube mit runder Öffnung, Müll
+    schaut heraus; steht auf einer Betonplatte."""
+    green, dark = "#113b2f", "#0e2f26"
+    y0 = 0.055                                                                           # Oberkante der Platte
+    p.rbox("stone", (0, y0 / 2 - 0.05, 0), (0.60, y0 + 0.10, 0.60), "#98958b", 0.012, 1)
+    r, y1 = 0.228, 0.745
+    p.lathe("plastic", [(0.0, y0 + 0.03), (0.196, y0 + 0.03), (0.196, y1 + 0.02)], "#14191a", 24, 40)
+    seg = 32
+    turn = round(2 * math.pi * r / 0.027) * 0.027                                        # Maschen gehen rundherum auf
+    rows = round((y1 - y0 - 0.02) / 0.027)
+    for layer, rr in ((0, r), (0, r - 0.007), (1, r - 0.0025)):
+        pos, nn, uv, tri = [], [], [], []
+        for i in range(seg + 1):
+            a = 2 * math.pi * i / seg
+            for y, v in ((y0 + 0.02, 0.0), (y1, rows * 0.027)):
+                pos.append((rr * math.sin(a), y, rr * math.cos(a)))
+                nn.append((math.sin(a), 0, math.cos(a)))
+                uv.append((20.0 + 10.0 * layer + turn * i / seg, v))
+        for i in range(seg):
+            tri += [(2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1)]
+        p.add("grid", pos, nn, tri, green, np.array(uv))
+    p.lathe("paint", [(r - 0.012, y0), (r + 0.004, y0), (r + 0.004, y0 + 0.022), (r - 0.012, y0 + 0.022)], dark, 28, 40)
+    # Haube: senkrechter Rand, Kegel, gerollte Kante um die Öffnung
+    p.lathe("paint", [(r + 0.002, y1 - 0.012), (r + 0.012, y1 - 0.012), (r + 0.014, y1 + 0.028), (r + 0.008, y1 + 0.040), (0.128, y1 + 0.128), (0.118, y1 + 0.135),
+                      (0.108, y1 + 0.131), (0.105, y1 + 0.120)], green, 32, 34)
+    p.lathe("paint", [(0.105, y1 + 0.121), (0.112, y1 + 0.09), (0.19, y1 + 0.03)], BLACK, 24, 60)
+    p.lathe("plastic", [(0.190, y1 + 0.02), (0.12, y1 + 0.055), (0.05, y1 + 0.075), (0, y1 + 0.07)], "#23282b", 18, 60)
+    # Müll: Papprolle, Becher, zerknülltes Papier
+    p.place((-0.045, y1 + 0.03, 0.01), rot(pitch=-10) @ rot(yaw=20))
+    p.lathe("plastic", [(0.026, 0.0), (0.026, 0.150)], "#a58a68", 14, 40)
+    p.lathe("plastic", [(0.0235, 0.150), (0.0235, 0.09), (0, 0.09)], "#4a3b2a", 14, 40)
+    p.place((0.045, y1 + 0.045, 0.030), rot(pitch=38) @ rot(yaw=-30))
+    p.lathe("plastic", [(0, 0), (0.028, 0.0), (0.037, 0.085), (0.040, 0.088), (0.036, 0.092)], "#cfcabd", 14, 40)
+    p.lathe("plastic", [(0.035, 0.09), (0.028, 0.01), (0, 0.01)], "#5b4632", 14, 60)
     p.place()
+    for c, s, col in (((0.02, y1 + 0.080, -0.045), 0.062, "#b9b6ac"), ((-0.035, y1 + 0.072, 0.062), 0.05, "#9c2f27")):
+        p.rbox("print", c, (s, s * 0.7, s * 0.9), col, 0.012, 1, turn=rot(yaw=37, pitch=24))
 
 
 @model

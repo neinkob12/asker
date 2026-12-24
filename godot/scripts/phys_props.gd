@@ -307,9 +307,10 @@ func _scatter_generated(kiosk: Node3D) -> void:
 		if model.begins_with("bench") and rng.randf() < 0.5:
 			var off := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.55, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0))
 			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Basis(Vector3.UP, phi) * off), 0.0, rng.randi() % 3)
-		elif model == "litter" and rng.randf() < 0.3:
-			var a := rng.randf() * TAU
-			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Vector3(cos(a), 0, sin(a)) * 0.7), 0.0, rng.randi() % 3)
+		elif model.begins_with("litter") and rng.randf() < 0.3:
+			# neben dem Eimer, nie dahinter oder davor: Er steht am Bordstein, dort parken Autos
+			var off := Vector3(0.62 if rng.randf() < 0.5 else -0.62, 0, 0)
+			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Basis(Vector3.UP, phi) * off), 0.0, rng.randi() % 3)
 	var shops: Array = world.placement.get("shop_slots", [])
 	for i in range(0, shops.size(), 9):
 		var sh: Dictionary = shops[i]

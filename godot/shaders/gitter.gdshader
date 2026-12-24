@@ -15,8 +15,9 @@ varying flat float v_los;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 along = vec3(1.0, 0.0, 0.0);
-	vec3 across = UV.x < 9.0 ? normalize(cross(NORMAL, along)) : along;
+	bool rund = UV.x > 19.0;                                       // Parkmülleimer: Gitter um einen Zylinder, UV.x um 20 verschoben
+	vec3 along = rund ? normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)) : vec3(1.0, 0.0, 0.0);
+	vec3 across = (rund ? UV.x < 29.0 : UV.x < 9.0) ? normalize(cross(NORMAL, along)) : along;
 	v_quer = normalize(mat3(MODEL_MATRIX) * across);
 	v_los = hash21(floor(MODEL_MATRIX[3].xz * 7.0));
 }
@@ -43,8 +44,10 @@ float herz(vec2 q) {
 }
 
 void fragment() {
-	bool quer = UV.x > 9.0;
-	vec2 m = vec2(quer ? UV.x - 10.0 : UV.x, UV.y);
+	bool rund = UV.x > 19.0;
+	float u = rund ? UV.x - 20.0 : UV.x;
+	bool quer = u > 9.0;
+	vec2 m = vec2(quer ? u - 10.0 : u, UV.y);
 	float t = quer ? m.x : m.y;
 	float w = max(fwidth(t), 1e-5);
 	float a = deckt(t, w);
@@ -63,10 +66,10 @@ void fragment() {
 	vec3 c = COLOR.rgb * 0.95;
 	float alt = vnoise(m * 7.0 + v_los * 50.0);
 	c = mix(c, c * 1.35 + 0.015, smoothstep(0.45, 0.9, alt) * 0.7);                        // ausgeblichen
-	float rost = smoothstep(0.80, 0.86, vnoise(m * 31.0 + v_los * 90.0)) * smoothstep(0.5, 0.8, alt);
+	float rost = smoothstep(0.80, 0.86, vnoise(m * 31.0 + v_los * 90.0)) * smoothstep(0.5, 0.8, alt) * (rund ? 0.25 : 1.0);
 	c = mix(c, vec3(0.060, 0.030, 0.016), rost);
 	float rauh = mix(mix(0.42, 0.62, smoothstep(0.25, 0.7, w / draht)), 0.8, max(rost, alt * 0.4));
-	if (v_los < spruehen && m.y > 0.55) {                                                           // weiße Farbe sitzt nur vorn auf den Drähten
+	if (!rund && v_los < spruehen && m.y > 0.55) {                                                           // weiße Farbe sitzt nur vorn auf den Drähten
 		float f = herz((m - vec2(0.42 + fract(v_los * 37.0) * 0.95, 0.76)) / 0.15) * step(0.0, seite * 0.5 + 0.8);
 		f *= smoothstep(0.12, 0.3, vnoise(m * 60.0));
 		c = mix(c, vec3(0.62, 0.64, 0.66), f * (FRONT_FACING ? 1.0 : 0.25));

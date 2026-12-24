@@ -43,7 +43,7 @@ SOIL_H = 0.165                              # Erde in der Baumscheibe (scripts/g
 LAYERS = [("acg", "Grass004", 0.085, 0.95), ("acg", "Grass007", 0.092, 0.8), ("acg", "Ground003", 0.125, 0.8), ("ph", "forest_ground_05", 0.062, 0.85),
           ("ph", "grass_path_3", 0.19, 0.9), ("acg", "ScatteredLeaves007", 0.12, 0.85)]
 # So viel Platz lassen die Halme um Dinge, die auf der Wiese stehen (Halbmesser in m)
-CLEAR = {"bollard": 0.14, "bikestand": 0.12, "lantern": 0.16, "litter": 0.3, "bench": 0.0, "planterbox": 0.95, "ticket": 0.5, "mailbox": 0.35, "hydrant": 0.2,
+CLEAR = {"bollard": 0.14, "bikestand": 0.12, "lantern": 0.16, "litter": 0.3, "litter_park": 0.42, "bench": 0.0, "planterbox": 0.95, "ticket": 0.5, "mailbox": 0.35, "hydrant": 0.2,
          "bin240": 0.45, "column": 0.85, "planter2": 0.7, "planter": 0.7, "glasscont": 1.2, "cabinet": 0.7}
 PATH_HALF = 0.95                            # Parkweg (Fußwege aus den Straßendaten), halbe Breite
 
@@ -178,6 +178,11 @@ def data():
     benches = os.path.join(ROOT, "data", "park_benches.json")                    # Auftrag 67, tools/park_benches.py
     if os.path.exists(benches):
         p["props"] += json.load(open(benches))["props"]
+    bins = os.path.join(ROOT, "data", "litter_bins.json")                        # tools/litter_bins.py
+    if os.path.exists(bins):
+        b = json.load(open(bins))
+        away = {tuple(e) for e in b["weg"]}
+        p["props"] = [q for q in p["props"] if q["model"] != "litter" or (q["x"], q["y"]) not in away] + b["props"]
     lawn = area_of(tops["lawn"]).buffer(0.01).buffer(-0.01)
     low = area_of(tops["lawn"][tops["lawn"][:, 0, 1] < 0.1]).buffer(0.02)        # Rasen im Gleis
     # Was auf oder über dem Rasen liegt: Einfassung, Schienen, Pflaster
@@ -243,7 +248,7 @@ def data():
             for v in (-0.5, 0.0, 0.5):
                 fx, fy = math.cos(q["yaw"]), math.sin(q["yaw"])
                 splat(worn, q["x"] + fx * 0.6 - fy * v, -(q["y"] + fy * 0.6 + fx * v), 1.1, 1.0, 0.6)
-        elif q["model"] in ("bench", "litter", "ticket", "bikestand"):
+        elif q["model"] in ("bench", "litter", "litter_park", "ticket", "bikestand"):
             splat(worn, q["x"], -q["y"], 1.9 if q["model"] == "bench" else 1.2, 1.0 if q["model"] == "bench" else 0.7)
     if lines:
         wt = shapely.STRtree(lines)

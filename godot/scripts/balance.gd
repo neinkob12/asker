@@ -125,6 +125,7 @@ const FRONT_KEEP := 25.0             # verrückte bleiben bis hierhin Körper, d
 const PROP_SPECS := {                # Masse (kg), Reibung, Sprungkraft, Verkleinerung der Form gegenüber dem Modell
 	"bin240": {"mass": 18.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.92, 0.97, 0.92)},
 	"litter": {"mass": 12.0, "friction": 0.4, "bounce": 0.12, "shrink": Vector3(0.9, 0.97, 0.9)},
+	"litter_park": {"mass": 22.0, "friction": 0.5, "bounce": 0.1, "shrink": Vector3(0.9, 0.97, 0.9)},
 	"chair": {"mass": 4.5, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.9, 0.98, 0.9)},
 	"table": {"mass": 9.0, "friction": 0.55, "bounce": 0.1, "shrink": Vector3(0.95, 0.98, 0.95)},
 	"veh_bike": {"mass": 14.0, "friction": 0.5, "bounce": 0.08, "shrink": Vector3(0.7, 0.98, 0.95)},
