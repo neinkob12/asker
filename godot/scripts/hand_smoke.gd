@@ -20,7 +20,7 @@ const POCKET_L := Vector3(-0.26, -0.62, 0.0)
 const E_MOUTH := Vector3(-0.1, 0.02, -1.0)       # Richtung zur Glut, wenn er im Mund steckt
 const D_MOUTH := Vector3(0.62, -0.78, -0.05)     # Richtung zum Handgelenk
 const E_LOW := Vector3(-0.62, 0.34, -0.7)
-const D_LOW := Vector3(0.42, -0.9, -0.05)
+const D_LOW := Vector3(0.42, -0.9, 0.08)
 const LOW := Vector3(0.15, -0.21, -0.36)         # gesenkte Hand: unten rechts im Bild
 const DIR := "res://assets/audio/smoke/"
 

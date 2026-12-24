@@ -53,6 +53,8 @@ const UPPER_ARM := 0.3                           # Länge des Oberarms (m)
 const ELBOW_POLE := Vector3(0.55, -1.0, 0.3)     # dorthin hängt der Ellbogen (rechts: außen, unten)
 const SHOULDER_LONG := Vector3(0.25, -0.16, 0.22) # rechte Schulter beim Zielen mit langer Waffe: Der Kolben liegt an, die Schulter kommt hoch zur Waffe
 const ELBOW_POLE_LONG := Vector3(0.7, -1.0, 0.4)   # rechter Ellbogen an der langen Waffe: seitlich abgespreizt statt unter der Hand
+const ELBOW_SINK := 0.12                          # … und so weit hängt der Ellbogen dabei nach unten (Anteil der Länge)
+const ARM_IN_LINE := 0.15                          # an der Schusswaffe: so weit dreht der Unterarm von der Hand zur Laufachse (0 = Handgelenk ganz gerade)
 const WRIST_FLEX := 62.0                         # Grad: so weit knickt das Handgelenk zur Handfläche bzw. zum Handrücken
 const WRIST_SIDE := 40.0                         # Grad: so weit zur Daumen- bzw. Kleinfingerseite
 
@@ -182,6 +184,30 @@ const WEAPONS := {
 		"r": "broken_bottle_r"},
 }
 
+## Maßstab der Waffen für die echte Hand (Stil `echt`): Die Rohmaße der Modelle sind echte Maße. Der Faktor oben (bis 1,3) war für die
+## breiten alten Hände; eine echte Hand kommt um einen so dicken Griff nicht herum und sieht daneben dünn aus. `near` rückt Waffe und
+## Hände näher an die Kamera, damit die Waffe im Bild nicht schrumpft. Gleiche Zahlen stehen in `tools/fit_grips.py` (`SCALE`).
+const REAL_WEAPONS := {
+	"pistol": {"scale": 1.1, "near": 1.0}, "revolver": {"scale": 1.1, "near": 1.0}, "smg": {"scale": 1.1, "near": 0.92}, "knife": {"scale": 1.12, "near": 1.0},
+}
+static var _real_weapons := {}
+
+
+## Daten einer Waffe im gewählten Stil der Hände.
+static func weapon(id: String) -> Dictionary:
+	if not HandStyle.flag("real") or not REAL_WEAPONS.has(id):
+		return WEAPONS.get(id, {})
+	if not _real_weapons.has(id):
+		var w: Dictionary = (WEAPONS[id] as Dictionary).duplicate(true)
+		var own: Dictionary = REAL_WEAPONS[id]
+		w["scale"] = own["scale"]
+		if w.has("hip"):
+			w["hip"]["p"] = (w["hip"]["p"] as Vector3) * float(own["near"])
+			w["aim"]["z"] = float(w["aim"]["z"]) * float(own["near"])
+		_real_weapons[id] = w
+	return _real_weapons[id]
+
+
 ## Griffe: So sitzt eine Hand am Gegenstand. `x` und `z` sind die Achsen der Hand im Raum des Gegenstands (X der rechten Hand
 ## zeigt zum kleinen Finger, der linken zum Daumen; Z zeigt zum Handgelenk; der Handrücken ergibt sich), der Punkt `palm` der
 ## Hand (m, im Raum der Hand: Finger nach −Z, Handfläche nach −Y) liegt auf dem Punkt `at` des Gegenstands (in dessen Maßen;
@@ -205,26 +231,26 @@ static func real_palm(p: Vector3) -> Vector3:
 
 ## Feinwerte der Griffe für die echte Hand (Stil `echt`), gesucht mit `tools/tune_grips.gd`: ersetzen je Griff einzelne Angaben aus `GRIPS`.
 const REAL_GRIPS := {
-	"goods": {"palm": Vector3(-0.0620, -0.0260, -0.1250), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.004, -0.021, 0.0105), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
-	"cash": {"palm": Vector3(-0.0580, -0.0260, -0.1500), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.004, -0.045, 0.0056), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
-	"phone": {"palm": Vector3(-0.0440, -0.0500, -0.1150),
-		"fingers": [{"tip": Vector3(-0.0260, 0.0080, -0.0040)}, {"tip": Vector3(-0.0450, -0.0217, 0.0030)}, {"tip": Vector3(-0.0450, -0.0560, 0.0030)}, {"tip": Vector3(-0.0430, -0.0820, 0.0)}],
-		"thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0080, -0.0500, 0.0055), "bend": Vector2(-4, -10), "yaw": Vector2(-12, -18)}},
-	"broken_bottle_r": {"palm": Vector3(-0.0288, -0.0440, -0.0928), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0196, -0.0740, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"knife_stab_r": {"x": Vector3(0, -0.6, -0.8), "z": Vector3(-0.2, -0.8, 0.57), "palm": Vector3(-0.0160, -0.0520, -0.0787), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0296, -0.0740, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"lighter": {"palm": Vector3(0.0056, -0.0430, -0.0890), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(0.0140, 0.0490, 0.0080), "bend": Vector2(10, 25), "yaw": Vector2(0, 0)}},
-	"joint": {"palm": Vector3(-0.0299, -0.0020, -0.1462)},
-	"bat_l": {"palm": Vector3(0.0208, -0.0440, -0.0948), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0720, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"plank_r": {"palm": Vector3(-0.0368, -0.0470, -0.0939), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0156, -0.0680, -0.0729), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"plank_l": {"palm": Vector3(0.0448, -0.0450, -0.0999), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0156, -0.0640, -0.0749), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"pistol_r": {"fingers": [{"tip": Vector3(-0.004, 0.031, -0.059)}, {"from": Vector3(42, 50, 25)}], "palm": Vector3(-0.0328, -0.0195, -0.0440), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0210, 0.03, -0.0250), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
-	"revolver_r": {"palm": Vector3(-0.0348, -0.0260, -0.0405), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0280, 0.0320, -0.0220), "bend": Vector2(5, 45), "yaw": Vector2(0, 0), "deep": true}},
-	"knife_r": {"palm": Vector3(-0.0254, -0.0480, -0.0807), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0760, -0.0769), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"shotgun_r": {"palm": Vector3(-0.0388, -0.0380, -0.0485), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0240, 0.0540, -0.0160), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
-	"shotgun_l": {"palm": Vector3(0.0060, -0.0430, -0.0689), "thumb": {"base": Vector3(38, 10, 0), "tip": Vector3(-0.03, 0.0240, -0.0460), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
-	"crowbar_r": {"palm": Vector3(-0.0294, -0.0430, -0.0808), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0196, -0.07, -0.0769), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
-	"smg_r": {"palm": Vector3(-0.0428, -0.0175, -0.0520), "thumb": {"base": Vector3(30, 0, 0), "tip": Vector3(-0.0280, 0.0660, -0.0120), "bend": Vector2(-15, -20), "yaw": Vector2(0, 0), "deep": true}},
-	"bat_r": {"palm": Vector3(-0.0314, -0.0380, -0.0848), "thumb": {"base": Vector3(38, 10, 0), "tip_hand": Vector3(-0.0216, -0.0720, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"goods": {"palm": Vector3(-0.062, -0.042, -0.123), "thumb": {"base": Vector3(30.0, 0.0, 0.0), "tip": Vector3(0.004, -0.029, 0.0185), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
+	"cash": {"palm": Vector3(-0.058, -0.034, -0.15), "thumb": {"base": Vector3(30.0, 0.0, 0.0), "tip": Vector3(0.012, -0.045, 0.0296), "bend": Vector2(-6, 14), "yaw": Vector2(0, 0), "lo": Vector2(-35, -10), "deep": true, "on_fingers": false}},
+	"phone": {"fingers": [{"tip": Vector3(-0.026, 0.008, -0.004)}, {"tip": Vector3(-0.045, -0.0217, 0.003)}, {"tip": Vector3(-0.045, -0.056, 0.003)}, {"tip": Vector3(-0.043, -0.082, 0.0)}], "palm": Vector3(-0.058, -0.04, -0.139), "thumb": {"base": Vector3(30.0, 0.0, 0.0), "tip": Vector3(0.01, -0.04, 0.0055), "bend": Vector2(-4, -10), "yaw": Vector2(-12, -18)}},
+	"broken_bottle_r": {"x": Vector3(0.0833, -0.9588, -0.2715), "z": Vector3(-0.2007, -0.2830, 0.9379), "palm": Vector3.ZERO, "at": Vector3(0.0140, 0.0069, 0.0651), "pose": [61.1, 83.4, 46.0, 75.4, 87.2, 47.0, 76.9, 78.6, 43.1, 85.1, 72.2, 35.8, -2.0, 0.5, 0.6, -3.1, 0.4, -8.7, 8.9, 24.1, -1.9, -0.7, -9.0]},
+	"knife_stab_r": {"x": Vector3(0, -0.6, -0.8), "z": Vector3(-0.2, -0.8, 0.57), "palm": Vector3(0.004, -0.052, -0.0907), "thumb": {"base": Vector3(38.0, 10.0, 0.0), "tip_hand": Vector3(-0.0296, -0.078, -0.0689), "bend": Vector2(-30, -45), "yaw": Vector2(0, 0), "deep": true, "hi": Vector2(105, 45)}},
+	"lighter": {"palm": Vector3(0.0056, -0.043, -0.089), "thumb": {"base": Vector3(30.0, 0.0, 0.0), "tip": Vector3(0.014, 0.049, 0.0), "bend": Vector2(10, 25), "yaw": Vector2(0, 0)}},
+	"joint": {"palm": Vector3(-0.0339, -0.03, -0.1542)},
+	"bat_l": {"x": Vector3(0.0350, 0.9208, 0.3886), "z": Vector3(0.0166, -0.3893, 0.9210), "palm": Vector3.ZERO, "at": Vector3(-0.0365, -0.0176, 0.0719), "pose": [31.1, 81.2, 39.4, 62.9, 83.1, 44.9, 70.8, 71.5, 42.3, 83.0, 56.6, 31.4, -8.5, 0.2, 1.6, -2.0, -14.1, -14.2, -11.2, 35.0, 0.4, -0.5, -23.2]},
+	"plank_r": {"x": Vector3(-0.0278, -0.9066, -0.4210), "z": Vector3(0.1484, -0.4203, 0.8952), "palm": Vector3.ZERO, "at": Vector3(0.0522, 0.0446, 0.0694), "pose": [5.1, 62.9, 31.2, 29.9, 75.3, 43.2, 37.1, 72.2, 42.9, 52.3, 61.0, 33.4, -11.9, -6.9, -0.8, 10.3, 9.8, -14.5, -14.6, 37.1, -0.8, -2.3, 0.2]},
+	"plank_l": {"x": Vector3(-0.0499, 0.9071, 0.4179), "z": Vector3(-0.0452, -0.4201, 0.9064), "palm": Vector3.ZERO, "at": Vector3(-0.0429, -0.1383, 0.0719), "pose": [11.9, 60.7, 31.6, 35.3, 74.1, 43.7, 42.2, 72.6, 43.7, 58.4, 63.5, 36.2, -11.9, -7.0, -1.2, 8.9, 11.9, -14.5, -14.7, 37.5, -0.5, -1.1, 5.2]},
+	"pistol_r": {"x": Vector3(0.1259, -0.9909, 0.0474), "z": Vector3(-0.1903, 0.0227, 0.9815), "palm": Vector3.ZERO, "at": Vector3(0.0221, -0.0007, 0.0812), "pose": [3.8, 52.2, 40.6, 45.7, 71.4, 41.1, 45.8, 63.0, 38.3, 53.9, 49.8, 30.0, 1.4, -8.1, -1.1, 10.0, 24.1, -13.6, -14.4, 20.6, -3.6, -7.9, 31.8]},
+	"revolver_r": {"x": Vector3(-0.0674, -0.9977, -0.0079), "z": Vector3(-0.1305, 0.0010, 0.9914), "palm": Vector3.ZERO, "at": Vector3(0.0330, -0.0058, 0.0867), "pose": [19.1, 25.5, 16.6, 40.9, 50.9, 35.7, 42.6, 51.8, 35.4, 49.2, 46.0, 23.2, -6.2, -10.3, -2.5, 10.0, 12.0, 13.3, -14.7, 19.8, -4.8, 2.5, -24.7]},
+	"knife_r": {"x": Vector3(0.0256, -0.9759, -0.2168), "z": Vector3(-0.0038, -0.2169, 0.9762), "palm": Vector3.ZERO, "at": Vector3(0.0332, 0.0335, 0.0638), "pose": [50.7, 86.4, 43.4, 70.7, 78.3, 44.1, 71.7, 69.2, 42.8, 79.1, 60.4, 34.9, -4.2, 0.3, 1.8, -1.6, -4.7, -13.5, -11.6, 26.0, -2.0, -0.6, -14.8]},
+	"shotgun_r": {"x": Vector3(-0.3234, -0.9447, 0.0535), "z": Vector3(0.0124, 0.0523, 0.9986), "palm": Vector3.ZERO, "at": Vector3(0.0497, -0.0269, 0.0821), "pose": [29.7, 10.4, 5.3, 41.3, 35.5, 19.2, 34.9, 43.2, 21.5, 27.5, 54.6, 17.4, -11.4, -9.8, -2.8, 13.2, 15.3, 52.2, -13.1, -41.1, 5.4, 7.9, -24.8]},
+	"shotgun_l": {"x": Vector3(-0.4936, -0.0275, -0.8693), "z": Vector3(-0.8471, -0.2110, 0.4877), "palm": Vector3.ZERO, "at": Vector3(-0.0570, -0.0272, -0.2295), "pose": [2.5, 51.2, 28.8, 28.7, 59.5, 33.0, 39.1, 55.3, 31.3, 53.4, 42.7, 22.3, -11.9, -6.8, 0.6, 13.8, 5.2, -13.8, -14.6, 37.2, -0.5, -2.2, -5.8]},
+	"crowbar_r": {"x": Vector3(0.0326, -0.9553, -0.2938), "z": Vector3(-0.1865, -0.2946, 0.9372), "palm": Vector3.ZERO, "at": Vector3(0.0218, -0.0047, 0.0707), "pose": [43.4, 77.0, 40.0, 66.3, 81.8, 43.2, 71.8, 72.0, 41.5, 81.8, 59.0, 32.3, -5.9, 0.4, 1.8, -2.0, -14.4, -11.7, -11.4, 37.6, -0.2, -0.9, -22.1]},
+	"smg_r": {"x": Vector3(-0.1952, -0.9792, -0.0557), "z": Vector3(0.0215, -0.0610, 0.9979), "palm": Vector3.ZERO, "at": Vector3(0.0449, -0.0195, 0.0732), "pose": [10.4, 49.0, 27.3, 49.8, 53.9, 37.3, 50.4, 56.7, 37.0, 58.6, 52.4, 28.3, -5.0, -10.4, -2.9, 7.4, 35.1, -14.7, -14.6, 28.2, -6.1, 1.2, -21.1]},
+	"bat_r": {"x": Vector3(-0.0270, -0.9551, -0.2952), "z": Vector3(0.0116, -0.2956, 0.9553), "palm": Vector3.ZERO, "at": Vector3(0.0391, 0.0901, 0.0719), "pose": [42.5, 78.1, 36.1, 66.4, 81.3, 45.1, 71.0, 72.2, 43.9, 81.5, 59.8, 33.9, -6.0, 0.6, 1.7, -1.7, -18.9, -13.4, 7.4, 33.6, 0.4, -1.2, -24.1]},
+	"revolver_l": {"x": Vector3(-0.3139, 0.9441, -0.1010), "z": Vector3(-0.2123, 0.0339, 0.9766), "palm": Vector3.ZERO, "at": Vector3(-0.0583, -0.0276, 0.0582), "pose": [31.8, 48.1, 23.4, 45.3, 30.4, 19.7, 46.2, 33.3, 22.7, 55.8, 28.5, 17.1, -11.6, -7.1, -1.3, 13.6, -7.1, -7.4, 13.4, 17.4, -0.3, -1.0, -23.3]},
+	"smg_l": {"x": Vector3(-0.2013, 0.9622, 0.1837), "z": Vector3(-0.1732, -0.2195, 0.9601), "palm": Vector3.ZERO, "at": Vector3(-0.0502, 0.0037, -0.1110), "pose": [9.8, 40.4, 25.4, 11.5, 63.6, 32.5, 1.3, 63.4, 34.5, 0.7, 53.9, 31.8, -11.5, -7.5, -3.2, 5.5, -7.2, -11.5, 11.7, -23.6, -2.1, 2.1, -8.2]},
 }
 
 

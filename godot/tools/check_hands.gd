@@ -57,6 +57,8 @@ const GRIP_CASES := [
 ]
 const GRIP_WRIST_MAX := 10.0         # Grad über dem Kegel des Handgelenks, die eine Haltung höchstens haben darf
 const GRIP_MISS_MAX := 18.0          # mm, um die eine Kuppe ihr Ziel höchstens verfehlen darf (Daumen an großen Griffen)
+const GRIP_SEEN_MAX := 5.0           # mm, die die Haut in der sichtbaren Waffe stecken darf (Fleisch gibt nach; Haltungen aus `fit_grips.py`)
+const SkinProbe := preload("res://tools/skin_probe.gd")
 const GRIP_INDEX_MISS_MAX := 4.0     # mm für den Zeigefinger am Abzug
 
 
@@ -90,6 +92,21 @@ func _check_grips() -> void:
 		for i in 2:
 			if int((gc["touch"] as Array)[i]) > 0 or float((gc["deep"] as Array)[i]) > 0.0:
 				want_hands += 1
+		if rep.size() == 2 and String(gc.get("weapon", "")) == "revolver":       # beide Hände an einem Griff: Die Daumen liegen nebeneinander, nicht ineinander
+			var near := 9.0
+			var thick := 0.0
+			for a in 2:
+				for b in 2:
+					var s := float(hands._wp.get("scale", 1.0))
+					var p0 := HandGrip.chain_points(hands.skeletons[0], 4)
+					var p1 := HandGrip.chain_points(hands.skeletons[1], 4)
+					var x0 := hands._hand_in_item(rep[0]["key"], s)
+					var x1 := hands._hand_in_item(rep[1]["key"], s)
+					var q := Geometry3D.get_closest_points_between_segments(x0 * p0[a + 1], x0 * p0[a + 2], x1 * p1[b + 1], x1 * p1[b + 2])
+					near = minf(near, q[0].distance_to(q[1]))
+			if HandStyle.flag("real"):
+				thick = float(HandMesh.asset_radii(4)[1]) + float(HandMesh.asset_radii(4)[2])
+				ok(near > thick - 0.005, "%s: Die Daumen stecken nicht ineinander (Achsen %.0f mm auseinander, zusammen %.0f mm dick)" % [name, near * 1000.0, thick * 1000.0])
 		ok(rep.size() == want_hands, "%s: %d Hand/Hände am Gegenstand (%d)" % [name, want_hands, rep.size()])
 		for gr in rep:
 			var i := int(gr["hand"])
@@ -97,8 +114,16 @@ func _check_grips() -> void:
 			var need := int((gc["touch"] as Array)[i])
 			ok(int(gr["touching"]) >= need, "%s %s: %d Kuppen liegen an (mindestens %d)" % [name, side_name, gr["touching"], need])
 			var deep := float((gc["deep"] as Array)[i])
-			if HandStyle.flag("real") and String(gc.get("weapon", "")) in ["pistol", "smg"]:
-				deep = 21.0                      # die Hautfalte zwischen Daumen und Zeigefinger liegt um den Griffrücken (gemessen 19.5 und 20.0, Auftrag 66)
+			var fitted: bool = hands.grip_data(gr["key"]).has("pose")            # Haltung aus `tools/fit_grips.py`: gemessen wird an der sichtbaren Waffe
+			if fitted:
+				var probe := SkinProbe.new(hands.weapon_node, float(hands._wp.get("scale", 1.0)), ["Mag"] if String(gc["weapon"]) == "smg" else [])
+				var to_item := hands._hand_in_item(gr["key"], float(hands._wp.get("scale", 1.0)))
+				var at := probe.deepest(hands.skeletons[i], to_item)
+				gr["depth_mm"] = float(at["depth"]) * 1000.0
+				gr["bone"] = at["bone"]
+				if float(at["depth"]) > 0.005:
+					print("         tiefste Stelle: Waffe %s, Hand %s" % [(at["at"] as Vector3).snapped(Vector3.ONE * 0.001), (at["hand"] as Vector3).snapped(Vector3.ONE * 0.001)])
+				deep = GRIP_SEEN_MAX
 			ok(float(gr["depth_mm"]) <= deep, "%s %s: Haut steckt höchstens %.0f mm im Gegenstand (%.1f, Knochen %d)" % [name, side_name, deep, gr["depth_mm"], gr["bone"]])
 			var miss: PackedFloat32Array = gr["miss"]
 			var worst := 0.0

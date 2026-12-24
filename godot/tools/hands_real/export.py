@@ -11,6 +11,18 @@ a=np.clip((V[:,2]-.0)/.06,0,1); a=a*a*(3-2*a)
 c0=cen[1]
 for i in(0,1): V[:,i]-=np.where(V[:,2]>0,a*(np.interp(V[:,2],zs,cen[:,i])-0*c0[i]),0)
 tgt=np.interp(zs,[0,.05,.12,.2,.333],[.036,.0335,.040,.046,.048]); s=np.interp(V[:,2],zs,np.minimum(1,tgt/hw)); s=np.where(V[:,2]>.0,1+(s-1)*a,1); V[:,:2]*=s[:,None]
+# Kräftiger (Rückmeldung des Spielers: „einen Ticken dicker“): jedes Glied um seine Achse, Handteller breiter und dicker, die Finger rücken mit
+FINGER,THUMB,PALM_W,PALM_T,WRIST=1.13,1.10,1.06,1.10,1.09
+D=np.zeros_like(V); T2=T.copy()
+for c in range(5):
+    k=FINGER if c<4 else THUMB; side=np.array([T[c,0,0]*(PALM_W-1),0,0]) if c<4 else np.array([T[c,1,0]*(PALM_W-1)*.6,0,0]); T2[c]+=side
+    for j in range(3):
+        ax=T[c,j+1]-T[c,j]; ax/=np.linalg.norm(ax); r=V-T[c,j]; r=r-(r@ax)[:,None]*ax; r=r*(1.045 if c==4 and j==0 else k)-r
+        D+=W[:,1+3*c+j:2+3*c+j]*(r+side)
+g=np.clip(-V[:,2]/.03,0,1); g=g*g*(3-2*g); wx=WRIST+(PALM_W-WRIST)*g; wy=WRIST+(PALM_T-WRIST)*g
+mid=np.interp(-V[:,2],[0,.03,.05,.07,.09],[0]+[np.mean([V[(abs(V[:,2]+q)<.004)&(abs(V[:,0])<.015)][:,1].min(),V[(abs(V[:,2]+q)<.004)&(abs(V[:,0])<.015)][:,1].max()]) for q in(.03,.05,.07,.085)])
+D+=W[:,:1]*np.stack([V[:,0]*(wx-1),(V[:,1]-mid)*(wy-1),0*V[:,0]],1)
+V=V+D; T=T2
 rad=[]
 for c in range(5):
     row=[]
