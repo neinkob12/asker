@@ -85,7 +85,7 @@ func puff(kind: String, at: Vector3, vel: Vector3, strength := 1.0) -> void:
 	var s: Vector2 = k["size"]
 	var spread := 0.75 + _rng.randf() * 0.5
 	_put(_puffs, B.PUFF_MAX[DetailsSystem.level()], at, vel, s.y * spread, Color(_now, float(k["life"]) * spread, float(k["a"]) * strength, s.x))
-	stats[kind] += 1
+	stats[kind] = int(stats.get(kind, 0)) + 1
 
 
 func leaf(at: Vector3, vel: Vector3) -> void:

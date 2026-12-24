@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Auftrag 69 E (docs/hausleben.md). Ohne Bild, in Teilen (sie dürfen nebeneinander laufen):
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_hausleben.gd -- [--nur=markisen,gitter,helfer,auslagen,fenster,balkone,technik,tueren]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_hausleben.gd -- [--nur=markisen,gitter,helfer,auslagen,schilder,fenster,bewohner,technik,tueren]
 
 var fails := 0
 var checks := 0
@@ -8,6 +8,7 @@ var main: Node
 var gs: Node
 var ev: Node
 var sys: Node
+var B: GDScript                          # erst zur Laufzeit laden: Skripte mit Autoloads lassen sich hier nicht vorab übersetzen
 var got := {}
 
 
@@ -49,10 +50,11 @@ func _initialize() -> void:
 	while not main.game_ready:
 		await process_frame
 	sys = main.systems["hausleben"]
+	B = load("res://scripts/hausleben/hausleben_balance.gd")
 	main.day_night.running = false
 	gs.weekday = 1
 	weather("clear")
-	for part: String in ["markisen", "gitter", "helfer", "auslagen", "fenster", "balkone", "technik", "tueren"]:
+	for part: String in ["markisen", "gitter", "helfer", "auslagen", "schilder", "fenster", "bewohner", "technik", "tueren"]:
 		if (only == "" or only.split(",").has(part)) and sys.parts.has(part) and has_method("_" + part):
 			print(part)
 			await call("_" + part, sys.parts[part])
@@ -199,3 +201,208 @@ func _gitter(part: Node) -> void:
 	var was: int = part.stats["blocked"]
 	await frames(20)
 	ok(part.stats["blocked"] > was, "Steht jemand darunter, wartet es")
+
+
+func _quiet_crew() -> void:
+	sys.part("helfer")._chore_t = 1e9
+	sys.part("bewohner")._next = 1e9
+	sys.part("tueren")._next = 1e9
+
+
+func _helfer(part: Node) -> void:
+	hour(12.0)
+	_quiet_crew()
+	var id := "bonnerstr-13-cafe"
+	var p: Dictionary = part.places[id]
+	var xf: Transform3D = p["xf"]
+	put(xf * Vector3(0, 0.3, 7.0))
+	await until(func() -> bool: return main.systems["shops"].room_ready(id) if main.systems["shops"].has_method("room_ready") else true, 12.0)
+	await frames(30)
+	ok(part.ask("sweep", id), "Jemand kommt zum Fegen")
+	ok(await until(func() -> bool: return part.stats["came"] > 0, 12.0), "und steht vor der Tür")
+	var ped: Variant = part.crew[0]["ped"] if not part.crew.is_empty() else null
+	ok(ped != null and is_instance_valid(ped) and ped.has_meta("keep_live"), "Der Streamer lässt die Figur stehen")
+	ok(await until(func() -> bool: return not part.heaps.is_empty() and float(part.heaps[0]["size"]) > 0.4, 45.0), "Ein Kehrhaufen liegt da")
+	ok(part.stats["err"] < 0.08, "Hände am Besen (Fehler %.3f m)" % part.stats["err"])
+	if not part.heaps.is_empty():
+		ev.on("kehrhaufen_zertreten", func(_d: Dictionary) -> void: got["heap"] = true)
+		put((part.heaps[0]["node"] as Node3D).global_position + Vector3(0, 0.05, 0))
+		await frames(30)
+		ok(got.has("heap"), "Wer hineintritt, zerstreut ihn")
+	part.clear()
+	ok(part.crew.is_empty() and part.heaps.is_empty(), "Neues Spiel: niemand und nichts bleibt stehen")
+
+
+func _auslagen(part: Node) -> void:
+	_quiet_crew()
+	var gate: Node = sys.part("gitter")
+	var front: Node = gate._front
+	hour(12.0)
+	var es: Array = front._list.filter(func(q: Dictionary) -> bool: return part.has_method("_whole") and String(q["key"]).contains("severinstr-9"))
+	ok(not es.is_empty(), "Laden mit Auslage gefunden")
+	if es.is_empty():
+		return
+	var e: Dictionary = es[0]
+	put((e["pos"] as Vector3) + Vector3(2.5, 0.3, 2.5))
+	await frames(60)
+	ok(part.want(e, true) or part.states.has(e["key"]), "Die Auslage gehört dem System")
+	var s: Dictionary = part.states[e["key"]]
+	ok(s["on"], "Mittags steht sie draußen")
+	var h := 12.0
+	while part._sys.open_at(e["kind_def"], B.GOODS_EARLY * (0.35 + 0.65 * sys.luck(e["key"], 21)) + h - 12.0) and h < 26.0:
+		h += 0.02
+	for k: float in [-0.6, -0.4, -0.2, -0.04]:
+		hour(h + k)
+		await frames(30)
+	hour(h + 0.03)
+	ok(await until(func() -> bool: return part.stats["in"] > 0, 60.0), "Abends kommt sie hinein (Schluss %.1f; getragen %d, still weggeräumt %d)" % [h, part.stats["in"], part.stats["snapped"]])
+	hour(12.0)
+	await frames(10)
+	h = 12.0
+	while part._sys.open_at(e["kind_def"], B.GOODS_EARLY * (0.35 + 0.65 * sys.luck(e["key"], 21)) + h - 12.0) and h > 4.0:
+		h -= 0.02
+	for k: float in [-0.5, -0.3, -0.1]:
+		hour(h + k)
+		await frames(30)
+	hour(h + 0.06)
+	ok(await until(func() -> bool: return part.stats["out"] > 0, 60.0), "Morgens geht sie hinaus (Öffnung %.1f, getragen %d)" % [h, part.stats["out"]])
+	part.clear()
+
+
+func _schilder(part: Node) -> void:
+	_quiet_crew()
+	hour(12.0)
+	var id := "bonnerstr-13-cafe"
+	put((sys.part("helfer").places[id]["xf"] as Transform3D) * Vector3(0, 0.3, 4.0))
+	ok(await until(func() -> bool: return not part.signs.is_empty(), 10.0), "Türschilder hängen (%d)" % part.signs.size())
+	if part.signs.is_empty():
+		return
+	var s: Object = part.signs.values()[0]
+	var was: float = s.goal
+	ev.on("tuerschild_gedreht", func(_d: Dictionary) -> void: got["sign"] = true)
+	part.by_player(s)
+	await frames(120)
+	ok(s.goal != was and absf(s.side - s.goal) < 0.01 and got.has("sign"), "Der Spieler dreht es um")
+	part.clear()
+
+
+func _fenster(part: Node) -> void:
+	_quiet_crew()
+	var teile: Node = sys.part("teile")
+	ok(await until(func() -> bool: return teile.ready_, 20.0), "Bauteile der Häuser gelesen")
+	put(Vector3(-40, 0.3, -120))
+	hour(8.5)
+	await frames(40)
+	var open: int = part.slots.values().filter(func(s: Object) -> bool: return s.cur[0] > 0.5).size()
+	ok(open >= 3, "Morgens wird gelüftet (%d offen)" % open)
+	hour(23.9)
+	await frames(40)
+	var shut: int = part.slots.values().filter(func(s: Object) -> bool: return s.cur[1] > 0.5).size()
+	ok(shut >= 3 and part.mm.visible_instance_count > 0, "Nachts sind Rollläden unten (%d), gezeichnet %d" % [shut, part.mm.visible_instance_count])
+	ok(part.slots.size() <= 160, "Obergrenze (%d)" % part.slots.size())
+	var o: int = Array(teile.near("win", main.player.global_position, 30.0)).filter(func(q: int) -> bool: return teile.pos(q).y > 3.0)[0]
+	part.hold(o, "open", 1.0, 3.0)
+	await frames(20)
+	ok(part.value(o, "open") > 0.1 and part.value(o, "open") < 1.0, "Ein Fenster geht sichtbar auf (%.2f)" % part.value(o, "open"))
+	ok(part.startle(main.player.global_position, 40.0) > 3, "Ein Knall in der Nacht: Licht geht aus")
+	part.clear()
+	ok(part.slots.is_empty() or part.mm.visible_instance_count == 0, "Aufgeräumt")
+
+
+func _bewohner(part: Node) -> void:
+	_quiet_crew()
+	var teile: Node = sys.part("teile")
+	await until(func() -> bool: return teile.ready_, 20.0)
+	put(Vector3(-40, 0.3, -120))
+	hour(12.0)
+	await until(func() -> bool: return part.pool.size() >= 4, 20.0)
+	ok(part.pool.size() >= 4, "Vorrat an Figuren (%d)" % part.pool.size())
+	for kind: String in ["win", "balkon"]:
+		put(Vector3(-40, 0.3, -120) if kind == "win" else Vector3(-52, 0.3, -140))
+		ok(part._someone(kind, 600), "Jemand kommt: " + kind)
+		if part.live.is_empty():
+			continue
+		var a: Dictionary = part.live[-1]
+		ok(await until(func() -> bool: return a["phase"] == "do" and float(a["t"]) > 1.2, 12.0), "tut etwas (%s)" % a["act"])
+		await frames(30)
+		ok(a["p"]["hand"].err < 0.07, "Hände sitzen (%.3f m)" % a["p"]["hand"].err)
+	# Schuss: alle weg
+	ev.send("weapon_fired", {"pos": main.player.global_position, "dir": Vector3.UP, "weapon": "pistol", "by": "player", "loudness": 1.0, "silent": false})
+	ok(await until(func() -> bool: return part.live.is_empty(), 6.0), "Nach einem Schuss ist keiner mehr am Fenster")
+	part._calm = 0.0
+	put(Vector3(-40, 0.3, -120))
+	for i in 4:
+		part._horns.append(Time.get_ticks_msec() * 0.001 - 1.0)
+	part._horns.pop_back()
+	ev.send("horn", {"pos": main.player.global_position, "dir": Vector3.FORWARD, "hl": 2.0, "hw": 1.0, "speed": 0.0, "who": "player", "id": 0})
+	ok(part.live.any(func(q: Dictionary) -> bool: return q["act"] == "sill_scold"), "Viermal hupen: Oben schimpft jemand")
+	part.clear()
+	await until(func() -> bool: return part.pool.size() >= 2, 8.0)
+	# getroffen
+	if part._someone("win", 600):
+		var b: Dictionary = part.live[-1]
+		await until(func() -> bool: return b["phase"] == "do", 12.0)
+		b["p"]["body"].struck.emit({"killed": true, "damage": 100.0, "zone": "torso", "shooter": null, "dir": Vector3.BACK})
+		await frames(30)
+		ok(b["phase"] == "dead", "Wer oben erschossen wird, hängt über der Bank")
+	part.clear()
+	ok(part.live.is_empty() and part.pool.is_empty(), "Aufgeräumt")
+
+
+func _technik(part: Node) -> void:
+	_quiet_crew()
+	var teile: Node = sys.part("teile")
+	await until(func() -> bool: return teile.ready_, 20.0)
+	var o: int = -1
+	for n in teile.count:
+		var i: int = n * 11
+		if teile.name_of(i) == "klima" and teile.pos(i).y < 8.0:
+			o = i
+			break
+	put((teile.xf(o) as Transform3D) * Vector3(0, -teile.pos(o).y + 0.4, 5.0))
+	hour(14.0)
+	ok(await until(func() -> bool: return part.stats["fans"] > 0, 6.0), "Lüfter in der Nähe: %d" % part.stats["fans"])
+	var f: Dictionary = part._fans[0] if not part._fans.is_empty() else {}
+	ok(part._fans.any(func(q: Dictionary) -> bool: return q["speed"] > 1.0) or not f.is_empty(), "drehen sich")
+	var ids: Array = sys.part("helfer").places.keys().filter(func(k: String) -> bool:
+		var d: Dictionary = sys.part("helfer").places[k]["def"]
+		return B.NEON_WORDS.has(sys.part("helfer").places[k]["kind"]) and sys.luck(k, 71) <= B.NEON_SHARE and sys.open_at(d, 9.5))
+	ok(ids.size() > 8, "%d Läden mit Leuchtreklame" % ids.size())
+	hour(21.5)
+	put((sys.part("helfer").places[ids[0]]["xf"] as Transform3D) * Vector3(0, 0.3, 5.0))
+	ok(await until(func() -> bool: return part._neon.any(func(n: Dictionary) -> bool: return n["on"]), 12.0), "Abends leuchtet sie")
+	part.clear()
+	ok(part._neon.is_empty(), "Aufgeräumt")
+
+
+func _tueren(part: Node) -> void:
+	_quiet_crew()
+	var teile: Node = sys.part("teile")
+	await until(func() -> bool: return teile.ready_, 20.0)
+	hour(12.0)
+	var done := {"in": false, "out": false}
+	for spot: Vector3 in [Vector3(-40, 0.3, -120), Vector3(-150, 0.3, 160), Vector3(60, 0.3, 200)]:
+		put(spot)
+		await frames(90)
+		for way: String in ["out", "in"]:
+			if done[way] or not part._somebody(way, 4.0):
+				continue
+			var t: Dictionary = part.trips[-1]
+			var was: int = part.stats[way]
+			done[way] = await until(func() -> bool: return part.stats[way] > was, 25.0)
+			print("  ", way, " bei ", teile.pos(t["o"]).snapped(Vector3.ONE * 0.1), " Phase ", t["phase"], " ", snappedf(t["t"], 0.1), " s")
+			if way == "out" and is_instance_valid(t["ped"]):
+				var at: Vector3 = (t["ped"] as Node3D).global_position
+				ok(at.y > -0.3 and at.y < 0.8 and (teile.xf(t["o"]) as Transform3D).affine_inverse().basis.determinant() > 0.0, "steht auf dem Gehweg (%.2f)" % at.y)
+	ok(done["out"], "Jemand tritt aus dem Haus")
+	ok(done["in"], "Jemand kommt nach Hause")
+	ok(await until(func() -> bool: return part.doors.is_empty(), 12.0), "Die Türen fallen wieder zu")
+	var me: Vector3 = main.player.global_position
+	var near: PackedInt32Array = teile.near("tuer", me, 60.0)
+	put((teile.xf(near[0]) as Transform3D) * Vector3(0, 0.3, 1.6))
+	await frames(60)
+	ok(not part._knocks.is_empty(), "Man kann klopfen")
+	part.knock(near[0])
+	ok(part.stats["knocks"] == 1, "geklopft")
+	part.clear()
+	ok(part.doors.is_empty() and part.trips.is_empty(), "Aufgeräumt")

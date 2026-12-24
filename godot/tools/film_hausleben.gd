@@ -39,7 +39,7 @@ class FakeShops extends Node3D:
 	func open_def(_d: Dictionary) -> bool:
 		return not closed
 	func room_ready(_s: String) -> bool:
-		return false
+		return true
 	func shop_by_id(_s: String) -> Node:
 		return null
 
@@ -188,6 +188,8 @@ func _strip(label: String, n: int, step: float, each := Callable()) -> void:
 			each.call(k)
 		RenderingServer.render_loop_enabled = false
 		await _wait(step)
+		if DisplayServer.get_name() == "headless":            # nur die Ausgaben, etwa der Abstand der Hände
+			continue
 		sheet.blit_rect(_shot(), Rect2i(Vector2i.ZERO, size), Vector2i(size.x * (k % cols), size.y * (k / cols)))
 	RenderingServer.render_loop_enabled = true
 	var path := "%s/%s.png" % [out, opts.get("name", label)]
@@ -260,3 +262,146 @@ func _gitter() -> void:
 	print("Gitter ", key, " ", e["kind_def"].get("open", ""))
 	await _strip("gitter", int(opts.get("bilder", "6")), float(opts.get("schritt", "1.5")))
 	print("Stand ", s["open"], " ", s["shake"])
+
+
+## Leute vor dem Laden: `--was=helfer --arbeit=sweep|wipe|water|crank|smoke|goods_out|goods_in --laden=<Laden> [--ab=<s bis zum ersten Bild>]`
+func _helfer() -> void:
+	var h: Node = sys.part("helfer")
+	var id := String(opts.get("laden", "bonnerstr-13-cafe"))
+	h._chore_t = 1e9
+	var p: Dictionary = h.places[id]
+	var xf: Transform3D = p["xf"]
+	xf.origin.y = 0.0
+	_ground(xf)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 0.28, 60)
+	cs.shape = box
+	body.add_child(cs)
+	body.transform = xf
+	root.add_child(body)
+	var half := float(p["plan"]["w"]) * 0.5
+	_view(xf, -half, half)
+	root.get_node("Fronten").load_near(xf.origin)
+	var front: Node = game.systems["shops"].front
+	front.update_all()
+	front.finish()
+	for i in 200:
+		await process_frame
+	var job := String(opts.get("arbeit", "sweep"))
+	var key: String = p["key"]
+	if job.begins_with("goods"):
+		var a: Node = sys.part("auslagen")
+		var s: Dictionary = a.states[key]
+		s["on"] = job == "goods_out"
+		a._begin(s)
+		front.update_all()
+	elif job == "crank":
+		var parts: Node = sys.part("markisen")
+		var m: Object = parts.by_key[key]
+		print("Kurbel ", m.crank, " Netz ", m.node)
+		m.force = 1.0 - m.out
+		m.force_until = 1e9
+		parts.send(m, m.force)
+	else:
+		print("gefragt: ", h.ask(job, id))
+	await _wait(float(opts.get("ab", "3")))
+	await _strip("helfer_" + job, int(opts.get("bilder", "9")), float(opts.get("schritt", "1.0")), func(_k: int) -> void:
+		if not h.crew.is_empty():
+			var c: Dictionary = h.crew[0]
+			var ped: Node3D = c["ped"]
+			if opts.has("folge"):
+				var side := xf.basis * Vector3(float(opts.get("vx", "1.6")), 1.5, float(opts.get("vz", "2.2")))
+				cam.look_at_from_position(ped.global_position + side, ped.global_position + Vector3(0, 0.95, 0))
+			print(c["job"], " ", (c["steps"][0] as Array)[0] if not c["steps"].is_empty() else "-", " t ", snappedf(c["t"], 0.1), " ", xf.affine_inverse() * ped.global_position, " Fehler ", snappedf(c["hand"].err, 0.001)))
+
+
+## Bewohner an echten Häusern: `--was=haus --art=win|balkon --arbeit=sill|sill_smoke|shake|pour|… [--nr=0] [--nah=1]`, `--arbeit=auf|zu|vorhang` nur das Fenster
+func _haus() -> void:
+	var teile: Node = sys.part("teile")
+	teile.finish()
+	var kind := String(opts.get("art", "win"))
+	var job := String(opts.get("arbeit", "sill"))
+	var bew: Node = sys.part("bewohner")
+	bew._next = 1e9
+	var spot := Vector3(float(opts.get("x", "-20")), 0, float(opts.get("z", "-120")))
+	var list: Array = Array(teile.near(kind, spot, 60.0)).filter(func(q: int) -> bool:
+		var h: float = teile.pos(q).y
+		return h > 3.4 and h < 6.5 and (kind != "win" or (teile.size(q).x > 0.95 and (job != "zu" or teile.name_of(q) == "f_einfach"))))
+	var o: int = list[int(opts.get("nr", "0")) * 7 % list.size()]
+	var xf: Transform3D = teile.xf(o)
+	var at := xf.origin
+	xf.origin.y = 0.0
+	_houses(at)
+	(root.get_node("Sonne") as Node3D).global_transform.basis = Basis.looking_at(xf.basis * Vector3(-0.45, -0.75, -0.6))
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	(cs.shape as BoxShape3D).size = Vector3(60, 0.28, 60)
+	body.add_child(cs)
+	body.transform = xf
+	root.add_child(body)
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	(mi.mesh as BoxMesh).size = Vector3(60, 0.28, 60)
+	body.add_child(mi)
+	game.player.global_position = xf * Vector3(1.0, 0.14, 5.5)
+	var from := Vector3(1.9, at.y + 1.1, 2.9) if opts.has("nah") else Vector3(2.4, 1.7, 8.0)
+	cam.look_at_from_position(xf * from, xf * Vector3(0, at.y + (0.35 if kind == "win" else 0.8), 0.2))
+	for i in 90:
+		await process_frame
+	print("Teil ", teile.name_of(o), " ", at, " Größe ", teile.size(o))
+	if job in ["auf", "zu", "vorhang"]:
+		sys.part("fenster").hold(o, {"auf": "open", "zu": "shut", "vorhang": "curt"}[job], 1.0, 60.0)
+	else:
+		print("kommt: ", bew.appear(kind, o, job, {"sec": float(opts.get("dauer", "14")), "me": opts.has("ich")}))
+	await _wait(float(opts.get("ab", "3")))
+	await _strip("haus_" + job, int(opts.get("bilder", "6")), float(opts.get("schritt", "0.8")), func(_k: int) -> void:
+		for a: Dictionary in bew.live:
+			print(a["phase"], " ", snappedf(a["t"], 0.1), " Fehler ", snappedf(a["p"]["hand"].err, 0.001)))
+
+
+## Die Hauskacheln und Bauteile im Umkreis, mit den echten Materialien.
+func _houses(at: Vector3) -> void:
+	var fas: GDScript = load("res://scripts/fassaden.gd")
+	var raw := FileAccess.get_file_as_bytes("res://data/fassaden.bin")
+	var n := raw.decode_u32(0)
+	var rows := ceili(n / 256.0)
+	var px := raw.slice(8, 8 + n * 128)
+	px.resize(rows * 256 * 128)
+	fas.material("fassade").set_shader_parameter("tafel", ImageTexture.create_from_image(Image.create_from_data(256 * 8, rows, false, Image.FORMAT_RGBAF, px)))
+	for key: String in ["fassade", "zier", "teil"]:
+		fas.material(key).set_shader_parameter("night", game.day_night.night)
+	fas.material("fassade").set_shader_parameter("lit_share", 0.5)
+	var scene := (load("res://assets/world/houses_neu.glb") as PackedScene).instantiate() as Node3D
+	for tile in scene.get_children():
+		var mi := tile as MeshInstance3D
+		if mi == null or not (mi.transform * mi.get_aabb()).grow(25.0).has_point(at):
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s)
+			if mat != null and mat.resource_name in ["fassade", "zier"]:
+				mi.set_surface_override_material(s, fas.material(mat.resource_name))
+		scene.remove_child(mi)
+		mi.owner = null
+		root.add_child(mi)
+	scene.free()
+	var kit := (load("res://assets/world/fassade_kit.glb") as PackedScene).instantiate() as Node3D
+	for it: Dictionary in fas.read_parts():
+		var q: Transform3D = it["xf"]
+		var src := kit.get_node_or_null(NodePath(String(it["name"]))) as MeshInstance3D
+		if src == null or q.origin.distance_to(at) > 22.0:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = src.mesh
+		mm.instance_count = 1
+		mm.set_instance_transform(0, q)
+		mm.set_instance_custom_data(0, it["color"])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = fas.material("teil")
+		root.add_child(mmi)
+	kit.free()

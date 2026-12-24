@@ -67,7 +67,8 @@ static func _material() -> ShaderMaterial:
 ## Braucht dieser Laden gerade sein Gitter? `closed`: Laden ist zu.
 func want(e: Dictionary, what: String, on: bool) -> bool:
 	if what != "gate":
-		return on
+		var goods := _sys.part("auslagen")
+		return goods.want(e, on) if goods != null else on
 	var key: String = e["key"]
 	var goal := _goal(e, on)
 	if not states.has(key):
