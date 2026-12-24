@@ -21,6 +21,8 @@ var _free: Array[int] = []
 var _filled := {}                        # Feld → true
 var _todo: Array = []                    # [Ort (y offen), Art, Zufall]
 var _cells: Array[Vector2i] = []        # Felder, die noch gewürfelt werden
+var _doors := {}                         # Feld → [Vector3] Ladentüren (erst beim ersten Bedarf gelesen)
+var _posts := {}                         # Feld → [Vector3] Laternen, Schilder und Säulen
 var _dice := RandomNumberGenerator.new()
 var _part := 0
 var _here := Vector2i(999999, 0)
@@ -58,6 +60,14 @@ func setup(sys: Node) -> void:
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	inst.custom_aabb = AABB(Vector3(-3000, -60, -3000), Vector3(6000, 200, 6000))
 	add_child(inst)
+	var world: Variant = _sys.get("game").get("world")
+	if world != null:
+		for q: Dictionary in (world.get("placement") as Dictionary).get("props", []):
+			if String(q["model"]) in ["lantern", "sign_square", "sign_round", "sign_triangle", "column"]:
+				var c := Vector2i(floori(float(q["x"]) / B.CELL), floori(-float(q["y"]) / B.CELL))
+				if not _posts.has(c):
+					_posts[c] = []
+				(_posts[c] as Array).append(Vector3(float(q["x"]), 0.0, -float(q["y"])))
 	for what: String in ["share", "road"]:
 		var sum := 0.0
 		var list: Array = []
@@ -258,6 +268,8 @@ func _lay_next(me: Vector3) -> void:
 			# Papier sammelt sich am Bordstein und an Hauswänden: die Hälfte rückt dorthin
 			var c: Vector2i = FindsGround.cell_of(p)
 			var side := float(e[3])
+			if float(e[1]) < B.HANG_SHARE and _hung_now() < B.HANG_LAID and _hang_up(p, c, side, e, me):
+				continue
 			if side < 0.34 and g.curbs.has(c):
 				var list: Array = g.curbs[c]
 				var k: Array = list[int(float(e[1]) * 9973.0) % list.size()]
@@ -290,6 +302,77 @@ func _lay_next(me: Vector3) -> void:
 		_write(s)
 	if _todo.is_empty() and _cells.is_empty():
 		_first = false
+
+
+func _at_front(p: Vector3) -> bool:
+	if _doors.is_empty():
+		_doors[Vector2i(999999, 0)] = []
+		var systems: Variant = _sys.get("game").get("systems")
+		var shops: Variant = (systems as Dictionary).get("shops") if systems is Dictionary else null
+		if shops != null and shops.has_method("all_shops"):
+			for shop: Object in shops.call("all_shops"):
+				var d: Variant = shop.get("door_pos")
+				if d is Vector3:
+					var k := Vector2i(floori(d.x / B.CELL), floori(d.z / B.CELL))
+					if not _doors.has(k):
+						_doors[k] = []
+					(_doors[k] as Array).append(d)
+	var c := Vector2i(floori(p.x / B.CELL), floori(p.z / B.CELL))
+	for x in range(c.x - 1, c.x + 2):
+		for z in range(c.y - 1, c.y + 2):
+			for d: Vector3 in _doors.get(Vector2i(x, z), []):
+				if p.y < d.y + 4.0 and Vector2(d.x - p.x, d.z - p.z).length_squared() < B.HANG_FRONT * B.HANG_FRONT:
+					return true
+	return false
+
+
+func _hung_now() -> int:
+	var n := 0
+	for s in awake:
+		if s.state == PaperSheet.HANGS:
+			n += 1
+	return n
+
+
+## Ein Bogen, der schon hängt: an der Hauswand oder, vom Wind herangedrückt, an einem Mast. false, wenn dort nichts ist.
+func _hang_up(p: Vector3, c: Vector2i, side: float, e: Array, me: Vector3) -> bool:
+	var from := Vector3.ZERO
+	var dir := Vector3.ZERO
+	var high := lerpf(B.HANG_HEIGHT.x, B.HANG_HEIGHT.y, float(e[2]))
+	var g := _ground()
+	if side < 0.45:
+		var posts: Array = _posts.get(Vector2i(floori(p.x / B.CELL), floori(p.z / B.CELL)), [])
+		if posts.is_empty():
+			return false
+		var post: Vector3 = posts[int(side * 9973.0) % posts.size()]
+		dir = Vector3(cos(side * 41.0), 0, sin(side * 41.0))
+		from = Vector3(post.x, me.y - 1.0, post.z) - dir * 0.7 + Vector3(0, minf(high, 1.9), 0)
+	elif g.walls.has(c):
+		var list: Array = g.walls[c]
+		var k: Array = list[int(float(e[1]) * 9973.0) % list.size()]
+		dir = -(k[1] as Vector3)
+		from = (k[0] as Vector3) - dir * 0.6 + Vector3(0, high, 0)
+	else:
+		return false
+	_query.from = from
+	_query.to = from + dir * 1.1
+	_query.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(_query)
+	_query.collision_mask = MASK
+	if hit.is_empty() or absf((hit["normal"] as Vector3).y) > 0.3 or side >= 0.45 and _at_front(hit["position"]):
+		return false
+	var s := make(["flyer", "zeitung", "bon"][int(float(e[2]) * 997.0) % 3], (hit["position"] as Vector3) + (hit["normal"] as Vector3) * 0.012, float(e[2]))
+	if s == null:
+		return false
+	s.n = hit["normal"]
+	s.goal = _flat(s.n, atan2(1.0, 0.0) + (s.seed_ - 0.5) * 1.6)
+	s.basis = s.goal
+	s.curl = 0.10
+	_wake(s, PaperSheet.HANGS)
+	s.left = lerpf(B.HANG_LONG.x, B.HANG_LONG.y, float(e[2]))
+	stats["hung"] += 1
+	_write(s)
+	return true
 
 
 static func _flat(normal: Vector3, turn: float) -> Basis:
@@ -454,7 +537,7 @@ func _touch(s: PaperSheet, hit: Dictionary, air: Vector3, dt: float) -> void:
 			s.spin += hn.cross(low) * 0.6
 		return
 	var push := -air.dot(hn)
-	if absf(hn.y) < 0.6 and awake.size() < B.AWAKE_ALL and (push > B.HANG_WIND or _rng.randf() < 0.12 + 0.5 * s.wet) and not on_car:
+	if absf(hn.y) < 0.6 and awake.size() < B.AWAKE_ALL and _rng.randf() < (B.HANG_CATCH if push > B.HANG_WIND else 0.12) + 0.5 * s.wet and not on_car and not _at_front(s.pos):
 		s.state = PaperSheet.HANGS
 		s.n = hn
 		s.left = _rng.randf_range(B.HANG_TIME.x, B.HANG_TIME.y) * (1.0 + 3.0 * s.wet)
@@ -466,6 +549,8 @@ func _touch(s: PaperSheet, hit: Dictionary, air: Vector3, dt: float) -> void:
 		_sound(s, -10.0)
 		return
 	s.vel = s.vel.slide(hn) * 0.6 + hn * 0.15
+	if push > 0.0 and absf(hn.y) < 0.6 and not on_car:            # der Wind staut sich vor der Wand und weicht nach oben aus
+		s.vel.y = maxf(s.vel.y, minf(push * B.HANG_RISE, 5.0))
 	s.spin += hn.cross(s.vel) * 0.4
 
 

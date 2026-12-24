@@ -66,7 +66,7 @@ func step(delta: float) -> void:
 			_fly = 0
 			rain(b.global_position, b.linear_velocity)
 			b.queue_free()
-	if _notes.is_empty():
+	if _notes.is_empty() and _keen.is_empty():
 		return
 	_t += delta
 	if _t < 0.2:
@@ -74,8 +74,9 @@ func step(delta: float) -> void:
 	_t = 0.0
 	_notes = _notes.filter(func(s: PaperSheet) -> bool: return s.slot >= 0)
 	_collect(0.2)
-	if _notes.is_empty():
-		_keen.clear()
+	if _notes.is_empty():                                # alle weg (eingesteckt, verweht): jeden freigeben, nicht nur vergessen
+		for i in range(_keen.size() - 1, -1, -1):
+			_let_go(i, instance_from_id(int(_keen[i]["id"])) as Pedestrian)
 
 
 func rain(at: Vector3, vel: Vector3) -> void:
@@ -101,6 +102,8 @@ func rain(at: Vector3, vel: Vector3) -> void:
 	for e: Array in near.slice(0, B.MONEY_PEOPLE):
 		_keen.append({"id": (e[1] as Node).get_instance_id(), "goal": null, "wait": 0.5 + float(e[0]) * 0.06, "left": 25.0, "got": 0})
 		(e[1] as Pedestrian).set_meta("geldregen", true)
+		(e[1] as Pedestrian).set_meta("feel", "geldregen")      # solange lassen andere Systeme die Finger von ihr
+		(e[1] as Pedestrian).set_meta("keep_live", true)
 	get_node("/root/Events").call("send", "money_rained", {"pos": at, "amount": B.MONEY_COST, "people": _keen.size()})
 	var systems: Variant = _sys.get("game").get("systems")
 	var feel: Variant = (systems as Dictionary).get("feel") if systems is Dictionary else null
@@ -122,6 +125,16 @@ func _collect(dt: float) -> void:
 		if float(k["wait"]) > 0.0:
 			continue
 		var goal: PaperSheet = k["goal"]
+		if bool(k.get("down", false)):                      # unten angekommen: einstecken und wieder hoch
+			k["down"] = false
+			_stoop(p, false)
+			k["wait"] = 0.55
+			k["goal"] = null
+			if goal != null and goal.slot >= 0:
+				papers.call("remove", goal)
+				grabbed += 1
+				k["got"] = int(k["got"]) + 1
+			continue
 		if goal == null or goal.slot < 0:
 			goal = null
 			var bd := 400.0
@@ -135,8 +148,16 @@ func _collect(dt: float) -> void:
 				_let_go(i, p)
 				continue
 		var to := Vector2(goal.pos.x - p.global_position.x, goal.pos.z - p.global_position.z).length()
-		if to < 0.75 and goal.pos.y - p.global_position.y < 1.9:
+		if to < 1.1 and goal.pos.y - p.global_position.y < 1.9:
 			p.face(p.yaw_to(goal.pos))
+			if goal.pos.y - p.global_position.y < 0.5 and _pose(p) != null:
+				p.stand_still(false)
+				p.stand_timer = 3.0
+				p.stand_yaw = p.yaw_to(goal.pos)
+				k["down"] = true
+				k["wait"] = 0.7
+				_stoop(p, true)
+				continue
 			p.play_action(&"Interact")
 			papers.call("remove", goal)
 			grabbed += 1
@@ -146,6 +167,24 @@ func _collect(dt: float) -> void:
 		else:
 			p.go_to(Vector3(goal.pos.x, p.global_position.y, goal.pos.z), 3.1)
 			k["wait"] = 0.4
+
+
+## Haltung des Systems `alltag` (Rücken vor, in die Knie, Hand zum Boden); ohne `alltag` greift die Figur nur nach vorn.
+func _pose(p: Pedestrian) -> Object:
+	var systems: Variant = _sys.get("game").get("systems")
+	var daily: Variant = (systems as Dictionary).get("alltag") if systems is Dictionary else null
+	return daily.call("poser", p) if daily != null and daily.has_method("poser") else null
+
+
+func _stoop(p: Pedestrian, down: bool) -> void:
+	var ap := _pose(p)
+	if ap == null:
+		return
+	ap.set("rate", 6.0)
+	ap.set("bend", 0.85 if down else 0.0)
+	ap.set("squat", 0.24 if down else 0.0)
+	ap.set("nod", 0.25 if down else 0.0)
+	ap.call("set_arm", "main", "boden" if down else "tasche_b")
 
 
 func _wanted(s: PaperSheet, except: int) -> bool:
@@ -158,7 +197,12 @@ func _wanted(s: PaperSheet, except: int) -> bool:
 func _let_go(i: int, p: Pedestrian) -> void:
 	_keen.remove_at(i)
 	if p != null:
-		p.remove_meta("geldregen")
+		var ap := _pose(p)
+		if ap != null:
+			ap.call("rest")
+		for m in ["geldregen", "feel", "keep_live"]:
+			if p.has_meta(m):
+				p.remove_meta(m)
 		if p.state in [Pedestrian.State.ORDER, Pedestrian.State.STAND] and not p.dead:
 			p.state = Pedestrian.State.PAUSE                  # kurz stehen, dann weiter wie alle
 
