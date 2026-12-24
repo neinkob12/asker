@@ -259,6 +259,9 @@ func _props(_sk: Skeleton3D) -> void:
 			hold_gap[s] = (q[0] as Node3D).global_position.distance_to(tips_world(s))
 
 
+var dropped: Array = []                             # Börse und Geld am Boden, nachdem er mittendrin zu Boden ging
+
+
 func cancel() -> void:
 	if not on:
 		return
@@ -271,7 +274,7 @@ func cancel() -> void:
 		elif drops or not done or not (ped.state in [Pedestrian.State.FLEE, Pedestrian.State.PAUSE]) or v != _wallet:
 			_in_hand.erase(s)
 			if (v as Node3D).is_inside_tree() and _shown.has(s):
-				let_fall(v, Vector3(0.12, 0.021, 0.09), ped.velocity * 0.5 + Vector3(0, 0.3, 0))
+				dropped.append(let_fall(v, Vector3(0.12, 0.021, 0.09), ped.velocity * 0.5 + Vector3(0, 0.3, 0)))
 			else:
 				(v as Node3D).queue_free()
 	_wallet = null

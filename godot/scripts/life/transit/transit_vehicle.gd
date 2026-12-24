@@ -55,6 +55,7 @@ var driver_body: SeatedPerson
 signal driver_struck(info: Dictionary)
 var _seed := 0
 var _params := {}
+var _holes: Array = []                  # Einschusslöcher in den Scheiben
 
 
 func build(k: String, seed_value := 0) -> void:
@@ -425,10 +426,14 @@ func _add_driver() -> void:
 	_driver = sitting_figure(70000 + _seed + int(driver_state.get("shift", 0)) * 131)
 	_nodes[0]["root"].add_child(_driver)
 	var lp: Vector3 = driver_state.get("lp", driver_seat())
-	_driver.position = Vector3(lp.x, lp.y, lp.z - _c[0])
+	seat_figure(_driver, lp)
 	_driver.rotation.y = PI
 	driver_body = SeatedPerson.attach(_driver, self, driver_state)
 	driver_body.struck.connect(func(info: Dictionary) -> void: driver_struck.emit(info))
+
+
+func seat_figure(fig: Node3D, lp: Vector3) -> void:
+	fig.position = Vector3(lp.x, lp.y, lp.z - _c[0])
 
 
 ## Wo die Füße des Fahrers stehen (Gang).
@@ -459,6 +464,80 @@ func new_driver() -> void:
 ## Gehört dieser Körper der Physik zum Kasten dieses Wagens?
 func is_shell(node: Node) -> bool:
 	return node == owner_node or node != null and node.has_meta("interactable") and node.get_meta("interactable") == self
+
+
+## Liegt `p` im Innenraum?
+func contains(p: Vector3) -> bool:
+	if draw.is_empty() or (draw[int(draw.size() / 2.0)] as Transform3D).origin.distance_squared_to(p) > 900.0:
+		return false
+	var q := to_lane(p, draw)
+	return absf(q.x) < float(lay["hw"]) and q.y > 0.0 and q.y < float(lay["ceil"]) + 0.3 and q.z > 0.0 and q.z < float(lay["len"])
+
+
+## Wo die Strecke von `from` nach `to` im Wagen auf Boden, Decke, Wand oder Stirnseite trifft: {position, normal, node, collider} oder leer.
+func inside_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var a := to_lane(from, draw)
+	var fr := frame_at(a.z, draw)
+	var d := fr.basis.inverse() * (to - from)
+	var best := 1.0
+	var n := Vector3.ZERO
+	var w: float = lay["inner"]
+	for plane: Array in [[Vector3.RIGHT, w - a.x, d.x], [Vector3.LEFT, w + a.x, -d.x], [Vector3.UP, float(lay["ceil"]) - a.y, d.y],
+			[Vector3.DOWN, a.y - float(lay["floor"]), -d.y], [Vector3.BACK, float(lay["len"]) - 0.1 - a.z, d.z], [Vector3.FORWARD, a.z - 0.1, -d.z]]:
+		if float(plane[2]) > 0.0001 and float(plane[1]) / float(plane[2]) < best:
+			best = maxf(0.0, float(plane[1]) / float(plane[2]))
+			n = -(plane[0] as Vector3)
+	if n == Vector3.ZERO:
+		return {}
+	return {"position": from + (to - from) * best, "normal": fr.basis * n, "node": _nodes[part_of(clampf(a.z + d.z * best, 0.0, float(lay["len"])))]["root"], "collider": self}
+
+
+## Eine Kugel (oder ein Ding) trifft bei `pos` auf die Außenhaut: Ist dort Glas, bleibt ein Loch mit Rissen. Höchstens `HOLES_MAX` je Wagen.
+func glass_hit(pos: Vector3, _dir: Vector3) -> bool:
+	var q := to_lane(pos, draw)
+	var band: Array = B.GLASS_BAND[kind]
+	if q.y < float(band[0]) or q.y > float(band[1]):
+		return false
+	var end := q.z < 0.5 or q.z > float(lay["len"]) - 0.5
+	if not end and absf(q.x) < float(lay["inner"]) - 0.2:
+		return false
+	if level != 0:
+		return true
+	var i := part_of(clampf(q.z, 0.0, float(lay["len"])))
+	var m: MeshInstance3D
+	if _holes.size() >= B.HOLES_MAX:
+		m = _holes.pop_front()
+		m.get_parent().remove_child(m)
+	else:
+		m = MeshInstance3D.new()
+		m.mesh = _hole_mesh()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_holes.append(m)
+	_nodes[i]["root"].add_child(m)
+	var side := Vector3(signf(q.x), 0, 0) if not end else Vector3(0, 0, -1.0 if q.z < 0.5 else 1.0)
+	var out := Vector3(side.x * (float(lay["hw"]) + 0.006), q.y, q.z - float(_c[i])) if not end else Vector3(q.x, q.y, q.z - float(_c[i])) + side * 0.02
+	var turn := fposmod(q.z * 7.3 + q.y * 5.1, TAU)
+	m.transform = Transform3D(Basis.looking_at(-side, Vector3.UP) * Basis(Vector3.BACK, turn), out)
+	return true
+
+
+static var _hole_quad: QuadMesh
+
+
+## Loch mit Rissen, von beiden Seiten zu sehen (dieselbe Zeichnung wie an Fenstern der Häuser, `assets/fx/loch.png`, Spalte Glas).
+static func _hole_mesh() -> QuadMesh:
+	if _hole_quad == null:
+		_hole_quad = QuadMesh.new()
+		_hole_quad.size = Vector2(0.42, 0.42)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = preload("res://assets/fx/loch.png")
+		mat.uv1_scale = Vector3(0.25, 0.5, 1.0)
+		mat.uv1_offset = Vector3(0.5, 0.0, 0.0)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.35
+		_hole_quad.material = mat
+	return _hole_quad
 
 
 ## Querschnitt des Wagens, in dem `who` ist: Ursprung auf der Achse, −z nach vorn (für `BodyStage`).

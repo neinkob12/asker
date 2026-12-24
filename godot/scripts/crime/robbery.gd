@@ -31,6 +31,7 @@ var _last_t := 0.0
 var pile: Node3D = null          # das Geld auf dem Tresen
 var pile_amount := 0.0
 var _pile_t := 0.0
+var _fallen: Array = []          # Scheine auf dem Boden, sie gehören zu `pile`
 
 
 func setup(g: Node, a: Armory, h: CrimeHud, au: CrimeAudio) -> void:
@@ -327,6 +328,14 @@ func _free_pile() -> void:
 	pile = null
 	pile_amount = 0.0
 	_pile_t = 0.0
+	_drop_fallen()
+
+
+func _drop_fallen() -> void:
+	for n: Variant in _fallen:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_fallen = []
 
 
 ## Das Geld auf dem Tresen: verfällt nach einer Weile, steckt der Spieler es ein, sobald er nah genug steht.
@@ -359,6 +368,7 @@ func _grab_pile() -> void:
 	pile = null
 	pile_amount = 0.0
 	_pile_t = 0.0
+	_drop_fallen()
 	var hands: Variant = game.player.get("hands") if game.player != null else null
 	if hands is Hands and (hands as Hands).is_inside_tree():
 		(hands as Hands).take_thing(p)
@@ -410,11 +420,25 @@ func abort() -> void:
 	var s := shop
 	var id := String(s.get("shop_id"))
 	# Vor dem Öffnen der Kasse gibt es kein Geld; liegt es schon auf dem Tresen, bleibt es dort liegen.
+	if is_instance_valid(clerk) and clerk.dead:
+		_leave_money()
 	var on_counter := pile != null and is_instance_valid(pile) and pile_amount > 0.0
 	locks[id] = now_hours() + CrimeBalance.LOCKOUT_ABORT_HOURS
 	_end()
 	Events.send("robbery_finished", {"shop": s, "loot": 0.0, "success": false})
 	GameState.toast.emit("Überfall abgebrochen, das Geld liegt noch auf dem Tresen." if on_counter else "Überfall abgebrochen.", "warn")
+
+
+## Der Verkäufer stirbt mitten im Überfall (Auftrag 67): Das Geld ist trotzdem da, in der offenen Lade oder dort, wo es ihm aus den Händen fiel.
+func _leave_money() -> void:
+	if not is_instance_valid(act) or not act.has_till or pile == null or not is_instance_valid(pile):
+		return
+	act.cancel()
+	_fallen = act.fallen
+	if is_instance_valid(act.drawer) and act.drawer.open_t < 0.0:
+		act.drawer.open()
+		_noise("till", act.till.origin)
+	pile_amount = loot
 
 
 func _end() -> void:

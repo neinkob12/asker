@@ -51,3 +51,10 @@ const RIDE_TURN_FADE := 0.8
 const RIDE_TURN_HOLD := 1.6
 const RIDE_TURN_MINUTES := 12.0        # Spielminuten für das Wenden
 const RIDE_TURN_IN := 20.0             # so weit hinter dem Rand steht der Spieler danach wieder auf der Karte
+
+# --- Treffer im Wagen (Auftrag 67)
+const GLASS_BAND := {"tram": [1.42, 2.55], "bus": [1.2, 2.3]}      # Höhe der Scheiben über der Modell-Unterkante
+const HOLES_MAX := 14                                             # Einschusslöcher je Wagen, danach verschwindet das älteste
+const CAB_REACH := 3.3                                            # so weit hinter der Nase erreicht man den Fahrerplatz der Bahn
+const CAB_BODY := 3.75                                            # dort im Gang liegt der tote Fahrer, wenn man ihn aus dem Sitz zieht
+const CAB_OUT := 2.75                                             # dort steht man nach dem Aufstehen

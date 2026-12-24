@@ -49,7 +49,7 @@ const PAIRS := {
 const DEFAULT := [[0.5, "push"]]
 
 ## Bekannte Arten nach Gruppe des Knotens. Neue Dinge melden sich mit einer dieser Gruppen oder der Marke `contact_kind`.
-const GROUPS := {"player": "player", "pedestrians": "person", "vehicles": "car", "trams": "tram", "fallen_bikes": "bike", "physprops": "light", "parked_cars": "car"}
+const GROUPS := {"player": "player", "pedestrians": "person", "bodies": "person", "vehicles": "car", "trams": "tram", "fallen_bikes": "bike", "physprops": "light", "parked_cars": "car"}
 ## Möbel der Straße, die weder Mast noch loses Ding sind (`placement.json`): fest im Boden, oder flach (man fährt darüber)
 const FIXED_PROPS := ["bikestand", "bollard", "hydrant", "glasscont", "bench", "cabinet", "planterbox", "column", "ticket"]
 const SOFT_PROPS := ["manhole"]

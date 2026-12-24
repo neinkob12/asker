@@ -57,8 +57,8 @@ static func cast(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, 
 
 ## Beginnt der Schuss in dem Bahn- oder Buswagen, zu dem `col` gehört?
 static func _within(col: Node, from: Vector3) -> bool:
-	var veh := col.get_meta("interactable") as Node if col.has_meta("interactable") else null
-	return veh != null and veh.has_method("is_shell") and veh.is_shell(col) and veh.distance_to_point(from) <= 0.0
+	var cabin := cabin_of(col)
+	return cabin != null and cabin.is_shell(col) and cabin.contains(from)
 
 
 ## Der Passant, zu dem ein getroffener Körper gehört (Körper selbst oder ein Ragdoll-Knochen), sonst null.
@@ -133,12 +133,48 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 ## Eine Kugel geht durch die Außenhaut eines Fahrzeugs: Loch oder Sprung in der Scheibe (`glass_hit`), sonst Funken am Blech. Gibt zurück,
 ## welcher Teil des Schadens dahinter noch ankommt.
 static func pierce(entry: Dictionary, dir: Vector3, gore: Gore, scale := 1.0) -> float:
-	var skin := entry["collider"] as Node
 	var what := ShotSurface.of(entry)
-	if skin != null and is_instance_valid(skin) and skin.has_method("glass_hit") and bool(skin.call("glass_hit", entry["position"], dir)):
+	if _glass(entry["collider"] as Node, entry["position"], dir):
 		what = "glass"
 	_show(what, entry, dir, gore, scale, false)
 	return 1.0 if what == "glass" else THROUGH_METAL
+
+
+## Trifft die Kugel an `pos` eine Scheibe des Fahrzeugs `skin`? Es zeigt dann selbst Loch und Risse.
+static func _glass(skin: Node, pos: Vector3, dir: Vector3) -> bool:
+	if skin == null or not is_instance_valid(skin):
+		return false
+	if skin.has_method("glass_hit"):
+		return bool(skin.call("glass_hit", pos, dir))
+	var cabin := cabin_of(skin)
+	return cabin != null and bool(cabin.glass_hit(pos, dir))
+
+
+## Der begehbare Wagen (`transit_vehicle.gd`), zu dessen Kasten `node` gehört, sonst null.
+static func cabin_of(node: Node) -> Node3D:
+	if node == null or not is_instance_valid(node):
+		return null
+	var c: Variant = node.get_meta("interactable") if node.has_meta("interactable") else node.get("transit")
+	return c as Node3D if c is Node3D and (c as Node).has_method("is_shell") else null
+
+
+## Der begehbare Wagen, in dem `p` liegt, sonst null.
+static func cabin_at(tree: SceneTree, p: Vector3) -> Node3D:
+	for v: Node3D in tree.get_nodes_in_group("transit_vehicles"):
+		if v.contains(p):
+			return v
+	return null
+
+
+## Schuss aus einem Wagen heraus: Wo die Kugel die Innenwand trifft, bleibt ein Loch in Scheibe oder Blech (sie fliegt weiter).
+static func leave_cabin(tree: SceneTree, from: Vector3, dir: Vector3, hit: Dictionary, gore: Gore) -> void:
+	var cabin := cabin_at(tree, from)
+	if cabin == null:
+		return
+	var wall: Dictionary = cabin.inside_hit(from, from + dir.normalized() * 40.0)
+	if wall.is_empty() or not hit.is_empty() and from.distance_to(hit["position"]) < from.distance_to(wall["position"]):
+		return
+	_show("glass" if cabin.glass_hit(wall["position"], dir) else "metal", wall, dir, gore, 1.0, false)
 
 
 ## Blutspritzer und -fleck eines Treffers auf einen Passanten (bei einem Toten zusätzlich der Fleck unter dem Körper).
@@ -163,9 +199,9 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks"):
 		Events.send("vehicle_shot", shot)
 	var out := {"kind": "vehicle", "surface": ShotSurface.of(hit)}
-	if holes and col.has_method("glass_hit") and bool(col.call("glass_hit", pos, dir)):
+	if holes and _glass(col, pos, dir):
 		out["surface"] = "glass"
-	if bool(shot["claimed"]) or col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or col.has_meta("parked_car"):
+	if bool(shot["claimed"]) or col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or cabin_of(col) != null or col.has_meta("parked_car"):
 		_show(out["surface"], hit, dir, gore, scale, false)
 	elif col is Vehicle:
 		(col as Vehicle).apply_damage(float(def.get("vehicle_damage", 8.0)) * scale, (col as Vehicle).to_local(pos))

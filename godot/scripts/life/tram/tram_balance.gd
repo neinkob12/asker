@@ -35,6 +35,17 @@ const ENTRY_GAP := 14.0               # Abstand der Zugschwänze, bei dem ein ne
 const FOLLOW_GAP := 12.0              # Mindestabstand zum Zug davor (Schwanz bis Spitze), danach bremst der Zug dahinter
 const SPAWN_BEHIND := 20.0            # Zugspitze erscheint so weit hinter dem Kartenrand (Auslauf der Gleisdatei)
 
+# --- Notbremse und Spieler am Steuer (Auftrag 67)
+const HAND_ACCEL := 1.25              # Fahrhebel ganz vorn (m/s²)
+const HAND_BRAKE := 1.7               # Bremse (S)
+const HAND_ROLL := 0.06               # rollt aus, wenn man nichts drückt
+const HAND_JERK := 2.5
+const HAND_PASS := 12.0               # so weit hinter dem Haltepunkt zählt der Halt als vorbei
+const HALT_SCARE := 22.0              # Sekunden, die der Zug nach einem Schreck steht, wenn der Fahrer noch lebt
+const RELIEF_AFTER := 60.0            # so lange ohne Spieler am Steuer, dann übernimmt eine Ablösung …
+const RELIEF_NEAR := 25.0             # … aber nicht vor seinen Augen, solange er näher ist als das (m)
+const RELIEF_MAX := 150.0             # spätestens dann doch: Der Platz soll nicht ewig stehen
+
 # --- Hindernisse im Gleis
 const SCAN_EVERY := 0.1               # Sekunden zwischen zwei Abfragen je Zug
 const SCAN_BOX := Vector3(2.9, 2.2, 4.0)   # Breite (halbe 1,45 m: schmaler als der Zug, Bahnsteigkante liegt bei 1,62), Höhe, Länge je Abfrage

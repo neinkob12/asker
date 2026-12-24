@@ -144,6 +144,13 @@ func _play(slot: int, file: String, db := 0.0) -> void:
 	p.play()
 
 
+## Notbremsung: Klingel und kreischende Bremsen.
+func panic() -> void:
+	_play(0, "bell")
+	if train.v > 1.0:
+		_play(2, "brake")
+
+
 func ring() -> void:
 	_play(0, "bell")
 
@@ -241,7 +248,7 @@ func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
 	var mid_pos: Vector3 = track.pos_at(train.s - length * 0.5)
 	# Türen: gemeinsam auf der Bahnsteigseite, Warnleuchten beim Öffnen und in den letzten Sekunden
 	var left: float = train.dwell - train.dwell_t
-	var warn: bool = train.state == "dwell" and (left < B.DOOR_CLOSE_LEAD + 1.0 or (train.doors > 0.0 and train.doors < 0.98))
+	var warn: bool = train.hand and train.doors > 0.0 and train.doors < 0.98 or train.state == "dwell" and (left < B.DOOR_CLOSE_LEAD + 1.0 or (train.doors > 0.0 and train.doors < 0.98))
 	var side := door_side()
 	for w in wagons:
 		w.set_doors(train.doors, side, warn)
@@ -277,6 +284,8 @@ func update_life(cam_pos: Vector3, night: float, delta: float) -> void:
 			_closed_played = true
 			_play(1, "door")
 	else:
+		if train.doors < _door_prev and _door_prev > 0.98:          # von Hand geschlossen (Auftrag 67)
+			_play(1, "door")
 		_beeped = false
 		_closed_played = false
 	_door_prev = train.doors

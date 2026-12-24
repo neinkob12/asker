@@ -51,6 +51,16 @@ class Train extends RefCounted:
 	var max_jerk_normal := 0.0
 	var emergency_time := 0.0
 	var bell := false             # wird gesetzt, wenn die Klingel läuten soll (das System löscht es)
+	var halt := false             # Auftrag 67: Notbremse gezogen oder niemand am Steuer (Totmann): bremst voll und steht, bis es wieder geht
+	var manual := false           # der Spieler sitzt am Steuer
+	var throttle := 0.0           # sein Fahrhebel: −1 Bremse .. 1 Fahren
+	var hard_brake := false       # und seine Notbremse
+	var want_doors := false       # Türen auf (bei Notbremse und Spieler am Steuer)
+	var door_move := 0.0          # Stand der Türen dabei, 0 zu .. 1 offen
+	var guard := ""               # die Sicherung bremst: "obstacle", "train", "curve" oder ""
+	var hand: bool:               # fährt nicht nach dem Regler
+		get:
+			return halt or manual or door_move > 0.0
 	var node: Node = null         # Darstellung (vom System gesetzt)
 
 	func copy_state() -> Train:
@@ -68,6 +78,12 @@ class Train extends RefCounted:
 		t.dwell = dwell
 		t.dwell_t = dwell_t
 		t.emergency = emergency
+		t.halt = halt
+		t.manual = manual
+		t.throttle = throttle
+		t.hard_brake = hard_brake
+		t.want_doors = want_doors
+		t.door_move = door_move
 		return t
 
 
@@ -266,6 +282,9 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 	var track = tracks[trn.track]
 	trn.prev_s = trn.s
 	trn.prev_v = trn.v
+	if trn.hand:
+		_update_hand(trn, dt, leader, emit)
+		return
 	if trn.state == "dwell":
 		trn.v = 0.0
 		trn.a = 0.0
@@ -374,17 +393,94 @@ func _update(trn: Train, dt: float, leader: Train, emit: bool) -> void:
 			events.append(["arrived", trn])
 
 
+## Ohne den Regler (Auftrag 67): Der Zug steht nach einer Notbremsung, oder der Spieler fährt. Er bleibt im Gleis, und die Sicherung der Strecke
+## bremst für ihn vor engen Kurven, vor dem Zug davor und vor Fahrzeugen im Gleis (`obs_s`).
+func _update_hand(trn: Train, dt: float, leader: Train, emit: bool) -> void:
+	var track = tracks[trn.track]
+	if trn.state == "dwell":                    # stand am Bahnsteig: die Türen bleiben, wie sie sind
+		trn.state = "run"
+		trn.door_move = trn.doors
+		trn.held = 0.0
+	# Türen: nur im Stand, und mit offenen Türen fährt niemand los
+	var open := trn.want_doors and trn.v < 0.05 and (trn.halt or trn.manual)
+	trn.door_move = move_toward(trn.door_move, 1.0 if open else 0.0, dt / B.DOOR_TIME)
+	trn.doors = smoothstep(0.0, 1.0, trn.door_move)
+	var stop := trn.halt or not trn.manual or trn.door_move > 0.0 or open
+	# Sicherung: so schnell darf er hier höchstens sein
+	var cap: float = minf(B.VMAX, track.cap_at(trn.s))
+	trn.guard = "curve" if cap < B.VMAX - 0.5 and trn.v > cap - 0.3 else ""
+	var d := INF
+	var by := ""
+	if trn.obs_s < INF:
+		d = trn.obs_s - B.OBSTACLE_GAP - trn.s
+		by = "obstacle"
+	if leader != null and leader.s - length - B.FOLLOW_GAP - trn.s < d:
+		d = leader.s - length - B.FOLLOW_GAP - trn.s
+		by = "train"
+	if d < INF:
+		var v_ok := v_stop(d - _ramp_cost(trn, B.BRAKE_EMERGENCY * 0.7, B.JERK_EMERGENCY), B.BRAKE_EMERGENCY * 0.7, B.JERK_EMERGENCY)
+		if v_ok < cap:
+			cap = v_ok
+			if trn.v > v_ok - 0.3 or d < 1.0:
+				trn.guard = by
+	var a_des := 0.0
+	if stop or trn.hard_brake:
+		a_des = -B.BRAKE_EMERGENCY
+	elif trn.throttle > 0.05:
+		a_des = B.HAND_ACCEL * trn.throttle
+	elif trn.throttle < -0.05:
+		a_des = B.HAND_BRAKE * trn.throttle
+	else:
+		a_des = -B.HAND_ROLL
+	if trn.v > cap:
+		a_des = minf(a_des, clampf(B.SPEED_GAIN * (cap - trn.v) * 2.0, -B.BRAKE_EMERGENCY, 0.0))
+	elif a_des > 0.0:
+		a_des = minf(a_des, B.SPEED_GAIN * (cap - trn.v))
+	var jerk := B.JERK_EMERGENCY if a_des < trn.a and (stop or trn.hard_brake or trn.guard in ["obstacle", "train"]) else B.HAND_JERK
+	trn.a += clampf(a_des - trn.a, -jerk * dt, jerk * dt)
+	var v_new := trn.v + trn.a * dt
+	if v_new <= 0.0 or (v_new < 0.05 and a_des <= 0.0):
+		v_new = 0.0
+		trn.a = 0.0
+	trn.s += 0.5 * (trn.v + v_new) * dt
+	trn.v = v_new
+	trn.emergency = false
+	trn.blocked = trn.v < 0.5
+	trn.blocked_by = "hand"
+	# Halt verpasst oder hinter sich gelassen: der nächste zählt (Anzeige, Türseite)
+	while not trn.served and trn.s > float(track.stops[trn.next_stop]["s"]) + B.HAND_PASS:
+		trn.next_stop += 1
+		if emit:
+			events.append(["passed", trn])
+
+
+## Fährt wieder von selbst (Ablösung am Steuer, Schreck vorbei). Offene Türen gehen erst zu.
+func resume(trn: Train) -> void:
+	trn.halt = false
+	trn.manual = false
+	trn.throttle = 0.0
+	trn.hard_brake = false
+	trn.want_doors = false
+	trn.guard = ""
+
+
 # ------------------------------------------------------------------------------------------------ Voraussage
 
 ## Rechnet einen Zug ohne Hindernisse und ohne Zug davor voraus: Strecke der Spitze alle `dt` Sekunden (`count + 1` Werte).
 func predict_path(trn: Train, count: int, dt: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.append(trn.s)
+	if trn.halt and trn.v <= 0.0 or trn.manual and trn.v < 0.1 and trn.throttle <= 0.0:       # steht, bis jemand etwas tut
+		out.resize(count + 1)
+		out.fill(trn.s)
+		return out
 	if trn.state == "dwell" and trn.dwell - trn.dwell_t > count * dt:
 		out.resize(count + 1)
 		out.fill(trn.s)
 		return out
 	var c := trn.copy_state()
+	if c.manual and not c.hard_brake:
+		c.throttle = maxf(c.throttle, 0.6)            # niemand weiß, was er vorhat: Der Verkehr rechnet damit, dass er weiterfährt
 	for i in count:
 		_update(c, dt, null, false)
 		out.append(c.s)
@@ -399,6 +495,8 @@ func predict_eta(trn: Train, dt: float, max_eta := 400.0, stop := -1) -> float:
 		return -1.0
 	if trn.state == "dwell" and trn.next_stop == k:
 		return 0.0
+	if trn.halt or trn.manual:
+		return -1.0
 	var c := trn.copy_state()
 	var t := 0.0
 	while t < max_eta:

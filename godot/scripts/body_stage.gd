@@ -108,7 +108,6 @@ func finish() -> void:
 		if person.skeleton != null:
 			apply_pose(person.skeleton, pose)
 		person.stage = null
-		person.settled.emit()
 	Ragdoll.stop(sim)
 	queue_free()
 

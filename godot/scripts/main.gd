@@ -414,7 +414,7 @@ func _process(delta: float) -> void:
 		hud.set_speed(riding.speed_text())
 		hint = "E  Absteigen"
 	else:
-		hud.set_speed("")
+		hud.set_speed(player.ride.speed_text() if player.ride != null else "")
 		if hint == "" and riding != null and player.ride == null:
 			hint = riding.hint
 	hud.set_hint(hint if not menus.is_open() else "")

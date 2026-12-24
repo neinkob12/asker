@@ -258,7 +258,7 @@ func _begin() -> void:
 
 func _held() -> bool:
 	var veh: Object = _v.vehicle
-	return veh.state == "dwell" and _v.door > 0.9
+	return _v.door > 0.9 and (veh.state == "dwell" or bool(veh.get("hand")) and _v.speed < 0.1)       # oder nach einer Notbremsung (Auftrag 67)
 
 
 ## Hält den Wagen an und offen. Der Bus bekommt einen Halt außer der Reihe, die Bahn bleibt am Bahnsteig stehen.
@@ -270,6 +270,9 @@ func _hold_open() -> void:
 		elif veh.state == "dwell" and veh.dwell < 4.0:
 			veh.dwell_total += 4.0 - veh.dwell
 			veh.dwell = 4.0
+	elif veh.hand:
+		if veh.v < 0.05:
+			veh.want_doors = true                # steht nach einer Notbremsung oder mit dem Spieler am Steuer: Sie öffnen die Türen von außen
 	elif veh.state == "dwell" and veh.dwell_t < veh.dwell - TRAM_LEAD:
 		veh.dwell = maxf(veh.dwell, veh.dwell_t + TRAM_LEAD + 2.0)
 

@@ -8,7 +8,6 @@ extends Node3D
 ## `state` gehört dem Fahrzeug und überlebt, wenn die Figur in der Ferne verschwindet: {health, dead, pose}.
 
 signal struck(info: Dictionary)          # {killed, damage, zone, shooter, dir, quiet}
-signal settled                           # der Tote liegt still, die Haltung steht in `state.pose`
 
 const HEALTH := 55.0                     # wie `Balance.PED_HEALTH`
 const PUNCH_NEEDS := 0.6                 # ein Faustschlag tut Sitzenden so viel wie Stehenden, mal diesem Anteil
@@ -104,6 +103,16 @@ func collapse(dir: Vector3, bone: String, at: Vector3) -> void:
 		return
 	stage = BodyStage.play(self, dir, bone, at)
 	_still()
+
+
+## Den Toten aus dem Sitz ziehen: Er liegt danach bei `lp` (Gang des Fahrzeugs) am Boden.
+func lay_down(lp: Vector3) -> void:
+	if stage != null:
+		stage.finish()
+		stage = null
+	state["lp"] = lp
+	host.seat_figure(fig, lp)
+	stage = BodyStage.play(self, Vector3(0, -1, 0), "DEF-spine.002", chest())
 
 
 func _still() -> void:
