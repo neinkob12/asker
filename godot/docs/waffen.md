@@ -255,4 +255,25 @@ auch im Liegen, im Fallen und auf dem Rad. **Wer Personen-Netze neu baut, baut d
 - Gemessen gegen das Netz (`tools/check_body_hits.gd`, Mittel über alle Haltungen): Treffer neben der Haut 55,4 % → 13,2 % (höchstens 6 cm daneben),
   Schüsse durch sichtbare Haut 42,3 % → 0,4 %. Bei Liegenden und Radfahrern ging vorher alles durch.
 - Ansehen: `tools/film_koerper.gd -- --mode=flaechen` (rot Kopf, gelb Rumpf, grün Arme, blau Beine).
-- Offen: In Autos sitzt keine gezeichnete Figur, also gibt es dort auch keine Trefferfläche hinter der Scheibe.
+
+### Alle Figuren sind treffbar (Auftrag 67)
+
+**Eine Stelle für alle:** `BodyHit.cast(tree, von, nach)` kennt zwei Gruppen und sonst nichts. `Shot`, Messer, Schläger, Faust, Würfe und Explosionen
+fragen dort; niemand geht mehr selbst `pedestrians`, `clerks` und `shoppers` durch.
+
+| Gruppe | Wer | Trägt sich ein |
+| --- | --- | --- |
+| `bodies` (`BodyHit.BODIES`) | jeder `Pedestrian`: Straße, Kunden, Verkäufer, Beamte | von selbst in `Pedestrian._ready` |
+| `seated_people` (`BodyHit.SEATED`) | wer in einem Fahrzeug sitzt oder steht: `SeatedPerson` (Bahn und Bus), `CarOccupant` und `SeatGhost` (Autos, `verkehr.md`) | beim Hineinsetzen (`attach`, `add`) |
+
+- **Wer eine neue Figur baut, die kein `Pedestrian` ist, hängt ihr einen dieser Knoten an.** Vergisst man es, wird `check_everyone_hit` rot: Es sucht
+  jedes gezeichnete Skelett der laufenden Stadt und schießt darauf, ohne Liste der bekannten Arten.
+- Ein Insasse beantwortet `body_ray`, `take_shot`, `take_punch`, `dead`, `host_is` (gehört dieses Blech zu meinem Wagen?). Eine Kugel, die ein Fahrzeug
+  trifft, sucht dahinter die Insassen (`Shot.seated_target`), durch Glas voll, durch Blech gedämpft (`THROUGH_METAL`).
+- Trefferhüllen werden nur gerechnet, wenn ein Strahl nah genug vorbeikommt; im Leerlauf kostet das nichts.
+- **Zusammensacken im fahrenden Wagen:** `BodyStage` lässt den Körper auf einer unsichtbaren Bühne weit über der Stadt fallen und überträgt die Haltung auf
+  die Figur, die im Wagen bleibt. Liegt er still, verschwindet die Bühne.
+- An Bord von Bahn und Bus bleibt die Waffe in der Hand (`Armory.hands_free`), nur nicht am Steuer. Fahrzeuge sind für die Physik hohl: Was von innen
+  auf Wand oder Scheibe trifft, sagen `inside_hit` und `Shot.leave_cabin`.
+- Prüfung `tools/check_everyone_hit.gd` (`--nur=alle|bahn|steuer|wurf|laden`, Teile nebeneinander starten), Autos genauer `check_car_people.gd`, Bus
+  `check_bus_drive.gd`. Bildfolgen im Spiel: `tools/film_hits.gd` (`--was=gast|fahrer|laden`).

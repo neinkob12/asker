@@ -112,13 +112,38 @@ func _part_all() -> void:
 			by_kind[kind] = int(by_kind.get(kind, 0)) + 1
 			if not _shootable(sk):
 				bad[kind] = str(sk.get_path())
+		_cars_here(seen, by_kind, bad)
 	print("    gesehen: ", by_kind)
 	ok(seen.size() >= 40, "genug verschiedene Figuren angesehen (%d)" % seen.size())
 	for kind: String in bad:
 		ok(false, "nicht treffbar: %s, etwa %s" % [kind, bad[kind]])
 	ok(bad.is_empty(), "jede Figur ist treffbar")
-	for need: String in ["Fahrgast", "Verkäufer", "Kunde"]:
+	for need: String in ["Fahrgast", "Verkäufer", "Kunde", "Person am Steuer", "auf dem Zweirad"]:
 		ok(by_kind.keys().any(func(k: String) -> bool: return k.contains(need)), "dabei war auch: %s" % need)
+
+
+## Leute in Autos sind keine Figuren, die Scheibe zeichnet sie (`CarPeople`). Wer gesteuert wird, hat einen Menschen am Steuer, den man trifft.
+func _cars_here(seen: Dictionary, by_kind: Dictionary, bad: Dictionary) -> void:
+	for v in main.systems["traffic"].sim.vehicles:
+		if v.node == null or not is_instance_valid(v.node) or seen.has("auto%d" % v.id) or not v.node.is_visible_in_tree():
+			continue
+		if v.kind in ["bike", "scooter", "moped", "motorbike"] or v.kind == "bus" or v.vacant or v.state == "wreck":
+			continue                             # Zweirad und Bus tragen echte Figuren, die zählen oben
+		seen["auto%d" % v.id] = true
+		if v.people == null or v.people.driver() == null:
+			bad["leeres Auto fährt"] = "%s %s" % [v.model, v.kind]
+			continue
+		for i in v.people.seats():
+			var p = v.people.in_seat(i)
+			if p == null or p.dead:
+				continue
+			var kind := "Person am Steuer" if p == v.people.driver() else "Person auf dem Beifahrersitz oder hinten"
+			by_kind[kind] = int(by_kind.get(kind, 0)) + 1
+			var head: Vector3 = v.node.global_transform * v.people.head_of(i)
+			var side: Vector3 = v.node.global_transform.basis.x * 2.0
+			var hit: Dictionary = _c("body_hit").cast(self, head + side, head - side)
+			if hit.is_empty() or not (v.node as Node).is_ancestor_of(hit["collider"]):
+				bad[kind] = "%s, Platz %d" % [v.model, i]
 
 
 ## Orte, an denen verschiedene Leute zu sehen sind: der Platz, Läden (Tür), Bahnsteig, U-Bahn-Halle.
@@ -160,7 +185,7 @@ func _kind_of(sk: Node) -> String:
 		if n.is_in_group("transit_vehicles"):
 			return "Fahrgast oder Fahrer " + String(n.get("kind"))
 		if n.is_in_group("traffic_vehicles") or n.is_in_group("vehicles"):
-			return "im Auto"
+			return "auf dem Zweirad"
 		n = n.get_parent()
 	return "unbekannt"
 

@@ -68,11 +68,11 @@ static func _free_line(world: World3D, pos: Vector3, other: CollisionObject3D, s
 
 
 static func _person(src: Node3D, p: Node3D, pos: Vector3, s: float, k: float, world: World3D, skip: Array[RID]) -> void:
-	if p is SeatedPerson:                                 # sitzt in einem Fahrzeug
-		if s <= B.BLAST_THROW * k:
-			var hurt := damage_at(s, 0.35 if not (p as SeatedPerson).host_is(src) else 0.0, k, B.BLAST_PERSON)
+	if p.is_in_group(BodyHit.SEATED):                     # sitzt in einem Fahrzeug, das Blech hält etwas ab
+		if s <= B.BLAST_THROW * k and p.has_method("take_punch") and not p.call("dead"):
+			var hurt := damage_at(s, 0.0 if p.call("host_is", src) else 0.6, k, B.BLAST_PERSON)
 			if hurt > 1.0:
-				(p as SeatedPerson).take_punch((p.global_position - pos).normalized(), minf(hurt, 400.0), pos)
+				p.call("take_punch", (p.global_position - pos).normalized(), minf(hurt, 400.0), pos)
 		return
 	var runs := p.has_method("panic") and p.is_in_group("pedestrians")      # Kunden und Verkäufer führt ihr Laden
 	if s > B.BLAST_THROW * k:

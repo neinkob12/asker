@@ -255,6 +255,21 @@ Aufstehen (Auftrag 63): `player.sit_drop` blieb nach dem Aufstehen stehen, die A
 über dieselbe Kurve (`RIDE_SIT_TIME`, 0,7 s), auch auf der erhöhten Rückbank. Fahrgäste neben dir sitzen etwas weiter vorn (`SEAT_FORWARD`), damit kein Ärmel im
 Bild hängt. Die Polizei holt dich mit `escort(tür)` heraus (docs/fahndung.md, „Im Bus und in der Bahn“). Prüfung `tools/check_sit.gd` (Bahn, Bus, Bank, Auto).
 
+## Treffer an Bord und selbst fahren (Auftrag 67)
+
+- **Treffer:** Fahrgäste und Fahrer sind `SeatedPerson` (`waffen.md`, „Alle Figuren sind treffbar“), von außen durch die Scheibe und von innen. Die Scheibe
+  bekommt ein Loch (`glass_hit`, höchstens `HOLES_MAX`). Tote bleiben im Wagen liegen, auch wenn man weggeht und wiederkommt.
+- **Notbremse:** Wird jemand getroffen, hält der Zug (`emergency_stop`), die Türen gehen auf, die Leute rennen hinaus und laufen draußen als Passanten weiter
+  (`_ran_out`). Lebt der Fahrer, geht es nach `HALT_SCARE` Sekunden weiter.
+- **Totmann:** Stirbt der Fahrer, bremst der Zug von selbst. Hinten an der Kabinentür erscheint „E  Fahrerplatz übernehmen“; der Tote liegt danach im Gang.
+- **Fahren** (`TransitRide._drive`, `TramSim._update_hand`): **W** fahren, **S** bremsen, **Leertaste** Notbremse, **X** Türen (nur im Stand), **B** Klingel, **E** aufstehen.
+  Der Zug bleibt derselbe `Train` der Simulation (`manual`), er bleibt im Gleis und meldet dem Verkehr seinen Weg voraus. Steht er, rechnet der Verkehr mit
+  einem stehenden Zug, sonst damit, dass er weiterfährt.
+- **Sicherung** (`guard`): vor Fahrzeugen im Gleis, vor dem Vordermann und in Kurven bremst der Zug von selbst. Vor Menschen nicht: Wer jemanden überfährt, ist es gewesen.
+- **Danach:** Steht man auf, bleibt der Zug stehen. Ist man `RELIEF_NEAR` Meter weg und `RELIEF_AFTER` Sekunden vorbei (spätestens `RELIEF_MAX`), übernimmt eine Ablösung,
+  und der Betrieb geht weiter. So lange steht das Gleis; die Züge dahinter warten mit Abstand.
+- Stellwerte `HAND_*`, `HALT_SCARE`, `RELIEF_*` in `tram_balance.gd`. Prüfung `check_everyone_hit.gd -- --nur=bahn` und `--nur=steuer`.
+
 ## Prüfung
 
 `timeout 280 godot --headless --path godot --script tools/check_tram.gd` (immer mit `export XDG_DATA_HOME=/tmp/godot-xdg-<name>`).
@@ -271,7 +286,7 @@ Tasten, Sprung aus dem Gleis, Wegenetz und eine Person mit Ziel, Tafeln gegen di
 - Der Takt läuft in Echtzeit-Sekunden, unabhängig von der Spieluhr (die Uhr beeinflusst nur Tag- und Nachttakt und das Licht).
 - Zwei Wagen sind immer gekuppelt; zwischen ihnen kann man nicht durchgehen (wie im Vorbild).
 - Fährt der Spieler nicht mit, verschwinden Züge im Auslauf hinter dem Kartenrand.
-- Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch, Schüsse und Schläge treffen sie nicht. Die Waffe steckt an Bord weg.
+- Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch. Treffbar sind sie seit Auftrag 67 (unten).
 - Es gibt keine Fahrkarten und keine Kontrolle.
 - Auf den Bahnsteig führt das Navigationsnetz nur Leute mit Ziel (Ebene 2, seit Auftrag 63). Die Fahrgäste gehen weiter eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Was hinter den zwei Ausgängen je Bahnsteig liegt, ist nicht nachgemessen.
 - Am Alten Hafen (Gleis 0) ragt eine Hausecke rund 10 cm über den hinteren Rand des Bahnsteigs; das war schon vorher so, die Rampe ist dort kürzer.

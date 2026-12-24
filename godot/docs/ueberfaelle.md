@@ -106,6 +106,10 @@ Prüfung: `check_robbery.gd` (`--nur=raeume|ablauf|weite|strasse`, `--teil=1/3`,
 (verschiedene Körpergrößen 40 mm), Füße, Zeit, Abbruch zu jedem Zeitpunkt. Filme ohne Stadt: `film_robbery.gd` (`--laden=`, `--blick=`, `--hand=pistol`),
 im laufenden Spiel `film_robbery_live.gd`.
 
+**Stirbt er dabei (Auftrag 67):** Der Ablauf bricht ab, die Scheine in seinen Händen fallen, die Kasse springt auf, wenn sie noch zu war. Die ganze Beute gehört
+dir, sobald du nah genug am Tresen stehst (`Robbery._leave_money`). Auf der Straße fällt die Geldbörse und lässt sich im Vorbeigehen aufheben
+(`ActionRob._ground`). Kunden im Laden erschrecken auch ohne Knall (`ShopCustomers._on_crime`), und bei einem Toten kann man nichts kaufen.
+
 ## Die Pistole in der Hand (`hands.gd`)
 
 **Seit Auftrag 55 (Strang hands) baut `WeaponModels` (`scripts/weapons/weapon_models.gd`) die Modelle** (Pistole, Revolver, Schrotflinte,
