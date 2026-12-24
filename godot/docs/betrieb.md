@@ -37,6 +37,9 @@ hält eine IK am Griff.
   solange sie läuft, hat das Auto keinen Vordermann. Kommt keine saubere Spur heraus, bleibt das Auto stehen.
 - Neuer Dienstwagen: Modell nach `assets/vehicles/`, Maße in `TrafficBalance.DIMS`, Zeile in `SERVICE_MODEL`, dann **`tools/build_outlines.gd`** laufen lassen.
 
+- Wege führt `RescueActor`. Er weicht im Bogen aus (`WalkBlocks`, `WalkDetour`), aber nur bis `STEER_PATIENCE` über der geplanten Gehzeit, danach geht er geradewegs durch:
+  Zwischen parkenden Autos und Tonnen lief sonst mancher ewig hin und her. Wer eine Figur selbst führt, gibt `walk_end` an, sonst sucht der Umweg ein altes Ziel.
+
 ## Laternen
 
 Schein und Lichtkegel rechnet `zuendung()` im Shader, das echte Licht `lamps.gate()`. **Beide Rechnungen immer zusammen ändern**, sonst brennt der Schein ohne Licht.

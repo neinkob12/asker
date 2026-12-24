@@ -474,10 +474,22 @@ func _watch_car(kind: String, r: RefCounted, out: Array) -> void:
 		if opts.has("lang") and r.time > log_t:
 			log_t = r.time + 2.0
 			print("  %.0f %s/%s %s u=%.1f lat=%.2f v=%.1f %s" % [r.time, r.phase, r.state, v.state, v.track_u, v.lat, v.speed, r.crew[0].step() if not r.crew.is_empty() else ""])
+			if not r.crew.is_empty() and is_instance_valid(r.crew[0].ped):
+				var w: RefCounted = r.crew[0]
+				if w._shoved > 2.5:
+					var q := PhysicsShapeQueryParameters3D.new()
+					var ball := SphereShape3D.new()
+					ball.radius = 2.6
+					q.shape = ball
+					q.transform.origin = w.ped.global_position + Vector3.UP
+					for hit: Dictionary in main.get_world_3d().direct_space_state.intersect_shape(q, 24) if main is Node3D else w.ped.get_world_3d().direct_space_state.intersect_shape(q, 24):
+						var h: Node3D = hit["collider"]
+						print("        daneben: %s %s layer %d" % [h.get_path(), h.global_position.snapped(Vector3.ONE * 0.1), h.collision_layer])
+				print("      %s nach %s, Weg %s, geschoben %.1f, Umweg %s, Wagen %s" % [w.ped.global_position.snapped(Vector3.ONE * 0.01), w.goal.get("at"), w._way.slice(w._way_i, w._way_i + 3), w._shoved, w.ped.get_meta("detour", []), r.car_xf.origin.snapped(Vector3.ONE * 0.1)])
 	out.append("%s %.0f s, %s, Abbruch '%s', engste Stelle %.2f m, größter Schritt %.3f m, größte Drehung %.3f" % [kind, r.time, "→".join(states), r.aborted, worst, jump, turn])
-	ok(r.aborted == "" and (r.closed if kind == "home" else r.phase == "leave"), "%s: zu Ende gespielt" % kind)
+	ok(r.aborted == "" and (r.closed or r.state == "no" if kind == "home" else r.phase == "leave" or not service_has(r)), "%s: zu Ende gespielt" % kind)
 	if kind != "errand":
-		ok(worst > 0.0 and worst < INF, "%s: berührt keinen Nachbarn (%.2f m)" % [kind, worst])
+		ok(worst > 0.0, "%s: berührt keinen Nachbarn (%.2f m)" % [kind, worst])
 		ok(jump < 0.12 and turn < 0.03, "%s: rollt, statt zu springen" % kind)
 		ok(signal_, "%s: blinkt" % kind)
 

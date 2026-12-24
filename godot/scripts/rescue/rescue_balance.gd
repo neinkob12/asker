@@ -16,6 +16,7 @@ const STEP_TIMEOUT := 14.0               # s je Schritt (über seine eigene Daue
 const SYNC_TIMEOUT := 25.0               # s: so lange wartet einer auf den anderen
 const JOB_TIMEOUT := 480.0               # s: dann wird aufgeräumt, egal wo sie stehen
 const STUCK_TIME := 1.6                  # s ohne Fortschritt: ein Stück ohne Kollision weiter
+const STEER_PATIENCE := 5.0             # s über der geplanten Gehzeit: so lange weicht er noch im Bogen aus
 const CAR_GAP := 0.42                    # m Abstand zum eigenen Wagen beim Herumgehen
 
 const REACH_TIME := 0.34                 # s: so lange greift eine Hand hin
