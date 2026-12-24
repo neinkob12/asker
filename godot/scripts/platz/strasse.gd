@@ -3,7 +3,7 @@ extends Node
 ## scripts/platz/strasse/ mit `setup(game)`, `apply(on)`, `tick(delta)` und `check()`.
 
 const PIECES := ["res://scripts/platz/strasse/fronten.gd", "res://scripts/platz/strasse/kleinkram.gd", "res://scripts/platz/strasse/moebel.gd",
-		"res://scripts/platz/strasse/waende.gd"]
+		"res://scripts/platz/strasse/waende.gd", "res://scripts/platz/strasse/fest.gd"]
 
 var pieces: Array[Node] = []
 
