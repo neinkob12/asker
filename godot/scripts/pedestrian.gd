@@ -588,6 +588,8 @@ func _apply_gravity(delta: float) -> void:
 func _catch_fall() -> void:
 	if WorldDepth.is_below(global_position) and global_position.y > WorldDepth.fall_limit(global_position):
 		return                                              # in der U-Bahn-Station liegt der Boden tiefer (Auftrag 62)
+	if WorldDepth.over_water(global_position):
+		return                                              # im Rhein schwimmt er (Auftrag 67, `RiverSwimmer`)
 	var up := NavPoints.closest_any(get_world_3d().navigation_map, Vector3(global_position.x, 0.0, global_position.z))
 	if Vector2(up.x - global_position.x, up.z - global_position.z).length() < 8.0:
 		global_position = up + Vector3(0.0, 0.05, 0.0)
@@ -1274,6 +1276,7 @@ func walk_path(points: PackedVector3Array, speed := WALK_SPEED) -> void:
 ## (nach Rolle aus `IdleActs`). `with_phone` = aufs Handy schauen.
 func stand_still(with_phone := false) -> void:
 	_clear_act()
+	_leave_seat_now()                  # wer sitzt, stößt an nichts: ohne das sank er später durch den Boden
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
 	state = State.STAND

@@ -165,7 +165,8 @@ static func _fall_dir(p: Dictionary, vel: Vector3, car: Node3D) -> Vector3:
 
 # ====================================================================================================== Stufe 1: Delle
 
-func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
+## Der feste Mast wird zu eigenen Teilen, die man verbeulen, neigen oder dunkel schalten kann. Leer, wenn er kein Bild hat.
+func _loosen(p: Dictionary) -> Dictionary:
 	var e := {}
 	for x in bent:
 		if x["pole"] == p:
@@ -175,7 +176,7 @@ func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
 		var lamp: Variant = _lamp_of(p)
 		var mesh := _hide_static(p, undo, false)
 		if mesh == null:
-			return
+			return {}
 		var parts := _parts_of(p, mesh)
 		var holder := Node3D.new()
 		holder.name = "Verbeult_%s" % p["kind"]
@@ -186,9 +187,39 @@ func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
 		rest.mesh = parts["rest"]
 		holder.add_child(foot)
 		holder.add_child(rest)
-		e = {"pole": p, "holder": holder, "foot": foot, "soup": parts["foot"], "undo": undo, "lamp": lamp, "lean": Vector3.ZERO, "t": 0.0, "lit": true, "stage": "bent"}
+		e = {"pole": p, "holder": holder, "foot": foot, "soup": parts["foot"], "undo": undo, "lamp": lamp, "lean": Vector3.ZERO, "t": 0.0, "lit": true, "stage": "bent", "mi": rest}
+		if not parts.has("foot_mesh"):
+			parts["foot_mesh"] = WreckMesh.build(parts["foot"])
+		foot.mesh = parts["foot_mesh"]
 		bent.append(e)
-		stats["bent"] += 1
+	return e
+
+
+## Die Lampe geht aus und bleibt aus (Auftrag 67, `details`): ausgeschossen (`glass`: Splitter fallen) oder kein Strom. false = war schon aus.
+func smash_lamp(p: Dictionary, glass := true) -> bool:
+	if p["kind"] != "lantern" or p["down"]:
+		return false
+	var e := _loosen(p)
+	if e.is_empty() or e.has("dead"):
+		return false
+	e["dead"] = true
+	e["stage"] = "dark"
+	_lamp_set(e, false)
+	var lamp: Dictionary = e["lamp"]
+	if lamp["light"] != null:
+		lamp["light"]["pos"] = (lamp["light_pos"] as Vector3) + Vector3(0, 5000.0, 0)
+	if glass:
+		var head: Vector3 = lamp["head"]
+		e["bits"] = [fx.glass(head, fx.floor_under(head, head.y))]
+		fx.buzz(head, 0.8)
+	return true
+
+
+func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
+	var e := _loosen(p)
+	if e.is_empty():
+		return
+	stats["bent"] += 1 if (e["lean"] as Vector3) == Vector3.ZERO else 0
 	var xf: Transform3D = p["xf"]
 	var local := (xf.basis.inverse() * dir).normalized()
 	e["soup"] = WreckMesh.dent(e["soup"], 0.5, 0.32, clampf(speed * 0.014, 0.02, 0.08), local)
@@ -200,13 +231,19 @@ func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
 	if lean.length() > 0.001:
 		(e["holder"] as Node3D).global_transform = Transform3D(Basis(Vector3.UP.cross(lean).normalized(), lean.length()) * xf.basis, xf.origin)
 	fx.play("dent", (p["pos"] as Vector3) + Vector3(0, 0.5, 0), clampf(speed - 6.0, -6.0, 2.0))
-	_lamp_set(e, true)
+	if not e.has("dead"):
+		_lamp_set(e, true)
 
 
 func _unbend(p: Dictionary) -> void:
 	for i in range(bent.size() - 1, -1, -1):
 		if bent[i]["pole"] == p:
 			_lamp_set(bent[i], true, true)
+			if bent[i].has("dead"):
+				if bent[i]["lamp"]["light"] != null:
+					bent[i]["lamp"]["light"]["pos"] = bent[i]["lamp"]["light_pos"]
+				for n: Node in bent[i].get("bits", []):
+					n.queue_free()
 			for f: Callable in bent[i]["undo"]:
 				f.call()
 			(bent[i]["holder"] as Node).queue_free()
@@ -606,7 +643,7 @@ func _smash_lamp(e: Dictionary) -> void:
 func tick(delta: float) -> void:
 	for e in bent:
 		e["t"] += delta
-		if e["lamp"] != null and fmod(float(e["t"]), 6.0) < 1.3:
+		if e["lamp"] != null and not e.has("dead") and fmod(float(e["t"]), 6.0) < 1.3:
 			_flicker(e)
 	if broken.is_empty() and bent.is_empty():
 		return

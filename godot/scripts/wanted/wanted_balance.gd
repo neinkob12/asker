@@ -34,6 +34,7 @@ const CRIMES := {
 	"shot_loud": {"points": 18.0, "attention": 50.0, "floor": 50.0, "repeat": 4.0, "text": "Schüsse"},      # Revolver, Schrotflinte: fehlte bis Auftrag 65
 	"kill": {"points": 26.0, "attention": 80.0, "floor": 70.0, "text": "Ein Toter"},
 	"theft": {"points": 14.0, "attention": 15.0, "floor": 26.0, "severity": 20.0, "text": "Ladendiebstahl"},     # nur, wenn ihn der Verkäufer bemerkt hat
+	"arson": {"points": 14.0, "attention": 50.0, "floor": 0.0, "text": "Jemand zündet Zweiräder an"},       # Auftrag 67 (`details/bike_fire.gd`)
 	"explosion": {"points": 45.0, "attention": 90.0, "floor": 70.0, "text": "Ein Auto ist explodiert"},       # Auftrag 56 (`carfire`)
 	"run_over": {"points": 22.0, "attention": 55.0, "text": "Jemand wurde überfahren"},
 	"robbery": {"points": 40.0, "attention": 85.0, "floor": 58.0, "text": "Überfall"},
@@ -41,6 +42,7 @@ const CRIMES := {
 	"bike_theft": {"points": 7.0, "attention": 18.0, "text": "Fahrraddiebstahl"},      # Auftrag 63: Rad, Roller, Moped
 	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
 	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
+	"vandalism": {"points": 7.0, "attention": 20.0, "text": "Eingeschlagene Scheibe"},         # Auftrag 67 (`details`)
 	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},
 }
 const REPEAT_WINDOW := 8.0               # s, siehe `repeat`
@@ -127,6 +129,7 @@ const TEAM_LIMIT := 19                   # Obergrenze aller Beamten, solange ein
 const TEAM_HEALTH := 1.35                # Helm, Weste und Schild: so viel mehr als ein Beamter
 const TEAM_LINE_AHEAD := 5.0             # so weit vor dem Wagen (zum Täter hin) steht die Linie (Meter)
 const TEAM_LINE_STEP := 1.25             # Abstand der Leute in der Linie
+const TEAM_LINE_SPEED := 2.6             # so schnell gehen sie an ihren Platz (Meter je Sekunde)
 const TEAM_LINE_FREE := true             # Auftrag 63: die Linie weicht versperrten Plätzen aus (false: wie vorher)
 const TEAM_LINE_TIME := 22.0             # so lange hält sie, dann rücken sie vor (Sekunden)
 const TEAM_EXIT_STAGGER := 0.6           # einer nach dem anderen

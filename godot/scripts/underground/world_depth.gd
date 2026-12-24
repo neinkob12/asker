@@ -9,6 +9,8 @@ const FALL_BELOW := -17.5                 # in einer Station (Gleiswanne auf −
 
 static var _zones: Array[PackedVector2Array] = []
 static var _rect := Rect2()
+const FALL_WATER := -12.0                 # über dem Fluss: Wer hineinfällt, schwimmt (Auftrag 67, `WaterArea`)
+static var water := PackedVector2Array()  # Umriss des Flusses (x, z), leer = dort steht die Wand am Ufer
 
 
 const WAY := 25.0                         # so weit gelten Straße und Station auseinander, auch wenn einer genau über dem anderen steht
@@ -44,7 +46,13 @@ static func is_below(p: Vector3) -> bool:
 
 ## Unter dieser Höhe gilt jemand als durch den Boden gefallen.
 static func fall_limit(p: Vector3) -> float:
-	return FALL_BELOW if p.y < BELOW and over_station(p) else FALL
+	if p.y < BELOW and over_station(p):
+		return FALL_BELOW
+	return FALL_WATER if over_water(p) else FALL
+
+
+static func over_water(p: Vector3) -> bool:
+	return not water.is_empty() and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), water)
 
 
 ## Auf verschiedenen Ebenen (oben und unten)?

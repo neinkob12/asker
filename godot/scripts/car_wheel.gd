@@ -26,10 +26,15 @@ var steer_node: Node3D
 var spin_node: MeshInstance3D
 var disc: MeshInstance3D
 var _period := TAU / 5.0
+var _spec := {}
+var _tire: MeshInstance3D
+
+static var _flat := {}
 
 
 ## `w` = ein Eintrag aus `CarModels.parts(name)["wheels"]`.
 func setup(w: Dictionary) -> void:
+	_spec = w
 	radius = maxf(float(w["radius"]), 0.1)
 	steer_node = Node3D.new()
 	add_child(steer_node)
@@ -70,10 +75,75 @@ func turn(rate: float, delta: float, steer := 0.0) -> void:
 		disc.set_instance_shader_parameter("amount", blur)
 
 
-## Platter Reifen: das Rad wird flacher und steht weiter auf dem Boden (`flat` 1 = rund). Das Stauchen dreht sich nicht mit.
+## Platter Reifen (Auftrag 67): Die Felge bleibt rund und sinkt fast bis auf den Boden, der Gummi liegt unten breit gequetscht da und dreht sich
+## nicht mit. `flat` 1 = rund. Mit `wide` unter 1 (ausgebrannt, kein Gummi mehr) wird das ganze Rad gestaucht.
 func squash(flat: float, wide := 1.0) -> void:
+	var info := flat_info(_spec) if flat < 1.0 and wide > 1.0 else {}
+	if _tire != null:
+		_tire.visible = not info.is_empty()
+	spin_node.mesh = info["rim"] if not info.is_empty() else _spec["mesh"]
+	if not info.is_empty():
+		if _tire == null:
+			_tire = MeshInstance3D.new()
+			steer_node.add_child(_tire)
+		_tire.mesh = info["tire"]
+		steer_node.scale = Vector3.ONE
+		steer_node.position.y = -float(info["drop"])
+		return
 	steer_node.scale = Vector3(wide, flat, wide)
 	steer_node.position.y = -radius * (1.0 - flat)
+
+
+## Das Netz eines Rades, getrennt in Felge und platten Gummi: {rim, tire, drop (m, um die das Rad sinkt)}. Je Netz einmal gerechnet (rund 2 ms).
+static func flat_info(w: Dictionary) -> Dictionary:
+	var mesh: ArrayMesh = w["mesh"]
+	var key := mesh.get_instance_id()
+	if _flat.has(key):
+		return _flat[key]
+	var r_rim: float = blur_info(mesh, bool(w["left"]))["rim"]
+	var r_out := float(w["radius"])
+	var drop := minf(r_out * (1.0 - PhysicsBalance.TIRE_FLAT_SQUASH), (r_out - r_rim) * 0.86)
+	var ground := -(r_out - drop) + 0.003
+	var mid := mesh.get_aabb().get_center().x
+	var out := [ArrayMesh.new(), ArrayMesh.new()]
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var metal := PackedInt32Array()
+		var rubber := PackedInt32Array()
+		for k in range(0, idx.size(), 3):
+			var lo := INF
+			for j in 3:
+				lo = minf(lo, Vector2(vs[idx[k + j]].y, vs[idx[k + j]].z).length())
+			for j in 3:
+				if lo > r_rim - 0.004:
+					rubber.append(idx[k + j])
+				else:
+					metal.append(idx[k + j])
+		for which in 2:
+			if (rubber if which == 1 else metal).is_empty():
+				continue
+			var a := arr.duplicate()
+			a[Mesh.ARRAY_INDEX] = rubber if which == 1 else metal
+			if which == 1:
+				var moved := vs.duplicate()
+				var bent := ns.duplicate()
+				for i in vs.size():
+					var p := vs[i]
+					var side := clampf((Vector2(p.y, p.z).length() - r_rim) / maxf(r_out - r_rim, 0.01), 0.0, 1.0)      # 0 an der Felge, 1 außen
+					var low := smoothstep(ground * 0.55, ground, p.y)                     # 1 = da, wo er aufliegt
+					var out_x := signf(p.x - mid) * low * PhysicsBalance.TIRE_FLAT_BULGE * (0.35 + 0.65 * sin(side * PI * 0.75)) * minf(side * 4.0, 1.0)
+					moved[i] = Vector3(p.x + out_x, maxf(p.y, ground), p.z * (1.0 + 0.05 * low * side))
+					bent[i] = (ns[i] + Vector3(signf(p.x - mid) * low * 0.5, 0, 0)).normalized()
+				a[Mesh.ARRAY_VERTEX] = moved
+				a[Mesh.ARRAY_NORMAL] = bent
+			(out[which] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			(out[which] as ArrayMesh).surface_set_material((out[which] as ArrayMesh).get_surface_count() - 1, mesh.surface_get_material(s))
+	var got := {"rim": out[0], "tire": out[1], "drop": drop}
+	_flat[key] = got
+	return got
 
 
 ## Scheibe zum Netz eines Rades: mittlere Farbe je Ring (aus den nach außen zeigenden Flächen) und die Zahl der Speichen. {mesh, spokes}
@@ -197,7 +267,7 @@ static func blur_info(mesh: ArrayMesh, left: bool) -> Dictionary:
 			for o: int in order:
 				st.add_index(o)
 	st.set_material(blur_material())
-	var out := {"mesh": st.commit(), "spokes": best}
+	var out := {"mesh": st.commit(), "spokes": best, "rim": r_max * float(rows) / RINGS}
 	_blur[key] = out
 	return out
 

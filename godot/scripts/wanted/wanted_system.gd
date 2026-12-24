@@ -1083,6 +1083,8 @@ func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
 			on_foot = true
 			(u["officers"] as Array).erase(o)
 			continue
+		if d < B.BOARD_REACH + 0.8 and v.model != TrafficBalance.TEAM_MODEL:
+			_open_door(v, i, 0.8)
 		if again:
 			o.go_to(_nav_point(_door_pos(v, i)), B.BOARD_SPEED)
 		rest.append(o)
@@ -1239,6 +1241,9 @@ func _tick_police_unit(u: Dictionary, v: TrafficVeh, traffic: Node) -> void:
 		for o in u["officers"]:
 			if is_instance_valid(o) and (o as Node).has_meta("line"):
 				(o as Node).remove_meta("line")
+				(o as Node).remove_meta("line_via")
+	elif u.has("line_until"):
+		_tick_line(u)
 	if st == "arrived" and v.door_open and (u.get("exits", []) as Array).is_empty() and _clock - float(u["arr_t"]) > 9.0:
 		v.door_open = false
 
@@ -1332,6 +1337,9 @@ func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
 	var rest: Array = []
 	for e in pending:
 		if _clock < float(e["at"]):
+			if _clock > float(e["at"]) - 0.3 and not e.has("door"):
+				e["door"] = true
+				_open_door(v, int(e["k"]), 1.5)
 			rest.append(e)
 		elif not _step_out(u, v, int(e["k"])):
 			e["at"] = _clock + 1.0               # kein Platz mehr auf der Straße: Er bleibt sitzen und rückt nach, sobald einer fehlt (Auftrag 65)
@@ -1340,6 +1348,13 @@ func _tick_exits(u: Dictionary, v: TrafficVeh) -> void:
 		else:
 			u.erase("full")
 	u["exits"] = rest
+
+
+## Die Tür, an der Nummer `k` aus- oder einsteigt, schwingt auf und fällt nach `hold` Sekunden wieder zu (Auftrag 67, `details/car_panels.gd`).
+func _open_door(v: TrafficVeh, k: int, hold: float) -> void:
+	var p := _door_pos(v, k)
+	var left := (Vector2(p.x, p.z) - v.pos).dot(TrafficNet.right_of(v.dir)) < 0.0
+	Events.send("car_door", {"node": v.node, "kinds": [("door_" if k < 2 else "door_r") + ("l" if left else "r")], "hold": hold})
 
 
 ## Der Beamte `k` steigt aus. Gibt false zurück, wenn er warten muss (genug Beamte draußen, Einsatzzug noch nicht nachgebaut).
@@ -1364,7 +1379,10 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> bool:
 	if team:
 		if u.has("line_until"):
 			o.set_meta("line", _line_point(u, v, k))
-			o.go_to(o.get_meta("line"), 2.6)
+			var way := _around_van(v, seat, o.get_meta("line"))
+			if way.size() > 1:
+				o.set_meta("line_via", way)
+			o.go_to(way[0], B.TEAM_LINE_SPEED)
 		return true
 	if patrol.chasing:
 		return true                              # die Jagd übernimmt (add_officer_at setzt den Weg)
@@ -1376,6 +1394,73 @@ func _step_out(u: Dictionary, v: TrafficVeh, k: int) -> bool:
 			u["cover_until"] = _clock + B.COVER_HOLD
 	o.go_to(_nav_point(goal), B.EXIT_WALK)
 	return true
+
+
+## Weg von der Schiebetür zum Platz in der Linie: Liegt der eigene Wagen dazwischen, geht es um Heck oder Bug herum (den kürzeren Weg, wenn
+## dort niemand gegen etwas läuft). Der Wagen steht nicht im Wegenetz, ohne diese Punkte liefen sie mitten hindurch.
+func _around_van(v: TrafficVeh, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var side := TrafficNet.right_of(v.dir) * (v.hw + 0.7)
+	var best := PackedVector3Array([to])
+	if not _through_van(v, from, to):
+		return best
+	var best_cost := INF
+	for e: float in [1.0, -1.0]:
+		var end := v.pos + v.dir * (e * (v.hl + 0.7))
+		var way := PackedVector3Array([_nav_point(Vector3(end.x + side.x, 0.0, end.y + side.y))])
+		if _through_van(v, way[0], to):
+			way.append(_nav_point(Vector3(end.x - side.x, 0.0, end.y - side.y)))
+		way.append(to)
+		var cost := _flat(from, way[0])
+		for i in range(1, way.size()):
+			cost += _flat(way[i - 1], way[i]) + (0.0 if _stand_free(way[i - 1]) else 10.0)
+		if cost < best_cost:
+			best_cost = cost
+			best = way
+	return best
+
+
+## Kommt man von der Tür diese Punkte entlang, ohne gegen etwas Festes zu laufen? (Um den Wagen herum zählt erst der Weg danach.)
+func _way_free(door: Vector3, way: PackedVector3Array) -> bool:
+	if way.size() == 1:
+		return _stand_free(_nav_point(door), way[0])
+	for i in range(1, way.size()):
+		if not _stand_free(way[i - 1], way[i]):
+			return false
+	return true
+
+
+## Führt die gerade Strecke durch den Wagen?
+func _through_van(v: TrafficVeh, a: Vector3, b: Vector3) -> bool:
+	var right := TrafficNet.right_of(v.dir)
+	var box := PackedVector2Array()
+	for c: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1)]:
+		box.append(v.pos + v.dir * (c.x * (v.hl + 0.2)) + right * (c.y * (v.hw + 0.2)))
+	return not Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)]), box).is_empty()
+
+
+## Solange die Linie steht: Wer noch um den Wagen herumgeht, bekommt den nächsten Punkt; ohne Verfolgung (sie haben ihn aus den Augen
+## verloren und suchen) hält auch die Linie weiter ihre Plätze.
+func _tick_line(u: Dictionary) -> void:
+	var patrol := _patrol()
+	if patrol == null:
+		return
+	for o: Variant in u["officers"]:
+		if not is_instance_valid(o) or not patrol._active(o) or not (o as Pedestrian).has_meta("line"):
+			continue
+		var p := o as Pedestrian
+		if p.has_meta("line_via"):
+			var way: PackedVector3Array = p.get_meta("line_via")
+			var near := _flat(p.global_position, way[0]) < 1.0
+			if near:
+				way.remove_at(0)
+				if way.size() > 1:
+					p.set_meta("line_via", way)
+				else:
+					p.remove_meta("line_via")
+			if near or p.state != Pedestrian.State.ORDER:
+				p.go_to(way[0], B.TEAM_LINE_SPEED)
+		elif not patrol.chasing:
+			patrol.hold_line(p, last_known, false)
 
 
 ## Vor der Schiebetür des Mannschaftswagens (rechte Seite).
@@ -1399,7 +1484,8 @@ func _line_point(u: Dictionary, v: TrafficVeh, k: int) -> Vector3:
 func _free_line(u: Dictionary, v: TrafficVeh) -> Array:
 	var best: Array = []
 	var best_cost := INF
-	for back: float in [0.0, -1.5]:
+	var door := _slide_door(v)
+	for back: float in [0.0, -1.5, -3.0]:
 		for side: float in [0.0, 1.25, -1.25, 2.5, -2.5]:
 			var pts: Array = []
 			var cost := absf(side) * 0.1 + absf(back) * 0.12
@@ -1407,16 +1493,17 @@ func _free_line(u: Dictionary, v: TrafficVeh) -> Array:
 				var at := _line_raw(u, v, k, side, back)
 				if not _stand_free(at) or (k > 0 and (_flat(at, pts[k - 1]) < 0.8 or not _stand_free(pts[k - 1], at))):
 					cost += 10.0
+				elif not _way_free(door, _around_van(v, door, at)):
+					cost += 2.0                  # Tische eines Lokals auf dem Weg dorthin: lieber eine Lage, zu der jeder gerade hinkommt
 				pts.append(at)
 			if cost < best_cost:
 				best_cost = cost
 				best = pts
-			if best_cost < 10.0:
+			if best_cost < 2.0:
 				break                            # die nächste Lage ohne versperrten Platz reicht
-		if best_cost < 10.0:
+		if best_cost < 2.0:
 			break
 	# Wer zuerst aussteigt, geht auf den hintersten Platz: So muss niemand an einem vorbei, der schon steht
-	var door := _slide_door(v)
 	best.sort_custom(func(p: Vector3, q: Vector3) -> bool: return _flat(p, door) > _flat(q, door))
 	return best
 

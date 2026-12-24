@@ -241,7 +241,7 @@ func request_enter(p: ShopPlace) -> void:
 
 ## Betritt einen Laden (mit `fade` über die Schwarzblende). Nur für offene Läden gedacht; die Prüfung macht request_enter.
 func enter(p: ShopPlace, fade := true) -> void:
-	if _busy or _current != null:
+	if p == null or _busy or _current != null:
 		return
 	if has_house(p):
 		await _enter_house(p)

@@ -196,7 +196,7 @@ func home() -> Node:
 
 
 func aboard() -> bool:
-	return game.player.ride != null
+	return game.player_mode() == "ride"
 
 
 ## Sucht höchstens zweimal je Sekunde neu, damit der Marker nicht flackert und nichts kostet.

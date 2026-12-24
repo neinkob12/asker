@@ -122,7 +122,7 @@ func give(o: Pedestrian) -> void:
 	if not kinds.has(kind) or stock(kind) >= int(kinds[kind]["target"]) or not _fresh(o):
 		o.queue_free()
 		return
-	for m in ["block", "reported", "ems_done", "line", "line_tries"]:
+	for m in ["block", "reported", "ems_done", "line", "line_tries", "line_via"]:
 		if o.has_meta(m):
 			o.remove_meta(m)
 	o.no_aim_left = 0.0

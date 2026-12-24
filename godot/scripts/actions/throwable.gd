@@ -15,6 +15,7 @@ var age := 0.0
 var hit_peds: Array = []         # wer von diesem Wurf schon getroffen wurde (nur einmal)
 var broken := false
 var _prev_speed := 0.0
+var _prev_velocity := Vector3.ZERO
 var _sound_cd := 0.0
 var _last_at := Vector3.ZERO
 
@@ -140,6 +141,7 @@ func launch(velocity_vec: Vector3, from_pos: Vector3, spin_seed := 1) -> void:
 	r.seed = spin_seed
 	angular_velocity = Vector3(r.randf_range(-9.0, 9.0), r.randf_range(-4.0, 4.0), r.randf_range(-9.0, 9.0))
 	_prev_speed = velocity_vec.length()
+	_prev_velocity = velocity_vec
 	_last_at = global_position
 	if Shot.cabin_at(get_tree(), global_position) != null:
 		collision_mask &= ~4                          # an Bord: Der Wagenkasten ist ein voller Quader, die Wände prüft `ThrowHit.in_cabin`
@@ -149,6 +151,7 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	_sound_cd = maxf(_sound_cd - delta, 0.0)
 	_prev_speed = linear_velocity.length()
+	_prev_velocity = linear_velocity
 	if thrown and not freeze and global_position != _last_at:
 		var end := ThrowHit.in_cabin(self, _last_at, global_position, hit_peds, kind, ActionRules.throw_damage(kind, _prev_speed), thrower_pos)
 		_last_at = global_position
@@ -170,6 +173,8 @@ func _on_body_entered(body: Node) -> void:
 			_hit_ped(ped, speed)
 		elif body is Node and (body as Node).is_in_group("vehicles") and speed > 3.0:
 			_hit_vehicle(body as Node3D, speed)
+		elif body is StaticBody3D and speed > 6.0:             # Auftrag 67 (`details`): ein Wurf ins Fenster
+			Events.send("glass_hit", {"pos": global_position, "dir": _prev_velocity, "source": "throw", "player": true, "claimed": false})
 	if is_glass() and speed >= ActionsBalance.THROW_SHATTER_SPEED and (thrown or speed > ActionsBalance.THROW_SHATTER_SPEED * 1.6):
 		shatter()
 	elif _sound_cd <= 0.0 and speed > 1.2:

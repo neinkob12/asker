@@ -490,6 +490,7 @@ func _scene() -> void:
 	witness.global_position = pv.global_position + Vector3(7, 0.2, 0)
 	witness.stand_still(false)
 	await frames(3)
+	ok(witness.collision_mask == 1, "wer von einer Bank geholt wird, steht wieder auf dem Boden (nicht darin)")
 	cj.forced_type = ""
 	# Würfel des Zeugen festlegen: Ein eigener Fall mit Typ wütend, wie ihn `_parked_theft` anlegen würde
 	main.enter_vehicle(pv)
