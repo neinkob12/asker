@@ -69,6 +69,8 @@ const BATTERY_WEAK := 0.15           # darunter wird er langsamer
 const BATTERY_CRAWL := 8.0 / 3.6     # …bis auf dieses Tempo, dann ist er leer
 const KICK_SPEED := 4.0 / 3.6        # leer: mit dem Fuß geschoben
 const CRASH_SPEED := 4.2             # ab diesem Tempo gegen Wand, Auto oder Passant stürzt der Fahrer
+const UPPER_RIDDEN := [0.8, 1.7]     # obere Kapsel von bis (m): mit Fahrer der Mensch …
+const UPPER_EMPTY := [0.54, 1.06]    # … ohne ihn Sattel und Lenker
 const STEP_HEIGHT := 0.2             # Bordsteine (12 cm) sind überfahrbar
 const GRAVITY := 22.0
 const MASK := 1 | 4 | 8 | 128        # Welt, Fahrzeuge, Leute, Festes am Straßenrand (`FindsChunks.STREET_LAYER`)
@@ -127,12 +129,15 @@ var kick := 0.0                         # nur im nächsten Schritt: Stoß nach o
 var hit_normal := Vector3.ZERO          # …und die Richtung, aus der das Hindernis drückt
 var back := 0.0                         # Rückwärtstempo (m/s, ≥ 0): S im Stand schiebt das Rad rückwärts aus der Berührung
 var stuck_time := 0.0                   # so lange drückt das Rad schon gegen etwas, ohne voranzukommen (s)
+var _turn_away := 0.0                    # Drehrichtung beim Loskommen (+ links), gilt, bis das Rad frei ist
+var _turn_from := 0.0                   # `stuck_time`, als sie gewählt wurde
 var _wall_normal := Vector3.ZERO        # waagerechte Normale der letzten Berührung
 var distance := 0.0                     # gefahrene Strecke (für Prüfungen)
 var yaw_rate := 0.0
 var _down_ms := 0                       # seit wann es liegt (Uhr der Engine)
 var skid_velocity := Vector3.ZERO       # rutscht ohne Fahrer weiter (nach einem Sturz, `skid`), klingt von selbst ab
 var skid_spin := 0.0                    # Raddrehung beim Rutschen (rad/s), klingt ab
+var _shape_low: CollisionShape3D
 var _shape_upper: CollisionShape3D      # stehende Kapsel (der Fahrer darüber)
 var _crank_angle := 0.0
 var _axis := Vector3(0, 1, 0.1).normalized()
@@ -175,6 +180,8 @@ func setup(kind_name: String, color: Color = Color(0, 0, 0, 0), look_name := "")
 	upper.position = Vector3(0, 1.25, 0.12)
 	add_child(upper)
 	_shape_upper = upper
+	_shape_low = low
+	_fit_upper()
 	# Modell
 	model = Node3D.new()
 	model.name = "Modell"
@@ -375,6 +382,7 @@ func cadence_at(v: float) -> float:
 
 func set_mounted(on: bool) -> void:
 	mounted = on
+	_fit_upper()
 	if stand != null:
 		stand.visible = not on
 	back = 0.0
@@ -455,12 +463,13 @@ func step(delta: float) -> void:
 		if absf(input_steer) > 0.1:
 			yaw_rate += input_steer * pivot
 		elif _wall_normal != Vector3.ZERO:
-			var tang := Vector3(-_wall_normal.z, 0.0, _wall_normal.x)
-			var f := -global_transform.basis.z
-			if tang.dot(f) < 0.0:
-				tang = -tang
-			# Drehrichtung: Vorwärts f soll sich zu tang drehen (links = positiv um Y)
-			yaw_rate += pivot * signf(f.cross(tang).y)
+			if _turn_away == 0.0:
+				_turn_away = _open_side()
+				_turn_from = stuck_time
+			elif stuck_time - _turn_from > RidersBalance.TURN_BACK:      # auf dieser Seite klemmt es: andersherum
+				_turn_away = -_turn_away
+				_turn_from = stuck_time
+			yaw_rate += pivot * _turn_away
 	# Handbremse: Weg und Blick laufen auseinander (`BikeDrift`)
 	if drift.active() or hand:
 		var was := drift.angle
@@ -511,6 +520,8 @@ func step(delta: float) -> void:
 		stuck_time += delta
 	else:
 		stuck_time = maxf(stuck_time - delta * 0.5, 0.0)
+		if stuck_time == 0.0:
+			_turn_away = 0.0
 	# Aufprall?
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
@@ -524,6 +535,33 @@ func step(delta: float) -> void:
 			crashed.emit(impact, c.get_collider())
 			return
 	_animate(delta)
+
+
+## Wohin sich ein festgefahrenes Rad dreht (+1 links, −1 rechts): am Hindernis entlang, aber nicht auf die Seite, an der gleich eine Wand steht. Die Wahl
+## bleibt: Eine zweite Berührung mit der Wand daneben kehrte die Richtung sonst jedes Bild um, und das Rad zitterte zwischen Laterne und Wand.
+func _open_side() -> float:
+	var tang := Vector3(-_wall_normal.z, 0.0, _wall_normal.x)
+	var f := -global_transform.basis.z
+	if tang.dot(f) < 0.0:
+		tang = -tang
+	var s := 1.0 if f.cross(tang).y >= 0.0 else -1.0
+	return -s if _turned_hits(s) > _turned_hits(-s) else s
+
+
+## Woran das Rad anstieße, wenn es sich im Stand schon um `TURN_LOOK` weggedreht hätte (Anzahl): einmal um die Mitte (stößt das Heck an?) und
+## einmal um das Hinterrad (wohin käme die Nase, wenn das Heck an der Wand freischrammt?).
+func _turned_hits(s: float) -> int:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _shape_low.shape
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	var n := 0
+	for z: float in [0.0, float(spec["wheelbase"]) * 0.5]:
+		var pivot := Vector3(0, 0, z)
+		q.transform = (global_transform * Transform3D(Basis(Vector3.UP, s * RidersBalance.TURN_LOOK), pivot)).translated_local(-pivot) * _shape_low.transform
+		q.transform.origin.y += STEP_HEIGHT       # Bordsteine zählen nicht
+		n += get_world_3d().direct_space_state.intersect_shape(q, 4).size()
+	return n
 
 
 ## Neigung und Nicken des Modells. Auf dem Hinterrad dreht es sich um dessen Achse (der Reifen bleibt am Boden), im Stoppie um die vordere.
@@ -645,6 +683,16 @@ func lay_down(side: float) -> void:
 	_down_ms = Time.get_ticks_msec()
 	add_to_group("road_obstacles")
 	_lying_shape(true)
+
+
+## Die obere Kapsel ist so hoch wie das, was da ist: mit Fahrer bis zu dessen Schultern, ohne nur bis zum Lenker. Sonst stünde über jedem leeren
+## Rad ein unsichtbarer Mensch, an dem Schüsse hängen bleiben (gefunden mit `check_riders`, „Rumpfschuss“).
+func _fit_upper() -> void:
+	if _shape_upper == null:
+		return
+	var span: Array = UPPER_RIDDEN if mounted else UPPER_EMPTY
+	(_shape_upper.shape as CapsuleShape3D).height = float(span[1]) - float(span[0])
+	_shape_upper.position.y = (float(span[0]) + float(span[1])) * 0.5
 
 
 ## Liegt das Rad, bleibt von der Kollision nur die flache Kapsel am Boden: Die stehende Kapsel des Fahrers darüber würde

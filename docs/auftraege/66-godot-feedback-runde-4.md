@@ -78,7 +78,7 @@ mit eigenem Zeichen, Aufkleber und Leuchtschild in der Scheibe, die mit Verkehr 
 **Fertig: Messer.** Nah dran sticht die linke Maustaste in den Körperteil im Blick (Klinge dringt ein, bleibt kurz, kommt heraus, Opfer reagiert dort), mehrere Stiche hintereinander, von hinten leise. Rechts halten zielt mit Bogen, links wirft: Drehung im Flug,
 steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt es auf. Fahndung und Zeugen laufen wie bei anderen Waffen.
 
-**Wartet auf den Spieler: Arme.** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
+**Arme, erster Anlauf (dem Spieler gefiel keiner, siehe Nachtrag unten).** Drei Vorschläge (`glatt`, `natur`, `kante`) neben dem heutigen Stand, Tag und Nacht, in `godot/docs/bilder/arme-vorschlaege-*.jpg`. Im Spiel ist nichts umgestellt. Was vor dem Einbau noch fehlt, steht in `godot/docs/haende.md`.
 
 **Gesehen:** Bildfolgen von Stich (Tag, Nacht, Bauch, von hinten) und Wurf auf Person, Holz, Stein und Reifen, ohne die Stadt; Standbilder der Arme. **Nur gemessen:** Verhalten bei 30, 45 und 60 Bildern, Fahndung, Zeugen, Spielstand, Blutstufe „aus“.
 **Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
@@ -90,6 +90,21 @@ steckt in Körper, Holz, Erde und Reifen, prallt von Stein und Blech ab, E hebt 
 kürzer. Im Stehen 7,35 s, am Boden 3,4 s mit einem Zug. Gehen geht dabei, Waffe, Schlag, Deckung oder Treffer brechen ab. Die Heilung ist zusammen gleich groß und kommt Zug für Zug. Leichter Rausch im Bild, im Pausenmenü abschaltbar. Die Kippe (U) nutzt denselben Ablauf.
 Freie Aufnahmen: Aus der Ego-Sicht fand sich nichts unter CC0 oder CC BY, die Bewegung ist selbst gebaut. **Passanten sind unverändert**, sie rauchen schon mit eigenen Haltungen, Glut und Wölkchen.
 **Gesehen:** Bildfolgen ohne die Stadt, Tag und Nacht, im Stehen und mit dem Ablauf für den Boden (dort aber mit aufrechter Kamera). **Nur gemessen:** Mundstück am Mund, Flamme an der Spitze, Finger am Joint, Heilung, Abbruch. **Nicht geprüft:** Klang, Bildrate, Rausch im Bild.
+
+**Fertig, Standard seit dem Ja des Spielers (24.12.2026): echte Hände** (Nachtrag, Rückmeldung *„Weil die sind mir noch zu abstrakt, die sehen irgendwie nicht aus wie Hände.“*). Neuer Stil `echt` (`-- --haende=echt`): Hand und Unterarm in einem Stück aus einem von Hand geformten Körper (Blender Studio, CC0),
+eigenes Skelett in echten Maßen, gemalte Haut mit Falten, Adern und Nägeln, Jacke mit Gewebe und Strickbündchen, Uhr mit Zeigern. Alle Griffe neu gesucht. Bild: `godot/docs/bilder/haende-echt.jpg`. Zurück geht es mit `-- --haende=modell`
+(`HandStyle.id`). Preis: 31.478 statt rund 1.000 Dreiecke je Arm und drei Texturen. **Gesehen:** Standbilder aller Haltungen, Bildfolgen von Nachladen, Joint und Stich, Pistole bei Tag am Platz. **Nicht geprüft:** Bildrate, Gefühl im laufenden Spiel.
+In `check_hands` neu und nur für diesen Stil: höheres Dreiecks-Budget.
+
+**Echte Hände, zweite Runde** (Rückmeldungen: „einen Ticken dicker“, „überlagern sich die Daumen“, „sitzen nicht menschlich um die Waffe“, „packen in das Modell rein“, „jeder hält die gerade“). Hände dicker, Waffen auf echte Größe, alle Waffengriffe
+neu gerechnet (`tools/fit_grips.py`), Unterarm in Verlängerung der Waffe, Arm weiter gestreckt. `check_hands` misst jetzt gegen die sichtbare Waffe, höchstens 5 mm; die Ausnahme von 21 mm ist weg, dafür neu: Daumen dürfen sich nicht schneiden.
+
+**Fertig: Stich- und Schusswunden** (Nachträge: „Und die bluten dann die ganze Zeit.“, „Bitte auch Schusswunden hinzufügen“). Schnitt am Einstich, Loch am Einschuss (Schrot blutet in einen gemeinsamen Fleck), Fleck läuft nach unten, Tropfen und Spur, bis jemand hilft (`godot/docs/blut.md`). Die Überlebenschance ist unverändert.
+**Fertig: Blut neu** („das Blut sieht noch zu schlecht aus“): neue Bilder mit Dicke und Glanz für Flecken, Lachen, Wände, Tropfen, Spuren und Kleidung, Tropfen im Flug statt eckiger Splitter (`godot/docs/blut.md`, „Bilder und Material“).
+**Fertig: mehr Spuren und Schrot** („noch mehr so Fußspuren und Schmierer und Flecken und dass es so mehr spritzt bei der Shotgun“): `godot/docs/blut.md`, „Durch Blut laufen und Schrot“.
+Fremde Dateien klein berührt: `gore.gd`, `pedestrian.gd`, `shot.gd`, `hand_smoke.gd` (Handgelenk beim Rauchen gerader, gilt für alle Stile).
+**Gesehen:** Standbilder und Bildfolgen ohne die Stadt. **Nicht geprüft:** Bildrate, Klang, Gefühl im laufenden Spiel.
+
 ### Session H „Bordsteine, Straßen, Fahrdienste“ (23.12.2026)
 
 **Gemacht:** Bordsteine in der Nähe aus einzelnen Steinen mit Fugen, Rundung, Höhenunterschieden, Abplatzern, Rissen, Moos, Gras und Laub, dazu eine zweireihige Rinne mit Teernaht; Ecken und Inseln haben einen Radius, kleine Inseln keine
@@ -124,6 +139,8 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
   Dazu alle Auslagen (Tafeln, Kleider, Blumen, Obst, Zeitungen, Grabbelkisten), Müllsäcke und Kartons, die bisher feste Mauern waren. `check_contacts` meldet jetzt jedes Ding vor einem Laden ohne Körper und ohne Grund.
 - *Tische als Mauer:* Kam ein Wagen sehr plötzlich oder war das Körper-Budget voll, blieb der erste Tisch fest (`check_terrace` war deshalb auch auf dem alten Stand rot). Behoben.
 - *Einfrieren beim Warten auf Threads* (beim Prüfen gefunden): Der Hauptthread konnte beim Beenden oder Neuladen ewig warten. Die Haupt-Session hat es gleichzeitig behoben (`PoolWait`), deren Fassung gilt.
+- *Leute und Hindernisse* (zweiter Nachtrag): Wer um ein Rad oder einen Kasten herumgeht, wählt nicht mehr die Seite, auf der eine Hauswand steht. Vorher lief er in die Ecke und dann durch das Rad. Die übrigen roten Fälle in
+  `check_obstacles` lagen an den Messorten (Kübel schon verrückt, Nachbarrad näher, Leute von angehaltenen Geisterwagen überfahren, Gasse wirklich zu) und sind dort behoben, ohne eine Grenze zu ändern.
 - Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
 
 **Offen**

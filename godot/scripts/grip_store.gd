@@ -30,6 +30,8 @@ static func key_of(sk: Skeleton3D, side: int, shapes: Array, spec: Dictionary) -
 	ctx.update(var_to_bytes([_solver, side, shapes, spec, rests]))
 	if HandStyle.flag("asset") and HandMesh.asset().has("radii"):
 		ctx.update(var_to_bytes(HandMesh.asset()["radii"]))         # feinere Hand: gleiche Gelenke, andere Fingerdicke
+		if HandStyle.flag("real"):
+			ctx.update(var_to_bytes(HandMesh.asset()["chains"]))
 	return ctx.finish().hex_encode()
 
 
