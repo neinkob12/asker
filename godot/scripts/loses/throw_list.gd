@@ -78,10 +78,10 @@ const WORLD := {
 	# fest im Boden, gibt nur einem Fahrzeug nach (`ObstaclesBalance.BREAK`)
 	"litter": {"do": "brechen", "sound": "metal", "papers": ["bon", "serviette", "folie"]}, "litter_park": {"do": "brechen", "sound": "metal", "papers": ["bon", "serviette", "folie"]},
 	"lantern": {"do": "brechen", "sound": "metal"}, "mailbox": {"do": "brechen", "sound": "metal", "papers": ["brief"]}, "sign_round": {"do": "brechen", "sound": "metal"},
-	"sign_square": {"do": "brechen", "sound": "metal"}, "sign_triangle": {"do": "brechen", "sound": "metal"}, "bikestand": {"do": "fest", "sound": "metal"}, "bollard": {"do": "fest", "sound": "metal"},
-	"ticket": {"do": "fest", "sound": "metal"}, "hydrant": {"do": "brechen", "sound": "metal"}, "bench": {"do": "fest", "sound": "wood"}, "bench_grid": {"do": "fest", "sound": "metal"}, "bench_grid_red": {"do": "fest", "sound": "metal"},
-	"cabinet": {"do": "fest", "sound": "metal"}, "glasscont": {"do": "fest", "sound": "metal"}, "switchbox": {"do": "fest", "sound": "metal"},
-	"planterbox": {"do": "fest", "sound": "wood"}, "column": {"do": "fest", "sound": "stone"}, "manhole": {"do": "fest", "sound": "metal"},
+	"sign_square": {"do": "brechen", "sound": "metal"}, "sign_triangle": {"do": "brechen", "sound": "metal"}, "bikestand": {"do": "brechen", "sound": "metal"}, "bollard": {"do": "brechen", "sound": "metal"},
+	"ticket": {"do": "brechen", "sound": "metal"}, "hydrant": {"do": "brechen", "sound": "metal"}, "bench": {"do": "brechen", "sound": "wood"}, "bench_grid": {"do": "brechen", "sound": "metal"}, "bench_grid_red": {"do": "brechen", "sound": "metal"},
+	"cabinet": {"do": "brechen", "sound": "metal"}, "glasscont": {"do": "brechen", "sound": "metal"}, "switchbox": {"do": "fest", "sound": "metal"},
+	"planterbox": {"do": "brechen", "sound": "wood"}, "column": {"do": "fest", "sound": "stone"}, "manhole": {"do": "fest", "sound": "metal"},
 	"moped": {"do": "schieben", "sound": "metal"}, "bike": {"do": "schieben", "sound": "metal"}, "escooter": {"do": "schieben", "sound": "metal"},
 	# vor den Läden und an den Häusern
 	"sign_a": {"do": "fest", "sound": "metal"}, "sign_b": {"do": "fest", "sound": "metal"}, "sign_c": {"do": "fest", "sound": "metal"},

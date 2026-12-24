@@ -43,7 +43,8 @@ Neu bauen: `tools/build_loses_atlas.py`, `build_loses_things.py`, `build_loses_a
 | Groß, beidhändig (E, dann werfen) | Kisten, Kasten, Kartons, Müllsäcke, Stühle, Schilder, Kegel … (`WORLD`, `do: "tragen"`) | Obstkiste streut Früchte, Kasten Flaschen, Sack Papier |
 | Nur schieben und umfahren | Tonnen, Roller, Räder, Auslagen (`do: "schieben"`) | siehe `hindernisse.md` |
 | Bricht nur durch Fahrzeuge | Laterne, Mülleimer, Briefkasten, Hydrant, Schilder (`do: "brechen"`) | siehe `hindernisse.md` |
-| Fest | Poller, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Bäume (`do: "fest"`) | nichts |
+| Bricht erst vor einem Fahrzeug | Poller, Bank, Fahrradbügel, Parkautomat, Schaltkasten, Glascontainer, Pflanzkasten (`do: "brechen"`, siehe [anprall.md](anprall.md)) | von Hand nichts |
+| Fest | Litfaßsäule, Bäume (`do: "fest"`; junge Bäume fällt nur `anprall`) | nichts |
 
 - **Tasten** wie bisher (`aktionen.md`): E nimmt, linke Maustaste halten und loslassen wirft. Mit einem Papierknäuel in der Hand faltet **R** einen
   Papierflieger; er gleitet, kurvt und nimmt den Wind mit.

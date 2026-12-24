@@ -218,6 +218,7 @@ func _liste() -> void:
 		if not BB.SOUNDS.has(L.WORLD[k]["sound"]):
 			bad.append(k + " ohne Klang")
 	ok(bad.is_empty(), "was man tragen, schieben oder nicht bewegen kann, stimmt mit der Physik überein %s" % [bad])
+	bad.clear()
 	for k in load("res://scripts/loses/throw_list.gd").LOTS:
 		for row in L.LOTS[k]:
 			if not L.ITEMS.has(row[0]):
