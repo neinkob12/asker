@@ -63,6 +63,11 @@ func ok() -> bool:
 	return not _lost and is_instance_valid(ped) and not ped.is_queued_for_deletion() and ped.climber == self and ped.state == Pedestrian.State.STAND
 
 
+## Wohin er in diesem Schritt wirklich will (`WalkDetour`); `other`, wenn er gerade nirgends hingeht.
+func walk_end(other: Vector3) -> Vector3:
+	return goal["at"] if goal.has("at") else other
+
+
 func release() -> void:
 	if is_instance_valid(ped):
 		if ped.climber == self:

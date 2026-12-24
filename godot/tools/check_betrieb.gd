@@ -237,7 +237,9 @@ func _kehren() -> void:
 	var best := 0.0
 	var slow := 0.0
 	var wait := 0.0
-	for i in 60 * 60:
+	for i in 60 * 120:                                     # folgt ihr jemand, fährt sie zu statt zu kehren: dann dauert es länger
+		if i > 60 * 60 and slow > 12.0:
+			break
 		await physics_frame
 		best = maxf(best, r.v.speed)
 		if r.sweeping:

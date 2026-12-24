@@ -39,11 +39,28 @@ func ask(who: Node3D, dir: Vector3, goal: Vector3) -> void:
 
 ## Wohin `who` am Ende will (nicht der nächste Wegpunkt); `goal`, wenn er nichts davon weiß
 static func target_of(who: Node3D, goal: Vector3) -> Vector3:
+	if _led(who):
+		return _led_to(who, goal)
 	var own: Variant = who.get("path_points")
 	if own is PackedVector3Array and not (own as PackedVector3Array).is_empty():
 		return own[-1]
 	var agent := who.get("agent") as NavigationAgent3D
 	return agent.target_position if agent != null else goal
+
+
+## Führt ihn gerade jemand anderes (Einsatz, Dienst, Überfall)? Dann weiß sein eigener Wegsucher nichts vom Ziel, dort steht noch ein altes.
+static func _led(who: Node3D) -> bool:
+	return who.get("climber") != null
+
+
+static func _led_to(who: Node3D, goal: Vector3) -> Vector3:
+	var lead: Object = who.get("climber")
+	return lead.call("walk_end", goal) if lead.has_method("walk_end") else goal
+
+
+## Gilt der Auftrag noch, für den der Umweg gerechnet wurde?
+static func _errand(who: Node3D) -> Vector3:
+	return _led_to(who, Vector3.INF) if _led(who) else who.get("order_target")
 
 
 ## Der Punkt `AHEAD` Meter weiter auf seinem Weg
@@ -52,7 +69,10 @@ static func _ahead(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 	var i := 0
 	var own: Variant = who.get("path_points")
 	var agent := who.get("agent") as NavigationAgent3D
-	if own is PackedVector3Array and not (own as PackedVector3Array).is_empty():
+	if _led(who):
+		pts = NavigationServer3D.map_get_path(agent.get_navigation_map(), who.global_position, _led_to(who, goal), true, agent.navigation_layers)
+		i = 1
+	elif own is PackedVector3Array and not (own as PackedVector3Array).is_empty():
 		pts = own
 		i = int(who.get("path_i"))
 	elif agent != null:
@@ -83,7 +103,7 @@ static func follow(who: Node3D) -> Vector3:
 	if p.distance_to(who.get_meta("detour_at", Vector2.INF)) > 0.3:
 		who.set_meta("detour_at", p)
 		who.set_meta("detour_at_t", t)
-	if way.is_empty() or who.get("state") != who.get_meta("detour_state") or who.get("order_target") != who.get_meta("detour_goal") or t > int(who.get_meta("detour_end", 0)) or t - int(who.get_meta("detour_at_t", t)) > STUCK:
+	if way.is_empty() or who.get("state") != who.get_meta("detour_state") or _moved(_errand(who), who.get_meta("detour_goal")) or t > int(who.get_meta("detour_end", 0)) or t - int(who.get_meta("detour_at_t", t)) > STUCK:
 		if way.is_empty():
 			var agent := who.get("agent") as NavigationAgent3D
 			if agent != null:
@@ -93,6 +113,10 @@ static func follow(who: Node3D) -> Vector3:
 		return Vector3.ZERO
 	var d: Vector2 = ((way[0] as Vector2) - p).normalized()
 	return Vector3(d.x, 0.0, d.y)
+
+
+static func _moved(a: Vector3, b: Vector3) -> bool:
+	return a != b and a.distance_to(b) > 0.5             # wer jemandem folgt, dessen Ziel wandert ein wenig
 
 
 static func drop(who: Node3D) -> void:
@@ -191,7 +215,7 @@ func _solve() -> void:
 	who.set_meta("detour_at", Vector2.INF)
 	who.set_meta("detour_at_t", now())
 	who.set_meta("detour_state", who.get("state"))              # anderer Auftrag, Flucht oder Stehenbleiben: Der Umweg ist hinfällig
-	who.set_meta("detour_goal", who.get("order_target"))
+	who.set_meta("detour_goal", _errand(who))
 	stats["found"] += 1
 
 
