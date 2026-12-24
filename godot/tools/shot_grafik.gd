@@ -57,6 +57,11 @@ const VIEWS := {
 	"elsass17": [Vector3(-42.7, 1.65, 207.5), Vector3(-49.0, 7.5, 217.0)],             # Elsaßstraße 19, 17, 15
 	"elsass3": [Vector3(-9.5, 1.65, 227.5), Vector3(-18.0, 7.5, 237.0)],               # Elsaßstraße 5, 3, 1
 	"elsass36": [Vector3(-183.0, 1.65, 127.5), Vector3(-176.0, 7.5, 117.5)],           # Elsaßstraße 38, 36, 34
+	"severin76": [Vector3(-95.2, 1.65, -393.8), Vector3(-83.2, 7.5, -400.9)],          # Severinstraße 80 bis 72
+	"severin31": [Vector3(-33.6, 1.65, -135.1), Vector3(-45.7, 7.5, -128.2)],          # Severinstraße 29, 31, 33
+	"karo22": [Vector3(-123.0, 1.65, 29.5), Vector3(-119.9, 7.5, 15.9)],               # Karolingerring 24, 22, 20
+	"bruno1": [Vector3(-151.7, 1.65, -196.6), Vector3(-145.8, 7.5, -184.0)],
+	"vondel13": [Vector3(-329.8, 1.65, 123.9), Vector3(-333.0, 7.5, 137.5)],
 	"elsasszeile": [Vector3(-32.0, 1.7, 223.0), Vector3(-110.0, 6.0, 170.0)],
 	"ubierzeile": [Vector3(202.6, 1.65, 35.3), Vector3(190.0, 8.0, 14.0)],             # Ubierring 21, 23, 25
 	"karozeile": [Vector3(-90.6, 1.65, 52.3), Vector3(-80.0, 8.0, 38.0)],
