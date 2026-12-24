@@ -158,6 +158,11 @@ func _sizes() -> void:
 		ok(block[i] >= 8.0 and block[i] <= 18.0, "Block %s: Knöchel und Finger 8 bis 18 %% der Bildhöhe (%.1f)" % [["links", "rechts"][i], block[i]])
 
 
+## Ort aus Sicht des Ziels statt des Bildes: Die Kamera dreht im Schlag mit, das Ziel bleibt stehen (`HandBox._aim`).
+func _aimed(v: Vector3) -> Vector3:
+	return Basis.from_euler(hands.cam_rot * (PI / 180.0)) * v + hands.cam_pos if HandBox.enabled() else v
+
+
 ## Einen Schlag Bild für Bild laufen lassen. Gibt die Spur zurück: [{t, k (Knöchel im Bild), v (im Raum), z, cam}].
 func _trace(kind: String, side: int, land: bool, depth := 0.0) -> Dictionary:
 	hands.guard_time = 99.0
@@ -172,7 +177,7 @@ func _trace(kind: String, side: int, land: bool, depth := 0.0) -> Dictionary:
 		var v := _knuckles(side)
 		(out["samples"] as Array).append({"t": clock - start, "v": v, "k": _screen(v), "cam": hands.cam_rot, "live": hands.punch_t >= 0.0})
 		if contacts.size() == 1 and (out["contact"] as Dictionary).is_empty():
-			out["contact"] = {"t": clock - start, "v": v, "k": _screen(v), "n": n}
+			out["contact"] = {"t": clock - start, "v": v, "k": _screen(_aimed(v)), "n": n}
 			out["size"] = _height(side)
 			out["wide"] = maxf(_outline(side).size.x, _outline(side).size.y) * 50.0
 			if land:
@@ -554,7 +559,7 @@ func _joints() -> void:
 				hi = maxf(hi, ang[n])
 			ok(hi - lo > least, "%s: Ellbogen steht nicht fest, %.0f° beim Ausholen, %.0f° im Treffer, %.0f° danach" % [who, ang[wind], ang[hit], ang[past]])
 			ok(ang[hit] > 80.0 and ang[hit] < 150.0 and hi < (162.0 if box else 152.0), "%s: im Treffer gebeugt (%.0f°), nie gestreckt (höchstens %.0f°)" % [who, ang[hit], hi])
-			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > (55.0 if kind in swings else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
+			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > ((45.0 if box else 55.0) if kind in swings else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
 			match kind:
 				"hook", "heavy", "body":
 					ok(dir.x < -0.75 or box and kind == "body" and dir.z < -0.35, "%s: Faust geht im Treffer quer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])

@@ -464,8 +464,13 @@ mit gleicher Haltung. Alle Schläge kamen aus denselben sechs Haltungen, der Kop
   Übergänge klingen samt Tempo ab, darum fließt eine Serie. Links ist gespiegelt.
 - **Faust:** `HandBox.FIST_REAL`, gerechnete Gelenkwinkel nur für den Stil `echt`: Kuppen in der Handfläche, Daumen über Zeige- und Mittelfinger.
 - **Treffer:** Tiefe der Faust aus der gezeichneten Haut (`Player._skin`, `BodyHit`); danach bremst sie (`BRAKE`). Kopf oder Rumpf (`Pedestrian.touch_part`): Der Kopf fliegt, beim Körpertreffer nickt er nach vorn. Ins Leere kippt der Blick kurz nach und der nächste Schlag kommt `PUNCH_WHIFF` später.
-- **Noch alt:** Schubsen, Block, Hiebe mit Schläger und Flasche, schwerer Schlag beim Ausholen im Gehen, die Schläge der Gegner. Zwei Aufnahmen sind wegen des Bildes ausgesondert.
-- **Prüfen:** `check_ego`, `check_melee_feel`, `check_melee_game`, `check_hands`, je mit `-- --haende=echt --schlag=neu`; Grenzen, die nur für gesetzte Haltungen galten, sind dort für `HandBox` eigene. Bilder: `tools/shot_punch.gd -- --out=x.png --nur=jab:1,hook --haende=echt` (`--serie=`, `--film=<Ordner>`, `--alt`, `--look=tee`).
+- **Ziel im Bild:** Die Kamera dreht im Schlag rund 10° mit; `_aim` rechnet das heraus, sonst landet die Faust neben dem Kopf.
+- **Block** (`_block`): dieselbe Deckung, hoch und eng vor dem Gesicht (`BLOCK_AT`, `BLOCK_FORE`). Ein abgefangener Schlag drückt die Unterarme federnd zu dir (`block_hit`, `BLOCK_GIVE`).
+- **Hiebe** (`HandTool`, `tools/build_swings.py` → `data/hiebe.bin`): Vorhand des Schlägers aus einem Baseballschlag (CMU 124_07), Latte und Eisen aus Holzhacken (80_71). Zeiten, Trefferpunkt und Ruhehaltung bleiben die von `HandSwing`.
+  Den Nachschwung nehmen nur Latte und Eisen (`THROUGH`), beim Schläger wanderte er hinter den Kopf.
+- **Schläge der Leute** aus denselben Aufnahmen: `docs/schlaegerei.md`.
+- **Weiter gesetzt, nicht aufgenommen:** Schubsen (in der CMU-Datenbank gibt es keinen schnellen Schubs), Rückhand des Schlägers, Flasche (die Aufnahme sah im Bild schlechter aus als die alte Bahn).
+- **Prüfen:** `check_ego`, `check_melee_feel`, `check_melee_game`, `check_hands`, je mit `-- --haende=echt --schlag=neu`; Grenzen, die nur für gesetzte Haltungen galten, sind dort für `HandBox` eigene. Bilder: `tools/shot_punch.gd -- --out=x.png --nur=jab:1,hook --haende=echt` (`--nur=block` zeigt die Deckung mit zwei Treffern, `--serie=`, `--film=<Ordner>`, `--alt`, `--look=tee`).
 
 ### Ärmel aus einem Stück (`HandSleeve`, Stil `echt`, immer an)
 

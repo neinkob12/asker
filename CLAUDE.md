@@ -689,7 +689,8 @@ sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein
 Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
 ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
 Auftrag 67, Session „Schläge“ (Godot, 24.12.2026, `godot/docs/haende.md` „Schläge aus Aufnahmen“): Faustschläge und Deckung aus Boxaufnahmen (CMU, `tools/build_punches.py` → `data/schlaege.bin`, `HandBox`) sind **Vorschlag** (Pausenmenü „Neue Schläge“, `-- --schlag=neu`), Standard erst nach dem Ja des
-Spielers. Im Stil `echt` ist der Ärmel ein Stück (`HandSleeve`). Nach Änderungen `check_ego`, `check_melee_feel`, `check_melee_game` mit und ohne `--haende=echt --schlag=neu`, ansehen mit `shot_punch.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
+Spielers. Im Stil `echt` ist der Ärmel ein Stück (`HandSleeve`). Nach Änderungen `check_ego`, `check_melee_feel`, `check_melee_game` mit und ohne `--haende=echt --schlag=neu`, ansehen mit `shot_punch.gd`. Dazu Block, Hiebe (`HandTool`, `build_swings.py`) und die Schläge der Leute (`PedBox`, `build_brawl.py` → `kampf.res`, `docs/schlaegerei.md`): **Der Treffer liegt fest bei `FIGHT_WINDUP + FIGHT_IMPACT`, wer das ändert, baut neu.**
+Schubs, Flasche und Rückhand sind weiter gesetzt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 
 ## Architektur in Kürze
 

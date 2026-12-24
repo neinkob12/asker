@@ -21,6 +21,11 @@ func ok(v: bool, text: String) -> void:
 	print("  %s %s" % ["OK    " if v else "FEHLER", text])
 
 
+## Ort aus Sicht des Ziels statt des Bildes: Die Kamera dreht im Schlag mit, das Ziel bleibt stehen (`HandBox._aim`).
+func _aimed(v: Vector3) -> Vector3:
+	return Basis.from_euler(hands.cam_rot * (PI / 180.0)) * v + hands.cam_pos if HandBox.enabled() else v
+
+
 func _step(n: int, speed := 0.0) -> void:
 	for k in n:
 		if speed > 0.5:
@@ -117,7 +122,7 @@ func _initialize() -> void:
 			ok(float(b["at"][4]) - float(a["at"][4]) < 0.045, "%s: kaum länger (%.2f s)" % [kind, float(b["at"][4])])
 		_fresh()
 		var hit := [Vector3.INF]
-		var cb := func(_k: String, s: int, _p: float) -> void: hit[0] = cam.to_local(hands.arms[s].global_transform * Hands.knuckle())
+		var cb := func(_k: String, s: int, _p: float) -> void: hit[0] = _aimed(cam.to_local(hands.arms[s].global_transform * Hands.knuckle()))
 		hands.strike_contact.connect(cb)
 		hands.punch(int(b["side"]), kind)
 		_step(60)
