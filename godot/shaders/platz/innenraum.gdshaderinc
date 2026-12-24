@@ -65,7 +65,7 @@ vec3 platz_innen(vec3 ro, vec3 rd, float wer, float px) {
 		}
 		c = mix(p.y > belt - 0.10 ? dunkel : mix(dunkel, stoff, 0.55), vec3(0.0), fenster);
 		if (fenster > 0.5) {
-			vec3 draussen = platz_spiegel(normalize(rd), 0.2);
+			vec3 draussen = strasse_gerechnet(normalize(rd), 0.2);
 			licht = 1.0;
 			c = draussen * 0.55 / max(dot(probe_horizont, vec3(0.3, 0.5, 0.2)), 0.02);
 		}
