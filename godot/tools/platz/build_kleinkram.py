@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 
@@ -174,8 +174,7 @@ def atlas(cache):
     # Plakate, je 512 x 512 im Bild, 0,59 x 0,84 m an der Laterne
     posters = [("FLOHMARKT\nAM UFER", "jeden 1. Sonntag\n9 bis 16 Uhr", (238, 200, 60), (28, 34, 60)), ("SÜDSTADT\nTANZT", "Hinterhof-Fest\nSamstag ab 18 Uhr", (206, 56, 48), (246, 236, 214)),
                ("DIE\nNACHT-\nSCHICHT", "live im Keller\nEintritt frei", (20, 22, 26), (238, 96, 60)), ("KATER\nENTLAUFEN", "hört auf „Schäng“\ngrau, ein Ohr weiß", (240, 238, 228), (30, 30, 30)),
-               ("WINTER-\nTHEATER", "Drei Männer\nim Aufzug", (34, 92, 96), (240, 226, 190)), ("RADBÖRSE", "Schulhof\n10 bis 14 Uhr", (232, 232, 224), (22, 110, 74)),
-               ("CHOR\nPROBE", "Wir suchen\ntiefe Stimmen", (84, 60, 128), (250, 214, 120)), ("SPERR-\nSTUNDE", "das Kneipenquiz\nmittwochs", (246, 170, 60), (40, 26, 22))]
+               ("WINTER-\nTHEATER", "Drei Männer\nim Aufzug", (34, 92, 96), (240, 226, 190)), ("RADBÖRSE", "Schulhof\n10 bis 14 Uhr", (232, 232, 224), (22, 110, 74))]
     for i, (head, sub, bg, fg) in enumerate(posters):
         im = Image.new("RGBA", (590, 840), (*bg, 255))
         d = ImageDraw.Draw(im)
@@ -194,6 +193,20 @@ def atlas(cache):
         middle(d, (295, 688), sub, font("sans", 64), (*fg, 255), 480, 10)
         n = 32 + i % 4 * 2 + i // 4 * 16
         put(n, worn(im, rng, 0.15), 2, 2)
+    # Schmierereien: vier Kürzel, je 512 x 256, an der Stelle der letzten beiden Plakate
+    for i, (word, col) in enumerate((("Zwek", (22, 22, 26)), ("OMPF7", (176, 34, 40)), ("Krak", (232, 232, 236)), ("lumi", (52, 66, 150)))):
+        im = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        middle(d, (512, 230), word, font("brush", 330), (*col, 255), 880, 4, 420)
+        d.line([(120 + k * 80, 400 + 18 * math.sin(k * 1.3 + i)) for k in range(10)], fill=(*col, 255), width=20, joint="curve")
+        for _ in range(5):                                           # Nasen, die herunterlaufen
+            x = rng.randint(180, 840)
+            d.line((x, 260, x, 260 + rng.randint(80, 230)), fill=(*col, 255), width=7)
+        im = im.transform(im.size, Image.AFFINE, (1, 0.22, -56, rng.uniform(-0.06, 0.06), 1, 0), Image.BICUBIC)
+        a = np.asarray(im.filter(ImageFilter.GaussianBlur(3)), np.float32).copy()
+        a[..., :3] = col
+        a[..., 3] = np.clip(a[..., 3] * 1.5, 0, 255)
+        out.paste(Image.fromarray(a.astype(np.uint8), "RGBA").resize((512, 256), Image.LANCZOS), (1024 + i % 2 * 512, 1536 + i // 2 * 256))
     # Farbe unter die durchsichtigen Ränder ziehen, sonst helle Säume in den Mip-Stufen
     a = np.asarray(out, np.float32)
     base, alpha = a[..., :3] * (a[..., 3:] > 128), (a[..., 3:] > 128).astype(np.float32)
@@ -338,7 +351,7 @@ def main():
                     return True
         return False
 
-    count = dict.fromkeys(("laub", "kraut", "kippen", "papier", "kleber", "plakate"), 0)
+    count = dict.fromkeys(("laub", "kraut", "kippen", "papier", "kleber", "plakate", "tags", "seile"), 0)
 
     def flat(kind, x, z, size, ch, col, lift, curl):
         y = floor(x, z)
@@ -412,6 +425,19 @@ def main():
                     net.quad([(px - dx, y, pz - dz), (px + dx, y, pz + dz), (px + dx, y + h, pz + dz), (px - dx, y + h, pz - dz)], (nx * 0.5, 0.86, nz * 0.5),
                              12 + rng.randrange(4), (g, g, int(g * 0.9)), sway=(0, 0, 1, 1))
                 count["kraut"] += 1
+            door = any(math.dist((x, z), (q[0], -q[1])) < 1.3 for q in place["doors"])
+            if rng.random() < 0.05 and long > 3 and 0.6 < t < long - 0.6 and not door and not shop(x, z, 0.8):
+                y = floor(x + nx * 0.3, z + nz * 0.3)
+                if y is not None:                                      # Schmiererei am Sockel, unter den Fenstern
+                    w = rng.uniform(0.55, 0.95)
+                    y += rng.uniform(0.12, 0.3)
+                    net, cx, cz = cell("kleb", x, z)
+                    px, pz, tx, tz = x + nx * 0.014 - cx, z + nz * 0.014 - cz, nz * w / 2, -nx * w / 2
+                    i, k = rng.randrange(4), len(net.v)
+                    net.quad([(px - tx, y, pz - tz), (px + tx, y, pz + tz), (px + tx, y + w / 2, pz + tz), (px - tx, y + w / 2, pz - tz)], (nx, 0, nz), 0)
+                    u0, v0, e = 0.5 + i % 2 * 0.25, 0.75 + i // 2 * 0.125, 0.002
+                    net.uv[k:] = [(u0 + e, v0 + 0.125 - e), (u0 + 0.25 - e, v0 + 0.125 - e), (u0 + 0.25 - e, v0 + e), (u0 + e, v0 + e)]
+                    count["tags"] += 1
             if rng.random() < 0.06 and flat("klein", x + nx * 0.2, z + nz * 0.2, (0.1, 0.1), rng.choice((25, 26, 28, 29, 31)), (215, 212, 205), 0.006, 0.012):
                 count["papier"] += 1
 
@@ -441,7 +467,7 @@ def main():
                 s = rng.choice((0.07, 0.08, 0.1))
                 patch(x, z, y + rng.uniform(1.42, 2.0), 0.083, rng.uniform(0, math.tau), s, s * rng.uniform(0.8, 1.0), 16 + rng.randrange(8))
             if rng.random() < 0.4:                                     # Pappplakat, zwei Seiten mit Kabelbindern am Mast
-                n, a, w, h, up = rng.randrange(8), rng.uniform(0, math.tau), 0.59, 0.84, y + 2.15
+                n, a, w, h, up = rng.randrange(6), rng.uniform(0, math.tau), 0.59, 0.84, y + 2.15
                 ch = 32 + n % 4 * 2 + n // 4 * 16
                 net, cx, cz = cell("kleb", x, z)
                 for side in (0, math.pi):
@@ -460,6 +486,45 @@ def main():
                 pts = [(x - cx + (lx + e * s / 2) * -c + -(d + 0.002) * sn, y + ly + f * s, z - cz - (lx + e * s / 2) * -sn - (d + 0.002) * c) for e, f in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
                 net.quad(pts, (-sn, 0, -c), 16 + rng.randrange(8))
                 count["kleber"] += 1
+    # Drahtseile quer über schmale Straßen, wie überall in der Südstadt (Halt für Leuchten und Schmuck)
+    street = [la for la in lanes if la.get("cls") == "residential"]
+    used: list = []
+    for la in street:
+        q = la["pts"]
+        pts = [(q[i], q[i + 1]) for i in range(0, len(q) - 1, 2)]
+        for a, b in zip(pts, pts[1:]):
+            long = math.dist(a, b)
+            for k in range(int(long // 2) + 1):
+                x, z = a[0] + (b[0] - a[0]) * k * 2 / max(long, 0.01), a[1] + (b[1] - a[1]) * k * 2 / max(long, 0.01)
+                if long < 0.2 or math.dist((x, z), CENTER) > REACH or any(math.dist((x, z), o) < 24 for o in used):
+                    continue
+                nx, nz = -(b[1] - a[1]) / long, (b[0] - a[0]) / long
+                ends = []
+                for side in (1, -1):
+                    ray = LineString([(x, z), (x + nx * side * 15, z + nz * side * 15)])
+                    hits = [ray.intersection(houses[int(h)]) for h in tree_h.query(ray, "intersects")]
+                    if hits:
+                        ends.append(min((h.distance(Point(x, z)) for h in hits)) * side)
+                if len(ends) != 2 or not 7 < ends[0] - ends[1] < 24:
+                    continue
+                used.append((x, z))
+                net, cx, cz = cell("seil", x, z)
+                y0, y1, n = rng.uniform(6.6, 7.4), rng.uniform(6.6, 7.4), 14
+                line = []
+                for i in range(n + 1):
+                    t = i / n
+                    d = ends[0] + (ends[1] - ends[0]) * t
+                    line.append((x + nx * d - cx, y0 + (y1 - y0) * t - 0.45 * 4 * t * (1 - t), z + nz * d - cz))
+                r = 0.011
+                fx, fz = (b[0] - a[0]) / long * r, (b[1] - a[1]) / long * r
+                for p, o in zip(line, line[1:]):
+                    ring = [((v[0] + ox, v[1] + oy, v[2] + oz)) for v in (p, o) for ox, oy, oz in ((fx, -r * 0.7, fz), (-fx, -r * 0.7, -fz), (0, r, 0))]
+                    for i, j in ((0, 1), (1, 2), (2, 0)):
+                        k = len(net.v)
+                        e = [((ring[i][c] + ring[j][c]) / 2 - p[c]) / r for c in range(3)]
+                        net.quad([ring[i], ring[j], ring[j + 3], ring[i + 3]], tuple(e), 17)
+                        net.uv[k:] = [(1.12 / 8, 2.12 / 8)] * 4
+                count["seile"] += 1
     out = Pack()
     tris = 0
     for (kind, i, j), net in sorted(nets.items()):

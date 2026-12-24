@@ -21,6 +21,8 @@ varying vec3 v_world;
 #include "bruch.gdshaderinc"
 #include "platz/front_weg.gdshaderinc"
 
+instance uniform float platz_teil = 0.0;      // Auftrag 68: 1 = Rollgitter, 2 = Auslage vor der Tür
+
 void vertex() {
 	face_col = vec4(pow(CUSTOM0.rgb, vec3(2.2)), CUSTOM0.a);
 	face_glow = CUSTOM1.a;
@@ -69,6 +71,34 @@ void fragment() {
 	}
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.25;
+	float neu = platz_teil > 0.5 ? platz_maske(v_world) : 0.0;
+	if (neu > 0.002) {
+		vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		vec2 q = abs(nw.y) > 0.7 ? v_world.xz : vec2(v_world.x + v_world.z, v_world.y);
+		float nah = 1.0 - smoothstep(0.004, 0.025, px);
+		float korn = vnoise(q * 34.0) * 0.6 + vnoise(q * 97.0) * 0.4;
+		vec3 a = ALBEDO;
+		if (platz_teil < 1.5) {
+			// Rollgitter: gewölbte Blechlamellen, matt verzinkt, Griffspuren, unten Straßendreck
+			float f = fract(v_world.y / 0.075);
+			float fuge = smoothstep(0.0, 0.10, f) * (1.0 - smoothstep(0.93, 1.0, f));
+			a = mix(vec3(dot(a, vec3(0.33))), a, 0.7) * 0.72 * mix(1.0, mix(0.35, 1.0, fuge), nah);
+			a *= mix(0.62, 1.0, smoothstep(0.1, 1.3, v_world.y + 0.35 * vnoise(q * vec2(5.0, 0.7))));
+			a *= mix(1.0, 0.7, smoothstep(0.5, 0.8, vnoise(vec2(q.x * 15.0, q.y * 0.8))) * 0.6);
+			a *= 0.88 + 0.24 * korn;
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, (f - 0.5) * 1.1 * nah, 0.0, 0.0)).xyz);
+			ROUGHNESS = mix(ROUGHNESS, 0.48 + 0.25 * korn, neu);
+			METALLIC = 0.35 * neu;
+		} else {
+			// Ware und Kisten: jede Stelle ein wenig anders, Glanz auf runder Ware, Schmutz an den Füßen
+			a *= 0.74 + 0.5 * mix(0.5, korn, nah);
+			a *= mix(0.5, 1.0, smoothstep(0.0, 0.22, v_world.y - 0.14 + 0.1 * korn));
+			ROUGHNESS = mix(ROUGHNESS, 0.42 + 0.35 * korn, neu);
+			SPECULAR = mix(SPECULAR, 0.45, neu);
+			NORMAL = normalize(NORMAL + (vec3(vnoise(q * 60.0), vnoise(q * 60.0 + 9.0), 0.5) - 0.5) * 0.18 * nah * neu);
+		}
+		ALBEDO = mix(ALBEDO, a, neu);
+	}
 	float glow = face_glow * mix(glow_day, glow_night, night) * open_share;
 	EMISSION = face_col.rgb * (glow + spill_color * face_col.a * night * spill_strength) + mirror;
 }

@@ -3,7 +3,7 @@ extends Node3D
 ## Laub, Unkraut, Kippen, Aufkleber und Plakate am Vorzeige-Platz (Auftrag 68, tools/platz/build_kleinkram.py): nur Bild, keine Kollision.
 
 const DATA := "res://data/platz_kleinkram.bin"
-const REACH := {"laub": 62.0, "klein": 34.0, "kleb": 80.0}       # m: Sichtweite je Art, bei Stufe „mittel“ die Hälfte
+const REACH := {"laub": 62.0, "klein": 34.0, "kleb": 80.0, "seil": 130.0}       # m: Sichtweite je Art, bei Stufe „mittel“ die Hälfte
 const HALF_CELL := 14.2                                             # m: von der Mitte einer Zelle bis zur Ecke
 
 var game: Node

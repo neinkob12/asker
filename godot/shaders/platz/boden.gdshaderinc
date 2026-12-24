@@ -39,7 +39,7 @@ void platz_boden(vec2 p, float px, vec3 blick, float n2, inout vec3 albedo, inou
 	float dreck = spur.b * (0.55 + 0.6 * vnoise(p * 4.0));
 	if (kind == 0 || kind == 6) {
 		asphalt_lage(p, px, c, s);
-		vec3 base = vec3(0.115, 0.114, 0.112) * macro;
+		vec3 base = vec3(0.14, 0.138, 0.134) * macro;
 		vec3 a = base * mix(vec3(1.0), c.rgb, 1.1);
 		vec2 n = s.xy * 1.2;
 		float r = clamp(s.z, 0.62, 1.0);

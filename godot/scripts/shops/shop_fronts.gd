@@ -245,6 +245,7 @@ func part(key: String, what: String) -> MeshInstance3D:
 	inst.name = {"gate": "Rollgitter", "inner": "Schaufenster"}.get(what, "Auslage")
 	inst.position = Vector3(float(it["x"]), 0.0, float(it["z"]))
 	inst.rotation.y = float(it["yaw"])
+	inst.set_instance_shader_parameter("platz_teil", {"gate": 1.0, "goods": 2.0}.get(what, 0.0))      # Auftrag 68
 	_solids(inst, h["solid"], Vector3.ZERO)
 	if what == "inner":
 		inst.add_to_group("front_inner")        # Auftrag 68: weicht den neuen Fronten am Platz
