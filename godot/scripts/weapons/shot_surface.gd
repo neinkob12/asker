@@ -110,6 +110,12 @@ static func _window(pos: Vector3, n: Vector3) -> bool:
 	return false
 
 
+## Alle Fenster der Häuser: Zelle (4 m) → [Ort unten in der Mitte, Richtung quer, halbe Breite, Höhe] … (Auftrag 67, brechende Scheiben).
+static func windows() -> Dictionary:
+	prepare()
+	return _windows
+
+
 ## Fenster der Häuser einlesen (einmal, beim Laden).
 static func prepare() -> void:
 	if _read:

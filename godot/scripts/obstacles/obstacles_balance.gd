@@ -26,6 +26,9 @@ const BREAK := {
 			"cut": 0.14, "jag": 0.018, "cables": 0, "joint": [0.05, 0.32], "spill": [["can1_lie", 2], ["bottle_brown_lie", 1], ["news_ball", 2], ["cup_lie", 2], ["flyer1", 4]]},
 	"sign": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 12.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
+	# Auftrag 67: reißt am Flansch ab, die Fontäne macht `details` aus `pole_broken`
+	"hydrant": {"dent": 3.0, "kink": 7.5, "tear": 7.5, "mass": 70.0, "keep_kink": 0.7, "keep": 0.74, "r": 0.14, "hurt": 0.55,
+			"cut": 0.07, "jag": 0.012, "cables": 0, "joint": [], "spill": []},
 	# Verkehrsschilder (Stadt)
 	"sign_round": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
@@ -34,7 +37,7 @@ const BREAK := {
 	"sign_triangle": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
 }
-## Hält immer: Poller, Hydrant, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Baum.
+## Hält immer: Poller, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Baum.
 const BREAK_FRAMES := 2.6                # so viele Physikschritte vor der Berührung bricht er (sonst stünde das Auto schon)
 const BREAK_PUSH := 0.75                 # Anteil des Autotempos, den der Fuß mitbekommt
 const BREAK_MAX := 10                    # so viele abgebrochene Masten zugleich; der älteste steht dann wieder, wenn er weit weg ist

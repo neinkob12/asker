@@ -8,6 +8,7 @@ render_mode cull_back;
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "bruch.gdshaderinc"
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform float lit_share : hint_range(0.0, 1.0) = 0.55;
@@ -112,6 +113,7 @@ void fragment() {
 	float glas = 0.0;
 	float scheibe_id = 0.0;
 	float fahnen = 0.0;
+	vec4 kaputt = vec4(0.0);                            // Auftrag 67: zerbrochene Scheibe (bruch.gdshaderinc)
 
 	// Fugen: Bossen im Erdgeschoss
 	if (bossen && typ < 0.5 && v < gh - 0.3 && v > 0.72) {
@@ -495,6 +497,30 @@ void fragment() {
 				c = mix(rc, innenbild, gl);
 				c_emit = innenlicht * gl * 0.62;
 				glas = gl;
+				if (bruch_zahl > 0 && gl > 0.0) {
+					vec2 bq;
+					int nr = bruch_finden(v_w + v_t * (h.x - p.x) + vec3(0.0, h.y - p.y, 0.0), CAMERA_POSITION_WORLD, false, bq);
+					if (nr >= 0) {
+						// Glasfeld um diesen Punkt: zwischen den Hölzern der Teilung, in Koordinaten der Scheibe
+						float richt = sign(dot(v_t, vec3(cos(bruch[nr * 4].w), 0.0, -sin(bruch[nr * 4].w))));
+						vec2 lo = vec2(-breite + fw, g_lo + fw);
+						vec2 hi = vec2(breite - fw, g_hi - fw);
+						float mx = 99.0;
+						if (unterteil == 1.0 || ((unterteil == 0.0 || unterteil == 4.0) && (h.y < kaempfer || breite > 0.5))) mx = 0.0;
+						if (unterteil == 2.0 || unterteil == 5.0) mx = breite * (zelle > 0.5 || unterteil == 5.0 ? 0.3 : -0.3);
+						if (mx < 50.0) { if (wx < mx) hi.x = mx - 0.05; else lo.x = mx + 0.05; }
+						if (unterteil == 6.0) {
+							if (abs(wx) < breite * 0.42) { lo.x = -breite * 0.42 + 0.05; hi.x = -lo.x; } else if (wx > 0.0) lo.x = breite * 0.42 + 0.05; else hi.x = -breite * 0.42 - 0.05;
+						}
+						if (unterteil == 0.0 || unterteil == 4.0 || unterteil == 6.0) { if (h.y < kaempfer) hi.y = kaempfer - 0.045; else lo.y = kaempfer + 0.045; }
+						vec2 ab = vec2(wx, h.y);                          // Punkt des Feldes minus Punkt der Scheibe
+						vec2 l2 = bq + vec2(richt * ((richt > 0.0 ? lo.x : hi.x) - ab.x), lo.y - ab.y);
+						vec2 h2 = bq + vec2(richt * ((richt > 0.0 ? hi.x : lo.x) - ab.x), hi.y - ab.y);
+						kaputt = bruch_bild(nr, bq, l2, h2, px);
+						kaputt.y *= gl;
+						if (kaputt.x > 0.5) glas = 0.0;
+					}
+				}
 				scheibe_id = zelle + (teil == 3.0 ? 0.0 : step(0.0, wx) * 0.13);
 				c_rough = mix(0.55, 0.1, gl);
 				c_spec = mix(0.3, 0.4, gl);
@@ -588,12 +614,14 @@ void fragment() {
 	if (glas > 0.01) {
 		vec3 schief = (vec3(scheibe_id, fract(scheibe_id * 7.3), fract(scheibe_id * 13.7)) - 0.5) * 0.07;
 		schief += (vec3(vnoise(vec2(u, v) * 1.6), vnoise(vec2(v, u) * 1.4 + 3.0), 0.5) - 0.5) * 0.025;
+		schief += v_t * kaputt.z + vec3(0.0, kaputt.w, 0.0);
 		vec3 rr = reflect(-V, normalize(v_n + schief));
 		float nah = mix(0.6, 1.0, AO);
 		if (probe > 0.002) {
 			emit += stadt_spiegel(rr) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
 		}
 	}
+	emit += mix(probe_horizont * 0.6 + 0.08, vec3(0.1, 0.09, 0.08), probe_nacht) * kaputt.y;
 	albedo *= 1.0 - wet * 0.2 * (1.0 - smoothstep(0.0, 4.0, v) * 0.6) * frei;
 	rough = mix(rough, min(rough, 0.5), wet * 0.5 * frei);
 	NORMAL = nv;

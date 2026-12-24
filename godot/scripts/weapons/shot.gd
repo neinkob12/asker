@@ -147,6 +147,10 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 		_show(out["surface"], hit, dir, gore, scale, false)
 		out["kind"] = "prop"
 	else:
+		if String(out["surface"]) == "glass":            # Auftrag 67 (`details`): die Scheibe bricht, das Loch zeichnet sie dann selbst
+			var glass := {"pos": pos, "dir": dir, "source": ("pellet" if def.has("pellets") else "shot") if holes else ("stab" if String(def.get("short", "")) == "Messer" else "melee"), "claimed": false}
+			Events.send("glass_hit", glass)
+			holes = holes and not bool(glass["claimed"])
 		_show(out["surface"], hit, dir, gore, scale, holes)
 		out["kind"] = "world"
 	return out

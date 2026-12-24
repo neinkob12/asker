@@ -1,0 +1,180 @@
+extends SceneTree
+## Bilder von Auftrag 67 im echten Spiel (die ganze Stadt lädt mit): kaputte Scheiben, Fontäne, Laternen.
+##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path godot --rendering-driver vulkan --fixed-fps 60 --resolution 640x360 \
+##     --script tools/shot_details.gd -- --aus=/abs/ordner --szene=laden|haus|nacht|fontaene|laterne [--stunde=15] [--laden=kennung]
+## Gezeichnet werden nur die gespeicherten Bilder; am Ende entsteht `details_<szene>.png` als Bogen.
+
+var main: Node
+var opts := {"aus": "/tmp", "stunde": "15", "szene": "laden", "laden": "", "wetter": "clear"}
+var shots: Array[Image] = []
+var cam: Camera3D
+
+
+func _go(n: int) -> void:
+	RenderingServer.render_loop_enabled = false
+	for i in n:
+		await process_frame
+	RenderingServer.render_loop_enabled = true
+
+
+func _snap(from: Vector3, to: Vector3, fov := 65.0) -> void:
+	cam.fov = fov
+	cam.look_at_from_position(from, to)
+	cam.make_current()
+	RenderingServer.render_loop_enabled = true
+	for i in 2:
+		await process_frame
+		cam.make_current()
+	var img := root.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	shots.append(img)
+	img.save_png(String(opts["aus"]) + "/details_%s_%s_%d.png" % [opts["szene"], opts["stunde"], shots.size()])
+	print("Bild ", shots.size())
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := String(a).trim_prefix("--").split("=", true, 1)
+		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var gs := root.get_node("GameState")
+	gs.save_path = "user://shot_details_%d.json" % OS.get_process_id()
+	gs.autosave_enabled = false
+	gs.delete_save()
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"new": "1", "systems": "details,shops,obstacles,figures,life", "nopatrol": "1", "nocustomers": "1", "hour": opts["stunde"], "weather": opts["wetter"]}
+	root.add_child(main)
+	RenderingServer.render_loop_enabled = false
+	while not main.game_ready:
+		await process_frame
+	main.day_night.running = false
+	main.day_night.hour = float(opts["stunde"])
+	main.day_night.target_hour = main.day_night.hour
+	main.day_night.apply()
+	gs.hour = main.day_night.hour
+	main.hud.visible = false
+	cam = Camera3D.new()
+	cam.far = 900.0
+	main.add_child(cam)
+	await call("_" + String(opts["szene"]))
+	var w := shots[0].get_width()
+	var h := shots[0].get_height()
+	var cols := 2 if shots.size() < 5 else 3
+	var sheet := Image.create(w * cols, h * ceili(shots.size() / float(cols)), false, Image.FORMAT_RGB8)
+	for i in shots.size():
+		sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
+	sheet.save_png(String(opts["aus"]) + "/details_%s_%s.png" % [opts["szene"], opts["stunde"]])
+	print("fertig")
+	quit()
+
+
+func _stand(at: Vector3) -> void:
+	main.player.global_position = Vector3(at.x, 0.25, at.z)
+	cam.global_position = at
+	cam.make_current()
+
+
+## Laden: erst ein Loch mit Rissen, dann mehrere, dann herausgefallen, von nah und schräg.
+func _laden() -> void:
+	var g: Node = main.systems["details"].parts["glass"]
+	for real: bool in [true, false]:
+		var it: Dictionary = {}
+		for x: Dictionary in (get_first_node_in_group("shop_fronts").get("items") as Array):
+			if RoomPlan.of(String(x["key"])).is_empty() == real or x["goods"] != null or x["kind"] in ["leer", "bar", "brauhaus", "kneipe", "restaurant"] or (opts["laden"] != "" and real and x["key"] != opts["laden"]):
+				continue
+			if it.is_empty() or Vector2(x["x"], x["z"]).length() < Vector2(it["x"], it["z"]).length():
+				it = x
+		var cells: Array = g.panes_of(it).filter(func(p: Dictionary) -> bool: return (p["c"] as Vector3).y < 2.0)
+		var p: Dictionary = cells[0]
+		var out: Vector3 = g._out(p)
+		var side: Vector3 = g._side(p)
+		var c: Vector3 = p["c"]
+		_stand(c + out * 4.0 + side * 1.5)
+		await _go(300)
+		g._rng.seed = 5
+		g.hit_pane(p, c + side * 0.15 + Vector3(0, 0.25, 0), -out, GlassBalance.SOURCES["stab"], false)
+		g.hit_pane(p, c - side * 0.3 + Vector3(0, -0.2, 0), -out, {"fall": 0.0, "next": 0.0}, false)
+		if cells.size() > 1:
+			g.hit_pane(cells[1], cells[1]["c"], -out, GlassBalance.SOURCES["car"], false)
+		await _go(9)
+		await _snap(c + out * 3.4 + side * 2.2 + Vector3(0, 0.2, 0), c + side * 0.9)
+		await _go(100)
+		await _snap(c + out * 1.5 + side * 0.2 + Vector3(0, 0.15, 0), c)
+		await _snap(c + out * 3.0 + side * 2.6 + Vector3(0, 0.5, 0), c + side * 0.9 + Vector3(0, -0.5, 0))
+
+
+func _haus() -> void:
+	var g: Node = main.systems["details"].parts["glass"]
+	var at: Vector3 = main.player.global_position
+	var list: Array = g.near(at + Vector3(0, 2, 0), 45.0).filter(func(p: Dictionary) -> bool: return p["shop"] == "" and (p["c"] as Vector3).y < 8.0)
+	var p: Dictionary = list[0]
+	var out: Vector3 = g._out(p)
+	var side: Vector3 = g._side(p)
+	var c: Vector3 = p["c"]
+	_stand(c + out * 7.0)
+	await _go(200)
+	var n := 0
+	for q: Dictionary in g.near(c, 6.0):
+		if q["shop"] != "" or n > 6:
+			continue
+		g.hit_pane(q, (q["c"] as Vector3) + side * (0.22 if n % 3 else -0.25) + Vector3(0, -0.2, 0), -out, GlassBalance.SOURCES["car" if n % 2 == 1 else "stab"], false)
+		n += 1
+	await _go(100)
+	await _snap(c + out * 3.2 + side * 0.6, c, 55.0)
+	await _snap(c + out * 7.5 + side * 3.0 + Vector3(0, -c.y + 1.7, 0), c, 60.0)
+	await _snap(c + out * 1.7 + side * 0.4, c, 60.0)
+	await _snap(c + out * 14.0 - side * 5.0 + Vector3(0, -c.y + 1.7, 0), c, 60.0)
+
+
+func _mast(kind: String, far := 0.0) -> Dictionary:
+	var best := {}
+	for c: Array in main.systems["obstacles"].masts.cells.values():
+		for p: Dictionary in c:
+			if p["kind"] == kind and (p["pos"] as Vector3).length() >= far and (best.is_empty() or (p["pos"] as Vector3).length() < (best["pos"] as Vector3).length()):
+				best = p
+	return best
+
+
+func _fontaene() -> void:
+	var p := _mast("hydrant")
+	var at: Vector3 = p["pos"]
+	var away := (Vector3(0, at.y, 0) - at).normalized()
+	_stand(at + away * 8.0 + Vector3(0, 1.6, 0))
+	await _go(250)
+	main.systems["obstacles"].masts.kink(p, -away.cross(Vector3.UP) * 9.0)
+	await _go(24)
+	await _snap(at + away * 8.0 + Vector3(0, 1.6, 0), at + Vector3(0, 1.9, 0))
+	await _go(400)
+	await _snap(at + away * 8.0 + Vector3(0, 1.6, 0), at + Vector3(0, 1.9, 0))
+	await _snap(at + away * 3.2 + away.cross(Vector3.UP) * 1.5 + Vector3(0, 1.6, 0), at + Vector3(0, 1.0, 0))
+	for i in 40:
+		main.systems["details"].parts["street"].fountains[0].tick(0.5, Vector2(0.4, 0.2))
+	await _go(5)
+	await _snap(at + away * 7.0 + away.cross(Vector3.UP) * 6.0 + Vector3(0, 2.6, 0), at + Vector3(0, 1.0, 0))
+
+
+func _laterne() -> void:
+	var street: Node = main.systems["details"].parts["street"]
+	var box: Vector3 = street._boxes[0]
+	for b: Vector3 in street._boxes:
+		if street.lanterns(b, 60.0).size() > street.lanterns(box, 60.0).size():
+			box = b
+	var lamps: Array = street.lanterns(box, 60.0)
+	var mid := Vector3.ZERO
+	for l: Dictionary in lamps:
+		mid += (l["pos"] as Vector3) / lamps.size()
+	var dir := Vector3(mid.x - box.x, 0, mid.z - box.z).normalized()
+	var eye := box - dir * 5.0 + Vector3(0, 1.9, 0)
+	_stand(eye)
+	await _go(300)
+	await _snap(eye, box + dir * 9.0 + Vector3(0, 1.8, 0))
+	street.blow_box(street._boxes.find(box))
+	await _go(30)
+	await _snap(eye, box + dir * 9.0 + Vector3(0, 1.8, 0))
+	await _go(160)
+	await _snap(eye, box + dir * 9.0 + Vector3(0, 1.8, 0))
+	main.systems["obstacles"].masts.mend_all()
+	var p: Dictionary = lamps[0]
+	var head: Vector3 = (p["xf"] as Transform3D) * Vector3(0.0, 4.75, 1.0)
+	main.systems["obstacles"].masts.smash_lamp(p)
+	await _go(8)
+	await _snap(head + Vector3(2.5, -2.6, 2.5), head + Vector3(0, -0.4, 0))

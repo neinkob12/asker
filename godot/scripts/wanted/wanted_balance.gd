@@ -41,6 +41,7 @@ const CRIMES := {
 	"bike_theft": {"points": 7.0, "attention": 18.0, "text": "Fahrraddiebstahl"},      # Auftrag 63: Rad, Roller, Moped
 	"assault": {"points": 10.0, "attention": 30.0, "text": "Schlägerei"},
 	"robbery_ped": {"points": 26.0, "attention": 65.0, "text": "Raub auf der Straße"},         # Auftrag 55 (`actions`)
+	"vandalism": {"points": 7.0, "attention": 20.0, "text": "Eingeschlagene Scheibe"},         # Auftrag 67 (`details`)
 	"pickpocket": {"points": 6.0, "attention": 15.0, "text": "Taschendiebstahl"},
 }
 const REPEAT_WINDOW := 8.0               # s, siehe `repeat`
