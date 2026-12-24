@@ -10,12 +10,13 @@ Bilder unter `assets/platz/strasse/`, Bauskripte unter `tools/platz/`.
 |---|---|---|
 | Ladenfronten | `fronten.gd`, `build_fronten.py` | 90 Fronten mit denselben Läden, Namen, Maßen, Türen und Fenstern wie bisher, aber mit Profilen, Fasen, Sockel, Klinker, Buchstaben mit Tiefe, Leuchtkästen, Markisen mit Falten |
 | Schaufenster | `schaufenster.gdshader`, `build_auslagen.py`, `ladenszene.py` | 16 Ladenräume in Cycles gerechnet (Farbe und Tiefe); der Shader läuft durch Auslage und Raum, beim Vorbeigehen verschiebt sich alles richtig |
-| Spiegelbild | `spiegel.gdshaderinc`, `build_rundum.py` | Rundbild des Platzes, Tag und Nacht, in Schaufenstern und Wohnungsfenstern |
+| Spiegelbild | `spiegel.gdshaderinc`, `build_rundum.py` | Je ein Rundbild vom Platz und aus der Severinstraße, Tag und Nacht, in Schaufenstern und Wohnungsfenstern |
 | Boden | `boden.gdshaderinc` (in `ground.gdshaderinc`), `build_materialien.py`, `build_spuren.py` | 2K-Karten mit Höhe: Asphalt mit Rissen und Flicken, Pflaster und Platten mit Fugen; Rollspuren, Öl, Bremsspuren, Dreck an Hauswänden |
 | Hauswände | `wand.gdshaderinc` (in `fassade`, `fassade_teil`) | Putz und Klinker in 2K, Haarrisse, ausgebesserte Stellen, Rußfahnen, feuchter Sockel, Ruß und Moos auf Gesimsen |
 | Torburg | `stone.gdshader` | Bruchstein mit Tiefe, Regenläufe, Moos |
+| Rollgitter, Auslagen | `shop_front.gdshader` (`platz_teil`) | Alte Netze, neue Oberfläche: Blechlamellen, Griffspuren, Dreck unten |
 | Straßenmöbel | `prop.gdshader` | Regenläufe, abgeplatzter Lack mit Rost, Kratzer; alles gerechnet, keine neuen Netze |
-| Kleinkram | `kleinkram.gd`, `build_kleinkram.py` | Laub unter Bäumen und an Kanten, Unkraut an Wänden, Kippen, Papier, Aufkleber an Masten, Pappplakate an Laternen. Ohne Kollision, nicht im Wegenetz |
+| Kleinkram | `kleinkram.gd`, `build_kleinkram.py` | Laub unter Bäumen und an Kanten, Unkraut an Wänden, Kippen, Papier, Aufkleber an Masten, Pappplakate an Laternen, Schmierereien am Sockel, Drahtseile über schmalen Straßen. Ohne Kollision, nicht im Wegenetz |
 
 ## Regeln
 
@@ -27,3 +28,48 @@ Bilder unter `assets/platz/strasse/`, Bauskripte unter `tools/platz/`.
 - Eine neue Raumart: Szene in `build_auslagen.py`, Eintrag in `ROOMS` und `ROOM_OF` (`build_fronten.py`), Reihenfolge gleich halten.
 - Materialfelder heißen `P_*` in `strasse_mat.gdshaderinc` und stehen in derselben Reihenfolge in `build_materialien.py`.
 - `build_auslagen.py` braucht das Python-Paket `bpy` und rund vier Minuten je Raum; `--nur=<art>` rechnet einen, `--packen` baut nur die Bilder.
+- **Shader immer auch mit Bild prüfen.** Die Prüfungen ohne Bildschirm übersetzen keine Shader: Ein fehlendes `#include` fiel nur im gerenderten Lauf auf.
+- Helle Flächen sind gedeckelt (Putz 0,62, Stuck und Fronten 0,65), weil das neue Licht (Teil A) sie sonst ausbrennt.
+
+## Vorher und nachher
+
+Oben der alte Stand, unten der neue zusammen mit dem Licht aus Teil A (`claude/f68-licht`, Stand 55ff876). Der Sprung kommt also aus beiden Teilen.
+
+![Severinstraße am Tag](bilder/strasse_severin_tag.jpg)
+![Platz am Tag](bilder/strasse_platz_tag.jpg)
+![Severinstraße, oben Nacht, unten Abend](bilder/strasse_severin_abend.jpg)
+![Platz in der Nacht](bilder/strasse_platz_nacht.jpg)
+
+Scheiben von nah (Tag) und die Zeile am Abend, beide neu:
+
+![Scheiben und Abend](bilder/strasse_scheiben.jpg)
+
+## Zahlen
+
+Im eigenen Zweig ohne Teil A gemessen, gleicher Blick, einmal mit `platz 0` und einmal mit dem neuen Bild (Software-Grafikkarte, 960 x 540):
+
+| Blick | Dreiecke aus | Dreiecke an | Aufrufe aus | Aufrufe an |
+|---|---|---|---|---|
+| Platz zur Torburg, 13 Uhr | 1,10 Mio. | 1,68 Mio. | 1704 | 1801 |
+| Severinstraße, 13 Uhr | 1,30 Mio. | 1,73 Mio. | 1295 | 1350 |
+
+Texturspeicher: 347 MB vor diesem Teil, 554 MB danach. Ist das neue Bild einmal geladen, bleibt der Speicher auch nach dem Ausschalten belegt.
+Neue Dateien: rund 52 MB, die größte 24 MB. Mit dem Licht aus Teil A meldet dieselbe Messung 5,2 GB Texturen; das kommt nicht aus diesem Teil.
+
+## Was noch nach Spiel aussieht
+
+- Hohe, glatte Hauswände wirken aus der Ferne eintönig, Hauskanten sind weiter messerscharf (nicht gemacht).
+- Auslagen auf dem Gehweg, Tische und Straßenmöbel haben nur eine neue Oberfläche, die groben Formen sind die alten.
+- Die Ware in den Schaufenstern ist aus einfachen Modellen gerechnet; bei Mode und Schuhen sieht man das von nah.
+- In breiten Scheiben am Platz spiegeln die alten Bäume als grüne Flächen. Das Rundbild zeigt auch sonst den Stand ohne Teil A bis C und
+  sollte nach dem Zusammenführen einmal neu aufgenommen werden (`build_rundum.py`).
+- An den Kanten der runden Tortürme ist der Schatten leicht als Naht zu sehen.
+
+## Ungeprüft
+
+- Bildrate: nie gemessen, es gab nur eine Software-Grafikkarte. Der Schaufenster-Shader geht je Bildpunkt viele Schritte durch das Tiefenbild
+  und ist der teuerste neue Shader.
+- Bewegung: nur Standbilder gesehen. Ob beim Gehen etwas flimmert oder das Überblenden in den echten Raum auffällt, ist offen.
+- Ein Absturz in der Software-Grafikkarte (Lavapipe, beim Übersetzen eines Shaders) trat einmal auf und danach in keinem Lauf mehr.
+- „Aus“ gegen den alten Stand verglichen: Häuser, Boden und Fronten sind am Tag gleich; Leute, Laub, Dunst und gestreamte Laden-Räume
+  wechseln von Lauf zu Lauf.
