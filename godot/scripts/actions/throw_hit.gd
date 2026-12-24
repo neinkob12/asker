@@ -74,6 +74,8 @@ func _on_body(other: Node) -> void:
 	elif other.is_in_group("vehicles") and not _done.has(other) and power > 3.0:
 		_done.append(other)
 		hit_vehicle(other as Node3D, kind, clampf(power * CarryBalance.HIT_CAR, 0.4, CarryBalance.HIT_CAR_MAX), power >= CarryBalance.HIT_GLASS, body.global_position, speed)
+	elif other is StaticBody3D and speed > 6.0 and power > 2.0:            # Auftrag 67 (`details`): ein Wurf ins Fenster
+		Events.send("glass_hit", {"pos": body.global_position, "dir": _vel, "source": "throw", "player": true, "claimed": false})
 	if not _scared and power >= CarryBalance.SCARE_FROM:
 		_scared = true
 		scare(body.get_tree(), body.global_position, ped, from)

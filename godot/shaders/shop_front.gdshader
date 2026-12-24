@@ -18,6 +18,7 @@ varying vec3 v_world;
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "bruch.gdshaderinc"
 
 void vertex() {
 	face_col = vec4(pow(CUSTOM0.rgb, vec3(2.2)), CUSTOM0.a);
@@ -29,6 +30,16 @@ void vertex() {
 void fragment() {
 	ALBEDO = face_col.rgb;
 	vec3 mirror = vec3(0.0);
+	vec4 kaputt = vec4(0.0);                // Auftrag 67: zerbrochene Scheibe
+	float px = length(fwidth(v_world));
+	if (bruch_zahl > 0 && face_col.a < 0.006) {
+		vec2 q;
+		int nr = bruch_finden(v_world, CAMERA_POSITION_WORLD, true, q);
+		if (nr >= 0) {
+			vec2 halb = bruch[nr * 4 + 1].xy;
+			kaputt = bruch_bild(nr, q, -halb, halb, px);
+		}
+	}
 	if (face_col.a > 0.002 && face_col.a < 0.006) {
 		// Runde Ware hinter der Scheibe (Auftrag 59): die Spiegelung gehört zur Scheibe, nicht zur Rundung, deshalb hier nur ein Hauch
 		ALBEDO *= mix(0.55, 0.9, night);
@@ -37,7 +48,7 @@ void fragment() {
 		// Schaufenster ohne eigene Glasscheibe (spart durchsichtige Flächen): Am Tag ist es drinnen dunkler, dazu spiegelt sich oben der
 		// Himmel und unten die Straße, je flacher der Blick, desto stärker.
 		ALBEDO *= mix(0.5, 0.9, night);
-		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL + vec3(kaputt.zw, 0.0))), 0.0)).xyz;
 		float f = 0.05 + 0.75 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		mirror = mix(mix(vec3(0.13, 0.13, 0.13), vec3(0.62, 0.74, 0.88), smoothstep(0.02, 0.14, r.y)), vec3(0.012, 0.014, 0.03), night) * f;
 		float probe = probe_maske();
@@ -46,6 +57,11 @@ void fragment() {
 			vec3 well = vec3(vnoise(v_world.xy * 0.9) - 0.5, vnoise(v_world.zy * 0.8 + 7.0) - 0.5, vnoise(v_world.xz + v_world.y) - 0.5) * 0.035;
 			mirror = mix(mirror, stadt_spiegel(normalize(r + well)) * (schlick(0.09, dot(NORMAL, VIEW)) * 1.15), probe);
 		}
+	}
+	if (kaputt.x > 0.5) {
+		mirror = vec3(0.0);                  // kein Glas mehr: nichts spiegelt
+	} else if (kaputt.y > 0.0) {
+		mirror = mix(mirror, mix(probe_horizont * 0.75 + 0.1, vec3(0.13, 0.12, 0.1), probe_nacht), kaputt.y);
 	}
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.25;

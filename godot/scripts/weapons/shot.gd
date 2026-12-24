@@ -197,7 +197,8 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 	var pos: Vector3 = hit["position"]
 	# Auftrag 56: das System `carfire` rechnet den Motorschaden für alle Autos (auch geparkte und im Verkehr) und setzt `claimed`
 	var shot := {"node": col, "pos": pos, "dir": dir, "weapon": String(def.get("short", "")), "scale": scale, "holes": holes, "claimed": false}
-	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks"):
+	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks") \
+			or col.is_in_group("twowheelers") or col.is_in_group("fallen_bikes") or (col is CollisionObject3D and (col as CollisionObject3D).collision_layer & 128 != 0):      # Zweiräder, auch am Straßenrand (Auftrag 67)
 		Events.send("vehicle_shot", shot)
 	var out := {"kind": "vehicle", "surface": ShotSurface.of(hit)}
 	if holes and _glass(col, pos, dir):
@@ -214,6 +215,10 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 		_show(out["surface"], hit, dir, gore, scale, false)
 		out["kind"] = "prop"
 	else:
+		if String(out["surface"]) == "glass":            # Auftrag 67 (`details`): die Scheibe bricht, das Loch zeichnet sie dann selbst
+			var glass := {"pos": pos, "dir": dir, "source": ("pellet" if def.has("pellets") else "shot") if holes else ("stab" if String(def.get("short", "")) == "Messer" else "melee"), "claimed": false}
+			Events.send("glass_hit", glass)
+			holes = holes and not bool(glass["claimed"])
 		_show(out["surface"], hit, dir, gore, scale, holes)
 		out["kind"] = "world"
 	return out

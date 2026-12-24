@@ -361,8 +361,46 @@ static func set_environment(new_night: float, new_wet: float) -> void:
 			continue
 		alive.append(w)
 		m.set_shader_parameter("lift", FiguresBalance.NIGHT_LIFT * night)
-		m.set_shader_parameter("wet", wetness)
+		m.set_shader_parameter("wet", maxf(wetness, float(m.get_meta("soaked", 0.0))))
 	_mats = alive
+
+
+## Eine Figur ist nass geworden (Rhein, Pfütze; Auftrag 67): 0 trocken .. 1 triefend. Trocknet mit `dry` (Anteil je Aufruf).
+static var _soaked: Array = []
+static var _dry_acc := 0.0
+
+
+static func soak(model: Node, amount: float) -> void:
+	if model == null:
+		return
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for m: Material in [mi.material_override, mi.get_surface_override_material(0) if mi.get_surface_override_material_count() > 0 else null, mi.mesh.surface_get_material(0) if mi.mesh != null and mi.mesh.get_surface_count() > 0 else null]:
+			var sm := m as ShaderMaterial
+			if sm == null or sm.shader != _shader:
+				continue
+			sm.set_meta("soaked", maxf(float(sm.get_meta("soaked", 0.0)), amount))
+			sm.set_shader_parameter("wet", maxf(wetness, float(sm.get_meta("soaked"))))
+			if not _soaked.any(func(w: WeakRef) -> bool: return w.get_ref() == sm):
+				_soaked.append(weakref(sm))
+
+
+static func dry(share: float) -> void:
+	_dry_acc += share
+	if _soaked.is_empty() or _dry_acc < 0.02:
+		_dry_acc = 0.0 if _soaked.is_empty() else _dry_acc
+		return
+	var left := []
+	for w: WeakRef in _soaked:
+		var m := w.get_ref() as ShaderMaterial
+		if m == null:
+			continue
+		var v := maxf(float(m.get_meta("soaked", 0.0)) - _dry_acc, 0.0)
+		m.set_meta("soaked", v)
+		m.set_shader_parameter("wet", maxf(wetness, v))
+		if v > 0.0:
+			left.append(w)
+	_soaked = left
+	_dry_acc = 0.0
 
 
 ## Blick und Lidschlag einer Figur setzen (Instanz-Werte des Shaders, nur an der nahen Stufe).
