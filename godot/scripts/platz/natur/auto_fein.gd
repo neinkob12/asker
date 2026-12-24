@@ -398,6 +398,8 @@ class Kleid:
 				_uncover(mi)
 		for mi: Variant in [fine, ground] + leaves.values() + brakes:
 			if is_instance_valid(mi):
+				for i in (mi as MeshInstance3D).get_surface_override_material_count():      # sonst sterben die eigenen Materialien vor dem Netz
+					(mi as MeshInstance3D).set_surface_override_material(i, null)
 				(mi as Node).queue_free()
 		if is_instance_valid(car):
 			_wheels(false)
