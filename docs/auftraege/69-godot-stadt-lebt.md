@@ -71,3 +71,17 @@ Kneipen, Glocken, ferne Sirenen, Stimmen aus Fenstern, Schritte je Untergrund un
 - **Prüfungen:** `load_all -d`, die eigene, `check_systems`, `check_together`, `check_contacts`, `check_scenarios.sh`. Höchstens zwei Subagents.
 - **Sichern:** nach jedem fertigen Stück committen und pushen. Ein halbes Thema ist besser fertig als ein ganzes angefangen.
 - **Fertig:** Draft-PR gegen `claude/dazzling-clarke-irk87b`, **nicht selbst mergen**, `CLAUDE.md` und diesen Plan nicht ändern. Meldung an die Hauptsession: die Liste „Das kann man jetzt erleben, und so findet man es“, was offen ist, was nur im Bild oder gar nicht gesehen wurde.
+
+## Stand (24.12.2026)
+
+Alle fünf Systeme sind im Sammelzweig zusammengeführt. Kleine Nacharbeiten laufen noch.
+
+Rechenzeit des Hauptfadens (`perf_stress.gd`, ohne Grafik, langsamer Cloud-Rechner, Mittel aus zwei Paaren; `aus` = alle fünf Systeme mit `=0`):
+
+| Lage | aus | an | mehr |
+|---|---|---|---|
+| ruhig am Platz | 18,3 ms | 22,2 ms | 3,9 ms (21 %) |
+| Severinstraße unter Leuten | 26,2 ms | 29,5 ms | 3,3 ms (13 %) |
+| Unfall in der Menge | 24,4 ms | 27,1 ms | 2,7 ms (11 %) |
+
+Die Läufe streuen um rund 2 ms. Die Summe ist größer als die Einzelwerte der Systeme (zusammen rund 1,2 ms): Es sind auch mehr Leute unterwegs. Eine Bildrate auf echter Hardware hat niemand gemessen.
