@@ -20,6 +20,10 @@ var _on := false
 
 func setup() -> void:
 	name = "Ruecklicht"
+
+
+## Erst beim ersten Einschalten: Die Netze kosten auch unsichtbar Grafikspeicher.
+func _build() -> void:
 	for key: String in NETS:
 		var path := "res://assets/platz/licht/voxel_%s.res" % key
 		if not ResourceLoader.exists(path):
@@ -61,17 +65,19 @@ func _plain_light(n: Node) -> void:
 
 func apply(on: bool, high: bool) -> void:
 	var want := on and high
+	if want and _nets.is_empty():
+		_build()
 	if want and not get_tree().node_added.is_connected(_plain_light):
 		get_tree().node_added.connect(_plain_light)
 		for l: Node in get_tree().root.find_children("*", "Light3D", true, false):
 			_plain_light(l)
 	elif not want and get_tree().node_added.is_connected(_plain_light):
 		get_tree().node_added.disconnect(_plain_light)
+	_on = want
 	for g in _nets:
 		g.visible = want
 	for r in _probes:
 		r.visible = want
-	_on = want
 
 
 ## Höchstens eine Sonde je Aufruf fotografiert neu, wenn sich die Helligkeit (`light`) oder das Wetter seitdem deutlich geändert hat.

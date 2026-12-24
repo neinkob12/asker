@@ -28,7 +28,7 @@ func _initialize() -> void:
 	# `weather: clear` legt das Wetter fest: Sonst bestimmt der Tagesplan des Straßenlebens, ob um 13 Uhr ein Gewitterhimmel steht, und
 	# der schaltet absichtlich Lampen an (`night_floor` in `day_night.gd`): Ursache des schwankenden Fehlers „am Tag brennt keine
 	# Laterne“ (12 bis 18 brannten bei dunklem Himmel).
-	main.args = {"systems": "all", "new": "1", "hour": "13", "weather": "clear"}
+	main.args = {"systems": "all", "new": "1", "hour": "13", "weather": "clear", "platz": "0" if "--platz=0" in OS.get_cmdline_user_args() else "1"}      # Auftrag 68: `--platz=0` prüft das alte Licht (12 Laternen)
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
@@ -191,10 +191,10 @@ func _run() -> void:
 	main.day_night.apply()
 	await _frames(70)
 	var night_lit := _lit_count(lamps)
-	ok(night_lit == StreamBalance.LAMP_BUDGET, "nachts brennen genau %d Laternen (%d)" % [StreamBalance.LAMP_BUDGET, night_lit])
+	ok(night_lit == int(main.world.lamp_budget.budget), "nachts brennen genau %d Laternen (%d)" % [int(main.world.lamp_budget.budget), night_lit])
 	ok(_lit_are_nearest(lamps, main.player.global_position), "die brennenden sind die nächsten (mit Toleranz für den Wechselbonus)")
 	var lit_e := _lit_energy(lamps)
-	ok(lit_e > 2.0 and lit_e <= StreamBalance.LAMP_ENERGY + 0.01, "brennende Laternen mit voller Helligkeit: %.2f" % lit_e)
+	ok(lit_e > 2.0 and lit_e <= (StreamBalance.LAMP_ENERGY * main.world.lamp_budget.gain) + 0.01, "brennende Laternen mit voller Helligkeit: %.2f" % lit_e)
 	# Weitergehen: Auswahl wechselt ohne Sprung (Helligkeit eines Lichts ändert sich je Bild nur um den Blendschritt)
 	var prev := _energies(lamps)
 	var max_ratio := 0.0
@@ -209,20 +209,20 @@ func _run() -> void:
 			if dj > 0.0001:
 				changes += 1
 				# erlaubt: der Blendschritt dieses Bildes (volle Helligkeit in LAMP_FADE_TIME Sekunden)
-				var ratio := dj / (StreamBalance.LAMP_ENERGY * dt / StreamBalance.LAMP_FADE_TIME)
+				var ratio: float = dj / ((StreamBalance.LAMP_ENERGY * main.world.lamp_budget.gain) * dt / StreamBalance.LAMP_FADE_TIME)
 				if ratio > max_ratio:
 					max_ratio = ratio
 					print("         Sprung Lampe %d: %.3f -> %.3f, dt %.3f s, w %.2f, an %s, sichtbar %s" % [k, prev[k], cur[k], dt, lamps.lamps[k]["w"], lamps.lamps[k]["on"], (lamps.lamps[k]["light"] as OmniLight3D).visible])
 		prev = cur
 	ok(changes > 0, "beim Gehen wechselt die Auswahl (Änderungen: %d)" % changes)
 	ok(max_ratio <= 1.6, "kein Aufblitzen: größte Änderung je Bild %.2f-fach des Blendschritts (Grenze 1,6)" % max_ratio)
-	ok(_lit_count(lamps) <= StreamBalance.LAMP_BUDGET * 2, "beim schnellen Gehen höchstens doppeltes Budget (Überblendung): %d" % _lit_count(lamps))
+	ok(_lit_count(lamps) <= int(main.world.lamp_budget.budget) * 2, "beim schnellen Gehen höchstens doppeltes Budget (Überblendung): %d" % _lit_count(lamps))
 	await _frames(60)
-	ok(_lit_count(lamps) == StreamBalance.LAMP_BUDGET, "nach dem Gehen wieder genau %d (%d)" % [StreamBalance.LAMP_BUDGET, _lit_count(lamps)])
+	ok(_lit_count(lamps) == int(main.world.lamp_budget.budget), "nach dem Gehen wieder genau %d (%d)" % [int(main.world.lamp_budget.budget), _lit_count(lamps)])
 	# Versetzen bei Nacht: Auswahl folgt, wieder genau das Budget
 	_put(Vector3(150.0, 0.4, -120.0))
 	await _frames(90)
-	ok(_lit_count(lamps) == StreamBalance.LAMP_BUDGET, "nach dem Versetzen bei Nacht wieder %d Laternen (%d)" % [StreamBalance.LAMP_BUDGET, _lit_count(lamps)])
+	ok(_lit_count(lamps) == int(main.world.lamp_budget.budget), "nach dem Versetzen bei Nacht wieder %d Laternen (%d)" % [int(main.world.lamp_budget.budget), _lit_count(lamps)])
 	ok(_lit_are_nearest(lamps, main.player.global_position), "am neuen Ort sind es die nächsten")
 	ok(int(StreamCells.stats["lamps_on"]) == _lit_count(lamps), "F3-Zählwert Lichter stimmt (%d)" % StreamCells.stats["lamps_on"])
 
@@ -238,7 +238,7 @@ func _run() -> void:
 	lamps.enabled = true
 	await _frames(80)
 	var c3 := stream.census()
-	ok(c3["shapes_off"] > 0 and _lit_count(lamps) == StreamBalance.LAMP_BUDGET, "wieder an: Formen aus %d, Laternen %d" % [c3["shapes_off"], _lit_count(lamps)])
+	ok(c3["shapes_off"] > 0 and _lit_count(lamps) == int(main.world.lamp_budget.budget), "wieder an: Formen aus %d, Laternen %d" % [c3["shapes_off"], _lit_count(lamps)])
 
 	# --- Passanten: Knochenformen nach Abstand, Sturz schaltet sie an ---
 	print("-- Passanten")
@@ -410,7 +410,7 @@ func _lit_are_nearest(lamps: StreamLights, p: Vector3) -> bool:
 	for l in lamps.lamps:
 		dists.append(p.distance_to((l["light"] as OmniLight3D).global_position))
 	dists.sort()
-	var limit: float = dists[mini(StreamBalance.LAMP_BUDGET + 2, dists.size() - 1)] + StreamBalance.LAMP_SWAP_BONUS
+	var limit: float = dists[mini(int(main.world.lamp_budget.budget) + 2, dists.size() - 1)] + StreamBalance.LAMP_SWAP_BONUS
 	for l in lamps.lamps:
 		var li := l["light"] as OmniLight3D
 		if li.visible and li.light_energy > 0.05 and p.distance_to(li.global_position) > limit:

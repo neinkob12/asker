@@ -10,7 +10,7 @@ static var MOODS := [
 	{"at": 5.0, "sun": 3.0, "col": Color(1.0, 0.64, 0.36), "exp": 1.10, "fog": 0.0015, "vol": 0.0024, "sat": 1.05, "glow": 0.5},
 	{"at": 0.0, "sun": 0.7, "col": Color(1.0, 0.47, 0.22), "exp": 1.7, "fog": 0.0019, "vol": 0.0030, "sat": 1.04, "glow": 0.6},
 	{"at": -4.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.9, "fog": 0.0024, "vol": 0.0045, "sat": 1.04, "glow": 0.7},
-	{"at": -13.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.5, "fog": 0.0024, "vol": 0.0042, "sat": 1.05, "glow": 0.8},
+	{"at": -13.0, "sun": 0.0, "col": Color(1.0, 0.42, 0.22), "exp": 1.75, "fog": 0.0024, "vol": 0.0042, "sat": 1.05, "glow": 0.8},
 ]
 const Himmel := preload("res://scripts/platz/licht/himmel.gd")
 const Regen := preload("res://scripts/platz/licht/regen.gd")
@@ -228,7 +228,7 @@ func check() -> Array[String]:
 	apply(true)
 	if env.sky != sky or env.tonemap_mode != Environment.TONE_MAPPER_AGX:
 		bad.append("an: Himmel oder Farbkurve fehlen")
-	if dn.sun.shadow_contact_shadows_allow != true or rueck.get_child_count() < 5:
+	if dn.sun.shadow_contact_shadows_allow != true or (rueck._on and rueck.get_child_count() < 5):
 		bad.append("an: Kontaktschatten, Rückwurf oder Sonden fehlen")
 	apply(false)
 	var before := _state()
