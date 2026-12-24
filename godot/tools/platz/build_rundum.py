@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rundbild des Platzes für die Spiegelung in Scheiben (Auftrag 68, docs/platz/strasse.md).
   python3 -I godot/tools/platz/build_rundum.py <ordner>   liest r_<tag|nacht>_<px|nx|pz|nz|py|ny>.png (90° Blickwinkel, Kamera bei -3, 4, 18)
-  -> assets/platz/strasse/rundum.webp (2048 x 1024 Tag oben, Nacht unten), danach --import"""
+  und dasselbe als s_<tag|nacht>_… aus der Severinstraße (Kamera bei -28, 3, -62). Ohne r_-Bilder bleibt der Platz aus der Datei stehen.
+  -> assets/platz/strasse/rundum.webp (je 2048 x 1024: Platz Tag, Platz Nacht, Straße Tag, Straße Nacht), danach --import"""
 import sys
 from pathlib import Path
 
@@ -12,10 +13,10 @@ OUT = Path(__file__).resolve().parent.parent.parent / "assets" / "platz" / "stra
 W, H = 2048, 1024
 
 
-def faces(folder, time):
+def faces(folder, time, place):
     out = {}
     for f in ("px", "nx", "pz", "nz", "py", "ny"):
-        im = Image.open(Path(folder) / f"r_{time}_{f}.png").convert("RGB")
+        im = Image.open(Path(folder) / f"{place}_{time}_{f}.png").convert("RGB")
         s = im.height                                       # 90° gelten für die Höhe, die Mitte ist quadratisch
         a = np.asarray(im.crop(((im.width - s) // 2, 0, (im.width + s) // 2, s)), np.float32) / 255
         out[f] = a
@@ -47,11 +48,17 @@ def pano(fs):
 
 def main(folder):
     rows = []
-    for t in ("tag", "nacht"):
-        p = pano(faces(folder, t))
+    old = None
+    if not (Path(folder) / "r_tag_px.png").exists():
+        old = np.asarray(Image.open(OUT).convert("RGB"), np.float32) / 255
+    for place, t in (("r", "tag"), ("r", "nacht"), ("s", "tag"), ("s", "nacht")):
+        if place == "r" and old is not None:
+            rows.append(old[H * len(rows):H * (len(rows) + 1)])
+            continue
+        p = pano(faces(folder, t, place))
         if t == "tag":                                      # Himmel am Horizont wird 0,62 (linear), so passt `probe_horizont` als Maßstab
             lin = p ** 2.2
-            sky = np.median(lin[int(H * 0.25):int(H * 0.32)].mean(-1))
+            sky = np.median((lin[int(H * 0.05):int(H * 0.12)] if place == "s" else lin[int(H * 0.25):int(H * 0.32)]).mean(-1))
             p = np.clip(lin * 0.62 / max(sky, 1e-3), 0, 1) ** (1 / 2.2)
         rows.append(p)
     a = np.vstack(rows)
