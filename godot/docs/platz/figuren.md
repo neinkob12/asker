@@ -30,7 +30,7 @@ und Material nach dem Ausziehen mit dem Stand davor.
 - **Neue Person:** eine Zeile in `leute.py` (Mensch, Kleidung, Zubehör, Kopfform) und eine in `leute_daten.gd` (Rolle, Farben), dann bauen.
 - **Farben:** Stoffe übernehmen die alte Farbe, gedämpft (`MUTE`); blaues, grünes und pinkes Haar gibt es hier nicht.
 - **Uniformen** sind erfunden: Aufschrift ja, Wappen, Stern oder Landesabzeichen nein. Was die alte Figur als Extra trägt (Schrift, Schutzweste, Namensschild), trägt
-  die Marke `leute_deckt` und verschwindet, solange das neue Netz es selbst hat.
+  die Marke `leute_deckt` und verschwindet, solange das neue Netz es selbst hat. Helm und Schulterschutz des Einsatzzugs bekommen mit `LeuteModell.snug` eine eigene Lage am neuen Körper.
 - **Mimik:** 15 Verschiebungen je Punkt (Blinzeln, Blick, Lider, Mund, Brauen), gesteuert von `leute_mimik.gd`: Lidschlag, Blickwechsel, Lippen beim Reden, Ärger, Angst.
 - **Trefferflächen** gelten für Haut und Kleidung. Haar, Hutkrempe, Schal und Rucksack fangen keine Kugel ab.
 - **Stufen:** drei Netze und ein eigenes für den Schatten: rund 53.000, 17.000, 4.500 und 16.000 Dreiecke. Keine Übergangszonen: darin wäre eine frisch umgezogene
@@ -54,11 +54,17 @@ und Material nach dem Ausziehen mit dem Stand davor.
 Zwölf Leute: 1,75 Mio. Dreiecke, 1683 Aufrufe. Im Grafikspeicher kommen 196 MB Bilder und 262 MB Netze dazu (alle 54 Personen liegen bereit, unterwegs lädt nichts nach), im
 Repo sind es 79 MB. Laden einmal beim Start: 0,9 s auf diesem Rechner. **Eine Bildrate ist nicht gemessen**, das ging nur mit einem Software-Treiber.
 
-HAENGER
+## Hängt das Spiel beim Umziehen?
+
+Nicht nachstellbar. Dieser Teil startet selbst keinen Auftrag im Hintergrund, und vor dem Laden wartet `PoolWait.quiet()` auf Räume, die gerade entstehen. `tools/stress_leute.gd`
+springt mit echtem Bild von Laden zu Laden und schaltet dabei Vorzeige-Platz und Grafikstufe um: 24 und 12 Runden ohne Stillstand. Gezählt wurde im zweiten Lauf: zehnmal zogen alle um
+(bis zu 78 Leute), sechsmal lief dabei gerade ein Raumbau. Der Stillstand aus Runde 1 war nach allem, was sich messen ließ, der Software-Treiber, der bis zu
+50 s an einem Shader rechnet. Ausgeschlossen ist ein seltener Hänger damit nicht.
 
 ## Was noch nach Spiel aussieht
 
 - Haar besteht aus Strähnen-Karten: Von ganz nah sieht man bei mittellangem Haar einzelne Büschel, helles und graues Haar wirkt im Sonnenlicht zu hell.
+- Weit offener Mund: Zähne im Schatten bläulich.
 - Dunkle Haut glänzt etwas zu stark, Grübchen und Falten bewegen sich bei der Mimik nicht mit.
 - Kapuze, Schürze und Kittel sind steif, Stoff schwingt nicht. Eine Jeans hat eine gestickte Blume aus der Vorlage.
 - Uniform und Personal haben wenige Gesichter (Polizei sechs, Rettung, Feuerwehr, Bauhof, Fahrer je zwei): Dort kommen Doppelte vor.

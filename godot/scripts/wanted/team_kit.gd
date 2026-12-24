@@ -159,6 +159,8 @@ static func dress(o: Node3D, shield: bool) -> void:
 		_add(head, _shell("helm", 0.158, false), shell, Vector3(0, 0.115, 0.0), Vector3.ZERO, fit)
 		# Visier: leicht getönt vor dem Gesicht, der Rand des Helms darüber
 		_add(head, _shell("visier", 0.166, true), _mat("visier", Color(0.42, 0.52, 0.66, 0.26), 0.1, true), Vector3(0, 0.115, 0.004), Vector3.ZERO, fit)
+		for part in head.get_children():
+			LeuteModell.snug(part, Vector3(0, -0.030, 0.026), Vector3(0.78, 0.84, 0.80))
 	var chest := _at_bone(skeleton, "DEF-spine.003")
 	if chest != null:
 		chest.set_meta(LeuteModell.COVERED, true)
@@ -186,6 +188,7 @@ static func dress(o: Node3D, shield: bool) -> void:
 		var arm := _at_bone(skeleton, "DEF-upper_arm" + side)
 		if arm != null:
 			_add(arm, _sphere("schulter", 0.085), shell, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1.0, 0.8, 1.0))
+			LeuteModell.snug(arm.get_child(0), Vector3(0.012 if side == ".L" else -0.012, -0.03, 0.022), Vector3(0.86, 0.9, 0.80))
 	LeuteModell.cover(o.get("model"))
 	if shield:
 		var root: Node3D = o.get("model")

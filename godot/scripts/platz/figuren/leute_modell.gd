@@ -30,6 +30,7 @@ const HULLS := DIR + "huellen.bin"
 ## Schürze, Kittel oder Jacke eines Mitarbeiters (`ClerkLook`, Ebene) -> Rolle der Leute
 const LAYERS := {"bib": "latz", "work": "latz", "apron": "latz", "half": "halb", "kittel": "kittel", "blazer": "anzug"}
 const COVERED := &"leute_deckt"   # Marke an Schrift und Ausrüstung, die das neue Aussehen schon im Netz hat
+const SNUG := &"leute_sitz"       # Marke an Ausrüstung mit zwei Lagen: [am alten Körper, am neuen]
 
 const ZEUG_MITTE := 0.5
 const MUTE := 0.62                # echter Stoff ist blasser als die alten Figurenfarben
@@ -436,6 +437,13 @@ static func cover(model: Node) -> void:
 	for n: Node in model.find_children("*", "Node3D", true, false):
 		if n.has_meta(COVERED):
 			(n as Node3D).visible = dressed(model) != bool(n.get_meta(COVERED))
+		if n.has_meta(SNUG):
+			(n as Node3D).transform = n.get_meta(SNUG)[1 if dressed(model) else 0]
+
+
+## Gibt einem Stück Ausrüstung eine eigene Lage am neuen Körper (der Kopf dort ist schmaler, die Schultern liegen tiefer).
+static func snug(n: Node3D, shift: Vector3, size: Vector3) -> void:
+	n.set_meta(SNUG, [n.transform, Transform3D(n.transform.basis * Basis.from_scale(size), n.position + shift)])
 
 
 ## Namensschild der Ladenleute: eine kleine Plakette auf der linken Brust, da, wo der Stoff dieser Person liegt (nur aus der Nähe zu sehen).

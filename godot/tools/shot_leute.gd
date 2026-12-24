@@ -38,9 +38,14 @@ func _look(q: int, role: String) -> Dictionary:
 	return PersonLook.roll(q, role if role != "" else "civil")
 
 
+class Wearer extends Node3D:
+	var skeleton: Skeleton3D
+	var model: Node3D
+
+
 func _initialize() -> void:
 	var out := "/tmp"
-	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "miene": "", "stufe": "", "abstand": "1.0", "roh": "1"}
+	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "miene": "", "stufe": "", "abstand": "1.0", "helm": "0", "roh": "1"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			o[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
@@ -101,6 +106,12 @@ func _initialize() -> void:
 			var view := ItemLook.passer_phone()
 			view.position = Vector3(0, 0.05, 0.06)
 			prop.add_child(view)
+		if o["helm"] != "0":                     # Einsatzzug: Helm, Visier, Schultern, jeder Zweite mit Schild
+			var h := Wearer.new()
+			h.model = p
+			h.skeleton = p.find_child("Skeleton3D", true, false) as Skeleton3D
+			load("res://scripts/wanted/team_kit.gd").dress(h, i % 2 == 1)
+			h.free()
 		people.append(p)
 	var cam := Camera3D.new()
 	cam.current = true
