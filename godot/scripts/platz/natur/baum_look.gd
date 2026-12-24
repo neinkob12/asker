@@ -4,15 +4,15 @@ extends RefCounted
 
 const DIR := "res://assets/platz/natur/"
 ## Rinde je Zweigbild: [Bild, Borke am Fuß, Ton]
-const BARK := {"platane": ["platane", true, Color(1, 1, 1)], "linde": ["rinde", false, Color(1.0, 0.98, 0.94)], "ahorn": ["rinde", false, Color(1.1, 1.08, 1.02)],
-	"robinie": ["rinde", false, Color(0.95, 0.90, 0.82)], "birke": ["birke", false, Color(1, 1, 1)]}
+const BARK := {"platane": ["platane", true, Color(1, 1, 1)], "linde": ["rinde", false, Color(1.42, 1.38, 1.30)], "ahorn": ["rinde", false, Color(1.48, 1.44, 1.36)],
+	"robinie": ["rinde", false, Color(1.36, 1.29, 1.18)], "birke": ["birke", false, Color(1, 1, 1)]}
 ## Ton des Laubs (Faktor auf das Blattfoto)
-const LEAF := {"platane": Color(1, 1, 1), "linde": Color(1, 1, 1), "ahorn": Color(1, 1, 1), "robinie": Color(1, 1, 1), "birke": Color(1, 1, 1)}
+const LEAF := {"platane": Color(1.06, 1.04, 1.06), "linde": Color(1.10, 1.07, 1.05), "ahorn": Color(1.12, 1.08, 1.08), "robinie": Color(1, 1, 1), "birke": Color(1, 1, 1)}
 
 ## Nummer `variant` in placement.json -> neue Bäume (abwechselnd). Der junge Baum mit Pfählen (6) bleibt, wie er ist.
 const KINDS := {0: ["linde"], 1: ["pappel"], 2: ["platane_a", "platane_c"], 3: ["ahorn"], 4: ["birke"], 5: ["platane_b"], 7: ["robinie"]}
 ## Stufen: bis zu diesen Abständen (m) nah und mittel, dann fern bis zum Ende. Je Güte (1 mittel, 2 hoch); dazwischen lösen sich die Stufen auf 5 m auf.
-const RANGES := {2: [30.0, 68.0, 230.0], 1: [14.0, 45.0, 180.0]}
+const RANGES := {2: [22.0, 58.0, 230.0], 1: [12.0, 38.0, 180.0]}
 const BAND := 5.0
 
 static var _mats := {}
@@ -37,6 +37,14 @@ static func tree(kind: String, height: float) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.name = "Stufe%d" % i
 		mi.mesh = list[i]
+		if i < 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.add_child(mi)
+	for i in 2:                                          # Schatten wirft immer die nächstgröbere Stufe: spart rund die Hälfte der Dreiecke
+		var mi := MeshInstance3D.new()
+		mi.name = "Schatten%d" % i
+		mi.mesh = list[i + 1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		out.add_child(mi)
 	return out
 
@@ -50,6 +58,10 @@ static func set_ranges(tree_node: Node3D, quality: int) -> void:
 		mi.visibility_range_begin = maxf(from - BAND, 0.0)
 		mi.visibility_range_end = r[i] + BAND
 		mi.set_instance_shader_parameter("stufe", Vector2(from, r[i]))
+	for i in 2:
+		var mi := tree_node.get_child(3 + i) as MeshInstance3D
+		mi.visibility_range_begin = 0.0 if i == 0 else float(r[0])
+		mi.visibility_range_end = r[i]
 
 
 ## Die drei Stufen (nah, mittel, fern) eines Baums; Oberfläche 0 Holz, 1 Laub.

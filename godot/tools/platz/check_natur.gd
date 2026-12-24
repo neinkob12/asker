@@ -1,0 +1,116 @@
+extends SceneTree
+## Prüfung des Teils „Natur und Fahrzeuge“ (Auftrag 68, docs/platz/natur.md):
+##   godot --headless --path godot --script res://tools/platz/check_natur.gd
+## „Aus“ stellt genau den alten Stand her (Sichtweiten, grobe Räder, Glas), Klauen und Umfahren nehmen das feine Modell mit, nichts bleibt übrig.
+
+var bad := 0      # Klassennamen wie `RadPark` stehen hier nicht: Beim Start mit `--script` gibt es die Autoloads noch nicht
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func ok(cond: bool, text: String) -> void:
+	print(("  ok   " if cond else "  FEHLER ") + text)
+	if not cond:
+		bad += 1
+
+
+func _wait(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+## Die groben Ecken aller Räder am Platz, so wie sie in den Zellen stehen
+func _coarse(chunks: Node) -> Array:
+	var out := []
+	for c: Vector2i in chunks.cells:
+		for m: Dictionary in chunks.cells[c]["standing"]:
+			var node: MeshInstance3D = chunks.cells[c]["nodes"][m["layer"]]
+			if load("res://scripts/platz/natur/rad_park.gd").kind_of(m["key"]) == "" or node == null or not load("res://scripts/platz/natur/baum_look.gd").in_place((m["home"] as Transform3D).origin):
+				continue
+			var v: PackedVector3Array = (node.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			out.append([c, m, v.slice(int(m["from"]), int(m["from"]) + (load("res://scripts/finds/finds_models.gd").parts[m["key"]]["pos"] as PackedVector3Array).size())])
+	return out
+
+
+func _run() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://check_natur.json"
+	gs.autosave_enabled = false
+	gs.delete_save()
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.args = {"new": "1", "home": "0", "menu": "0", "systems": "finds,platz", "platz": "natur", "grafik": "hoch"}
+	root.get_viewport().disable_3d = true            # nichts zeichnen: So geht es auch mit echtem Renderer schnell
+	root.add_child(main)
+	while not main.game_ready:
+		await process_frame
+	var sys: Node = main.systems["platz"]
+	var part: Node = sys.parts.get("natur")
+	ok(part != null, "Teil natur ist geladen")
+	if part == null:
+		quit(1)
+		return
+	main.player.global_position = Vector3(5.0, 0.3, 40.0)
+	sys.switch(false)
+	var chunks: Node = main.systems["finds"].chunks
+	var before := []
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 12000:            # Zellen entstehen im Hintergrund: in echter Zeit warten
+		await _wait(30)
+		var now := _coarse(chunks)
+		if now.size() >= 5 and now.size() == before.size() and Time.get_ticks_msec() - t0 > 4000:
+			break
+		before = now
+	ok(before.size() >= 5, "abgestellte Räder am Platz: %d" % before.size())
+	var old_trees: Array = get_nodes_in_group("platz_alte_baeume")
+	ok(not old_trees.is_empty() and (old_trees[0] as Node3D).visible and not part.trees.visible, "aus: alte Bäume, keine neuen")
+	ok(part.cars.all(func(c: Dictionary) -> bool: return c["near"].visibility_range_begin == 0.0 and not c["fine"].visible), "aus: alte Autos ab 0 m")
+	sys.switch(true)
+	await _wait(40)
+	ok(part.trees.visible and not (old_trees[0] as Node3D).visible, "an: neue Bäume (%d), alte weg" % part.trees.get_child_count())
+	ok(part.cars.all(func(c: Dictionary) -> bool: return c["fine"].visible and c["near"].visibility_range_begin == c["fine"].visibility_range_end), "an: feine Autos bis dorthin, wo die alten anfangen (%d Sammelbilder)" % part.cars.size())
+	var n: Array[int] = part.bikes.count()
+	var close: Array = before.filter(func(e: Array) -> bool: return (e[1]["xf"] as Transform3D).origin.distance_to(root.get_camera_3d().global_position) < 44.0)
+	ok(n[1] >= close.size() and close.size() >= 3, "an: Räder im Umkreis ersetzt (%d, davon sicher nah %d, am Platz %d)" % [n[1], close.size(), before.size()])
+	var ids: Array = close.map(func(e: Array) -> String: return e[1]["id"])
+	var flat := _coarse(chunks).filter(func(e: Array) -> bool: return ids.has(e[1]["id"])).all(func(e: Array) -> bool: return (e[2] as PackedVector3Array)[0] == Vector3.ZERO and (e[2] as PackedVector3Array)[7] == Vector3.ZERO)
+	if DisplayServer.get_name() == "headless":
+		print("  --   ohne Renderer ändern sich keine Netze: ob die groben Räder weg sind, zeigt nur der Lauf mit xvfb-run")
+	else:
+		ok(flat, "an: grobe Räder liegen auf null")
+	# Ein Rad wird geklaut, ein anderes verschoben
+	if close.size() >= 2:
+		chunks.hide_item(close[0][0], close[0][1])
+		var xf: Transform3D = close[1][1]["xf"]
+		chunks.move_item(close[1][0], close[1][1]["id"], xf.translated(Vector3(0.5, 0, 0)))
+		await _wait(3)
+		ok(part.bikes.count()[1] == n[1] - 1, "geklautes Rad ist weg, verschobenes noch da")
+		chunks.move_item(close[1][0], close[1][1]["id"], xf)
+		chunks.move_item(close[0][0], close[0][1]["id"], close[0][1]["home"])
+		await _wait(3)
+	# Ein Auto fährt weg: das feine Sammelbild steht in derselben Liste
+	var cars_ok := true
+	for body: StaticBody3D in main.world.parked:
+		var info: Dictionary = body.get_meta("parked_car")
+		for c: Dictionary in part.cars:
+			if info["mmis"][0] == c["near"] and not (info["mmis"] as Array).has(c["fine"]):
+				cars_ok = false
+	ok(cars_ok, "feine Autos hängen an der Liste der geparkten Wagen")
+	for q: int in [1, 0, 2]:
+		load("res://scripts/platz/platz_look.gd").quality = q
+		sys.set_process(false)
+		sys._refresh()
+		await _wait(3)
+		ok(part.trees.visible == (q > 0) and (part.bikes.count()[1] > 0 or q == 0), "Güte %d: neues Bild %s" % [q, "an" if q > 0 else "aus"])
+	sys.switch(false)
+	await _wait(5)
+	var after := _coarse(chunks)
+	var same := after.size() == before.size()
+	for i in mini(after.size(), before.size()):
+		for k in (before[i][2] as PackedVector3Array).size():
+			same = same and (after[i][2][k] as Vector3).distance_to(before[i][2][k]) < 0.0005
+	ok(same, "wieder aus: grobe Räder stehen genau wie vorher")
+	ok(load("res://scripts/life/transit/transit_models.gd").glass().next_pass == null, "wieder aus: altes Glas der Bahn")
+	print("check_natur: %s" % ("alles gut" if bad == 0 else "%d Fehler" % bad))
+	quit(1 if bad > 0 else 0)

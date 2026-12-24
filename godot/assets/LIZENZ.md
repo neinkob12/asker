@@ -38,6 +38,9 @@
 | `shops/handel.*` | Möbel, Tafeln, Bücher, Packungen und Ausstattung der Läden (Handel und Dienste), alle Bilder darin | selbst gemacht (`tools/build_shop_retail.py`, `shopretail_*.py`, `shop_art.py`). Marken, Titel, Autoren und Gesichter erfunden. Schriften in den Bildern: Abril Fatface, Alfa Slab One, Anton, Bebas Neue, Cabin Sketch, Caveat Brush, Crimson Text SemiBold, DM Serif Display, Gloria Hallelujah, Lobster Two, Monoton, Pacifico, Patrick Hand, Poiret One, Righteous (**SIL OFL 1.1**, `../tools/shop_fonts/LIZENZ.txt`) |
 | `fonts/Barlow*.ttf` | Schrift der Anzeigen: Barlow Condensed und Barlow Semi Condensed | **The Barlow Project Authors** (Jeremy Tribby, `github.com/jpt/barlow`), **SIL Open Font License 1.1**, unverändert. Lizenztext: `fonts/OFL.txt`. |
 | `ui/hud_icons.png` | Symbole der Anzeigen (55 Formen: Stern, Geld, Läden, Hände …) | Selbst gezeichnet mit `tools/build_hud_icons.py` (Vielecke in Python), keine fremden Vorlagen. Eigene Arbeit des Projekts. |
+| `platz/natur/rinde*`, `platz/natur/platane*`, `platz/natur/birke*` | Rinde der Bäume am Vorzeige-Platz | **Poly Haven** (polyhaven.com), **CC0 1.0**: `bark_platanus`, `bark_brown_02`; die Birkenrinde ist gerechnet. Gepackt mit `tools/platz/build_bark.py`. |
+| `platz/natur/*laub*`, `platz/natur/*fern*` | Zweige und Laub der Bäume am Vorzeige-Platz | Blattfotos von **ambientCG** (ambientcg.com), **CC0 1.0**: `LeafSet010`, `LeafSet014`, `LeafSet024`; zu Zweigen zusammengesetzt mit `tools/platz/bake_twigs.py`. |
+| `platz/natur/baum_*.glb`, `auto_*.glb`, `rad_*.glb`, `schilder.webp` | Bäume, Autos, Räder und Kennzeichen am Vorzeige-Platz | selbst gemacht (`tools/platz/build_*.py`). Formen ohne Marke, Kennzeichen erfunden (führende Null, solche gibt es nicht). |
 
 Alles Fremde steht auch im Spiel unter „Mitwirkende“ (`../scripts/credits.gd`); neue Einträge gehören an beide Stellen.
 

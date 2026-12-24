@@ -8,7 +8,7 @@ uniform sampler2D farbe : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D relief : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform vec3 ton : source_color = vec3(1.0);
 uniform float relief_staerke = 0.8;
-uniform float durchlicht = 0.55;
+uniform float durchlicht = 0.70;
 uniform float bogen = 2048.0;             // Kantenlänge des Bogens (für weiche Kanten)
 global uniform vec3 wind;
 global uniform float wetter_nass;
@@ -61,9 +61,9 @@ void fragment() {
 	float innen = COLOR.r;
 	vec3 c = t.rgb * ton;
 	c *= mix(vec3(0.86, 0.94, 0.90), vec3(1.16, 1.06, 0.92), v_card.x);
-	c *= mix(0.42, 1.0, smoothstep(0.0, 0.7, innen));
+	c *= mix(0.55, 1.0, smoothstep(0.0, 0.7, innen));
 	ALBEDO = c;
-	AO = mix(0.25, 1.0, innen);
+	AO = mix(0.42, 1.0, innen);
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = mix(0.52, 0.30, wetter_nass);
 	SPECULAR = 0.35 * innen;

@@ -28,6 +28,7 @@ vec3 platz_spiegel(vec3 r, float weich) {
 	float fenster = smoothstep(0.55, 0.80, stock * achse) * (1.0 - weich);
 	wand = mix(wand, mix(wand * 0.55, vec3(0.9, 0.58, 0.28) * 0.6, step(0.6, hash21(floor(vec2(az * 6.05, r.y * 9.87)))) * probe_nacht), fenster * 0.75);
 	vec3 himmel = mix(probe_horizont * 1.05, probe_zenit, smoothstep(0.05, 0.85, r.y));
+	himmel = mix(himmel, vec3(dot(himmel, vec3(0.3, 0.5, 0.2))), 0.40);                       // echter Himmel ist heller und blasser als sein Farbwert
 	vec3 c = mix(wand, himmel, smoothstep(h0 - kante, h0 + kante, r.y));
 	c = mix(c, vec3(0.07, 0.10, 0.045) * hell * 1.2, (1.0 - smoothstep(baum + 0.10 - kante, baum + 0.10 + kante, r.y)) * step(0.02, baum));
 	vec3 strasse = vec3(0.24, 0.235, 0.23) * hell * 0.65;

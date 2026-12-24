@@ -93,3 +93,8 @@ static func furnish(model: String) -> void:
 		m.set_shader_parameter("rear", Vector2((lay["rear"] as Vector3).y, (lay["rear"] as Vector3).z))
 		m.set_shader_parameter("cab_da", 1.0)
 		return
+
+
+## Scheiben von Bahn und Bus: ein zweiter Durchgang spiegelt Himmel und Häuserzeile darüber. Aus nimmt ihn wieder weg.
+static func glaze(glass: StandardMaterial3D, on: bool) -> void:
+	glass.next_pass = material("deckel", "") if on else null

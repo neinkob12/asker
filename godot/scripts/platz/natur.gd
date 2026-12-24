@@ -2,6 +2,7 @@ extends Node3D
 ## Vorzeige-Platz, Teil „Natur und Fahrzeuge“ (Auftrag 68, docs/platz/natur.md): neue Bäume, Hecken, Autos, Zweiräder. Schaltet nur die Anzeige um;
 ## Kollision, Hindernisse und Wegenetz bleiben die alten.
 
+const Transit := preload("res://scripts/life/transit/transit_models.gd")
 const FINE_RANGE := {2: 15.0, 1: 7.0}       # bis hier steht das feine Auto, dazu kommt der Radius der Zelle
 
 var trees: Node3D
@@ -60,8 +61,19 @@ func _park(world: Node) -> void:
 			continue
 		var fine := MultiMeshInstance3D.new()
 		fine.name = "Fein_%d" % cars.size()
-		var mm := near.multimesh.duplicate() as MultiMesh
+		var old := near.multimesh
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = old.use_custom_data
+		mm.use_colors = old.use_colors
 		mm.mesh = AutoLook.mesh(((seen[near]["bodies"][0] as Node).get_meta("parked_car") as Dictionary)["model"])
+		mm.instance_count = old.instance_count
+		for i in old.instance_count:
+			mm.set_instance_transform(i, old.get_instance_transform(i))
+			if old.use_custom_data:
+				mm.set_instance_custom_data(i, old.get_instance_custom_data(i))
+			if old.use_colors:
+				mm.set_instance_color(i, old.get_instance_color(i))
 		fine.multimesh = mm
 		fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF              # Schatten wirft weiter die grobe Stufe
 		fine.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -83,6 +95,7 @@ func apply(on: bool) -> void:
 			BaumLook.set_ranges(t, PlatzLook.quality)
 	if bikes != null:
 		bikes.apply(on)
+	AutoLook.glaze(Transit.glass(), on)
 	for c in cars:
 		var fine: MultiMeshInstance3D = c["fine"]
 		var near: MultiMeshInstance3D = c["near"]

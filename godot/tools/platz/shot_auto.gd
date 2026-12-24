@@ -28,6 +28,8 @@ func _initialize() -> void:
 	var look = load("res://scripts/platz/natur/auto_look.gd")
 	var models_c = load("res://scripts/car_models.gd")
 	var out := String(opts.get("out", "/tmp"))
+	if opts.has("bahn"):
+		await _tram(out)
 	if opts.has("rad"):
 		await _bikes(out)
 	for n: String in String(opts.get("modell", "limousine")).split(","):
@@ -54,6 +56,29 @@ func _initialize() -> void:
 				await process_frame
 			root.get_viewport().get_texture().get_image().save_png("%s/%s_%s%s.png" % [out, n, v, "_alt" if opts.has("alt") else ""])
 		mi.free()
+	print("fertig")
+	OS.kill(OS.get_process_id())
+
+
+## `--bahn=1`: Kopf und Mittelteil der Bahn mit Scheiben
+func _tram(out: String) -> void:
+	var models = load("res://scripts/life/transit/transit_models.gd")
+	if String(opts.get("platz", "1")) == "1":
+		load("res://scripts/platz/natur/auto_look.gd").glaze(models.glass(), true)
+	for e: Array in [["tram_nf_cab", 0.0], ["tram_nf_mid", 9.6]]:
+		for part: Dictionary in [models.part(e[0]), models.part(e[0], "Mitte")]:
+			for key: String in ["solid", "glass"]:
+				if part[key] != null:
+					var mi := MeshInstance3D.new()
+					mi.mesh = part[key]
+					mi.position.z = e[1]
+					root.add_child(mi)
+	for v: Array in [["kopf", Vector3(-4.2, 1.7, -9.5), Vector3(0.0, 1.5, -2.0), 42.0], ["seite", Vector3(-4.6, 1.7, -4.0), Vector3(-1.2, 1.5, 2.0), 52.0]]:
+		cam.look_at_from_position(v[1], v[2])
+		cam.fov = v[3]
+		for i in 3:
+			await process_frame
+		root.get_viewport().get_texture().get_image().save_png("%s/bahn_%s_%s.png" % [out, v[0], opts.get("platz", "1")])
 	print("fertig")
 	OS.kill(OS.get_process_id())
 

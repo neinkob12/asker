@@ -6,14 +6,16 @@ extends Node3D
 
 const DIR := "res://assets/platz/natur/rad_%s.glb"
 const KINDS := ["korb", "weide", "miet", "sport", "roller"]
-const NEAR := {2: 9.0, 1: 4.0}               # feine Stufe bis hier (m), danach das leichtere Netz
+const NEAR := {2: 7.0, 1: 3.5}               # feine Stufe bis hier (m), danach das leichtere Netz
+const OUTER := 45.0                          # weiter weg bleibt das grobe Rad des Kleinlebens stehen
+const SHADOW := 25.0                         # bis hier werfen sie Schatten (immer mit dem leichten Netz)
 const SLOTS := 48                            # höchstens so viele je Art
 const STEP := 0.25                           # so oft (s) wird die Stufe je Rad neu gewählt
 
 var chunks: Node3D                           # FindsChunks
 var active := false
-var items: Array[Dictionary] = []            # {cell, m, kind, xf, near, blank}
-var _mm := {}                                # Art -> [MultiMesh nah, MultiMesh leicht]
+var items: Array[Dictionary] = []            # {cell, m, kind, xf, near, d, blank}
+var _mm := {}                                # Art -> [MultiMesh nah, leicht, Schatten]
 var _due := 0.0
 var _dirty := false
 
@@ -45,18 +47,18 @@ func setup(finds_chunks: Node3D) -> void:
 	chunks = finds_chunks
 	for kind: String in KINDS:
 		var pair: Array = []
-		for i in 2:
+		for i in 3:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = meshes(kind)[i]
+			mm.mesh = meshes(kind)[mini(i, 1)]
 			mm.instance_count = SLOTS
 			mm.visible_instance_count = 0
 			var mi := MultiMeshInstance3D.new()
 			mi.name = "%s_%d" % [kind, i]
 			mi.multimesh = mm
 			mi.custom_aabb = AABB(PlatzLook.CENTER - Vector3(130, 2, 130), Vector3(260, 8, 260))
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			pair.append(mm)
 		_mm[kind] = pair
@@ -88,7 +90,8 @@ func _on_ready(c: Vector2i) -> void:
 	for m: Dictionary in chunks.cells[c]["standing"]:
 		var kind := kind_of(m["key"])
 		if kind != "" and BaumLook.in_place((m["home"] as Transform3D).origin):
-			items.append({"cell": c, "m": m, "kind": kind, "xf": m["xf"], "near": false, "blank": false})
+			items.append({"cell": c, "m": m, "kind": kind, "xf": m["xf"], "near": false, "d": 1e9, "blank": false})
+	_due = 0.0
 	_dirty = true
 
 
@@ -120,11 +123,13 @@ func tick(delta: float, eye: Vector3) -> void:
 			e["away"] = false
 			e["blank"] = false
 			_dirty = true
-		if not e["blank"] and (chunks.cells[e["cell"]]["nodes"] as Array)[m["layer"]] != null:
-			var zero := PackedVector3Array()
-			zero.resize((FindsModels.parts[m["key"]]["pos"] as PackedVector3Array).size())
-			chunks.call("_write", e["cell"], m, zero)
-			e["blank"] = true
+		var want: bool = e["d"] < OUTER
+		if want != e["blank"] and (chunks.cells[e["cell"]]["nodes"] as Array)[m["layer"]] != null:
+			var v := _verts(e)
+			if want:
+				v.fill(Vector3.ZERO)
+			chunks.call("_write", e["cell"], m, v)
+			e["blank"] = want
 			_dirty = true
 	_due -= delta
 	if _due <= 0.0:
@@ -133,9 +138,10 @@ func tick(delta: float, eye: Vector3) -> void:
 		for e in items:
 			var d: float = (e["xf"] as Transform3D).origin.distance_to(eye)
 			var near: bool = d < reach + (0.8 if e["near"] else 0.0)
-			if near != e["near"]:
-				e["near"] = near
+			if near != e["near"] or (d < SHADOW) != (e["d"] < SHADOW):
 				_dirty = true
+			e["near"] = near
+			e["d"] = d - 3.0 if e["blank"] and d > SHADOW + 5.0 else d            # Spielraum, damit nichts hin und her springt
 	if _dirty:
 		_fill()
 
@@ -144,23 +150,23 @@ func _fill() -> void:
 	_dirty = false
 	var n := {}
 	for kind: String in KINDS:
-		n[kind] = [0, 0]
+		n[kind] = [0, 0, 0]
 	for e in items:
 		if e["m"]["gone"] or not e["blank"]:
 			continue
-		var i := 0 if e["near"] else 1
-		var k: int = n[e["kind"]][i]
-		if k >= SLOTS:
-			continue
-		var mm: MultiMesh = _mm[e["kind"]][i]
-		mm.set_instance_transform(k, (e["xf"] as Transform3D) * FindsModels.MOPED_TURN)
 		var c: Color = (FindsChunks.TWO[e["m"]["key"]] as Array)[1]
 		if e["kind"] == "roller":
 			c = TwoWheeler.PAINT["scooter"]
-		mm.set_instance_custom_data(k, c.srgb_to_linear())
-		n[e["kind"]][i] = k + 1
+		for i: int in ([0, 2] if e["near"] else ([1, 2] if e["d"] < SHADOW else [1])):
+			var k: int = n[e["kind"]][i]
+			if k >= SLOTS:
+				continue
+			var mm: MultiMesh = _mm[e["kind"]][i]
+			mm.set_instance_transform(k, (e["xf"] as Transform3D) * FindsModels.MOPED_TURN)
+			mm.set_instance_custom_data(k, c.srgb_to_linear())
+			n[e["kind"]][i] = k + 1
 	for kind: String in KINDS:
-		for i in 2:
+		for i in 3:
 			(_mm[kind][i] as MultiMesh).visible_instance_count = n[kind][i]
 
 
