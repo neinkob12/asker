@@ -419,6 +419,8 @@ func _cars(sys: Node) -> void:
 	cars._set_dirt(mine, 1.0)
 	cars._on_douse({"pos": mine.global_position, "radius": 3.0, "amount": 1.0, "kind": "water"})
 	ok(cars.dirt_of(mine) < 0.8, "Wasser wäscht den Schmutz ab (%.2f)" % cars.dirt_of(mine))
+	var kept: Dictionary = load("res://scripts/saves/vehicle_state.gd").capture(mine, main)
+	ok(absf(float(kept.get("dirt", -1.0)) - cars.dirt_of(mine)) < 0.02, "der Schmutz steht im Spielstand (%s)" % kept.get("dirt"))
 	cars._on_weather({"rain": 0.0, "wet": 0.6})
 	await frames(180)
 	ok(cars.stats["wiping"] == 0 and mine.body_mi.get_instance_shader_parameter("wischen") == 0.0, "ist es vorbei, liegen die Wischer wieder")

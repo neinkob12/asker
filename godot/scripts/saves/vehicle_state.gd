@@ -23,6 +23,8 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		out["light"] = not u.is_empty() and bool(u["veh"].siren)
 	if v.has_meta("hail"):
 		out["hail"] = String(v.get_meta("hail"))             # Fahrdienst (Auftrag 66)
+	if v.has_meta("dirt"):
+		out["dirt"] = snappedf(float(v.get_meta("dirt")), 0.01)      # Schmutz (Auftrag 67, car_weather.gd)
 	return out
 
 
@@ -54,6 +56,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	CarSpot.settle(v, home.call("yard_spots", v) if home != null and home.has_method("yard_spots") else ([] as Array[Transform3D]))
 	v.set_meta("stolen_from", String(e.get("from", "own")))
 	HailBrand.apply_to(v, String(e.get("hail", "")))
+	if e.has("dirt"):
+		v.set_meta("dirt", clampf(float(e["dirt"]), 0.0, 1.0))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)
 	v.damage_front = clampf(float(e.get("front", v.damage)), 0.0, 100.0)
 	v.damage_rear = clampf(float(e.get("rear", 0.0)), 0.0, 100.0)
