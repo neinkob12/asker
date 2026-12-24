@@ -21,7 +21,11 @@ static var _meshes := {}
 
 ## Steht dieser Baum (Eintrag aus placement.json) am Vorzeige-Platz und hat ein neues Modell? Hängt nicht am Schalter.
 static func replaces(t: Dictionary) -> bool:
-	return KINDS.has(int(t["variant"])) and Vector2(float(t["x"]) - PlatzLook.CENTER.x, -float(t["y"]) - PlatzLook.CENTER.z).length() < PlatzLook.RADIUS + PlatzLook.FADE
+	return KINDS.has(int(t["variant"])) and in_place(Vector3(float(t["x"]), 0.0, -float(t["y"])))
+
+
+static func in_place(p: Vector3) -> bool:
+	return Vector2(p.x - PlatzLook.CENTER.x, p.z - PlatzLook.CENTER.z).length() < PlatzLook.RADIUS + PlatzLook.FADE
 
 
 ## Baum als Knoten mit drei Stufen, Höhe in Metern.

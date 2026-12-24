@@ -17,21 +17,27 @@ varying flat float v_schmutz;
 varying vec3 v_tint;
 varying vec3 v_world;
 varying vec3 v_teil;
+varying float v_frei;                     // gerechnete Verdeckung der feinen Modelle (UV2.x), sonst 1
+varying flat float v_sorte;               // Vorzeige-Platz: 0 Unilack, 1 Metallic
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
 #include "tropfen.gdshaderinc"
+#include "platz.gdshaderinc"
+#include "platz/lack.gdshaderinc"
 
 void vertex() {
 	v_tint = tint;
 	v_teil = VERTEX;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_schmutz = schmutz;
+	v_frei = UV2.x > 0.002 ? UV2.x : 1.0;
 	if (dot(INSTANCE_CUSTOM.rgb, INSTANCE_CUSTOM.rgb) > 0.0001) {
 		v_tint = INSTANCE_CUSTOM.rgb;
 		float z = hash21(floor(MODEL_MATRIX[3].xz * 4.0));
 		v_schmutz = 0.12 + 0.75 * z * z;
 	}
+	v_sorte = lack_sorte(v_tint);
 }
 
 void fragment() {
@@ -84,5 +90,10 @@ void fragment() {
 		METALLIC = mix(0.25, 0.4 * (1.0 - staub), probe);
 		ROUGHNESS = mix(0.3, mix(mix(0.28, 0.16, wetter_nass), 0.75, staub * (1.0 - 0.7 * wetter_nass)), probe);
 		CLEARCOAT = mix(0.4, 0.8 * (1.0 - staub), probe);
+	}
+	if (platz_an > 0.5) {
+		platz_lack(lack * COLOR.rgb, v_sorte, v_frei, v_teil, v_world, v_schmutz, COLOR.a, n, VIEW, INV_VIEW_MATRIX, VIEW_MATRIX * MODEL_MATRIX, -VERTEX.z,
+				ALBEDO, METALLIC, ROUGHNESS, SPECULAR, CLEARCOAT, CLEARCOAT_ROUGHNESS, EMISSION, NORMAL, AO);
+		AO_LIGHT_AFFECT = 0.25;
 	}
 }
