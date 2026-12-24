@@ -301,18 +301,18 @@ def _regenbogen(t, s, v):
 
 
 def rechner():
-    """Kleiner schwarzer Rechner, steht hinter den Bildschirmen auf der Platte: 0,19 × 0,38 × 0,17."""
-    p = Shop("wz_rechner", ao=0.08)
+    """Flacher schwarzer Rechner, liegt zwischen den Füßen der Bildschirme: 0,30 × 0,12 × 0,165."""
+    p = Shop("wz_rechner", ao=0.06)
     p.wear = 0.15
-    p.box("blech", (0, 0.194, 0), (0.19, 0.372, 0.165), "#1d1e20", bevel=0.005, n=2)
-    for x in (-0.07, 0.07):
-        p.box("gummi", (x, 0.005, 0), (0.022, 0.010, 0.13), "#111112", n=0)
-    p.box("matt", (0, 0.200, 0.0830), (0.172, 0.345, 0.002), "#17181a", n=0)
-    for k in range(14):
-        p.box("blech", (0, 0.055 + k * 0.021, 0.0845), (0.150, 0.005, 0.002), "#2a2b2e", n=0)
-    for k in range(3):
-        p.box("matt", (-0.045 + k * 0.045, 0.030, 0.0842), (0.015, 0.007, 0.002), "#0d0d0e", n=0)
-    p.box("matt", (0, 0.10, -0.0830), (0.05, 0.03, 0.002), "#0d0d0e", n=0)
+    p.box("blech", (0, 0.063, 0), (0.30, 0.114, 0.165), "#1d1e20", bevel=0.005, n=2)
+    for x in (-0.115, 0.115):
+        p.box("gummi", (x, 0.0035, 0), (0.022, 0.007, 0.13), "#111112", n=0)
+    p.box("matt", (0, 0.063, 0.0830), (0.282, 0.096, 0.002), "#17181a", n=0)
+    for k in range(4):
+        p.box("blech", (-0.03, 0.040 + k * 0.016, 0.0845), (0.190, 0.004, 0.002), "#2a2b2e", n=0)
+    for k in range(2):
+        p.box("matt", (0.095 + k * 0.025, 0.040, 0.0842), (0.014, 0.006, 0.002), "#0d0d0e", n=0)
+    p.box("matt", (0, 0.07, -0.0830), (0.05, 0.03, 0.002), "#0d0d0e", n=0)
     return p
 
 
