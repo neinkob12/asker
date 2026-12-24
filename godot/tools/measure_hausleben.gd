@@ -1,7 +1,7 @@
 extends SceneTree
 ## Was kostet `hausleben` wirklich (Auftrag 69)? Schaltet im selben Lauf blockweise um und vergleicht die Rechenzeit des Hauptfadens je Bild; so
 ## verfälschen Ladezeit, Wetter und die Zahl der übrigen Passanten nichts.
-##   godot --headless --path godot --fixed-fps 60 --script tools/measure_hausleben.gd -- [--runden=20] [--stunde=12.5] [--ort=-3,18] [--figuren=1]
+##   godot --headless --path godot --fixed-fps 60 --script tools/measure_hausleben.gd -- [--runden=20] [--stunde=12.5] [--ort=-3,18] [--figuren=1] [--wetter=clear]
 ## Stände: `an` alles; `leute` nur die Figuren stehen still und unsichtbar (Helfer, Bewohner, Leute an Haustüren); `aus` das ganze System hält an.
 ## `--figuren=1` nimmt statt dessen je eine Art Figuren weg. Wer für sie pausiert (`HauslebenSystem.trade`), läuft in „aus“ und „leute“ wieder mit. Dazu die Spitzen: das teuerste Bild des Systems und was darin lief.
 
@@ -32,6 +32,9 @@ func _initialize() -> void:
 	sys = main.systems["hausleben"]
 	gs.weekday = 1
 	main.day_night.running = false
+	if opts.has("wetter"):                      # sonst schlägt es womöglich mitten in der Messung um, und alle Markisen fahren
+		main.systems["life"].set_weather(String(opts["wetter"]))
+		main.systems["life"].model.snap()
 	var at := String(opts.get("ort", "-3,18")).split_floats(",")
 	main.player.global_position = Vector3(at[0], 0.3, at[1])
 	for i in 900:
@@ -127,6 +130,8 @@ func _initialize() -> void:
 	print("je Teil (geglättet, Uhrzeit): ", ", ".join(sys.cost.keys().map(func(k: String) -> String: return "%s %.0f µs" % [k, sys.cost[k]])), ", pausiert %d" % sys.lent.size())
 	for m: Object in sys.part("markisen")._busy:
 		print("  in Bewegung: ", m.key, " out ", m.out, " Ziel ", m.goal, " Tempo ", m.speed, " wartet auf Kurbel ", m.manned, " Wasser ", m.water, " schwingt ", m.swing, " ", m.swing_v, " Abstand ", m.dist, " Regen ", sys.rain)
+	for c: Dictionary in sys.part("helfer").crew:
+		print("  draußen: ", c["place"]["shop"], " ", c["job"], " Schritt ", c["steps"][0][0] if not c["steps"].is_empty() else "-", " ", snappedf(c["t"], 0.1), " s, noch ", c["steps"].size(), " Zustand ", c["ped"].state, " bei ", c["ped"].global_position, " Abstand ", snappedf(c["ped"].cam_dist, 0.1), " stats ", sys.part("helfer").stats)
 	print("je Bild: ", ", ".join(sys.spent.keys().map(func(k: String) -> String: return "%s %.0f" % [k, sys.spent[k] / peaks.size()])), " µs")
 	print("eigene Aufrufe im Mittel %.3f ms" % (peaks.reduce(func(a: float, p: Array) -> float: return a + p[0], 0.0) / peaks.size() / 1000.0))
 	print("eigene Aufrufe: 99 %% unter %.2f ms, größte: %s" % [peaks[peaks.size() / 100][0] / 1000.0, str(peaks.slice(0, 8).map(func(p: Array) -> String: return "%.2f %s" % [p[0] / 1000.0, p[1]]))])

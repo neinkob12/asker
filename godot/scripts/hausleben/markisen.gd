@@ -33,6 +33,7 @@ var _platz := {}                         # Netz der neuen Fronten am Platz (Auft
 var _platz_t := 0.0
 var _decide_t := 0.0
 var _slow_t := 0.0
+var _hired := false
 var _fast := false                       # in der Nähe bewegt sich eine: jedes Bild
 var _dry := {}                           # Markise -> trockener Streifen auf nassem Boden (Decal)
 
@@ -259,6 +260,9 @@ func _decide(delta: float) -> void:
 			return
 		_check(list[_at], at)
 		_at += 1
+		if _hired:                             # höchstens einer kommt je Aufruf zum Kurbeln heraus, sonst dauert ein Bild lang
+			_hired = false
+			return
 
 
 func _check(m: Markise, at: Vector3) -> void:
@@ -309,6 +313,7 @@ func send(m: Markise, to: float) -> void:
 		var helfer := _sys.part("helfer")
 		if helfer != null:
 			m.manned = bool(helfer.call("ask", "crank", m.shop, {"markise": m}))
+			_hired = m.manned
 	_wake(m)
 
 
