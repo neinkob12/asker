@@ -274,3 +274,45 @@ func _mode_police(_model: String) -> void:
 	await _snap()
 	v.queue_free()
 	await process_frame
+
+
+## Brennendes Zweirad: angezündet, halb verbrannt, Verpuffung, Gerippe. `--modell=bike,scooter,moped,motorbike`
+func _mode_bike(kind: String) -> void:
+	var two = load("res://scripts/two_wheeler.gd").new()
+	var fake := FakeSys.new()
+	fake.game = fake
+	fake.vehicles = root
+	root.add_child(fake)
+	var part: Node = load("res://scripts/details/bike_fire.gd").new()
+	fake.add_child(part)
+	part.setup(fake)
+	two.setup(kind)
+	var f = load("res://scripts/riders/fallen_bike.gd").new()
+	root.add_child(f)
+	two.set_physics_process(false)
+	f.stand(two, kind, Transform3D(Basis(Vector3.UP, 0.5), Vector3(0, 0, 100)))
+	f.wrecked = true
+	f.remove_from_group("fallen_bikes")
+	_look(Vector3(-2.5, 1.35, 98.2), Vector3(0, 0.65, 100))
+	part._light({"node": f, "kind": kind, "xf": f.global_transform}, "", false)
+	var e: Dictionary = part.burning[0]
+	var last := 0.0
+	for at: float in [3.0, 6.2, 99.0, 999.0]:
+		var n := 0
+		while n < 60 * 24:
+			await physics_frame
+			part.tick(1.0 / 60.0)
+			n += 1
+			last += 1.0 / 60.0
+			if last >= at or at == 99.0 and (e["melted"] and n > 14) or at == 999.0 and n > 60 * 5:
+				break
+		if at == 999.0:
+			_look(f.global_position + Vector3(-1.6, 1.5, -1.6), f.global_position + Vector3(0, 0.15, 0))
+			e["fire"].kill()
+			for i in 200:
+				await physics_frame
+		await _snap()
+	print("Zustand ", part.stats)
+	f.queue_free()
+	fake.queue_free()
+	await process_frame

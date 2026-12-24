@@ -395,4 +395,97 @@ func _police() -> void:
 
 
 func _bikes() -> void:
-	pass
+	var part: Node = details.parts["bikefire"]
+	var riding: Node = main.riding
+	var data: Dictionary = part.D.KINDS
+	var x := -12.0
+	main.player.global_position = Vector3(-20, DECK + 0.1, 215.0)      # sonst räumt `RunOver` die Wracks weg
+	await frames(2)
+	for kind: String in data:
+		var w: Node3D = riding._make_wheeler(kind, Transform3D(Basis.IDENTITY, Vector3(x, DECK, 200.0)))
+		x += 8.0
+		await frames(3)
+		var at := w.global_position
+		var f: Node3D = null
+		if data[kind].has("tank"):
+			var hits := 0
+			while part.burning.is_empty() and hits < 14:
+				hits += 1
+				root.get_node("Events").send("vehicle_shot", {"node": w, "pos": w.to_global(data[kind]["tank"][0]), "dir": Vector3.RIGHT, "weapon": "Pistole", "scale": 1.0, "holes": true, "claimed": false})
+			ok(hits >= 3 and hits <= 6 and not part.burning.is_empty(), "%s: %d Pistolenschüsse in den Tank, dann brennt es" % [kind, hits])
+			f = part.burning[-1]["bike"] if not part.burning.is_empty() else null
+		else:
+			f = part.ignite(w)
+			ok(f != null, "%s: brennt" % kind)
+		if f == null:
+			continue
+		var e: Dictionary = part.burning[-1]
+		await frames(30)
+		ok(f.is_in_group("fallen_bikes") == false and f.global_transform.basis.y.y > 0.9 and f.global_position.distance_to(at) < 0.5 and e["fire"].is_in_group("fires"),
+			"... steht noch und ist ein Feuer wie jedes andere")
+		var booms: int = part.stats["boom"]
+		var n := 0
+		while not e["melted"] and n < 1000:
+			await physics_frame
+			n += 1
+		var rubber := 0
+		for s: Dictionary in e["skins"]:
+			if s["mi"].mesh != null:
+				for i in s["mi"].mesh.get_surface_count():
+					var m = s["mi"].mesh.surface_get_material(i)
+					rubber += 1 if m != null and m.resource_name == "rubber" else 0
+		ok(e["melted"] and rubber == 0 and (part.stats["boom"] - booms == (1 if data[kind].has("tank") else 0)), "... nach %.1f s Gerippe ohne Reifen, %s" % [n / 60.0, "der Tank ist verpufft" if data[kind].has("tank") else "kein Knall"])
+		await frames(110)
+		ok(f.global_transform.basis.y.y < 0.6 and f.global_position.y > DECK - 0.3 and f.global_position.distance_to(at) < 7.0, "... und liegt um")
+		e["fire"].kill()
+		await frames(3)
+		f.queue_free()
+	# Löschen: der Lack bleibt halb, nichts verpufft
+	var m: Node3D = riding._make_wheeler("moped", Transform3D(Basis.IDENTITY, Vector3(0, DECK, 230.0)))
+	await frames(3)
+	var g: Node3D = part.ignite(m)
+	await frames(90)
+	var rec: Dictionary = part.burning[-1]
+	root.get_node("Events").send("fire_douse", {"pos": g.global_position + Vector3(0, 0.6, 0), "radius": 3.0, "amount": 400.0, "kind": "foam"})
+	await frames(5)
+	ok(rec["fire"].state != "burning" or rec["fire"].power < 0.1, "Löschen über fire_douse wirkt (%s)" % rec["fire"].state)
+	rec["fire"].kill()
+	await frames(5)
+	ok(not rec["melted"] and part.burning.is_empty(), "... rechtzeitig gelöscht: kein Gerippe, kein Knall")
+	g.queue_free()
+	# Übergreifen und Fahrer
+	var a: Node3D = riding._make_wheeler("bike", Transform3D(Basis.IDENTITY, Vector3(0, DECK, 250.0)))
+	var b: Node3D = riding._make_wheeler("bike", Transform3D(Basis.IDENTITY, Vector3(0.7, DECK, 250.0)))
+	var far: Node3D = riding._make_wheeler("bike", Transform3D(Basis.IDENTITY, Vector3(7.0, DECK, 250.0)))
+	main.player.global_position = Vector3(-8, DECK + 0.1, 250.0)
+	await frames(3)
+	part.ignite(a)
+	var before: int = part.stats["spread"]
+	n_wait = 0
+	while part.stats["spread"] == before and n_wait < 900:
+		await physics_frame
+		n_wait += 1
+	ok(part.stats["spread"] > before and is_instance_valid(far) and far.is_in_group("twowheelers"), "das Rad daneben fängt nach %.1f s Feuer, eins in 7 m nicht" % (n_wait / 60.0))
+	for r: Dictionary in part.burning:
+		r["fire"].kill()
+	await frames(3)
+	var riders: Node = main.systems["riders"]
+	var body = null
+	for c in main.systems["traffic"].sim.vehicles:
+		if c.kind in ["motorbike", "scooter", "bike"] and c.node != null and c.node.has_rider():
+			body = c.node
+	if body == null:
+		body = riders.spawn_rider("bike", Vector3.ZERO)
+	ok(body != null, "ein Fahrer ist unterwegs")
+	if body != null:
+		main.player.global_position = body.global_position + Vector3(4, 0.3, 0)
+		await frames(1)
+		var people: int = riders.riders.size()
+		var lit: Node3D = part.ignite(body)
+		await frames(20)
+		ok(lit != null and riders.riders.size() == people + 1, "er springt ab, sein Zweirad brennt (%s, %d)" % [lit, riders.riders.size() - people])
+	for r: Dictionary in part.burning:
+		r["fire"].kill()
+
+
+var n_wait := 0

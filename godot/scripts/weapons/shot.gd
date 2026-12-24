@@ -132,7 +132,8 @@ static func apply_world(hit: Dictionary, dir: Vector3, def: Dictionary, gore: Go
 	var pos: Vector3 = hit["position"]
 	# Auftrag 56: das System `carfire` rechnet den Motorschaden für alle Autos (auch geparkte und im Verkehr) und setzt `claimed`
 	var shot := {"node": col, "pos": pos, "dir": dir, "weapon": String(def.get("short", "")), "scale": scale, "holes": holes, "claimed": false}
-	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks"):
+	if col is Vehicle or col.is_in_group("traffic_vehicles") or col.has_meta("parked_car") or col.is_in_group("burn_wrecks") \
+			or col.is_in_group("twowheelers") or col.is_in_group("fallen_bikes") or (col is CollisionObject3D and (col as CollisionObject3D).collision_layer & 128 != 0):      # Zweiräder, auch am Straßenrand (Auftrag 67)
 		Events.send("vehicle_shot", shot)
 	var out := {"kind": "vehicle", "surface": ShotSurface.of(hit)}
 	if bool(shot["claimed"]) or col.is_in_group("traffic_vehicles") or col.is_in_group("trams") or col.has_meta("parked_car"):
