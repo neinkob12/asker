@@ -26,6 +26,7 @@ var found_taken: Array = []       # Fundstücke, die schon jemand mitgenommen ha
 var _spin := 1
 var _pending := -1.0              # Auftrag 59: Wurf läuft, das Ding fliegt erst im Bild des Loslassens (Wert = Haltedauer, −1 = keiner)
 var _from_hand := false
+var _looks := {}                  # Art → Aussehen (`variant`) der Dinge im Stapel, das letzte ist oben
 
 
 func setup(owner_sys: ActionsSystem) -> void:
@@ -46,6 +47,7 @@ func setup(owner_sys: ActionsSystem) -> void:
 func reset() -> void:
 	carry.drop_all()
 	carried.clear()
+	_looks.clear()
 	found_taken.clear()
 	stop_charge()
 	_refresh_held()
@@ -130,20 +132,89 @@ func hint() -> String:
 		return "E  %s aufheben" % kind_name((n as Throwable).kind)
 	if n is FoundWeapon:
 		return "E  %s nehmen" % String(WeaponDefs.get_def((n as FoundWeapon).weapon)["name"])
-	return carry.hint() if usable() and sys.player.focus == "" else ""
+	if not usable() or sys.player.focus != "":
+		return ""
+	var big := carry.hint()
+	if big != "":
+		return big
+	var near: Variant = _loose_reach()
+	if near != null:
+		return String(near[1])
+	var sheet: Variant = paper_aimed()
+	if sheet != null:
+		return "E  %s %s" % [String(sheet.data["name"]), "einstecken" if int(sheet.value) > 0 else "aufheben"]
+	return ""
 
 
 static func kind_name(kind: String) -> String:
-	match kind:
-		"bottle":
-			return "Flasche"
-		"stone":
-			return "Stein"
-		"can":
-			return "Dose"
-		"brick":
-			return "Ziegel"
-	return "Ding"
+	return ThrowList.name_of(kind)
+
+
+## Etwas zum Anfassen ohne eigenen Körper (Plakat an der Wand, Geldregen): Knoten der Gruppe `loose_reach` mit `reach_hint(eye, dir) -> String`
+## und `reach() -> bool`. Gibt [Knoten, Hinweis] zurück oder null.
+func _loose_reach() -> Variant:
+	var cam: Camera3D = sys.player.camera
+	for n in sys.get_tree().get_nodes_in_group("loose_reach"):
+		var text := String(n.call("reach_hint", cam.global_position, -cam.global_transform.basis.z))
+		if text != "":
+			return [n, text]
+	return null
+
+
+## Der Bogen Papier genau im Blick (System `loses`), sonst null.
+func paper_aimed() -> Variant:
+	var papers := sys.get_tree().get_first_node_in_group("loose_papers")
+	if papers == null or not usable():
+		return null
+	var cam: Camera3D = sys.player.camera
+	return papers.call("looked_at", cam.global_position, -cam.global_transform.basis.z)
+
+
+## E auf ein Blatt: Ein Geldschein geht in die Tasche, alles andere wird in der Hand zum Knäuel (R faltet daraus einen Flieger).
+func take_paper(sheet: Variant) -> bool:
+	var papers := sys.get_tree().get_first_node_in_group("loose_papers")
+	var value := int(sheet.value)
+	Events.send("paper_taken", {"kind": sheet.kind, "value": value, "pos": sheet.pos, "tag": sheet.tag})
+	papers.call("remove", sheet)
+	if sys.player.hands.carry_key == "":                # die Hand greift wirklich danach
+		var seen := LosesModels.sheet(sheet.kind, sheet.cell)
+		sys.add_child(seen)
+		seen.global_transform = Transform3D((sheet.basis as Basis).orthonormalized(), sheet.pos)
+		sys.player.hands.take_thing(seen)
+	if value > 0:
+		GameState.add_dirty(value)
+		Sfx.play("cloth", -6.0)
+		return true
+	carried.append("paper")
+	_look_stack("paper").append(0)
+	picked_total += 1
+	if LosesAudio.current != null:
+		LosesAudio.current.play_at("crumple", sys.player.camera.global_position)
+	_refresh_held()
+	return true
+
+
+## R mit dem Knäuel in der Hand: glatt streichen und falten.
+func fold_paper() -> bool:
+	if held_kind() != "paper" or carry.holding() or not usable():
+		return false
+	stop_charge()
+	carried[carried.size() - 1] = "plane"
+	if LosesAudio.current != null:
+		LosesAudio.current.play_at("paper_big", sys.player.camera.global_position)
+	_refresh_held()
+	return true
+
+
+func _look_stack(kind: String) -> Array:
+	if not _looks.has(kind):
+		_looks[kind] = []
+	return _looks[kind]
+
+
+func _look_of(kind: String) -> int:
+	var list := _look_stack(kind)
+	return int(list.back()) if not list.is_empty() else 0
 
 
 func on_interact() -> bool:
@@ -151,13 +222,22 @@ func on_interact() -> bool:
 	if n is FoundWeapon:
 		return take_found(n as FoundWeapon)
 	if n == null:
-		return carry.on_interact()
+		if carry.on_interact():
+			return true
+		if sys.player.focus != "" or not usable():
+			return false
+		var near: Variant = _loose_reach()
+		if near != null:
+			return bool((near[0] as Node).call("reach"))
+		var sheet: Variant = paper_aimed()
+		return sheet != null and take_paper(sheet)
 	pick_up(n as Throwable)
 	return true
 
 
 func pick_up(t: Throwable) -> void:
 	carried.append(t.kind)
+	_look_stack(t.kind).append(t.variant)
 	picked_total += 1
 	Sfx.play("cloth", -6.0)
 	Events.send("throw_picked", {"kind": t.kind})
@@ -174,10 +254,11 @@ func drop_held() -> bool:
 	if carried.is_empty():
 		return false
 	var kind := String(carried.pop_back())
+	var look: Variant = _look_stack(kind).pop_back()
 	var cam: Camera3D = sys.player.camera
 	var fwd := -cam.global_transform.basis.z
 	fwd.y = 0.0
-	spawn(kind, sys.player.global_position + fwd.normalized() * 0.6 + Vector3(0, 0.6, 0), Vector3.ZERO)
+	spawn(kind, sys.player.global_position + fwd.normalized() * 0.6 + Vector3(0, 0.35, 0), Vector3.ZERO, int(look) if look != null else -1)
 	_refresh_held()
 	return true
 
@@ -232,10 +313,11 @@ func throw_now(held: float) -> Throwable:
 	if carried.is_empty():
 		return null
 	var kind := String(carried.pop_back())
+	var look: Variant = _look_stack(kind).pop_back()
 	var cam: Camera3D = sys.player.camera
 	var basis := cam.global_transform.basis
 	var fwd := -basis.z
-	var speed := ActionRules.throw_speed(held)
+	var speed := ActionRules.throw_speed(held) * _light_factor(kind)
 	var origin := cam.global_position + fwd * 0.4 + basis.x * 0.16 - basis.y * 0.1
 	if not sys.los(cam.global_position, origin):
 		origin = cam.global_position + fwd * 0.12
@@ -247,7 +329,7 @@ func throw_now(held: float) -> Throwable:
 	var cabin := Shot.cabin_at(sys.get_tree(), origin)
 	if cabin != null:
 		vel += cabin.frame_at(4.0, cabin.phys).basis * Vector3(0.0, 0.0, -cabin.speed)      # der Wagen nimmt das Ding mit
-	var t := spawn(kind, origin, vel)
+	var t := spawn(kind, origin, vel, int(look) if look != null else -1)
 	if t != null:
 		if seen:
 			t.global_basis = node.global_basis.orthonormalized()
@@ -259,9 +341,14 @@ func throw_now(held: float) -> Throwable:
 	if not _from_hand:
 		sys.player.hands.punch(1, "throw")                # Auftrag 56: Wurfbewegung statt Faustschlag
 		Sfx.play("whoosh", -4.0)
-	Events.send("thrown", {"kind": kind, "speed": speed, "mass": float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["mass"])})
+	Events.send("thrown", {"kind": kind, "speed": speed, "mass": float(ThrowList.item(kind)["mass"]), "body": t})
 	_refresh_held()
 	return t
+
+
+## Papier und leere Becher fliegen nicht weit, die Luft bremst sie.
+static func _light_factor(kind: String) -> float:
+	return clampf(0.42 + float(ThrowList.item(kind)["mass"]) * 9.0, 0.42, 1.0)
 
 
 ## Legt ein Ding in die Welt (mit Deckel: ist die Welt voll, verschwindet das älteste).
@@ -273,7 +360,7 @@ func spawn(kind: String, pos: Vector3, vel: Vector3, variant := -1) -> Throwable
 		var oldest: Throwable = null
 		for n in list:
 			var q := n as Throwable
-			if q != null and not q.is_queued_for_deletion() and (oldest == null or q.age > oldest.age):
+			if q != null and not q.stays and not q.is_queued_for_deletion() and (oldest == null or q.age > oldest.age):
 				oldest = q
 		if oldest != null:
 			oldest.queue_free()
@@ -320,7 +407,7 @@ func tick(delta: float) -> void:
 			sys.hud_ui.set_held("%s · Linke Maustaste: werfen%s · G: abstellen" % [label2, " · Rechte: Deckung" if carry.two else ""])
 	elif has_item():
 		var n := carried.size()
-		sys.hud_ui.set_held("%s%s · Linke Maustaste: werfen · G: ablegen%s" % [kind_name(held_kind()), (" ×%d" % n) if n > 1 else "", " · R: abschlagen" if held_kind() == "bottle" and can_break() else ""])
+		sys.hud_ui.set_held("%s%s · Linke Maustaste: werfen · G: ablegen%s" % [kind_name(held_kind()), (" ×%d" % n) if n > 1 else "", " · R: abschlagen" if held_kind() == "bottle" and can_break() else (" · R: Flieger falten" if held_kind() == "paper" else "")])
 	else:
 		sys.hud_ui.set_held("")
 
@@ -350,7 +437,7 @@ func _show_arc() -> void:
 		skip.append(carry.body.get_rid())
 	else:
 		var basis: Basis = sys.player.camera.global_transform.basis
-		var speed := ActionRules.throw_speed(charge_t)
+		var speed := ActionRules.throw_speed(charge_t) * _light_factor(held_kind())
 		from = sys.player.camera.global_position - basis.z * 0.4 + basis.x * 0.16 - basis.y * 0.1
 		vel = -basis.z * speed + Vector3.UP * speed * ActionsBalance.THROW_ARC + Vector3(sys.player.velocity.x, 0.0, sys.player.velocity.z) * 0.6
 	arc.show_path(from, vel, sys.game.get_world_3d().direct_space_state, skip)
@@ -369,9 +456,9 @@ func _refresh_held() -> void:
 		return
 	var node := Node3D.new()
 	node.name = "Wurfding"
-	node.add_child(Throwable.view_of(kind))
-	hands.carry_mass = float((ActionsBalance.THROW_KINDS[kind] as Dictionary)["mass"])
-	if not hands.start_carry(kind, node, CarryBalance.raw_shapes(CarryBalance.SHAPES[kind]), {"r": CarryBalance.GRIPS[kind]}, CarryBalance.HELD[kind]):
+	node.add_child(Throwable.view_of(kind, _look_of(kind)))
+	hands.carry_mass = float(ThrowList.item(kind)["mass"])
+	if not hands.start_carry(kind, node, CarryBalance.raw_shapes(ThrowList.grip_shapes(kind)), {"r": ThrowList.grip(kind)}, ThrowList.held(kind)):
 		node.free()                             # Übergabe oder Handy läuft: gleich noch einmal
 
 

@@ -27,7 +27,7 @@ func _initialize() -> void:
 	await process_frame
 	for key in keys:
 		if CarryBalance.GRIPS.has(key):              # Getragenes: Ergebnis gehört als `real_palm` in `CarryBalance.GRIPS`
-			hands.start_carry(key, Node3D.new(), CarryBalance.raw_shapes(CarryBalance.SHAPES[key]), {"r": CarryBalance.GRIPS[key]}, CarryBalance.HELD.get(key, {}))
+			hands.start_carry(key, Node3D.new(), CarryBalance.raw_shapes(ThrowList.grip_shapes(key)), {"r": CarryBalance.GRIPS[key]}, CarryBalance.HELD.get(key, {}))
 			_tune("carry_%s_r" % key, rounds)
 			hands.stop_carry()
 		else:

@@ -15,6 +15,7 @@ var _vel := Vector3.ZERO
 var _done: Array = []
 var _mask := 0
 var _scared := false
+var _spilled := false
 var _last_at := Vector3.ZERO
 
 
@@ -76,6 +77,9 @@ func _on_body(other: Node) -> void:
 		hit_vehicle(other as Node3D, kind, clampf(power * CarryBalance.HIT_CAR, 0.4, CarryBalance.HIT_CAR_MAX), power >= CarryBalance.HIT_GLASS, body.global_position, speed)
 	elif other is StaticBody3D and speed > 6.0 and power > 2.0:            # Auftrag 67 (`details`): ein Wurf ins Fenster
 		Events.send("glass_hit", {"pos": body.global_position, "dir": _vel, "source": "throw", "player": true, "claimed": false})
+	if speed > 3.0 and not _spilled and ped == null and not (other is RigidBody3D):       # Auftrag 69: Kiste streut Obst, Kasten verliert Flaschen
+		_spilled = true
+		Events.send("prop_crashed", {"kind": kind, "pos": body.global_position, "vel": _vel, "speed": speed, "body": body})
 	if not _scared and power >= CarryBalance.SCARE_FROM:
 		_scared = true
 		scare(body.get_tree(), body.global_position, ped, from)
@@ -127,6 +131,9 @@ static func hit_ped(ped: Pedestrian, item: String, power: float, damage: float, 
 	if ped.is_protected():
 		Sfx.play_at("click", pos, -8.0)         # Hein, der Waffenhändler und Missionsfiguren nehmen keinen Schaden
 		return
+	if bool(ThrowList.item(item).get("soft", false)) and ThrowList.has(item):
+		annoy(ped, item, vel, pos, thrower, speed)
+		return
 	if damage <= 0.0:
 		return
 	var dir := vel if vel.length() > 0.5 else pos - thrower
@@ -144,10 +151,45 @@ static func hit_ped(ped: Pedestrian, item: String, power: float, damage: float, 
 	Sfx.play_at("hit", pos, -4.0)
 
 
+## Weiches (Ei, Tomate, Ball, Papier) tut nicht weh, ist aber eine Frechheit (Auftrag 69): Der Kopf geht mit, dann entscheidet der Charakter der
+## Figur. Mit Dreck beworfen wird fast jeder wütend, ein Papierknäuel lässt die meisten nur schauen. Ein Beamter versteht keinen Spaß.
+static func annoy(ped: Pedestrian, item: String, vel: Vector3, pos: Vector3, thrower: Vector3, speed: float) -> void:
+	var spec := ThrowList.item(item)
+	var filthy := float(spec["breaks"]) > 0.0
+	var dir := Vector3(vel.x, 0.0, vel.z).normalized()
+	if LosesAudio.current != null and not filthy:
+		LosesAudio.current.play_at(String(spec["sound"]), pos, -4.0)
+	ped._jolt_head(dir * clampf(speed * 0.06, 0.15, 0.9))
+	var mood := "schaut"
+	if ped.role == "officer":
+		if filthy:
+			Events.send("crime", {"kind": "assault", "pos": thrower, "severity": 25})
+			mood = "beamter"
+	elif ped.on_feet() and not (ped.state in [Pedestrian.State.FIGHT, Pedestrian.State.FLEE, Pedestrian.State.THREAT]):
+		var before := int(ped.get_meta("beworfen", 0))              # beim zweiten Mal reicht es jedem
+		ped.set_meta("beworfen", before + 1)
+		if before > 0 or _roll(ped, "beworfen") < (0.75 if filthy else 0.25):
+			var fight: bool = ped.temper == "fight" or (ped.temper != "flee" and _roll(ped, "wut") < 0.35 + 0.25 * before)
+			mood = "wütend" if fight else "läuft"
+			ped.play_action(&"Hit_Chest")
+			ped.confront(thrower, fight)
+		else:
+			ped.flee_from = thrower
+			ped.phone_mode = false
+			ped._stop_all()
+			ped._begin_gawk()
+	Events.send("throwable_hit", {"ped": ped, "kind": item, "damage": 0.0, "pos": pos, "speed": speed, "power": 0.0, "fell": false, "mood": mood})
+
+
+## Fest je Person. Nicht `Pedestrian._fight_roll`: Dort liegen Leute mit benachbarten Nummern fast gleich.
+static func _roll(ped: Pedestrian, key: String) -> float:
+	return float(absi(hash([key, int(ped.look.get("seed", 1)), 691])) % 1000) / 1000.0
+
+
 ## Ein Ding trifft ein Auto: Beule, bei genug Wucht springt die Scheibe.
 static func hit_vehicle(v: Node3D, item: String, damage: float, cracks: bool, pos: Vector3, speed: float) -> void:
 	var local := v.to_local(pos)
-	if v.has_method("apply_damage"):
+	if damage > 0.0 and v.has_method("apply_damage"):
 		v.call("apply_damage", damage, local)
 	if cracks and local.y > 0.8 and v is Vehicle:
 		CarFx.glass_thrown(v as Vehicle, pos)

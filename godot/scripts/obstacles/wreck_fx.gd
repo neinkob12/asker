@@ -150,7 +150,7 @@ func glass(at: Vector3, floor_y: float) -> MeshInstance3D:
 
 func scatter(list: Array, at: Vector3, vel: Vector3) -> void:
 	for e: Array in list:
-		var mesh: Mesh = _letter_mesh() if e[0] == "letter" else (FindsModels.mesh_of(e[0]) if FindsModels.parts.has(e[0]) else null)
+		var mesh: Mesh = e[0] if e[0] is Mesh else _letter_mesh() if e[0] is String and e[0] == "letter" else (FindsModels.mesh_of(e[0]) if FindsModels.parts.has(e[0]) else null)
 		if mesh == null:
 			continue
 		for i in int(e[1]):
