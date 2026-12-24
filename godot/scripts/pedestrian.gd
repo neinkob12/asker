@@ -238,6 +238,7 @@ var limp_now := 0.0                     # gerade sichtbares Schaukeln (weich)
 var frozen := false                     # Pose steht fest in den Knochen (`_freeze_pose`), das Skelett ruht
 var lay_since := -1.0                   # so lange lag er schon, als er angestoßen wurde (`wake_body`), −1 = lag nicht
 var lay_ko := false
+var touch_part := ""                   # Körperteil des nächsten Faustschlags (Auftrag 67): Kopf fliegt, Bauch klappt zusammen; leer = wie bisher
 var touch_point := Vector3.INF          # Stelle des nächsten Schlags oder Wurfs auf einen Liegenden (`take_hit` kennt nur die Richtung)
 var crawling := false                   # liegt (State.KO) und kriecht weg
 var crawl_pending := false              # soll nach dem Fallen kriechen
@@ -976,6 +977,7 @@ func hit(direction: Vector3) -> void:
 ## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
 func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 	if state == State.STAGGER:
+		touch_part = ""
 		return
 	if state in [State.RAGDOLL, State.KO, State.GETUP, State.DEAD]:
 		_hit_lying(direction, damage)
@@ -991,10 +993,15 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 		# Faustschlag, der blutig war: nur ein Hinweis (Blut an den Händen des Spielers), keine Wunde
 		Events.send("ped_wounded", {"ped": self, "melee": true, "severity": 0.2, "site": {}, "part": "head", "dir": direction})
 	if health <= 0.0:
+		touch_part = ""
 		_begin_stagger(direction)
 		return
-	play_action(&"Hit_Chest")
+	var part := touch_part
+	touch_part = ""
+	play_action(&"Hit_Head" if part == "head" else &"Hit_Chest")
 	_jolt_head(direction)
+	if part != "" and part != "head":            # in den Körper: Der Kopf nickt nach vorn, statt zur Seite zu fliegen
+		_jolt = Vector3(-0.42, _jolt.y * 0.3, _jolt.z * 0.3)
 	flee_from = attacker_pos
 	phone_mode = false
 	match role:

@@ -673,6 +673,8 @@ Zweiter Teil davon: Fahrrad 25, E-Roller 21 km/h mit Akku (`TwoWheeler.battery()
 Auftrag 66, Session F „Kontakt“ (Godot, 23.12.2026, `godot/docs/kontakt.md`): Treffer rechnet `ContactShape.touch` aus dem gezeichneten Umriss (`data/car_outlines.json`), nie aus einem Rechteck; **nach neuen Fahrzeugmodellen
 `tools/build_outlines.gd` laufen lassen**. Wer trifft wen steht in `ContactRules`; Neues zum Treffen braucht dort eine Art (Gruppe oder Marke `contact_kind`), sonst wird `check_contacts` rot. Schäden an Zweirädern sind Daten
 (`BikeDamage.STAGES`), Bilderbogen `shot_bike_wrecks.gd`. Prüfskripte ohne Bild laufen schneller als die Helfer-Threads: auf `wrecker.busy()` in echter Zeit warten. Personen trifft noch das alte Rechteck in `impact`.
+Auftrag 67, Session „Schläge“ (Godot, 24.12.2026, `godot/docs/haende.md` „Schläge aus Aufnahmen“): Faustschläge und Deckung aus Boxaufnahmen (CMU, `tools/build_punches.py` → `data/schlaege.bin`, `HandBox`) sind **Vorschlag** (Pausenmenü „Neue Schläge“, `-- --schlag=neu`), Standard erst nach dem Ja des
+Spielers. Im Stil `echt` ist der Ärmel ein Stück (`HandSleeve`). Nach Änderungen `check_ego`, `check_melee_feel`, `check_melee_game` mit und ohne `--haende=echt --schlag=neu`, ansehen mit `shot_punch.gd`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 
 ## Architektur in Kürze
 

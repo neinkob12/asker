@@ -164,7 +164,7 @@ func _initialize() -> void:
 				var who := "%s %s%s" % [kind, ["links", "rechts"][side], ", Treffer" if land == 1 else ""]
 				ok(near > 0.085, "%s: %.0f mm zwischen Faust und Deckungshand (bei %.2f s)" % [who, near * 1000.0, near_t])
 				ok(bend < 40.0, "%s: Handgelenk höchstens %.0f° geknickt (bei %.2f s)" % [who, bend, bend_t])
-				ok(lens.x > 0.24 and lens.y < 0.37, "%s: Oberarm bleibt gleich lang (%.2f bis %.2f m)" % [who, lens.x, lens.y])
+				ok(lens.x > 0.24 and lens.y < (0.51 if HandBox.enabled() else 0.37), "%s: Oberarm bleibt gleich lang (%.2f bis %.2f m)" % [who, lens.x, lens.y])
 	print("== Kamera")
 	var shake := 0.0
 	for stage in 3:

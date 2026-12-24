@@ -445,6 +445,27 @@ Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„se
 - **Griffe:** Namen und Angaben in `GRIPS` bleiben. `HandsBalance.real_palm` rechnet Punkte der alten Hand um, `REAL_GRIPS` ersetzt einzelne Werte (Getragenes: `real_palm` in `CarryBalance.GRIPS`). Gesucht werden sie mit `tools/tune_grips.gd -- --griffe=knife_r,…`, danach **immer
   ansehen** (`shot_hands.gd --blicke=g_links,g_vorn --solo`). `check_hands -- --haende=echt` misst alle Griffe mit; nur dieser Stil hat ein höheres Dreiecks-Budget und bei Pistole und MP 21 statt 18 mm für die Hautfalte zwischen Daumen und Zeigefinger.
 
+## Schläge aus Aufnahmen (Auftrag 67, `HandBox`, wartet auf das Ja des Spielers)
+
+Ansehen: Pausenmenü „Neue Schläge“ oder `-- --haende=echt --schlag=neu`. Standard bleibt die Gelenkkette (`HandPunch`). Bild alt/neu: `bilder/schlaege-alt-neu.jpg`.
+
+**Was vorher schlecht war** (Bildfolgen alt): Der Unterarm wuchs im Schlag dick und starr ins Bild und endete unten offen; der Oberarm sah aus wie ein zweites, angesetztes Rohr. Die Faust war im Haken halb offen und das Handgelenk geknickt. Die Gegenhand stand still, tief und
+mit gleicher Haltung. Alle Schläge kamen aus denselben sechs Haltungen, der Kopf ging kaum mit. Falten im Ärmel waren gleichmäßige Wülste.
+
+- **Quelle:** Boxen aus der CMU-Datenbank (Aufnahmen 14_01 bis 14_03, 17_10), Nennung in `credits.gd` und `assets/LIZENZ.md`. `tools/build_punches.py` schneidet daraus 23 Schläge (Jab 4, Gerade 5, Haken 6, Aufwärtshaken 3, Körper 2, schwer 3; Liste `CLIPS`) und eine Deckungsschleife,
+  gesehen vom Kopf des Boxers, nach `data/schlaege.bin`. Rohdaten liegen nicht im Repo.
+- **Was das Spiel ändert:** Echte Fäuste stehen am Kinn und wären nicht zu sehen; sie rücken von `CHIN` nach `HOME`. Zum Treffer zieht das Ziel den Arm ans Fadenkreuz (`AIM_FROM`). Das Handgelenk wird begradigt (`WRIST`, `BEND_MAX`), die Gegenhand gedämpft (`OFF_*`) und nie durchfahren (`APART`).
+  Übergänge klingen samt Tempo ab, darum fließt eine Serie. Links ist gespiegelt.
+- **Faust:** `HandBox.FIST_REAL`, gerechnete Gelenkwinkel nur für den Stil `echt`: Kuppen in der Handfläche, Daumen über Zeige- und Mittelfinger.
+- **Treffer:** Tiefe der Faust aus der gezeichneten Haut (`Player._skin`, `BodyHit`); danach bremst sie (`BRAKE`). Kopf oder Rumpf (`Pedestrian.touch_part`): Der Kopf fliegt, beim Körpertreffer nickt er nach vorn. Ins Leere kippt der Blick kurz nach und der nächste Schlag kommt `PUNCH_WHIFF` später.
+- **Noch alt:** Schubsen, Block, Hiebe mit Schläger und Flasche, schwerer Schlag beim Ausholen im Gehen, die Schläge der Gegner. Zwei Aufnahmen sind wegen des Bildes ausgesondert.
+- **Prüfen:** `check_ego`, `check_melee_feel`, `check_melee_game`, `check_hands`, je mit `-- --haende=echt --schlag=neu`; Grenzen, die nur für gesetzte Haltungen galten, sind dort für `HandBox` eigene. Bilder: `tools/shot_punch.gd -- --out=x.png --nur=jab:1,hook --haende=echt` (`--serie=`, `--film=<Ordner>`, `--alt`, `--look=tee`).
+
+### Ärmel aus einem Stück (`HandSleeve`, Stil `echt`, immer an)
+
+Statt Unterarm, Kugel und Oberarm ein Schlauch vom Bündchen über den Ellbogen bis hinter die Schulter: 24 Knoten je Bild an den Shader (`hand_schlauch.gdshaderinc`), Falten in der Armbeuge folgen der Beugung. Stoff `hand_aermel.gdshader`, nackter Oberarm mit kurzem Ärmel `hand_oberarm.gdshader`.
+Der Oberarm darf im Schlag bis 0,5 m lang werden (`UPPER`), weil eine echte Länge dick ins Bild ragt; die Schulter ist nie zu sehen.
+
 ## Erste Vorschläge für neue Arme (Auftrag 66, dem Spieler gefiel keiner)
 
 Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.

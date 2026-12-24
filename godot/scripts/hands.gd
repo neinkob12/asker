@@ -26,6 +26,7 @@ var taker: HandTake = null
 var arms: Array[Node3D] = []           # 0 links, 1 rechts
 var tubes: Array = [null, null]        # Skelett des biegsamen Oberarms je Hand
 var upper_len: Array = [HandsBalance.UPPER_LEN, HandsBalance.UPPER_LEN]     # Länge des Oberarms je Hand (vor dem Maßstab)
+var sleeves: Array = [null, null]      # Ärmel aus einem Stück (`HandSleeve`, echte Hände), sonst null
 var uppers: Array[Node3D] = []         # Oberarm je Hand (hinter dem Ellbogen, zeigt aus dem Bild heraus)
 var skeletons: Array = [null, null]    # je Hand: Skelett mit 16 Knochen (Wurzel, 4 Finger zu 3 Gliedern, Daumen zu 3), Haut daran (`HandMesh.skinned`)
 var cur_p: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -178,6 +179,7 @@ const GRIP_KEYS := [["r", 1], ["r_stab", 1], ["l", 0], ["l_reload", 0], ["l_mag"
 const CYL_HOME := Vector3(0, 0.0725, -0.07)      # Trommel im Rahmen (Raum der Waffe)
 const GRAB_SEEN := 0.45              # Anteil des Griffs in die Tasche, ab dem das neue Ding in der Hand zu sehen ist
 var motion: HandMotion               # neue Bewegung (Auftrag 59, `--anim=neu`), null = wie bisher
+var box: HandBox                     # Schläge aus Aufnahmen (Auftrag 67, `--schlag=neu`), null = Gelenkkette
 var free_p: Array = [Vector3.ZERO, Vector3.ZERO]      # was Schritte und Atem gerade auf die leere Hand legen (Prüfskripte)
 var _look_rate := Vector2.ZERO       # Drehrate der Kamera (rad/s: Nicken, Gieren)
 
@@ -193,6 +195,7 @@ func _ready() -> void:
 	if HandMotion.enabled():
 		motion = HandMotion.new(self)
 	HandFight.neu = motion != null
+	set_boxing(HandBox.enabled())
 	# Größe im Bild: quer und hoch strecken, die Tiefe bleibt. Das wirkt wie ein engerer Blickwinkel nur für die Hände
 	# (der übliche Kniff in Ego-Spielen), ohne zweite Kamera; Haltungen, Wandschutz und Ausblenden rechnen weiter in echten Metern.
 	scale = Vector3(HandStyle.f("view"), HandStyle.f("view"), 1.0)
@@ -219,6 +222,11 @@ func _ready() -> void:
 		var want: Array = _pending
 		_pending = []
 		set_weapon(String(want[0]), String(want[1]))       # z. B. beim Laden eines Spielstands, bevor der Spieler im Baum steht
+
+
+## Schläge aus Aufnahmen an oder aus (Pausenmenü, Filme, Prüfungen).
+func set_boxing(yes: bool) -> void:
+	box = HandBox.new(self) if yes and motion != null else null
 
 
 ## Marker eines Waffenmodells (Mündung, Griff, Stützhand, Auswurf) im Raum des Modells.
@@ -291,6 +299,10 @@ func _build_all() -> void:
 	uppers.clear()
 	fores.clear()
 	skeletons = [null, null]
+	for sl: HandSleeve in sleeves:
+		if sl != null:
+			sl.node.free()
+	sleeves = [null, null]
 	weapon_node = null
 	weapon_mount = null
 	muzzle_flash = null
@@ -298,13 +310,37 @@ func _build_all() -> void:
 	_skin_material = null
 	var sleeve_mesh: ArrayMesh = null
 	var kind := String(look.get("sleeve_kind", "jacket"))
-	if kind != "tee":
+	if kind != "tee" and not HandStyle.flag("real"):
 		var roll := clampf(float(look.get("sleeve_roll", 0.0)), 0.0, 1.0)
 		sleeve_mesh = HandMesh.sleeve(kind, look["sleeve"], look["cuff"], 0.04 + roll * 0.2)
 	for side in 2:
 		var arm := _build_arm(side, sleeve_mesh)
 		add_child(arm)
 		arms.append(arm)
+	if HandStyle.flag("real"):
+		var tee := kind == "tee"
+		var from := 0.23 if tee else 0.04 + clampf(float(look.get("sleeve_roll", 0.0)), 0.0, 1.0) * 0.12
+		var whole := HandSleeve.build(kind, from)
+		for side in 2:
+			var ms: Array[ShaderMaterial] = []
+			if tee:
+				var bare := ShaderMaterial.new()
+				bare.shader = Mats.shader("hand_oberarm")
+				bare.set_shader_parameter("falten", 0.12)
+				bare.set_shader_parameter("ton", _skin_mat().get_shader_parameter("ton"))
+				bare.set_shader_parameter("lift", HandsBalance.HAND_LIFT * 0.6)
+				bare.set_shader_parameter("direct_cap", HandsBalance.HAND_SUN_CAP)
+				bare.set_shader_parameter("fade_near", 0.062)
+				ms.append(bare)
+			var m := _cloth_mat()
+			m.shader = Mats.shader("hand_aermel")
+			m.set_shader_parameter("fade_near", 0.062)           # ohne offenes Ende muss nichts ausdünnen, nur der Schnitt an der Kamera
+			m.set_shader_parameter("fade_far", 0.075)
+			m.set_shader_parameter("stoff", look["sleeve"])
+			m.set_shader_parameter("bund", look["sleeve"] if tee else look["cuff"])
+			ms.append(m)
+			sleeves[side] = HandSleeve.new(side, self, whole, ms, from)
+			uppers[side].visible = false
 	# was die Hand gerade hielt (Handy, Joint, Ware, Geld), bleibt auch nach dem Umbau da
 	if prop_phone != null:
 		prop_phone.visible = mode == Mode.PHONE
@@ -918,6 +954,8 @@ func punch(side: int, kind := "", power := 0.0, depth := 0.0) -> float:
 	guard_time = GUARD_HOLD if not _throws_new() else 0.0
 	_strike_on = false
 	_stop_left = 0.0
+	if box != null and HandBox.has(punch_kind):
+		box.strike(punch_kind, punch_side, _vary_rng if variation else null)
 	return punch_len
 
 
@@ -959,6 +997,11 @@ func strike_landed(strength := 1.0) -> void:
 	var against := -((HandFight.data(punch_kind)["v1"] as Vector3).normalized()) * Vector3(-1.0 if punch_side == 0 else 1.0, 1.0, 1.0)
 	_shock_v += (against * 0.6 + Vector3(0.0, 0.0, 0.5)) * HandsBalance.HIT_BOUNCE * (0.7 + 0.3 * s)
 	_cam_shock_v += HandFight.cam_shock(punch_kind, punch_side) * HandsBalance.CAM_SHOCK * (0.7 + 0.3 * s)
+
+
+## Der Schlag ging ins Leere (Auftrag 67): Nichts hält die Faust auf, Oberkörper und Blick kippen ein kleines Stück hinterher.
+func whiff(strength := 1.0) -> void:
+	_cam_shock_v += Vector3(-0.55, 0.45 if punch_side == 1 else -0.45, 0.0) * HandsBalance.CAM_SHOCK * strength
 
 
 ## Ausholen für den schweren Schlag 0..1 (solange die Taste gehalten wird).
@@ -1816,7 +1859,10 @@ func _step_body(delta: float) -> void:
 		target = HandFight.cam_target(punch_kind, punch_side, b)
 		tp.z = -HandsBalance.CAM_PUSH * clampf(b, -0.4, 1.4)
 		tp.y = -HandFight.dip(punch_kind, b)
-		if motion != null:
+		if box != null and box.drives():      # der Kopf des Boxers, gedämpft
+			target = box.cam_rot
+			tp = box.cam_pos
+		elif motion != null:
 			tp.x = 0.03 * b * (1.0 if punch_side == 0 else -1.0)      # Gewicht geht vom einen auf den anderen Fuß
 	elif swing_t >= 0.0:
 		var cam: Dictionary = HandsBalance.SWING_CAM[swing_kind]
@@ -2296,6 +2342,25 @@ func _strike_hand(i: int, delta: float) -> void:
 	grip_key[i] = ""
 
 
+## Hand `i` aus der Aufnahme (`HandBox`): Schulter, Ellbogen, Handgelenk und Drehung gelten genau, nur die Finger schließen sich weich.
+func _box_hand(i: int, delta: float) -> void:
+	var a: Dictionary = box.out[i]
+	var off := _shock * (1.0 if i == punch_side and punch_t >= 0.0 else 0.25)
+	off.z += HandsBalance.WALL_PULL_BACK * wall_amount * 0.5 if punch_t < 0.0 else 0.0
+	cur_p[i] = (a["w"] as Vector3) + off
+	cur_e[i] = (a["e"] as Vector3) + off
+	cur_sh[i] = (a["sh"] as Vector3) + off
+	cur_r[i] = _euler_deg(Basis(a["q"] as Quaternion))
+	cur_el[i] = 1.0
+	cur_ik[i] = 1.0
+	cur_s[i] = 1.0
+	var k := 1.0 - exp(-delta * HandsBalance.STRIKE_CURL_RATE)
+	var f := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
+	_mix_fingers(i, f, HandBox.fist(), 0.0, k)
+	cur_grip[i] = lerpf(cur_grip[i], 0.0, k)
+	grip_key[i] = ""
+
+
 func _mix_fingers(i: int, f: PackedFloat32Array, tj: PackedFloat32Array, spread: float, k: float) -> void:
 	var cf: PackedFloat32Array = cur_f[i]
 	for fi in 5:
@@ -2338,9 +2403,18 @@ func _blend(delta: float) -> void:
 	if swinging and armed:
 		k = 1.0                         # Hieb: Die Schlüssel gelten genau, der Übergang steckt schon in der Bahn (`_weapon_frame`)
 	var both := punch_t >= 0.0 and bool(HandFight.data(punch_kind).get("both", false))
+	var boxing := box != null and box.drives()
+	if box != null:
+		if boxing:
+			box.step(delta)
+		else:
+			box.idle(delta)
 	for i in 2:
 		if pins[i] != null and float((pins[i] as Dictionary)["w"]) > 0.0:
 			continue                    # liegt auf einer Kante: `_apply` rechnet sie aus der Lage der Kamera
+		if boxing:
+			_box_hand(i, delta)
+			continue
 		if punch_t >= 0.0 and _strike_on and mode != Mode.GUN and (i == punch_side or both):
 			_strike_hand(i, delta)
 			continue
@@ -2519,7 +2593,7 @@ func _solve_arm(i: int) -> void:
 		var l1 := HandsBalance.UPPER_ARM
 		var to := wrist - sh
 		var d := to.length()
-		var reach := (l1 + l2) * 0.97
+		var reach := (l1 + l2) * (0.97 if cur_el[i] < 1.0 or box == null else 1.3)      # Aufnahme: Der Rumpf ist außer Bild, der Oberarm darf länger sein
 		if d > reach:
 			sh = wrist - to / d * reach          # weiter weg als der Arm lang ist: Die Schulter rückt nach (üblicher Kniff in Ego-Sicht)
 			d = reach
@@ -2556,6 +2630,11 @@ func _solve_arm(i: int) -> void:
 	# Faust: Der Oberarm endet kurz hinter der Schulter (sonst liefe er am Kopf vorbei wieder ins Bild) und biegt weich aus dem Unterarm heraus
 	var w: float = k * float(cur_el[i])
 	var long := lerpf(HandsBalance.UPPER_LEN, minf((to_shoulder.length() + HandsBalance.UPPER_OVER) / float(cur_s[i]), HandsBalance.UPPER_LEN), w)
+	if sleeves[i] != null:
+		var elbow_at := wrist + hb * dir * l2
+		(sleeves[i] as HandSleeve).update(wrist, elbow_at, elbow_at + up_dir * clampf(to_shoulder.length(), 0.2, 0.6), hb * Basis(q))
+		upper_len[i] = long
+		return
 	(uppers[i].get_node("Elbow") as Node3D).scale = Vector3.ONE * lerpf(1.0, 0.9, w)       # im Bogen verschwindet die Kugel im Schlauch
 	_bend_upper(i, uppers[i].basis.inverse() * Vector3(0, 0, 1), long, HandsBalance.ELBOW_BEND * w)
 

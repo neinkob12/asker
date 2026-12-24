@@ -353,7 +353,19 @@ func _begin_lunge() -> float:
 		_lunge_left = clampf(dist - Balance.PUNCH_STAND, 0.0, Balance.PUNCH_LUNGE)
 		_lunge_dir = dir
 		_lunge_speed = _lunge_left / HandFight.hit_time(punch_kind)
+	if hands.box != null:                                # Auftrag 67: Die Faust hält genau an der gezeichneten Haut
+		var skin := _skin(ped, punch_kind)
+		if not skin.is_empty():
+			return clampf(float(skin["t"]) - _lunge_left, 0.46, 0.76)
 	return clampf(dist - _lunge_left - 0.32, 0.5, 0.68)
+
+
+## Wo die Faust dieses Schlags die Haut trifft (`BodyHit`): Fadenkreuz, beim Körperschlag etwas tiefer. Leer = daneben.
+func _skin(ped: Pedestrian, kind: String) -> Dictionary:
+	var low := HandBox.BODY_LOW if kind == "body" else 0.0
+	var xf := camera.global_transform
+	var from := xf * Vector3(0.0, -low, 0.0)
+	return BodyHit.of_ped(ped, from, from - xf.basis.z * Balance.PUNCH_REACH, 0.03)
 
 
 ## Schritt in den Schlag und Rutschen der Getroffenen, dazu die Uhr der Schlagreihe.
@@ -406,6 +418,9 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 		sq.collision_mask = 8
 		var res := space.intersect_shape(sq, 4)
 		if res.is_empty():
+			if hands.box != null:                        # Auftrag 67: Luftschlag, der Körper fällt ein Stück hinterher
+				punch_cooldown = maxf(punch_cooldown, 0.0) + Balance.PUNCH_WHIFF
+				hands.whiff(1.0 + 0.6 * power)
 			return
 		hit = {"collider": res[0]["collider"]}
 	Sfx.play("punch", -4.0)
@@ -416,6 +431,9 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 		var push: Vector3 = move["dir"]
 		var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
 		var d := flat * push.z + flat.cross(Vector3.UP) * push.x * (1.0 if side == 1 else -1.0) + Vector3.UP * push.y
+		if hands.box != null and c is Pedestrian and (c as Pedestrian).on_feet():
+			var skin := _skin(c as Pedestrian, kind)
+			(c as Pedestrian).touch_part = String(skin["part"]) if not skin.is_empty() else ("torso" if kind == "body" else "head")
 		punch_hit.emit(c, d.normalized())
 		var ped := c as Pedestrian
 		if ped != null and is_instance_valid(ped) and ped.on_feet() and not ped.is_protected() and float(move["push"]) > 0.0:

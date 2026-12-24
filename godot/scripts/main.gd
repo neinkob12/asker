@@ -136,6 +136,7 @@ func _ready() -> void:
 	graphics.setup(self)
 	Fassaden.setup(self)                         # Auftrag 61: Schalter „Neue Häuser“
 	ItemLook.setup(self)                         # Auftrag 58: Schalter „Neue Gegenstände“
+	HandBox.setup(self)                          # Auftrag 67: Schalter „Neue Schläge“
 	GunRecoil.setup(self)                        # Auftrag 65: „Rückstoß“
 	SmokeHaze.setup(self)                        # Auftrag 66: „Rausch im Bild“
 	HandMotion.setup(self)                       # Auftrag 59: „Kamerabewegung“
