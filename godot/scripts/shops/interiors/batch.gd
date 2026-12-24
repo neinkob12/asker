@@ -378,8 +378,12 @@ func solid_cyl(radius: float, height: float, pos: Vector3) -> void:
 	_solids.append([Vector2(radius, height), Transform3D(_xf.basis, _xf * pos)])
 
 
-## Vector3 = Kasten, Vector2 = Zylinder (Radius, Höhe).
+## Vector3 = Kasten, Vector2 = Zylinder (Radius, Höhe), PackedVector3Array = konvexe Hülle.
 static func shape_of(dims: Variant) -> Shape3D:
+	if dims is PackedVector3Array:
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = dims
+		return hull
 	if dims is Vector3:
 		var box_shape := BoxShape3D.new()
 		box_shape.size = dims

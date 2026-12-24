@@ -12,7 +12,7 @@ extends RefCounted
 ## Einmal vorhandene Dinge werden zu einem Netz je Sammelbild verschmolzen, oft vorhandene (ab MANY) sind ein MultiMesh. Ab FAR Metern steht
 ## dafür ein einziges grobes Netz. Unter allem, was steht, liegt ein weicher Schattenfleck. Läuft im Thread wie im Hauptthread.
 
-const SOURCES := ["essen", "handel"]                # assets/shops/<name>.glb, .json, .jpg; fehlt eine Datei, fehlen nur ihre Modelle
+const SOURCES := ["essen", "handel", "gastro", "dienste"]                # assets/shops/<name>.glb, .json, .jpg; fehlt eine Datei, fehlen nur ihre Modelle
 const DIR := "res://assets/shops/"
 const LAYER := 1 << 19
 const MANY := 6                                     # ab so vielen Stücken ein MultiMesh …
@@ -161,8 +161,17 @@ func pop() -> void:
 	_xf = _stack.pop_back()
 
 
-## Prüfungen legen hier ein Feld ab und bekommen von `commit` alle Lagen: [Modell, Transform3D]. Im Spiel immer null.
+## Prüfungen legen hier ein Feld ab und bekommen alle Lagen: [Modell, Transform3D, Möbel (`owner_id`), fest?]. Im Spiel immer null.
 static var protocol: Variant = null
+
+
+## Wer stellt gerade auf (`RoomLayout`: Nummer des Möbels), nur für die Prüfungen.
+var owner_id := -1
+
+
+## Lage, an der gerade gezeichnet wird.
+func at() -> Transform3D:
+	return _xf
 
 
 ## Stellt ein Modell auf. `opt`: tint (Color), scale (float oder Vector3), solid (bool, Kollision aus dem Modell), shadow (false = keiner),
@@ -182,9 +191,11 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		s = opt["scale"] if opt["scale"] is Vector3 else Vector3.ONE * float(opt["scale"])
 		basis = basis * Basis.from_scale(s)
 	var xf := _xf * Transform3D(basis, pos)
-	if not RoomKit.plan.is_empty() and _in_the_way(key, xf, opt.get("solid", false)):
+	if not RoomKit.plan.is_empty() and not RoomKit.plan.has("poly") and _in_the_way(key, xf, opt.get("solid", false)):
 		return
 	TillSpot.note(key, xf)
+	if protocol != null:
+		protocol.append([key, RoomKit.side_xf(xf), owner_id, opt.get("solid", false)])
 	var tint: Color = opt.get("tint", Color(0, 0, 0, 0))
 	if float(opt.get("spin", 0.0)) != 0.0:
 		_spins.append([key, xf, float(opt["spin"]), tint])
@@ -293,12 +304,6 @@ func commit(parent: Node3D) -> void:
 			q[1] = RoomKit.side_xf(q[1])
 		for s: Array in _shade:
 			s[0] = RoomKit.side_xf(s[0])
-	if protocol != null:                              # nur Prüfung: wo steht welches Modell?
-		for key: String in _puts:
-			for x: Transform3D in _puts[key][0]:
-				protocol.append([key, x])
-		for q: Array in _spins:
-			protocol.append([q[0], q[1]])
 	var near := {}                                   # Quelle|Glas -> Weld
 	var far := {}
 	for key: String in _puts:

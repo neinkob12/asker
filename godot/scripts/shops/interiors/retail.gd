@@ -9,7 +9,7 @@ static func title(root: Node3D, m: ShopModels, text: String, pos: Vector3, face:
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	var wide := ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x      # gemessen: lange Namen bleiben auf dem Schild
 	var size := minf(0.0065, (width - 0.24) / maxf(wide, 1.0))
-	RoomKit.text(root, text, pos + fwd * (0.026 if style == "holz" else 0.052), yaw, size, ink, 54)
+	RoomKit.text(root, text, m.at() * (pos + fwd * (0.026 if style == "holz" else 0.052)), yaw + m.at().basis.get_euler().y, size, ink, 54)
 
 
 ## Regal samt Ware: `rows` je Fach (von unten) eine Liste von Modellen für `put` in der Mitte des Bodens (reihenweise gebaute Ware) oder leer.

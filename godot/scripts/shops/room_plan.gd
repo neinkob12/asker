@@ -16,6 +16,9 @@ static var wall := 0.2                     # Dicke der Vorderwand
 static var side := 0.1                     # Dicke der übrigen Wände
 static var _plans := {}
 static var _read := false
+static var _cells := {}                    # Vector2i (Feld von CELL_M m) -> Pläne: fast jedes Haus der Stadt fragt nach seinen Läden
+
+const CELL_M := 40.0
 
 
 static func on() -> bool:
@@ -31,6 +34,15 @@ static func all() -> Dictionary:
 			side = float(d["side"])
 			for r: Dictionary in d["rooms"]:
 				_plans[String(r["id"])] = r
+				for k: String in ["poly", "outer"]:            # als Felder: So muss sie niemand mehr umrechnen
+					var pts := PackedVector2Array()
+					for q: Array in r[k]:
+						pts.append(Vector2(q[0], q[1]))
+					r[k + "2"] = pts
+				var cell := Vector2i(int(floor(float(r["x"]) / CELL_M)), int(floor(float(r["z"]) / CELL_M)))
+				if not _cells.has(cell):
+					_cells[cell] = []
+				(_cells[cell] as Array).append(r)
 	return _plans
 
 
@@ -47,28 +59,40 @@ static func door(plan: Dictionary, out := 0.0) -> Vector3:
 	return Vector3(float(plan["door_x"]), 0.0, float(plan["d"]) * 0.5 + out)
 
 
-## Wo im Raum gegangen wird (`lane_x`: so weit ist der Querweg frei, gemessen von tools/plan_shops.gd --eintragen): von vor der Tür gerade hinein, dann quer vor die Theke (die Räume halten diesen Weg frei). Rechtecke in
-## Raumkoordinaten (x, z), die sich an ganzen Kanten berühren.
+## Wo im Raum gegangen wird: Rechtecke (x, z) von vor der Tür bis vor die Theke, die sich an ganzen Kanten berühren. Der Raum hält diesen Weg frei
+## (`RoomLayout.path`), eingetragen hat ihn tools/plan_shops.gd --eintragen (`nav`).
 const NAV_OUT := 0.75
-const NAV_HALF := 0.45
+const NAV_HALF := 0.4
 
 
 static func nav_rects(plan: Dictionary) -> Array[Rect2]:
-	var dx := float(plan["door_x"])
-	var top := float(plan["d"]) * 0.5 + NAV_OUT
-	var lane := float(plan["lane_z"])
-	var hx := float(plan["w"]) * 0.5 - 0.45
 	var out: Array[Rect2] = []
-	out.append(Rect2(dx - NAV_HALF, lane + NAV_HALF, 2.0 * NAV_HALF, top - lane - NAV_HALF))
-	out.append(Rect2(dx - NAV_HALF, lane - NAV_HALF, 2.0 * NAV_HALF, 2.0 * NAV_HALF))
-	var lane_x: Array = plan.get("lane_x", [-NAV_HALF, NAV_HALF])
-	var left := maxf(-hx, minf(float(lane_x[0]), dx - NAV_HALF))
-	var right := minf(hx, maxf(float(lane_x[1]), dx + NAV_HALF))
-	if left < dx - NAV_HALF - 0.1:
-		out.append(Rect2(left, lane - NAV_HALF, dx - NAV_HALF - left, 2.0 * NAV_HALF))
-	if right > dx + NAV_HALF + 0.1:
-		out.append(Rect2(dx + NAV_HALF, lane - NAV_HALF, right - dx - NAV_HALF, 2.0 * NAV_HALF))
+	for r: Array in plan.get("nav", []):
+		out.append(Rect2(r[0], r[1], r[2], r[3]))
+	if out.is_empty():
+		var top := float(plan["d"]) * 0.5
+		out.append(Rect2(float(plan["door_x"]) - NAV_HALF, top - 1.5, 2.0 * NAV_HALF, 1.5 + NAV_OUT))
 	return out
+
+
+## Ein Punkt, der sicher drin ist: gleich hinter der Tür (die Raummitte liegt bei einem L-förmigen Laden vielleicht im Nachbarhaus).
+static func inside(plan: Dictionary) -> Vector2:
+	var p := xf(plan) * door(plan, -0.5)
+	return Vector2(p.x, p.z)
+
+
+## Liegt dieser Punkt (Raumkoordinaten) im Grundriss? `slack` = so weit darf er außerhalb liegen.
+static func contains(plan: Dictionary, x: float, z: float, slack := 0.0) -> bool:
+	var p := Vector2(x, z)
+	var pts: PackedVector2Array = plan["poly2"]
+	if Geometry2D.is_point_in_polygon(p, pts):
+		return true
+	if slack <= 0.0:
+		return false
+	for i in pts.size():
+		if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % pts.size()])) < slack * slack:
+			return true
+	return false
 
 
 ## In welchem Raum liegt dieser Weltpunkt? Leer = in keinem.
@@ -78,18 +102,24 @@ static func at(p: Vector3) -> String:
 		if absf(p.x - float(plan["x"])) > 12.0 or absf(p.z - float(plan["z"])) > 12.0:
 			continue
 		var q := xf(plan).affine_inverse() * p
-		if absf(q.x) < float(plan["w"]) * 0.5 and absf(q.z) < float(plan["d"]) * 0.5 and q.y > -1.0 and q.y < float(plan["h"]):
+		if q.y > -1.0 and q.y < float(plan["h"]) and contains(plan, q.x, q.z):
 			return id
 	return ""
 
 
 ## Umriss des Raums samt Wänden (Godot-Ebene x, z); `front` Meter über die Hauswand hinaus.
 static func outline(plan: Dictionary, front := 0.0) -> PackedVector2Array:
-	var hx := float(plan["w"]) * 0.5 + side
-	var hz := float(plan["d"]) * 0.5
+	var pts: PackedVector2Array = plan["outer2"]
+	if front > 0.0:
+		var z := float(plan["d"]) * 0.5 + wall
+		var f: Array = plan["front"]
+		var ahead := PackedVector2Array([Vector2(float(f[0]) - side, z - 0.05), Vector2(float(f[1]) + side, z - 0.05), Vector2(float(f[1]) + side, z + front), Vector2(float(f[0]) - side, z + front)])
+		var joined := Geometry2D.merge_polygons(pts, ahead)
+		if joined.size() == 1:
+			pts = joined[0]
 	var t := xf(plan)
 	var out := PackedVector2Array()
-	for c: Vector2 in [Vector2(-hx, -hz - side), Vector2(hx, -hz - side), Vector2(hx, hz + wall + front), Vector2(-hx, hz + wall + front)]:
+	for c in pts:
 		var p := t * Vector3(c.x, 0.0, c.y)
 		out.append(Vector2(p.x, p.z))
 	return out
@@ -102,16 +132,17 @@ static func in_ring(ring: Array) -> Array:
 		return out
 	if ring.is_empty():
 		return out
+	all()
 	var pts := PackedVector2Array()
-	for id: String in all():
-		var plan: Dictionary = _plans[id]
-		if absf(float(ring[0]) - float(plan["x"])) > 80.0 or absf(-float(ring[1]) - float(plan["z"])) > 80.0:
-			continue
-		if pts.is_empty():
-			for i in range(0, ring.size(), 2):
-				pts.append(Vector2(ring[i], -float(ring[i + 1])))
-		if Geometry2D.is_point_in_polygon(Vector2(float(plan["x"]), float(plan["z"])), pts):
-			out.append(plan)
+	var cell := Vector2i(int(floor(float(ring[0]) / CELL_M)), int(floor(-float(ring[1]) / CELL_M)))
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			for plan: Dictionary in _cells.get(cell + Vector2i(dx, dz), []):
+				if pts.is_empty():
+					for i in range(0, ring.size(), 2):
+						pts.append(Vector2(ring[i], -float(ring[i + 1])))
+				if Geometry2D.is_point_in_polygon(inside(plan), pts):
+					out.append(plan)
 	return out
 
 

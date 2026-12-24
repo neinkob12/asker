@@ -1,0 +1,43 @@
+# Läden nach Grundriss (Auftrag 67)
+
+Jeder Laden hat die Form, die sein Haus zulässt: Rechteck, Schlauch, L, Nische, schräge Ecke, zwei Räume mit Durchgang, Hinterzimmer, Säule.
+`tools/build_shop_rooms.py` schneidet sie aus dem Hausumriss (`data/shop_rooms.json`, Feld `poly`), und eine Raumart beschreibt nur noch, **was** sie
+hat. **Wo** es steht, rechnet `RoomLayout` (`scripts/shops/interiors/room_layout.gd`).
+
+## Eine Raumart schreiben
+
+Vorbilder: `kinds/kiosk.gd` (klein, voll) und `kinds/kleidung.gd` (groß, frei stehende Möbel). Reihenfolge ist wichtig, das Wichtigste zuerst:
+
+```gdscript
+var L := RoomLayout.new(root, rng, 0.5, Vector3(6.0, 6.5, 3.1))   # 0,5 = Gebrauchsspuren; das Maß gilt nur ohne Haus
+var v := L.style                                                   # 0, 1, 2 …: der wievielte Laden seiner Art. Wählt Farben, Boden, Theke, Lampen
+L.shell({"floor": {…}, "wall": {…}, "ceil": {…}, "trim": Farbe, "accent": {…}})   # accent = eine Wand in anderer Farbe (darf fehlen)
+var c := L.counter({"len": Vector2(1.5, 3.0), "back": 0.4, "where": {"hinten": 3, "seite": 2, "schraeg": 1, "quer": 1}, …})
+L.sign(title, Farbe)                                               # Name des Ladens, sucht sich seinen Platz
+if c != null: c.items([…]); c.back([…]); c.lamps("lampe_kugel")    # auf der Theke, dahinter an der Wand, darüber
+L.walls_with([…]); L.islands([…], {"n": …}); L.window([…]); L.hang([…]); L.lamps({…})
+return L.finish()
+```
+
+- **Möbel** sind Dictionaries. `L.piece("modell", {…})` macht aus einem Modell ein Möbel mit dem Rücken zur Wand, `L.mod(breite, tiefe, funktion, {…})` ein
+  selbst gezeichnetes. Gezeichnet wird in Möbelkoordinaten: Mitte der Rückseite am Boden, **+z in den Raum**, +x nach rechts; `L.m.put(…)`, `L.b.box(…)`,
+  `L.station(ware, breite, tiefe, höhe, mitte)`, `L.spot(tiefe, abstand)`, `L.seat(pos, blick)` und `L.text(…)` rechnen selbst um. `breite` darf `Vector2(von, bis)` sein.
+- Angaben: `h` Oberkante, `y` Unterkante (hängt), `front` freier Platz davor (0,75), `w` Gewicht, `max`, `run: Vector2i(1, 3)` mehrere nebeneinander, `must` muss da sein,
+  `tags` nur an diesen Wänden (`hinten`, `seite`, `schraeg`, `quer`), `near`/`far` ein Punkt, `name` für Meldungen. Bei `piece` dazu `turn`, `scale`, `tint`, `at` (Höhe an
+  der Wand), `rows` (Ware für `RoomSupermarkt.stocked`), `rack` (für `RetailProps.rack`), `ware`, `look` (Kundenplatz), `more` (Funktion danach).
+- `L.islands`: frei im Raum, `aisle` = Gang ringsum, `yaws` = erlaubte Richtungen. Tischgruppen sind ein Möbel (Tisch samt Stühlen) mit `L.seat` je Stuhl.
+- `c.items` legt der Reihe nach auf die freien Stücke der Platte; vor dem Mitarbeiter und um die Kasse bleibt frei. `cases` in `L.counter` sind Vitrinen statt Platte.
+- `extra`: weitere Felder der Raumbeschreibung (etwa `L.extra["atm"]`). Modelle mit Maßen listet `python3 tools/list_shop_models.py [Teil des Namens]`.
+- Nie feste Raumkoordinaten, nie `RoomKit.width` oder `from_back`. Braucht ein Raum etwas, das fehlt, kommt es in `RoomLayout`, nicht als Sonderfall in die Art.
+- **Zwei Läden derselben Art dürfen nicht gleich aussehen:** mindestens sechs Farbwelten, verschiedene Böden, Thekenfronten, Lampen, Möbel und Schwerpunkte über `L.style`
+  (etwa: bei jedem dritten eine Sitzecke statt Regalen), der Rest über `L.rng`.
+- **Stil:** benutzt, aber geputzt. Wände gefüllt (leere Wand ab 1,5 m bekommt Regal, Bild, Tafel), Mitte nicht leer, Laufwege nie unter 80 cm.
+
+## Ausprobieren
+
+```bash
+python3 tools/plan_shops.py --nur=kiosk --pruefen     # baut alle Läden der Art, meldet jeden Mangel in Sekunden; ohne --pruefen trägt es Wurf und Weg ein
+tools/shot_shops_all.sh <Ordner> kiosk tuer,kasse,oben 2 && python3 tools/shot_sheets.py <Ordner> <Ordner>/bogen 3 420 6
+```
+
+Blicke: `tuer`, `kasse`, `hinten` (vom Mitarbeiter zur Tür), `oben` (ohne Decke), `front` (von der Straße). **Zahlen reichen nicht: jeden Laden ansehen.**

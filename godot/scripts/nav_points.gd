@@ -172,6 +172,8 @@ static func room_point(p: Vector3) -> Vector3:
 		var q := (r["inv"] as Transform3D) * p
 		if absf(q.x) > float(r["hx"]) or q.z < float(r["z0"]) or q.z > float(r["z1"]):
 			continue
+		if r.has("plan") and q.z < float(r["z1"]) - 0.3 and not RoomPlan.contains(r["plan"], q.x, q.z, 0.1):
+			continue                                  # Auftrag 67: der Laden ist kein Rechteck, daneben ist ein anderer
 		var best := Vector2.INF
 		for rect: Rect2 in r["rects"]:
 			var c := Vector2(clampf(q.x, rect.position.x, rect.end.x), clampf(q.z, rect.position.y, rect.end.y))

@@ -123,7 +123,7 @@ static func is_gone(p: Vector3, slack := 0.05) -> bool:
 
 ## Ergebnis eines Raums aufräumen: Warenfächer und Standplätze, die es so nicht mehr gibt.
 static func tidy(info: Dictionary) -> void:
-	if plan.is_empty():
+	if plan.is_empty() or info.has("layout"):
 		return
 	var hx := width(0.0) * 0.5
 	var hz := depth(0.0) * 0.5

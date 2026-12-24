@@ -61,13 +61,10 @@ func setup(sys: Node, g: Node, p: ShopPlace, room_plan: Dictionary) -> void:
 	add_child(_door_sound)
 	_plug = StaticBody3D.new()
 	_plug.name = "Stopfen"
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	var h := float(plan["h"]) + RoomPlan.BODY_TOP + 1.0
-	box.size = Vector3(float(plan["w"]) + 2.0 * RoomPlan.side, h, float(plan["d"]) + RoomPlan.side + RoomPlan.wall)
-	cs.shape = box
-	cs.position = Vector3(0.0, h * 0.5 - 1.0, (RoomPlan.wall - RoomPlan.side) * 0.5)
-	_plug.add_child(cs)
+	for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(plan["outer2"]):
+		var cs := CollisionShape3D.new()
+		cs.shape = RoomBatch.shape_of(RoomShell._slab(part, -1.0, float(plan["h"]) + RoomPlan.BODY_TOP))
+		_plug.add_child(cs)
 	add_child(_plug)
 	place.counter_pos = transform * Vector3(0.0, 1.0, 0.0)
 	set_process(false)
@@ -94,8 +91,11 @@ func door_at(out := 0.0) -> Vector3:
 ## Steht dieser Weltpunkt im Raum (ohne Türlaibung)? `slack` verschiebt die Grenze an der Tür nach draußen.
 func holds(p: Vector3, slack := 0.0) -> bool:
 	var q := to_room(p)
-	return absf(q.x) < float(plan["w"]) * 0.5 + 0.1 and q.z > -float(plan["d"]) * 0.5 - 0.1 and q.z < float(plan["d"]) * 0.5 + slack \
-			and q.y > -1.0 and q.y < float(plan["h"])
+	if q.y <= -1.0 or q.y >= float(plan["h"]) or q.z >= float(plan["d"]) * 0.5 + slack:
+		return false
+	if q.z > float(plan["d"]) * 0.5 - 0.02:                      # in der Laibung und davor
+		return q.x > float(plan["front"][0]) - 0.1 and q.x < float(plan["front"][1]) + 0.1
+	return RoomPlan.contains(plan, q.x, q.z, 0.1)
 
 
 # ------------------------------------------------------------------------------------------------ Aufbau
@@ -188,11 +188,11 @@ static func lock_builder() -> void:
 func _make() -> void:
 	RoomKit.lock.lock()
 	RoomKit.plan_thread = OS.get_thread_caller_id()
-	RoomKit.plan = RoomKit.mirrored(plan)
+	RoomKit.plan = plan
 	RoomKit.solids = []
 	var node := Node3D.new()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(place.shop_id)
+	rng.seed = hash(place.shop_id) + int(plan.get("salt", 0))      # die Einrichtung, die am besten passt (tools/plan_shops.gd --eintragen)
 	var accent := Color(String(place.kind_def["sign"]["bg"]))
 	var made := Rooms.build(ShopKinds.interior(place.data, place.kind_def), node, place.title, rng, accent)
 	_made = {"root": node, "info": made, "solids": RoomKit.solids}
