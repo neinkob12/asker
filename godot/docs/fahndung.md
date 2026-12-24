@@ -295,3 +295,9 @@ werden weggeschickt, und wer trotzdem hängt, bleibt dort stehen. `tools/measure
 - Die Platzwahl (`_free_line`) nimmt am liebsten eine Lage, zu der jeder von der Tür aus gerade hinkommt, also nicht zwischen Kaffeehaustischen.
 - Endet die Verfolgung (sie sehen ihn nicht mehr), stellt sich die Linie trotzdem fertig auf und hält ihre Plätze (`_tick_line`, `Patrol.hold_line`).
 - `check_emergency` lädt auch `obstacles`: Ohne dieses System kennen die Leute keine Mülleimer und bleiben daran hängen, im Spiel ist es immer an.
+
+## Wieder einsteigen: wer an der Tür steht, ist drin (24.12.2026)
+
+Parkt der Wagen am Bordstein, liegt der nächste begehbare Punkt vor der Tür manchmal etwas weiter weg als `BOARD_REACH`. Ein Beamter, der dort schon
+stand, galt nie als eingestiegen, und alle warteten `BOARD_TIME` lang auf ihn. Jetzt zählt auch, wer bis auf `BOARD_AT_DOOR` an diesem Punkt steht
+(`_tick_boarding`). `check_emergency` misst die Dauer (gewöhnlich 3 bis 8 s, vorher oft 17 s).

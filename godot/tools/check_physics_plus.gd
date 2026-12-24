@@ -53,6 +53,7 @@ func _initialize() -> void:
 			only = String(a).substr(6)
 	if only == "curb":
 		await _test_curb()
+		await _test_along_curb()
 		await _test_lock()
 		print("\n%d Prüfungen, %d Fehler" % [checks, failures])
 		gs.delete_save()
@@ -66,6 +67,7 @@ func _initialize() -> void:
 		return
 	await _test_driving()
 	await _test_curb()
+	await _test_along_curb()
 	await _test_lock()
 	await _test_drift()
 	await _test_crash()
@@ -299,6 +301,53 @@ func _test_curb() -> void:
 			ok(z < edge - 2.5 and y > 0.1, "%s fährt %s auf die 15-cm-Kante (nach %.1f s)" % [model, "mit Anlauf" if run_up else "aus dem Stand", t])
 			step.queue_free()
 			await _remove(v)
+
+
+## Ein Rad genau auf der Kante, das Auto parallel dazu: Der Strahl des Rades trifft die senkrechte Seite des Steins, auch lange am
+## Stück (so stand der geklaute Mannschaftswagen). Gesucht wird die Stelle in Schritten von 4 mm, losfahren muss das Auto überall.
+func _test_along_curb() -> void:
+	print("Schräg an der Bordsteinkante entlang")
+	for model in ["mannschaftswagen", "limousine", "klein"]:
+		var worst := INF
+		var worst_at := ""
+		var face := 0
+		for deg: float in [0.0, 0.5, 1.0, 1.5, 2.5]:
+			for off: float in [-0.012, -0.004, 0.0, 0.004, 0.012, 0.03]:
+				var v = _car(model, Vector3(0, 0, 0))
+				await wait(0.2)
+				# Hinterrad rechts genau an der Kante, das Vorderrad schon oben
+				var rear: Vector3 = v.wheels[0].global_position
+				for w in v.wheels:
+					if w.global_position.x > 0.0 and w.global_position.z > 0.0:
+						rear = w.global_position
+				var step := StaticBody3D.new()
+				step.collision_layer = 1
+				var cs := CollisionShape3D.new()
+				var bs := BoxShape3D.new()
+				bs.size = Vector3(20, 0.14, 160)
+				cs.shape = bs
+				step.add_child(cs)
+				step.rotation.y = deg_to_rad(deg)
+				var out := step.basis.x
+				step.position = Vector3(rear.x, 0.07, rear.z) + out * (10.0 + off)
+				root.add_child(step)
+				await physics_frame
+				v.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0)))
+				var from: Vector3 = v.global_position
+				v.test_input = Vector2(1.0, 0.0)
+				for i in 150:
+					await physics_frame
+					for w in v.wheels:
+						if w.is_in_contact() and w.get_contact_normal().y < 0.5:
+							face += 1
+				var way: float = from.distance_to(v.global_position)
+				if way < worst:
+					worst = way
+					worst_at = "%.1f Grad, %.0f mm" % [deg, off * 1000.0]
+				step.queue_free()
+				await _remove(v)
+		print("    %s: mindestens %.1f m in 2,5 s (bei %s), %d Bilder an der Seite des Steins" % [model, worst, worst_at, face])
+		ok(worst > 6.0, "%s kommt überall von der Kante weg (%.1f m)" % [model, worst])
 
 
 # --- Unfall ---
