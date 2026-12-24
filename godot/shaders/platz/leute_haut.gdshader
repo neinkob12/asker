@@ -20,7 +20,7 @@ void fragment() {
 	vec4 t = texture(farbe, UV);
 	vec3 c = t.rgb * ton;
 	float korn = noise2(UV * 1900.0);
-	float s = clamp(COLOR.g, 0.0, 1.0) * ansatz * (0.8 + 0.4 * korn);
+	float s = clamp(COLOR.g, 0.0, 1.0) * ansatz * (0.88 + 0.3 * korn);
 	c = mix(c, haar * 0.75, clamp(s, 0.0, 0.95));
 	float b = texture(bart, UV).r * stoppel * step(0.45, UV.x);
 	c = mix(c, mix(c * 0.42, haar, 0.45), clamp(b * (0.45 + 0.75 * korn), 0.0, 0.9));

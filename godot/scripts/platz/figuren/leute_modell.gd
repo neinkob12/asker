@@ -144,6 +144,8 @@ static func colors_of(look: Dictionary, id: String) -> Dictionary:
 
 ## Bringt eine Figur auf den Stand des Schalters (beim Betreten des Baums und beim Umschalten).
 static func sync(model: Node) -> void:
+	if model.has_meta(&"leute_fest"):         # Bildwerkzeug `shot_leute.gd`
+		return
 	if not model.is_in_group(GROUP):
 		model.add_to_group(GROUP)
 	if active == dressed(model):
@@ -201,6 +203,7 @@ static func materials(id: String, kinds: Array, colors := {}) -> Dictionary:
 				m.set_shader_parameter("grau", b.get("grey", 0.0))
 			"brow":
 				m.set_shader_parameter("bild", tex("brauen"))
+				m.set_shader_parameter("dichte", b.get("braue", 1.0))
 				m.set_shader_parameter("haar", hair)
 			_:
 				m.set_shader_parameter("farbe", tex("stoff_" + k))

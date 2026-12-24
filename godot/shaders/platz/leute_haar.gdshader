@@ -34,7 +34,7 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(strang, 0));
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = mix(0.42, 0.25, wet);
-	SPECULAR = 0.10 * tief;
+	SPECULAR = 0.05 * tief;
 	METALLIC = 0.0;
 	AO = tief;
 	AO_LIGHT_AFFECT = 0.0;
@@ -58,5 +58,5 @@ void light() {
 	float weg = clamp(nl * 1.4 + 0.25, 0.0, 1.0) * ATTENUATION * offen * glanz;
 	float s1 = strahl(T, H, -0.10 + 0.10 * (zahl - 0.5), NORMAL, 90.0);
 	float s2 = strahl(T, H, 0.12 + 0.16 * (zahl - 0.5), NORMAL, 22.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * weg * (s1 * 0.045 + s2 * 0.09 * (ALBEDO * 3.0 + 0.08));
+	SPECULAR_LIGHT += LIGHT_COLOR * weg * (s1 * (0.010 + 0.10 * grey(ALBEDO)) + s2 * 0.09 * (ALBEDO * 3.0 + 0.02));
 }

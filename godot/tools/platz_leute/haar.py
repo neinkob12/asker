@@ -64,17 +64,22 @@ def strand_atlas(size=1024, seed=5):
 STYLES = {
     # len: Länge in m (oben, Seite, hinten), thick: Fülle in m, lift: Wurzel steht ab, part: Scheitel x in m (None = Wirbel), grav: Schwerkraft,
     # wave: Wellen (Stärke, Länge), n: Karten, w: Breite, back: nach hinten gekämmt, rand: Unordnung
-    "kurz": dict(len=(0.045, 0.017, 0.015), thick=0.014, lift=0.45, part=None, grav=0.35, wave=(0.002, 0.05), n=4400, w=0.008, back=-0.35, rand=0.28),
-    "seite": dict(len=(0.066, 0.020, 0.017), thick=0.013, lift=0.20, part=0.038, grav=0.55, wave=(0.0015, 0.07), n=4400, w=0.008, back=0.30, rand=0.16),
+    "kurz": dict(len=(0.045, 0.017, 0.015), thick=0.014, lift=0.45, part=None, grav=0.35, wave=(0.002, 0.05), n=2900, w=0.0105, back=-0.35, rand=0.28),
+    "seite": dict(len=(0.066, 0.020, 0.017), thick=0.013, lift=0.20, part=0.038, grav=0.55, wave=(0.0015, 0.07), n=2900, w=0.0105, back=0.30, rand=0.16),
     "zurueck": dict(len=(0.095, 0.032, 0.035), thick=0.022, lift=0.40, part=None, grav=0.25, wave=(0.003, 0.08), n=2200, w=0.012, back=1.6, rand=0.22),
+    "kurz2": dict(len=(0.036, 0.014, 0.013), thick=0.010, lift=0.16, part=-0.036, grav=0.55, wave=(0.0012, 0.06), n=2900, w=0.0095, back=0.10, rand=0.16),
+    "duenn": dict(len=(0.040, 0.017, 0.016), thick=0.007, lift=0.12, part=0.040, grav=0.60, wave=(0.0012, 0.07), n=2400, w=0.0095, back=0.45, rand=0.14),
+    "wuschel": dict(len=(0.085, 0.030, 0.026), thick=0.020, lift=0.30, part=-0.030, grav=0.45, wave=(0.0050, 0.045), n=2900, w=0.011, back=0.45, rand=0.24),
+    "kinn": dict(len=(0.185, 0.150, 0.125), thick=0.020, lift=0.30, part=-0.028, grav=0.9, wave=(0.0070, 0.075), n=1700, w=0.017, back=0.18, rand=0.16),
     "stoppel": dict(len=(0.012, 0.009, 0.009), thick=0.008, lift=1.2, part=None, grav=0.0, wave=(0.0, 0.05), n=2600, w=0.010, back=0.0, rand=0.4),
     "locken": dict(len=(0.070, 0.045, 0.045), thick=0.040, lift=1.1, part=None, grav=0.10, wave=(0.012, 0.028), n=2400, w=0.012, back=0.0, rand=0.8),
+    "kurzwellig": dict(len=(0.095, 0.075, 0.055), thick=0.034, lift=0.75, part=-0.03, grav=0.55, wave=(0.007, 0.05), n=2300, w=0.013, back=0.35, rand=0.35),
     "afro": dict(len=(0.075, 0.065, 0.060), thick=0.070, lift=2.6, part=None, grav=0.0, wave=(0.010, 0.022), n=3000, w=0.013, back=0.0, rand=0.9),
-    "bob": dict(len=(0.27, 0.23, 0.20), thick=0.024, lift=0.35, part=0.02, grav=1.0, wave=(0.003, 0.12), n=1500, w=0.018, back=0.10, rand=0.16),
-    "lang": dict(len=(0.40, 0.36, 0.34), thick=0.018, lift=0.22, part=0.012, grav=1.0, wave=(0.006, 0.14), n=2100, w=0.016, back=0.15, rand=0.14),
+    "bob": dict(len=(0.225, 0.175, 0.145), thick=0.018, lift=0.25, part=0.022, grav=1.0, wave=(0.002, 0.12), n=1700, w=0.018, back=0.10, rand=0.10),
+    "lang": dict(len=(0.40, 0.36, 0.34), thick=0.018, lift=0.22, part=0.012, grav=1.0, wave=(0.006, 0.14), n=1700, w=0.018, back=0.15, rand=0.14),
     "wellen": dict(len=(0.38, 0.36, 0.34), thick=0.032, lift=0.45, part=-0.03, grav=0.95, wave=(0.016, 0.085), n=1600, w=0.019, back=0.15, rand=0.25),
-    "zopf": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=1500, w=0.014, back=0.0, rand=0.08, tie=(0.0, 0.055, -0.108), tail=0.30),
-    "dutt": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=1500, w=0.014, back=0.0, rand=0.08, tie=(0.0, 0.085, -0.098), bun=0.036),
+    "zopf": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=2300, w=0.010, back=0.0, rand=0.05, tie=(0.0, 0.055, -0.108), tail=0.30),
+    "dutt": dict(len=(0.26, 0.20, 0.16), thick=0.010, lift=0.15, part=None, grav=0.0, wave=(0.001, 0.1), n=2300, w=0.010, back=0.0, rand=0.05, tie=(0.0, 0.085, -0.098), bun=0.036),
 }
 
 
@@ -124,11 +129,20 @@ def card(cards, pts, nors, w0, w1, col, tone, flip, twist=0.0):
     cards.append((np.array(pts), np.array(nors), w0, w1, col, tone, flip, twist))
 
 
+def lt0(st):
+    return st["len"][0]
+
+
 def grow(head, style, seed, share=1.0):
     st = dict(STYLES[style]) if isinstance(style, str) else dict(style)
     rng = np.random.default_rng(seed)
     n = int(st["n"] * share)
     pos, nor, den = head.sample(n, rng, power=0.7)
+    if st["part"] is not None and style != "seite":                  # am Scheitel dichter, sonst liegt dort ein Streifen Kopfhaut frei
+        a, b, c = head.sample(9000, rng, power=0.7)
+        k = np.nonzero((np.abs(a[:, 0] - st["part"]) < 0.007) & (a[:, 1] > head.eye_y + 0.055))[0][:260 if lt0(st) > 0.12 else 150]
+        pos, nor, den = np.concatenate([a[k], pos]), np.concatenate([b[k], nor]), np.concatenate([c[k], den])
+        n += len(k)
     cards = []
     whorl = np.array([0.012, head.top, head.c[2] - 0.045])
     lt, ls, lb = st["len"]
@@ -140,7 +154,7 @@ def grow(head, style, seed, share=1.0):
         back = np.clip((head.c[2] - 0.02 - p[2]) / 0.05, 0, 1)
         ln = lt * (1 - low) + low * (lb * back + ls * (1 - back))
         ln *= rng.uniform(0.72, 1.08)
-        under = i % 4 == 0 and st["lift"] < 0.9 and lt < 0.12                 # Unterhaar: kurz und eng am Kopf, damit nirgends Haut durchscheint
+        under = i % 4 == 0 and i > 150 and st["lift"] < 0.9 and lt < 0.12                 # Unterhaar: kurz und eng am Kopf, damit nirgends Haut durchscheint
         if under:
             ln = min(ln, 0.030)
         edge = np.clip((den[i] - 0.45) / 0.4, 0, 1)            # am Haaransatz kürzer und lichter
@@ -170,7 +184,7 @@ def grow(head, style, seed, share=1.0):
             layer *= 0.5
         if under:
             layer = 0.0012
-        segs = 4 if ln < 0.035 else (6 if ln < 0.12 else 12)
+        segs = 4 if ln < 0.035 else (5 if ln < 0.12 else 10)
         step = ln / segs
         q = p - nn * 0.002
         v = _norm(nn * st["lift"] * (0.4 + rng.random()) + d)
@@ -196,7 +210,7 @@ def grow(head, style, seed, share=1.0):
                 v = _norm(v + np.array([1.6 if d[0] > 0 else -1.6, 0.0, -0.8]))      # Gesicht frei halten
             wv = st["wave"][0] * math.sin(ph + 6.283 * t * ln / st["wave"][1]) * min(1, t * 2)
             q = q + v * step + ax * wv * (0.6 if lt < 0.12 else 0.35)
-            q, hn = _push(head.bvh, q, layer * (min(1.0, 0.4 + t) if lt < 0.12 else min(1.0, 0.5 + t)))
+            q, hn = _push(head.bvh, q, layer * (min(1.0, 0.4 + t) if lt < 0.12 else min(1.0, 0.10 + 0.9 * t * ln / 0.045)))
             if head.solid is not None and q[1] < head.eye_y - 0.06:
                 q, sn = _push(head.solid, q, 0.006 + layer * 0.6, 0.06)
                 if sn is not None and hn is None:
@@ -216,7 +230,7 @@ def grow(head, style, seed, share=1.0):
             for _ in range(3):
                 a[1:-1] = a[1:-1] * 0.4 + (a[:-2] + a[2:]) * 0.3
             for k in range(1, len(a)):
-                a[k], _ = _push(head.bvh, a[k], layer * 0.8 + 0.001, 0.05)
+                a[k], _ = _push(head.bvh, a[k], (layer * 0.8) * min(1.0, 0.10 + 0.9 * k / segs * ln / 0.045) + 0.001, 0.05)
             pts = list(a)
         col = int(rng.integers(0, 5)) if edge > 0.85 else int(rng.integers(3, COLS))
         w = st["w"] * rng.uniform(0.7, 1.25) * (0.6 + 0.4 * edge)
@@ -259,21 +273,25 @@ def grow(head, style, seed, share=1.0):
 
 
 def beard(v, tris, dens, seed, length=0.016, n=900, share=1.0):
+    """Kurzer Vollbart: viele schmale Karten, die eng an der Haut nach unten laufen; am Rand kürzer und lichter."""
     rng = np.random.default_rng(seed)
     h = Head.__new__(Head)
     h.v, h.t, h.d = v, tris, dens
-    pos, nor, den = Head.sample(h, int(n * share), rng, lo=0.3)
+    pos, nor, den = Head.sample(h, int(n * share), rng, lo=0.25)
     cards = []
     for i in range(len(pos)):
         nn = nor[i]
-        d = _norm(np.array([rng.normal(0, 0.25), -1.0, 0.15 + rng.normal(0, 0.2)]))
-        L = length * rng.uniform(0.6, 1.1) * (0.5 + 0.5 * min(1, den[i]))
-        q, pts, ns = pos[i] - nn * 0.0015, [], []
+        k0 = np.clip((den[i] - 0.25) / 0.45, 0.15, 1)
+        d = np.array([rng.normal(0, 0.22) + 1.5 * pos[i][0], -1.0, 0.10 + rng.normal(0, 0.18)])
+        d = _norm(d - nn * (d @ nn))
+        L = length * rng.uniform(0.6, 1.1) * (0.35 + 0.65 * k0)
+        out = rng.uniform(0.15, 0.55)
+        q, pts, ns = pos[i] - nn * 0.0010, [], []
         for k in range(4):
             pts.append(q.copy())
             ns.append(nn)
-            q = q + _norm(nn * (0.9 - 0.25 * k) + d) * L / 3
-        card(cards, pts, ns, 0.007, 0.006, int(rng.integers(1, 7)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.4))
+            q = q + _norm(d + nn * out * (1.0 - 0.3 * k)) * L / 3
+        card(cards, pts, ns, 0.0055, 0.0045, int(rng.integers(4, 8)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.25))
     return cards
 
 

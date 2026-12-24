@@ -16,6 +16,12 @@ SYS = "makehuman_system_assets_cc0/skins/"
 SKINS = {
     "m_mittel": SYS + "middleage_caucasian_male",
     "f_hell": SYS + "young_caucasian_female2",
+    "m_dunkel": SYS + "young_african_male",
+    "m_alt": SYS + "old_caucasian_male",
+    "m_olive": SYS + "young_caucasian_male2",
+    "f_dunkel": SYS + "middleage_african_female",
+    "f_alt": SYS + "old_caucasian_female",
+    "f_asia": SYS + "young_asian_female",
 }
 # Kopf auf dem Original (2048er Bild): x0, y0, x1, y1; auf unserem Bild steht er rechts, 1,4-fach vergrößert, alles andere links
 HEAD_BOX = (1290, 360, 2048, 1750)
@@ -260,7 +266,16 @@ def fabrics(out, only):
         a = np.asarray(im, np.float32) / 255
         if a[..., 3].min() > 0.98 or c.get("opaque"):
             a = a[..., :3]
+        if c.get("plain"):              # sehr dunkles Bild: nur Zeichnung und Reißverschluss behalten, die Farbe kommt aus `ton`
+            l = lum(a[..., :3])
+            zip_ = ndimage.gaussian_filter(((l > 0.18) & (ndimage.uniform_filter((l > 0.9).astype(np.float32), 41) < 0.35)).astype(np.float32), 1)
+            g = np.where(l > 0.9, 0.45, np.clip(0.45 + (l - np.median(l[l < 0.5])) * 5, 0.30, 0.62))
+            g = g * (1 - zip_) + 0.62 * zip_
+            a = np.repeat(g[..., None], 3, -1).astype(np.float32)
         save(a, out + "/stoff_%s.webp" % c["tex"], 90)
+        q = a.reshape(-1, a.shape[-1])
+        q = q[(q[:, 3] > 0.5) if q.shape[1] == 4 else slice(None)]
+        print("Stoff %s mitte %.3f" % (c["tex"], float(np.median(lum(q[:, :3]) ** 2.2))))          # für `mitte` in leute_daten.gd
         if n:
             nn = np.asarray(Image.open(n).convert("RGB").resize((size, size), Image.LANCZOS), np.float32) / 255
         else:

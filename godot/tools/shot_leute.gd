@@ -23,7 +23,7 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 
 func _initialize() -> void:
 	var out := "/tmp"
-	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "roh": "1"}
+	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "roh": "1"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			o[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
@@ -45,10 +45,16 @@ func _initialize() -> void:
 	for i in who.size():
 		var look := PersonLook.roll(int(who[i]) if who[i] is int else 100 + i, "civil")
 		var p := PersonModel.instance(look)
+		p.set_meta(&"leute_fest", true)          # hier zieht nur dieses Werkzeug um
 		p.position.x = (i - (who.size() - 1) * 0.5) * gap
 		root.add_child(p)
 		if who[i] is String:
-			LeuteModell.dress(p, who[i])
+			var lk := look                       # ein Aussehen, zu dem diese Person gehört (Farben wie im Spiel)
+			for q in 4000:
+				if LeuteModell.id_of(lk) == who[i]:
+					break
+				lk = PersonLook.roll(q + int(o["wurf"]) * 4000, "civil")
+			LeuteModell.dress(p, who[i], LeuteModell.colors_of(lk, who[i]))
 			if LeuteDaten.BODIES[LeuteDaten.PEOPLE[who[i]]["body"]]["sex"] == "f":
 				p.scale = Vector3.ONE * 0.94
 			if o["nur"] != "":        # zum Suchen: nur diese Flächen zeigen

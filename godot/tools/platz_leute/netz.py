@@ -442,6 +442,8 @@ def build(key, person, bp, out):
         dens[kopf] = np.maximum(dens[kopf], np.clip((q[:, 1] - line) / 0.010 + 0.5, 0, 1))
     # im Nacken und am Hals wächst nichts
     dens *= np.clip((vh[:, 1] - (eye_y - 0.085)) / 0.012, 0, 1)
+    # hinter und unter den Ohren auch nicht (dort standen einzelne Büschel ab)
+    dens *= 1 - np.clip((eye_y - 0.035 - vh[:, 1]) / 0.010, 0, 1) * np.clip((np.abs(vh[:, 0]) - 0.046) / 0.006, 0, 1)
     skin.col[:, 1] = dens[ix]
     bd = np.zeros(len(vh))
     bd[allix] = look("beard", alluv)
@@ -458,7 +460,7 @@ def build(key, person, bp, out):
         cards = haar.grow(hd, body["hair"], 7 + sum(map(ord, key)))
     center = np.array([0, eye_y + 0.02, balls[0][0][2] - 0.075])
     if body.get("beard", 0) > 0.02:
-        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.006 + 0.016 * body["beard"], n=1100)
+        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.005 + 0.014 * body["beard"], n=2600)
 
     def hair_surf(thin):
         m = haar.mesh(cards, center, thin)
