@@ -14,7 +14,7 @@ Ebenen: 1 = feste Welt, 32 = bewegliche Gegenstände, 128 = Festes aus dem Klein
 | Laterne | 1 | unter 32 km/h Delle und schief, darüber Knick, schnell reißt sie ab | fest | gehen herum |
 | Abfalleimer | 1 | knickt, schnell reißt er ab, Müll fällt heraus | fest | gehen herum |
 | Briefkasten | 1 | Delle, Knick oder Abriss, Briefe fallen heraus | fest | gehen herum |
-| Straßenschild | 1 (vorher ohne Körper) | knickt immer, schnell reißt es ab | fest | gehen herum |
+| Straßenschild | 1 (vorher ohne Körper) | knickt immer, schnell reißt es ab; die Tafel gehört zum Stoßkörper (`Poles._plate`), sonst kreiselt die Stange sekundenlang auf der Spitze | fest | gehen herum |
 | Poller, Bank, Fahrradbügel, Hydrant, Schaltkasten, Glascontainer, Baum | 1 | immer fest | fest | gehen herum |
 | Mülltonne, Blumenkübel | 32 | werden weggestoßen | verschiebbar | gehen herum |
 | Fahrrad, E-Roller, Moped am Rand | 32 + 128 | gehen kaputt und werden überrollt | fest, mit **E** zu klauen | gehen herum |

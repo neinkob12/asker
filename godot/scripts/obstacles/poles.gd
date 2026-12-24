@@ -68,6 +68,8 @@ static func _cut(kind: String, mesh: Mesh) -> Dictionary:
 	var halves := WreckMesh.split(s, foot_h)
 	var out := {"stump": WreckMesh.build(t["stump"]), "top": WreckMesh.build(t["top"]), "mid": t["mid"], "rim": t["r"], "box": mesh.get_aabb(),
 			"foot": WreckMesh.sliced(halves[0], [0.25, 0.4, 0.55, 0.7]), "rest": WreckMesh.build(halves[1])}
+	if kind.begins_with("sign"):
+		out["plate"] = _plate(s)
 	var j: Array = spec["joint"]
 	if not j.is_empty():
 		var low := WreckMesh.split(s, j[0])
@@ -78,6 +80,17 @@ static func _cut(kind: String, mesh: Mesh) -> Dictionary:
 		out["base"] = WreckMesh.build(low[0])
 		out["joint"] = WreckMesh.sliced(up[0], cuts)
 		out["above"] = WreckMesh.build(up[1])
+	return out
+
+
+## Die Tafel eines Schilds: alles, was über die Stange hinausragt. Ohne sie im Stoßkörper kreiselt die abgerissene Stange sekundenlang
+## auf der Spitze (docs/hindernisse.md).
+static func _plate(s: Array) -> AABB:
+	var out := AABB()
+	for e: Dictionary in s:
+		for v: Vector3 in e["v"]:
+			if Vector2(v.x, v.z).length() > 0.12 and v.y > 0.6:
+				out = out.expand(v) if out.size != Vector3.ZERO or out.position != Vector3.ZERO else AABB(v, Vector3.ZERO)
 	return out
 
 
@@ -260,7 +273,7 @@ func kink(p: Dictionary, vel: Vector3, car: RigidBody3D = null) -> Node3D:
 	body.name = "Mast_%s" % p["kind"]
 	body.collision_layer = 0
 	body.collision_mask = 0
-	_shapes(body, p["kind"], parts["box"], float(spec["cut"]))
+	_shapes(body, p["kind"], parts, float(spec["cut"]))
 	var mi := MeshInstance3D.new()
 	mi.name = "Bild"
 	mi.mesh = parts["top"] if hinged else parts["above"]
@@ -400,7 +413,7 @@ func break_pole(p: Dictionary, vel: Vector3, car: RigidBody3D = null) -> RigidBo
 	body.linear_damp = 0.25
 	body.angular_damp = 0.5
 	body.height = box.size.y - cut
-	_shapes(body, p["kind"], box, cut)
+	_shapes(body, p["kind"], parts, cut)
 	var com := Vector3(0, cut + (box.size.y - cut) * 0.42, 0)
 	body.com = com
 	body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -495,7 +508,8 @@ func _stump(p: Dictionary, mesh: Mesh, h: float) -> StaticBody3D:
 	return s
 
 
-static func _shapes(body: Node3D, kind: String, box: AABB, cut: float) -> void:
+static func _shapes(body: Node3D, kind: String, parts: Dictionary, cut: float) -> void:
+	var box: AABB = parts["box"]
 	var cs := CollisionShape3D.new()
 	var h := box.size.y - cut
 	if kind == "lantern":
@@ -516,6 +530,14 @@ static func _shapes(body: Node3D, kind: String, box: AABB, cut: float) -> void:
 		rod.height = h
 		cs.shape = rod
 		cs.position = Vector3(0, cut + h * 0.5, 0)
+		var plate: AABB = parts.get("plate", AABB())
+		if maxf(plate.size.x, plate.size.z) > 0.1:
+			var tafel := CollisionShape3D.new()
+			var pb := BoxShape3D.new()
+			pb.size = plate.size.max(Vector3.ONE * 0.04)
+			tafel.shape = pb
+			tafel.position = plate.get_center()
+			body.add_child(tafel)
 	else:
 		var b := BoxShape3D.new()
 		b.size = Vector3(box.size.x * 0.9, h * 0.97, box.size.z * 0.9)

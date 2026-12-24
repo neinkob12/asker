@@ -53,6 +53,7 @@ einzeln oder zu zweit am Bordstein (selten ein Sack daneben), sonst nur ein paar
 (um Büdchen, Kneipe, Haltestelle, Container bis `DIRT_NEAR`/`DIRT_FAR` m), überall sonst bleibt `DIRT_BASE` übrig. Münzen und Pfand sind gleich geblieben.
 Dafür gibt es Tonnen und Rollcontainer, aus denen Säcke schauen (`bin_full0..2`, `container_full0..1`). Kippen sie oder trifft sie ein Auto, fallen die
 Säcke heraus (`FindsBodies.spill`, Tabelle `SPILL`), die Tonne bleibt leer liegen und verschwindet, sobald man weit weg ist.
+Sie starten vor der Öffnung und stoßen sofort an die Tonne, sonst fallen sie durch die Wand und stecken in ihr (`check_finds` misst das).
 
 Frei bleiben Fahrbahn, Gleise (2,1 m), Türen (0,75 m, große Dinge 1,6 m), Hausgrundrisse und alles, was schon als Möbel dasteht.
 
