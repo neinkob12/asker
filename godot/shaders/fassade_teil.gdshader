@@ -8,6 +8,7 @@ render_mode cull_back;
 #include "platz.gdshaderinc"
 #include "platz/spiegel.gdshaderinc"
 #include "platz/strasse_mat.gdshaderinc"
+#include "platz/kante.gdshaderinc"
 
 uniform float night = 0.0;
 uniform float lit_share = 0.55;
@@ -17,8 +18,10 @@ uniform float leiste = 0.0;
 varying vec3 v_w;
 varying vec3 v_tint;
 varying float v_rnd;
+varying vec4 v_kante;           // Abstand zu den drei Kanten des Dreiecks, w = 2: bekannt (Auftrag 68)
 
 void vertex() {
+	v_kante = CUSTOM0;
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_tint = leiste > 0.5 ? vec3(1.0) : mix(vec3(1.0), INSTANCE_CUSTOM.rgb, step(0.75, COLOR.a));
 	v_rnd = leiste > 0.5 ? 0.5 : INSTANCE_CUSTOM.a;
@@ -63,6 +66,25 @@ void fragment() {
 			rough = mix(rough, clamp(f.z, 0.65, 1.0), neu);
 			vec3 seite = abs(nw.x) > abs(nw.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 			NORMAL = normalize((VIEW_MATRIX * vec4(nw + (abs(nw.y) > 0.6 ? vec3(f.x, 0.0, -f.y) : seite * f.x + vec3(0.0, f.y, 0.0)) * 0.7 * neu, 0.0)).xyz);
+			if (v_kante.w > 1.5) {
+				vec3 tx = dFdx(VERTEX);
+				vec3 ty = dFdy(VERTEX);
+				float px = max(length(tx), length(ty));
+				vec3 k1 = cross(ty, flat_n);
+				vec3 k2 = cross(flat_n, tx);
+				float det = max(abs(dot(tx, k1)), 1e-9);
+				vec3 raus = vec3(0.0);
+				float da = 9.0;
+				for (int i = 0; i < 3; i++) {
+					float d = v_kante[i];
+					raus -= normalize(k1 * dFdx(d) + k2 * dFdy(d) + vec3(0.0, 0.0, 1e-12)) * sign(dot(tx, k1)) * kante_rund(d, 0.011, px);
+					da = min(da, d);
+				}
+				NORMAL = normalize(NORMAL + raus * 0.85 * neu);
+				vec3 k = c;
+				kante_abrieb(v_w, da, 0.008, 1.0 - smoothstep(0.4, 1.6, v_w.y), px, k, rough);
+				c = mix(c, k, neu);
+			}
 		}
 		c *= 1.0 - wet * 0.16;
 		rough = mix(rough, 0.45, wet * 0.5);

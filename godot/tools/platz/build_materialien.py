@@ -5,6 +5,7 @@
 
   assets/platz/strasse/mat_farbe.webp     RGB = Farbe als Faktor um MEAN (wie assets/materials/farbe.jpg), A = Höhe (1 = oben)
   assets/platz/strasse/mat_flaeche.webp   RG = Normale (nor_gl), B = Rauheit, A = Verdeckung
+                                          Pflaster (Feld 3): A = 0 Fuge, 0,55 bis 1 Stein mit eigenem Ton je Stein (siehe `stones`)
 
 Quelle: Poly Haven (CC0). Die Reihenfolge der Felder steht auch in shaders/platz/strasse_mat.gdshaderinc (P_*), beide gleich halten.
 """
@@ -53,6 +54,24 @@ def to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-8), 1 / 2.4) - 0.055)
 
 
+def stones(rough, seed=7):
+    """Fugenmaske mit Ton je Stein. Die Höhenkarte taugt dafür nicht (tief liegende Steine sind so dunkel wie Fugen), die Rauheit trennt sauber."""
+    from scipy import ndimage as nd
+    soft = nd.gaussian_filter(rough, 4.0, mode="wrap")
+    edge = (np.percentile(soft, 30) + np.percentile(soft, 95)) / 2
+    core = nd.binary_opening(np.pad(soft < edge, 64, mode="wrap"), iterations=9)[64:-64, 64:-64]
+    label, n = nd.label(core)
+    same = np.arange(n + 1)
+    for a, b in ((label[0], label[-1]), (label[:, 0], label[:, -1])):       # Steine, die über den Rand der Kachel laufen
+        for i, j in set(zip(a.tolist(), b.tolist())):
+            if i and j:
+                same[same == same[i]] = same[j]
+    tone = np.random.default_rng(seed).uniform(0.55, 1.0, n + 1)[same]
+    _, near = nd.distance_transform_edt(label == 0, return_indices=True)
+    each = tone[label[near[0], near[1]]]
+    return each * np.clip((edge + 0.03 - nd.gaussian_filter(rough, 2.0, mode="wrap")) / 0.06, 0.0, 1.0), len(set(same[1:]))
+
+
 def main():
     cache = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--cache=")), "/tmp/ph2k")
     os.makedirs(cache, exist_ok=True)
@@ -71,6 +90,10 @@ def main():
         lin = np.clip(lin / lin.mean(axis=(0, 1)) * MEAN, 0.0, 1.0)
         y, x = i // COLS * SIZE, i % COLS * SIZE
         color[y:y + SIZE, x:x + SIZE] = (np.dstack([to_srgb(lin), np.maximum(high, 0.01)]) * 255 + 0.5).astype(np.uint8)
+        if name.startswith("cobblestone"):
+            arm = arm.copy()
+            arm[:, :, 0], n = stones(arm[:, :, 1])
+            print(f"  {n} Steine, Fugenanteil {(arm[:, :, 0] < 0.3).mean():.2f}")
         surface[y:y + SIZE, x:x + SIZE] = (np.dstack([nor[:, :, :2], arm[:, :, 1], np.maximum(arm[:, :, 0], 0.01)]) * 255 + 0.5).astype(np.uint8)
         print(f"{i} {name:22s} Rauheit {arm[:, :, 1].mean():.2f}  Höhe {high.mean():.2f}")
     for key, data in (("mat_farbe", color), ("mat_flaeche", surface)):
