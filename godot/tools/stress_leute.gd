@@ -8,6 +8,10 @@ const LIMIT := 45.0                 # so lange ohne neues Bild UND ohne Rechenze
 var _beat := 0
 var _what := "Laden"
 var _stop := false
+var _n := 0                         # gerade umgezogene Leute
+var _most := 0
+var _moves := 0                     # so oft wechselten alle zwischen altem und neuem Aussehen
+var _busy := 0                      # so oft lief dabei im Hintergrund ein Raumbau
 
 
 func _initialize() -> void:
@@ -77,6 +81,7 @@ func _run() -> void:
 		await _wait(rng.randi_range(1, 4))
 		for q in 3:
 			var t0 := Time.get_ticks_msec()
+			_busy += 1 if PoolWait._open.any(func(m: Array) -> bool: return not m[0]) else 0
 			match rng.randi() % 3:
 				0, 1:
 					_what = "Schalter %s, Raumbau offen: %d" % [not PlatzLook.wanted, PoolWait._open.size()]
@@ -85,12 +90,17 @@ func _run() -> void:
 					_what = "Grafikstufe"
 					GraphicsLevel.current.apply(rng.randi() % GraphicsLevel.LADDER.size())
 			await _wait(rng.randi_range(1, 3))
+			var n := get_nodes_in_group(LeuteModell.GROUP).filter(func(m: Node) -> bool: return LeuteModell.dressed(m)).size()
+			if (n > 0) != (_n > 0):
+				_moves += 1
+			_n = n
+			_most = maxi(_most, n)
 			worst = maxf(worst, (Time.get_ticks_msec() - t0) / 1000.0)
 		for k: String in main.systems["shops"].rooms:
 			built += 1 if main.systems["shops"].room_ready(k) else 0
-		if r % 10 == 9:
+		if r % 5 == 4:
 			print("Runde %d nach %.0f s, längste Umschaltung %.1f s, fertige Räume gesehen %d, Leute neu: %d" % [r + 1, Time.get_ticks_msec() / 1000.0, worst, built, get_nodes_in_group(LeuteModell.GROUP).filter(func(m: Node) -> bool: return LeuteModell.dressed(m)).size()])
-	print("fertig, kein Stillstand")
+	print("fertig, kein Stillstand: %d Mal umgezogen (bis zu %d Leute), %d Mal lief beim Umschalten ein Raumbau" % [_moves, _most, _busy])
 	_stop = true
 	t.wait_to_finish()
 	OS.kill(OS.get_process_id())

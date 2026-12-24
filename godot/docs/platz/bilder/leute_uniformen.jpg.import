@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rp6fcunb1och"
-path="res://.godot/imported/leute_regen.jpg-9781381f1ea638f42efa11f1c411bdab.ctex"
+uid="uid://c2c4lruvbx3ok"
+path="res://.godot/imported/leute_uniformen.jpg-35bd6fbed33ceb2c4062b5a54cf45916.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/platz/bilder/leute_regen.jpg"
-dest_files=["res://.godot/imported/leute_regen.jpg-9781381f1ea638f42efa11f1c411bdab.ctex"]
+source_file="res://docs/platz/bilder/leute_uniformen.jpg"
+dest_files=["res://.godot/imported/leute_uniformen.jpg-35bd6fbed33ceb2c4062b5a54cf45916.ctex"]
 
 [params]
 

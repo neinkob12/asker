@@ -8,9 +8,9 @@ und Material nach dem Ausziehen mit dem Stand davor.
 | | |
 | --- | --- |
 | Zwölf Leute am Platz, neues Licht | ![Gruppe](bilder/leute_neues_licht.jpg) |
-| Polizei, Rettung, Feuerwehr, Fahrerin | ![Uniformen](bilder/leute_uniformen.jpg) |
+| Uniformen am Platz, neues Licht | ![Uniformen](bilder/leute_uniformen.jpg) |
 | Gesichter | ![neu](bilder/gesichter_neu.jpg) |
-| Mimik: ruhig, Blinzeln, Lächeln, Ärger, Schreck, Reden | ![Mimik](bilder/leute_mimik.jpg) |
+| Mimik: ruhig, bewusstlos, froh, wütend, erschrocken, Schmerz | ![Mimik](bilder/leute_mimik.jpg) |
 | Alle Rollen | ![alle](bilder/leute_alle.jpg) |
 | Oben alt, unten neu (Stand Runde 1) | ![Platz](bilder/leute_platz.jpg) |
 | Gesichter alt | ![alt](bilder/gesichter_alt.jpg) |
