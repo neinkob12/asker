@@ -126,11 +126,11 @@ void fragment() {
 		farbe += (1.0 - treffer) * textureLod(raum, vec3(bild(ro + rd * z1), feld), max(lod - 0.86, 0.0)).rgb;
 	}
 	float an = mix(0.12, 1.0, offen);
-	float hell = mix(0.62, 1.25, night) * an;
+	float hell = mix(0.36, 1.25, night) * an;          // am Tag ist es drinnen viel dunkler als draußen, dafür spiegelt die Scheibe sichtbar
 	// Glas: Spiegelbild der Straße, leicht wellig, dazu Staub unten und ein paar Wischspuren
 	vec3 well = vec3(vnoise(v_ort.xy * 0.9) - 0.5, vnoise(v_ort.zy * 0.8 + 7.0) - 0.5, vnoise(v_ort.xz + v_ort.y) - 0.5) * 0.02;
 	vec3 r = reflect(vw, normalize(nw + well + vec3(kaputt.zw, 0.0) * 0.6));
-	float f = schlick(0.07, dot(NORMAL, VIEW));
+	float f = schlick(0.11, dot(NORMAL, VIEW));
 	float staub = 0.05 * vnoise(UV * vec2(3.0, 9.0)) * vnoise(UV * 1.7) + 0.09 * exp(-max(v_ort.y - 0.72, 0.0) * 9.0);
 	vec3 spiegel = platz_spiegel(r, v_ort, 0.5);
 	vec3 bildlicht = farbe * hell * (1.0 - f) + spiegel * f;
