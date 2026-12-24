@@ -57,6 +57,14 @@ func tick(car: RigidBody3D, delta: float) -> void:
 		if not _near.is_empty():
 			_player_car(car, delta)
 		_ride_over(car)
+	elif _rider() != null:
+		_scan -= delta
+		var bike := _rider()
+		if _scan <= 0.0:
+			_scan = 0.08
+			_near = _light_near(bike.global_position, 3.5 + bike.speed * 0.12)
+		if not _near.is_empty():
+			_player_bike(bike, delta)
 	elif not _axles.is_empty():
 		_axles.clear()
 	_traffic_t -= delta
@@ -118,6 +126,36 @@ func _player_car(car: RigidBody3D, delta: float) -> void:
 			_strike(body, vel, rel.length(), hit, car)
 
 
+func _rider() -> TwoWheeler:
+	var riding: Variant = game.get("riding")
+	var w: Variant = riding.get("mounted") if riding != null else null
+	return w if w is TwoWheeler and is_instance_valid(w) else null
+
+
+## Der Spieler auf dem Zweirad: Leichtes stößt er weg und verliert Tempo, an Schwererem stürzt er wie an einer Wand (`RIDER_FALLS`).
+func _player_bike(w: TwoWheeler, delta: float) -> void:
+	var vel := w.travel_dir() * (w.speed - w.back)
+	if vel.length() < 0.3:
+		return
+	var from := w.global_transform
+	var to := Transform3D(from.basis, from.origin + vel * delta)
+	for raw: Variant in _near:
+		if not is_instance_valid(raw) or (raw as RigidBody3D).mass < 2.0:
+			continue
+		var b: RigidBody3D = raw
+		if Engine.get_physics_frames() - int(b.get_meta("hit_at", -999)) <= 42 or b.collision_layer & 1:
+			continue                                             # Ebene 1 (Tisch am Platz) hält ihn schon selbst auf
+		var hit := ContactShape.touch_bike(float(w.spec.get("half_length", 0.9)), from, to, ContactShape.of(b), b.global_transform, ContactShape.ahead(b, delta))
+		if hit.is_empty() or vel.dot(hit["normal"]) < TOUCH_MIN:
+			continue
+		_strike(b, vel, vel.length(), hit, null)
+		var full := vel.normalized().dot(hit["normal"])
+		if b.mass >= B.RIDER_FALLS and vel.length() * full > TwoWheeler.CRASH_SPEED:
+			w.crashed.emit(vel.length(), b)
+			return
+		w.speed *= clampf(1.0 - b.mass / (float(w.spec.get("mass", 90.0)) + 75.0) * full, 0.3, 1.0)
+
+
 ## Ein Fahrzeug trifft das Ding. `hit`: {point, normal} aus `ContactShape.touch`. `car` nur beim Auto des Spielers.
 func _strike(b: RigidBody3D, vel: Vector3, speed: float, hit: Dictionary, car: RigidBody3D) -> void:
 	b.set_meta("hit_at", Engine.get_physics_frames())
@@ -153,12 +191,13 @@ func _strike(b: RigidBody3D, vel: Vector3, speed: float, hit: Dictionary, car: R
 		f.angular_velocity += Vector3.UP * clampf(arm.cross(vel).y * 0.9, -7.0, 7.0) + Vector3.UP * _rng.randf_range(-1.0, 1.0) * minf(speed * 0.1, 1.0)
 	else:
 		_spill(b, vel, speed)
+	var moved: bool = b.has_method("struck") and bool(b.call("struck", vel, speed, at))      # Schirm, Ständer: wissen selbst, wie sie fallen
 	var heavy := b.mass
 	if car == null:
 		if speed > 2.0:
 			ob.fx.play("crunch" if heavy > 6.0 else "dent", at, clampf(speed * 0.5 - 6.0, -8.0, 0.0))
 		return
-	if not b is FallenBike and b.collision_mask & 4 == 0:
+	if not moved and not b is FallenBike and b.collision_mask & 4 == 0:
 		b.linear_velocity = vel * 0.7 + side * edge * 1.5
 	if heavy < 2.0:
 		return                                                  # Dosen, Flaschen, Papier
@@ -210,20 +249,23 @@ func _under(b: RigidBody3D, vel: Vector3, delta: float) -> void:
 	elif B.FLAT.has(b.get("kind")):
 		b.set_meta("flat", true)
 		stats["flattened"] += 1
+		if b.has_method("crush"):
+			b.call("crush")
 		var share: float = B.FLAT[b.get("kind")]
-		for ch in b.get_children():
-			if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null:
-				# quer zu der Seite platt, die gerade nach oben zeigt
-				var up := (b.global_transform.basis.inverse() * Vector3.UP).abs()
-				var ax := up.max_axis_index()
-				var sc := Vector3.ONE * 1.04
-				sc[ax] = share
-				var box := (ch as MeshInstance3D).mesh.get_aabb()
-				var low := (b.global_transform.basis.inverse() * Vector3.DOWN)[ax] > 0.0
-				var keep: float = box.end[ax] if low else box.position[ax]
-				var move := Vector3.ZERO
-				move[ax] = keep * (1.0 - share)
-				(ch as MeshInstance3D).transform = Transform3D(Basis.from_scale(sc), move)
+		# quer zu der Seite platt, die gerade nach oben zeigt; mehrere Teile (Schirm) gemeinsam
+		var ax := (b.global_transform.basis.inverse() * Vector3.UP).abs().max_axis_index()
+		var low := (b.global_transform.basis.inverse() * Vector3.DOWN)[ax] > 0.0
+		var sc := Vector3.ONE * 1.04
+		sc[ax] = share
+		var parts := b.get_children().filter(func(ch: Node) -> bool: return ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null)
+		var keep := -INF if low else INF
+		for mi: MeshInstance3D in parts:
+			var box := mi.transform * mi.mesh.get_aabb()
+			keep = maxf(keep, box.end[ax]) if low else minf(keep, box.position[ax])
+		var move := Vector3.ZERO
+		move[ax] = keep * (1.0 - share)
+		for mi: MeshInstance3D in parts:
+			mi.transform = Transform3D(Basis.from_scale(sc), move) * mi.transform
 		ob.fx.play("crunch", b.global_position, -2.0)
 
 
@@ -244,6 +286,11 @@ func _ride_over(car: RigidBody3D) -> void:
 		var along := n.global_transform.basis.z if n is FallenBike else n.global_transform.basis.x
 		var half := 0.6 if n is FallenBike else 0.3
 		if n is FallenBike and n.global_transform.basis.y.y > 0.6:
+			continue
+		if n.has_method("ridge"):
+			var ends: Array = n.call("ridge")
+			if not ends.is_empty():
+				list.append({"a": ends[0], "b": ends[1], "h": 0.06, "id": n.get_instance_id(), "sound": "crunch"})
 			continue
 		list.append({"a": n.global_position - along * half, "b": n.global_position + along * half, "h": 0.05 + n.mass * 0.0008, "id": n.get_instance_id(), "sound": "crunch"})
 	for r: Dictionary in list:

@@ -124,3 +124,9 @@ einem Netz zusammengefasst. Grafikstufe niedrig: keine Zimmer hinter den Scheibe
 Umschalten). **`tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu und überschreibt die Karten-Dateien:** nie neben anderen
 Prüfungen laufen lassen, am besten in einer Kopie. `check_world` prüft weiter den alten Stand: Er liegt unverändert daneben. Bilder: `tools/shot_grafik.gd` mit den Blicken `haus`,
 `severinhoch`, `elsassprobe`, `elsasshaus`, `nah`, dazu `--fassaden=alt` für das Bild vorher.
+
+## Echte Häuser statt gewürfelter (Auftrag 66)
+
+An Merowingerstraße und Bonner Straße (Probe) ersetzt `tools/house_known.py` die gewürfelten Werte durch Steckbriefe: Traufe, First und Dachform sind gemessen,
+Farben, Material, Fensterachsen und Schmuck auf freien Fotos gesehen. Quellen, Felder und Ablauf stehen in `strassenfotos.md`. Wer eine Regel in `facade_plan.py` ändert,
+achtet darauf, dass `_apply_known` weiter danach läuft. Unter 20 % ihrer Höhe fallen Balkonkonsolen über Ladenschildern weg, statt hineinzuragen.

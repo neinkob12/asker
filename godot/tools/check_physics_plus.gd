@@ -394,14 +394,6 @@ func _test_fire() -> void:
 	dummy.add_to_group("pedestrians")
 	var crate_x0: float = crate.global_position.x
 	var exploded := [false]
-	var seed := 1
-	while true:
-		var probe := RandomNumberGenerator.new()
-		probe.seed = seed
-		if probe.randf() < PhysicsBalance.EXPLODE_CHANCE:
-			break
-		seed += 1
-	v._rng.seed = seed       # fest so gewählt, dass dieses Wrack explodiert
 	v.exploded.connect(func(_v) -> void: exploded[0] = true)
 	v.apply_damage(100.0, Vector3(0, 0.6, -2.0))
 	ok(v.wrecked, "Bei 100 Schaden ist das Auto ein Wrack")
@@ -414,7 +406,8 @@ func _test_fire() -> void:
 	ok(v.burning, "Nach %.1f s brennt das Wrack" % PhysicsBalance.FIRE_DELAY)
 	await wait(PhysicsBalance.EXPLODE_DELAY + 1.0)
 	print("    Explosion: %s (explodiert=%s), Kiste bewegt %.2f m, Attrappe getroffen %d, erschreckt %d" % [exploded[0], v.has_exploded, absf(crate.global_position.x - crate_x0), dummy.hits, dummy.panics])
-	ok(v.has_exploded, "Nach %.0f s Brand ist die Explosion vorbei (oder das Wrack brennt nur)" % PhysicsBalance.EXPLODE_DELAY)
+	ok(v.has_exploded, "Nach %.0f s Brand ist die Explosion vorbei" % PhysicsBalance.EXPLODE_DELAY)
+	ok(exploded[0], "Jedes brennende Wrack explodiert wirklich")
 	if exploded[0]:
 		ok(absf(crate.global_position.x - crate_x0) > 0.5 or crate.global_position.y > 0.2, "Die Druckwelle bewegt leichte Körper (%.2f m)" % absf(crate.global_position.x - crate_x0))
 		ok(dummy.hits + dummy.panics > 0, "Umstehende werden getroffen oder erschrecken")

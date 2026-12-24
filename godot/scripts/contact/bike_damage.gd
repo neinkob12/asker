@@ -135,7 +135,7 @@ static func warm(two: TwoWheeler) -> void:
 
 static func soup_of(mesh: Mesh) -> Array:
 	if _prep.has(mesh):
-		WorkerThreadPool.wait_for_task_completion(_prep[mesh]["task"])
+		PoolWait.done(_prep[mesh]["task"])
 		_soups[mesh] = _prep[mesh]["box"][0]
 		_corners[mesh] = _prep[mesh]["box"][1]
 		_prep.erase(mesh)
@@ -344,7 +344,7 @@ class Job:
 		return WorkerThreadPool.is_task_completed(task)
 
 	func finish() -> void:
-		WorkerThreadPool.wait_for_task_completion(task)
+		PoolWait.done(task)
 		if not is_instance_valid(mi):
 			return
 		for i in mi.get_surface_override_material_count():

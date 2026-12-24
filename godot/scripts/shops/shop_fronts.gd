@@ -22,6 +22,7 @@ const IDLE_FRAMES := 12                  # so viele Bilder Ruhe, wenn alles gela
 var items: Array = []                    # je Front: key, shop, kind, x, z, yaw, w, door_x, gate, goods
 var tables: Array = []                   # Tische draußen: [x, z, [[x, z] je Stuhl]] (Gäste: life/ambient/street_people.gd)
 var pieces: Array = []                   # Auftrag 56: die Stühle und Tische daraus einzeln, siehe „Einzelne Möbel“ unten
+var parasols: Array = []                 # Auftrag 66: die Sonnenschirme, siehe „Sonnenschirme“ unten
 var guests: Array = []                   # je Tisch die Sitze der Gäste [{"taken", …}] (setzt street_people.gd), leer = niemand sitzt draußen
 var cells: Array = []                    # je Zelle: Kopf aus der Datei, dazu "node", "far_node", "task", "ready"
 var follow := false
@@ -60,6 +61,7 @@ func open(path: String) -> bool:
 	for it in items:
 		_by_key[String(it["key"])] = it
 	_prepare_pieces()
+	_prepare_parasols()
 	add_to_group(GROUP)
 	return true
 
@@ -123,7 +125,7 @@ func update(at: Vector3) -> bool:
 ## Im Thread: auspacken. Hauptthread liest "ready" erst, wenn der Auftrag fertig ist.
 func _load_near(c: Dictionary) -> void:
 	var surface := _unpack(c["near"])
-	c["ready"] = {"mesh": _mesh(surface), "runs": _find_runs(c, surface)}
+	c["ready"] = {"mesh": _mesh(surface), "runs": _find_runs(c, surface), "parasols": _find_parasols(c, surface)}
 
 
 ## Erst das Netz, im nächsten Bild die Körper.
@@ -131,15 +133,19 @@ func _step(c: Dictionary) -> void:
 	if c["node"] != null:
 		_solids(c["node"], c["solid"], -(c["node"] as Node3D).position)
 		_hide_pieces(c)
+		_hide_parasols(c)
 		return
 	if int(c["task"]) >= 0:
-		WorkerThreadPool.wait_for_task_completion(int(c["task"]))
+		PoolWait.done(int(c["task"]))
 		c["task"] = -1
 	if (c["ready"] as Dictionary).is_empty():
 		_load_near(c)
 	c["node"] = _instance(c, c["ready"]["mesh"])
 	_take_runs(c["ready"]["runs"])
+	for i: int in c["ready"]["parasols"]:
+		(parasols[i] as Dictionary).merge(c["ready"]["parasols"][i], true)
 	_hide_pieces(c)
+	_hide_parasols(c)
 	c["ready"] = {}
 	tris += _tris_of(c["near"])
 	if c["far_node"] != null:                        # die ferne Stufe wirft weiter den Schatten (Auftrag 56, Leistung): die nahe hat zehnmal so viele Dreiecke
@@ -169,7 +175,7 @@ func _finish(c: Dictionary) -> void:
 func _exit_tree() -> void:
 	for c in cells:
 		if int(c["task"]) >= 0:
-			WorkerThreadPool.wait_for_task_completion(int(c["task"]))
+			PoolWait.done(int(c["task"]))
 			c["task"] = -1
 
 
@@ -210,9 +216,16 @@ func _solids(inst: Node3D, solids: Array, shift: Vector3) -> void:
 	body.position = shift
 	for s in solids:
 		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(float(s[3]), float(s[4]), float(s[5]))
-		shape.shape = box
+		var size := Vector3(float(s[3]), float(s[4]), float(s[5]))
+		if size.is_equal_approx(PARASOL_BOX):      # Auftrag 66: nur der Mast hält jemanden auf
+			var pole := CylinderShape3D.new()
+			pole.radius = 0.06
+			pole.height = size.y
+			shape.shape = pole
+		else:
+			var box := BoxShape3D.new()
+			box.size = size
+			shape.shape = box
 		shape.position = Vector3(float(s[0]), float(s[1]), float(s[2]))
 		shape.rotation.y = float(s[6])
 		body.add_child(shape)
@@ -233,6 +246,7 @@ func part(key: String, what: String) -> MeshInstance3D:
 	_solids(inst, h["solid"], Vector3.ZERO)
 	if what == "goods":
 		for b in inst.get_children():
+			b.add_to_group("front_goods")          # Auftrag 66: `FrontThings` macht sie beim Anfahren lose
 			b.set_meta("front_goods", key)       # Auftrag 56: Obstkisten lassen sich herausnehmen (`crates_of`)
 	return inst
 
@@ -509,3 +523,187 @@ func crates_of(key: String) -> Array:
 ## Nimmt eine Obstkiste aus dem Bild einer Auslage.
 static func take_crate(goods: MeshInstance3D, crate: Dictionary) -> void:
 	_write_runs(goods.mesh, crate["runs"], true)
+
+
+static func put_crate(mesh: Mesh, crate: Dictionary) -> void:
+	_write_runs(mesh, crate["runs"], false)
+
+
+# --- Sonnenschirme (Auftrag 66) ---
+#
+# Auch sie stecken im Netz der Zelle, und ihr Stoff liegt ein zweites Mal in der fernen Stufe (die auch in der Nähe den Schatten wirft). Der
+# Thread sucht ihre Ecken beim ersten Laden und legt Fuß, Mast und Dach als eigene Netze bereit; was damit geschieht, weiß `FrontThings`.
+# Je Schirm: {"xf" (Welt, am Boden), "cell", "solid", "open", "runs", "far_runs", "arrays" {"foot", "mast", "roof"}, "color", "hidden"}
+
+const PARASOL_BOX := Vector3(0.3, 2.0, 0.3)       # Kasten am Mast, so steht er in der Datei (umbrella in tools/shop_fronts.py)
+const PARASOL_FOOT := 0x787E80                    # Farbe der Bodenplatte (0xBBGGRR): Ihr erstes Viereck ist der Anfang des Schirms
+const PARASOL_QUADS := {true: 131, false: 127}    # Vierecke eines aufgespannten bzw. zugeklappten Schirms …
+const PARASOL_PARTS := [48, 55]                   # … davon gehören die ersten 48 zum Fuß, bis 55 der Mast, der Rest ist Dach
+const PARASOL_TRIS := 8                           # Dreiecke der Unterseite, nur aufgespannt
+const PARASOL_TIP := 2.78                         # Höhe ihrer Mitte über dem Boden
+const PARASOL_FAR := 2.95                         # Spitze in der fernen Stufe (über der Fahrbahn)
+
+
+func _prepare_parasols() -> void:
+	for c in cells:
+		c["parasols"] = []
+		var solid: Array = c["solid"]
+		for k in solid.size():
+			var s: Array = solid[k]
+			if Vector3(float(s[3]), float(s[4]), float(s[5])).is_equal_approx(PARASOL_BOX):
+				(c["parasols"] as Array).append(parasols.size())
+				parasols.append({"xf": Transform3D(Basis(Vector3.UP, float(s[6])), Vector3(float(s[0]), FLOOR, float(s[2]))), "cell": c, "solid": k,
+						"open": true, "runs": [], "far_runs": [], "arrays": {}, "color": 0, "hidden": false})
+
+
+## Im Thread, nur beim ersten Laden der Zelle.
+func _find_parasols(c: Dictionary, surface: Dictionary) -> Dictionary:
+	var out := {}
+	for i: int in c["parasols"]:
+		if not (parasols[i]["runs"] as Array).is_empty():
+			return {}
+	if (c["parasols"] as Array).is_empty():
+		return out
+	var attr: PackedByteArray = surface["attribute_data"]
+	var quads := int(c["near"]["q"])
+	var count := int(surface["vertex_count"])
+	var shift := Vector3(float(c["x"]), 0.0, float(c["z"]))
+	for i: int in c["parasols"]:
+		var at: Vector3 = (parasols[i]["xf"] as Transform3D).origin - shift
+		var first := -1
+		for q in quads:
+			if attr.decode_u32(q * 4 * ATTR_BYTES) & 0xFFFFFF == PARASOL_FOOT and _flat_gap(_corner(surface, q * 4), at) < 0.45:
+				first = q * 4
+				break
+		if first < 0:
+			continue
+		var under := -1
+		for v in range(quads * 4, count - 2):
+			var p := _corner(surface, v + 2)
+			if absf(p.y - at.y - PARASOL_TIP) < 0.01 and _flat_gap(p, at) < 0.02:
+				under = v
+				break
+		var size: int = PARASOL_QUADS[under >= 0] * 4
+		var pos: PackedByteArray = surface["vertex_data"]
+		var found := {"open": under >= 0, "runs": [[first, pos.slice(first * VERTEX_BYTES, (first + size) * VERTEX_BYTES)]], "far_runs": []}
+		var inv := (Transform3D(Basis.IDENTITY, -shift) * (parasols[i]["xf"] as Transform3D)).affine_inverse()
+		found["arrays"] = {"foot": _cut(surface, first, PARASOL_PARTS[0], -1, inv), "mast": _cut(surface, first + PARASOL_PARTS[0] * 4, PARASOL_PARTS[1] - PARASOL_PARTS[0], -1, inv),
+				"roof": _cut(surface, first + PARASOL_PARTS[1] * 4, PARASOL_QUADS[under >= 0] - PARASOL_PARTS[1], under, inv)}
+		found["color"] = attr.decode_u32((first + PARASOL_PARTS[1] * 4 + (13 * 4 if under < 0 else 0)) * ATTR_BYTES) & 0xFFFFFF
+		if under >= 0:
+			(found["runs"] as Array).append([under, pos.slice(under * VERTEX_BYTES, (under + PARASOL_TRIS * 3) * VERTEX_BYTES)])
+		out[i] = found
+	if c["far"] is Dictionary:
+		var far := _unpack(c["far"])
+		var fpos: PackedByteArray = far["vertex_data"]
+		for v in int(far["vertex_count"]):
+			var p := _corner(far, v)
+			if absf(p.y - PARASOL_FAR) > 0.02:
+				continue
+			for i: int in out:
+				var q := (parasols[i]["xf"] as Transform3D).affine_inverse() * (p + shift)      # dort steht er bis zu 0,5 m weiter vorn oder hinten
+				if (out[i]["far_runs"] as Array).is_empty() and absf(q.x) < 0.03 and absf(q.z) < 0.6:
+					out[i]["far_runs"] = [[v - 2, fpos.slice((v - 2) * VERTEX_BYTES, (v + 10) * VERTEX_BYTES)]]
+	return out
+
+
+static func _corner(surface: Dictionary, v: int) -> Vector3:
+	var pos: PackedByteArray = surface["vertex_data"]
+	var box: AABB = surface["aabb"]
+	var o := v * VERTEX_BYTES
+	return box.position + Vector3(pos.decode_u16(o), pos.decode_u16(o + 2), pos.decode_u16(o + 4)) / 65535.0 * box.size
+
+
+static func _flat_gap(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Vierecke (und Dreiecke ab Ecke `under`) aus einem Netz herausgelöst, Lage und Normalen mit `inv` in den Raum des Stücks gedreht.
+static func _cut(surface: Dictionary, first: int, quads: int, under: int, inv: Transform3D) -> Array:
+	var attr: PackedByteArray = surface["attribute_data"]
+	var v := PackedVector3Array()
+	var col := PackedByteArray()
+	var nrm := PackedByteArray()
+	var idx := PackedInt32Array()
+	var list := range(first, first + quads * 4)
+	if under >= 0:
+		list.append_array(range(under, under + PARASOL_TRIS * 3))
+	for k: int in list:
+		v.append(inv * _corner(surface, k))
+		var o := k * ATTR_BYTES
+		col.append_array(attr.slice(o, o + 4))
+		var n := inv.basis * (Vector3(attr[o + 4], attr[o + 5], attr[o + 6]) - Vector3(128, 128, 128))
+		nrm.append_array([clampi(roundi(n.x + 128.0), 0, 255), clampi(roundi(n.y + 128.0), 0, 255), clampi(roundi(n.z + 128.0), 0, 255), attr[o + 7]])
+	for q in quads:
+		var a := q * 4
+		idx.append_array([a, a + 2, a + 1, a, a + 3, a + 2])
+	for a in range(quads * 4, v.size(), 3):
+		idx.append_array([a, a + 2, a + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_CUSTOM0] = col
+	arr[Mesh.ARRAY_CUSTOM1] = nrm
+	arr[Mesh.ARRAY_INDEX] = idx
+	return arr
+
+
+## Fuß, Mast und Dach eines Schirms als Netze. Leer, solange seine Zelle nie geladen war.
+func parasol_meshes(p: Dictionary) -> Dictionary:
+	if not p.has("meshes"):
+		var out := {}
+		for k: String in p["arrays"]:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p["arrays"][k], [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+			m.surface_set_material(0, Mats.shop_front_mesh())
+			out[k] = m
+		if out.is_empty():
+			return out
+		p["meshes"] = out
+	return p["meshes"]
+
+
+func parasol_ready(p: Dictionary) -> bool:
+	var node: Node = p["cell"]["node"]
+	return node != null and node.get_child_count() > 0 and not (p["runs"] as Array).is_empty()
+
+
+func hide_parasol(p: Dictionary, on: bool) -> void:
+	p["hidden"] = on
+	_show_parasol(p)
+
+
+func _hide_parasols(c: Dictionary) -> void:
+	for i: int in c["parasols"]:
+		if parasols[i]["hidden"]:
+			_show_parasol(parasols[i])
+
+
+func _show_parasol(p: Dictionary) -> void:
+	var c: Dictionary = p["cell"]
+	if c["far_node"] != null:
+		_write_runs((c["far_node"] as MeshInstance3D).mesh, p["far_runs"], p["hidden"])
+	var node := c["node"] as MeshInstance3D
+	if node == null:
+		return
+	_write_runs(node.mesh, p["runs"], p["hidden"])
+	if node.get_child_count() > 0:
+		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
+
+
+## Eine Auslage mit mehreren Ständern: das Netz nur mit dem, was in einem der Kästen liegt (`inside`), oder nur mit dem übrigen.
+func goods_part(key: String, boxes: Array, inside: bool) -> ArrayMesh:
+	var surface := _unpack(item(key)["goods"])
+	var n := int(surface["vertex_count"])
+	var quads := int(item(key)["goods"]["q"])
+	var pos: PackedByteArray = surface["vertex_data"]
+	var k := 0
+	while k < n:
+		var step := 4 if k < quads * 4 else 1
+		var at := _corner(surface, k)
+		if boxes.any(func(b: AABB) -> bool: return b.has_point(at)) != inside:
+			for o in range(k * VERTEX_BYTES, (k + step) * VERTEX_BYTES):
+				pos[o] = 0
+		k += step
+	surface["vertex_data"] = pos
+	return _mesh(surface)

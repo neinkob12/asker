@@ -58,10 +58,37 @@ const WRECK_MAX := 10                    # so viele Wracks zugleich
 const WRECK_KEEP := 25.0                 # m: näher am Spieler wird keines weggeräumt, solange nicht zu viele da sind
 ## Was platt wird, wenn ein Fahrzeug darüberrollt: Anteil der Höhe, der bleibt. Alles andere wird nur geschoben.
 const FLAT := {"chair": 0.3, "table": 0.3, "veh_bike": 0.4, "cone": 0.35, "aframe": 0.25, "crate": 0.45, "fruitcrate": 0.4, "bin240": 0.55, "bin": 0.55, "barrier": 0.4,
-		"shelf": 0.3, "cart": 0.45, "chairs": 0.45, "board": 0.3, "parasol": 0.5, "carton": 0.25}
+		"shelf": 0.3, "cart": 0.45, "chairs": 0.45, "board": 0.3, "parasol": 0.5, "carton": 0.25,
+		"clothes": 0.25, "socks": 0.4, "papers": 0.25, "flowers": 0.35, "bargain": 0.5, "stack": 0.35, "fruit": 0.4, "crates": 0.4, "trashbags": 0.45, "cartons": 0.25}
+
+# --- Was vor den Läden steht (Auftrag 66, `FrontThings`, docs/kontakt.md) ---
+## Ständer und Auslagen aus den Ladenfronten: Kasten, unter dem sie in der Datei stehen (`goods_*` in tools/shop_fronts.py), Masse in kg.
+## `foot`: schon zu Fuß lose (leicht genug zum Umrennen); das andere steht, bis ein Fahrzeug oder eine Explosion kommt. `crates`: Es besteht
+## aus Obstkisten, die beim Aufprall auseinanderfliegen. Neue Auslagen nur hier eintragen, `check_contacts` meldet, was fehlt.
+const STANDS := {
+	"board": {"box": Vector3(0.62, 0.96, 0.4), "mass": 9.0, "foot": true},
+	"clothes": {"box": Vector3(1.2, 1.5, 0.5), "mass": 22.0, "foot": true},
+	"socks": {"box": Vector3(0.6, 1.8, 0.6), "mass": 18.0, "foot": true},
+	"papers": {"box": Vector3(0.92, 1.2, 0.16), "mass": 24.0, "foot": false},
+	"flowers": {"box": Vector3(1.65, 1.0, 0.75), "mass": 35.0, "foot": false},
+	"bargain": {"box": Vector3(1.7, 0.9, 0.65), "mass": 32.0, "foot": false},
+	"stack": {"box": Vector3(1.6, 0.8, 0.45), "mass": 26.0, "foot": false},
+	"fruit": {"box": Vector3(1.8, 0.8, 0.85), "mass": 38.0, "foot": false, "crates": true},
+	"crates": {"box": Vector3(1.86, 0.8, 0.9), "mass": 38.0, "foot": false, "crates": true},
+}
+const STAND_REACH := 2.8                 # m: so nah wird Loses vor den Läden zum Körper …
+const STAND_LOOKAHEAD := 0.6             # … im Fahren um den Weg dieser Sekunden weiter
+const STAND_DROP := 58.0                 # weiter weg verschwindet, was umgefahren wurde …
+const STAND_MEND := 130.0                # … und erst ab hier steht es wieder an seinem Platz
+## Sonnenschirm: Masse von Fuß, Mast und Dach (kg) und ab welchem Tempo (m/s) er kippt, der Mast knickt, er vom Fuß reißt, das Dach abfliegt
+const PARASOL_MASS := {"foot": 20.0, "mast": 3.5, "roof": 3.0}
+const PARASOL_STAGES := [["steht", 0.0], ["gekippt", 1.4], ["geknickt", 4.5], ["abgerissen", 9.0], ["zerlegt", 15.0]]
+const PARASOL_FOLD_TIME := 0.45          # s: so schnell klappt das Dach zusammen, wenn er fällt
+
 ## Behälter kippen und verlieren ihren Inhalt: Art -> [Netz des Kleinlebens, Anzahl]. Neue Arten nur hier eintragen.
 const SPILL := {"bin240": [["sack_black0", 1], ["sack_small", 2]]}
 const SPILL_SPEED := 3.5                 # m/s: ab hier geht der Deckel auf
+const RIDER_FALLS := 14.0                # kg: ab dieser Masse stürzt der Spieler auf dem Zweirad daran, Leichteres stößt er nur weg
 const LIE_BLOCKS := 5.0                  # s: so lange hält der Verkehr vor einem liegenden Rad, dann fährt er darüber
 
 const SIGN_REACH := 1.0                  # m: so weit vom Pfosten gehören Ecken im Netz der Schilder noch zu ihm
