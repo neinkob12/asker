@@ -31,6 +31,7 @@ var _bend_front := 0.0       # 0..1 aufgebogene Haube und hängende Stoßstange
 var _bend_rear := 0.0
 var _bend_side := 1.0        # welche Seite der Stoßstange hängt (−1 links, 1 rechts)
 var _rear_side := 1.0
+var dents: Array = []                    # [Ort, Richtung, Radius, Tiefe] je Beule; das feine Netz am Platz rechnet sie im Shader nach (`AutoFein`)
 var _max_dent := 0.5
 var glass := CarGlass.new()                   # Zustand jeder Scheibe (Auftrag 63)
 var _charred := false
@@ -337,6 +338,7 @@ func dent(local_point: Vector3, local_dir: Vector3, amount: float, now := true) 
 	var radius := 0.55 + amount * 0.016
 	var depth := minf(amount * 0.0065, _max_dent)
 	var dir := local_dir.normalized()
+	dents.append([local_point, dir, radius, depth])
 	var shifts: Array = []
 	for plate: AABB in _plates:
 		shifts.append(_plate_shift(plate, local_point, dir, radius, depth))
@@ -430,6 +432,7 @@ func reset() -> void:
 		for sf in _surfaces:
 			sf["mat"] = sf["clean"]
 	glass.clear()
+	dents.clear()
 	for sf in _surfaces:
 		sf["cur"] = (sf["orig"] as PackedVector3Array).duplicate()
 	_bend_front = 0.0
