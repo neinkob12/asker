@@ -1,31 +1,30 @@
 extends Node3D
-## Kellerfenster mit Licht (Auftrag 69, docs/betrieb.md): unter den Fenstern im Erdgeschoss, an jedem zweiten. Abends brennt in manchen Licht, jemand geht vorbei,
+## Kellerfenster mit Licht (Auftrag 69, docs/betrieb.md): die 1503 Kellerfenster des Weltbaus (`placement.shopfront`, Art `cellar`) bekommen Tiefe. Abends brennt in manchen Licht, jemand geht vorbei,
 ## und in einem von zwölf ist ein Partykeller: buntes Licht im Takt, dumpfer Bass. Nur nah am Spieler, die Plätze stehen fest.
 
 const REACH := 46.0
 const MOST := 48
 const PARTY := 12
-const CELL := 4.0
+const CELL := 46.0                       # so groß wie REACH: Nachbarfelder genügen
+const PANE := Vector3(0, 0.2, 0.135)           # knapp vor dem Gitter aus `tools/shopfront.py` (`_cellar`)
 
 var sys: BetriebSystem
 var stats := {"shown": 0, "lit": 0, "party": 0}
-var spots := {}                          # Schlüssel -> {xf, seed, party} oder null (geht dort nicht)
+var spots := {}                          # Schlüssel -> {xf, seed, party}
 var _mm: MultiMesh
 var _mat: ShaderMaterial
-var _todo: Array = []
-var _t := 0.0
+var _cells := {}
 var _fill := 0.0
 var _bass: AudioStreamPlayer3D
-var _doors: Array[Vector3] = []
 
 
 func setup(s: BetriebSystem) -> void:
 	sys = s
-	ShotSurface.prepare()                    # einmal beim Laden, nicht beim ersten Suchen
+	_read()
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://shaders/betrieb_keller.gdshader")
 	var q := QuadMesh.new()
-	q.size = Vector2(0.86, 0.42)
+	q.size = Vector2(0.84, 0.34)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
@@ -41,75 +40,40 @@ func setup(s: BetriebSystem) -> void:
 	_bass = sys.loop("bass_kneipe", self, -5.0, 26.0)
 	_bass.attenuation_filter_cutoff_hz = 700.0
 	_bass.stop()
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/shops.json"))
-	if data is Dictionary:
-		for d: Dictionary in data["shops"]:
-			_doors.append(Vector3(d["door"][0], 0.0, -float(d["door"][1])))
 
 
 func tick(delta: float) -> void:
-	for i in mini(2, _todo.size()):
-		_try(_todo.pop_back())
-	_t -= delta
-	if _t <= 0.0:
-		_t = 1.4
-		_search()
 	_fill -= delta
 	if _fill <= 0.0:
 		_fill = 0.7
 		_show()
 
 
-## Fenster im Erdgeschoss in der Nähe, deren Keller noch niemand geprüft hat.
-func _search() -> void:
-	if not _todo.is_empty():
-		return
-	var me := sys.player_pos()
-	if me.y < -3.0:
-		return
-	var all := ShotSurface.windows()
-	var r := ceili(REACH / CELL)
+## Alle Kellerfenster des Weltbaus, nach Feldern sortiert. Die Scheibe sitzt knapp vor der gemalten.
+func _read() -> void:
+	var front: Dictionary = sys.game.world.placement.get("shopfront", {})
+	var kind: int = (front.get("kinds", []) as Array).find("cellar")
+	for it: Array in front.get("items", []):
+		if int(it[0]) != kind:
+			continue
+		var turn := Basis(Vector3.UP, float(it[4]))
+		var at := Vector3(it[1], it[3], -float(it[2]))
+		var key := Vector3i((at * 10.0).round())
+		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		var s := {"xf": Transform3D(turn, at + turn * PANE), "seed": absi(hash([key, 3])) % 1000, "party": posmod(hash([key, "band"]), PARTY) == 0}
+		spots[key] = s
+		(_cells.get_or_add(cell, []) as Array).append(s)
+
+
+func _near(me: Vector3) -> Array:
+	var out: Array = []
 	var c := Vector2i(floori(me.x / CELL), floori(me.z / CELL))
-	for x in range(c.x - r, c.x + r + 1):
-		for z in range(c.y - r, c.y + r + 1):
-			for w: Array in all.get(Vector2i(x, z), []):
-				var at: Vector3 = w[0]
-				var key := Vector3i((at * 10.0).round())
-				if at.y > 0.72 and at.y < 2.2 and not spots.has(key) and posmod(hash(key), 2) == 0:
-					spots[key] = null
-					_todo.append([key, at, w[1]])
-
-
-## Steht dort eine freie, gerade Wand mit genug Sockel? Dann bekommt sie ein Kellerfenster.
-func _try(job: Array) -> void:
-	var at: Vector3 = job[1]
-	var across: Vector3 = job[2]
-	for d in _doors:
-		if absf(d.x - at.x) < 4.0 and absf(d.z - at.z) < 4.0:
-			return
-	var space := get_world_3d().direct_space_state
-	for side: float in [1.0, -1.0]:
-		var n := across.cross(Vector3.UP).normalized() * side
-		var hits: Array[Vector3] = []
-		for off: float in [-0.42, 0.0, 0.42]:
-			var from := at + across * off + n * 1.4
-			from.y = 0.42
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - n * 1.9, 1))
-			if hit.is_empty() or (hit["normal"] as Vector3).dot(n) < 0.97:
-				break
-			hits.append(hit["position"])
-		if hits.size() < 3 or absf((hits[0] - hits[1]).dot(n)) > 0.02 or absf((hits[2] - hits[1]).dot(n)) > 0.02:
-			continue
-		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(hits[1] + n * 0.3, hits[1] + n * 0.3 + Vector3.DOWN * 1.5, 1))
-		if floor_hit.is_empty():
-			continue
-		var y: float = (floor_hit["position"] as Vector3).y + 0.32
-		if y + 0.3 > at.y:
-			continue
-		var pos := Vector3(hits[1].x, y, hits[1].z) + n * 0.085          # der gemauerte Sockel steht sechs Zentimeter vor
-		var key: Vector3i = job[0]
-		spots[key] = {"xf": Transform3D(Basis.looking_at(-n, Vector3.UP), pos), "seed": absi(hash([key, 3])) % 1000, "party": posmod(hash([key, "band"]), PARTY) == 0}
-		return
+	for x in range(c.x - 1, c.x + 2):
+		for z in range(c.y - 1, c.y + 2):
+			for s: Dictionary in _cells.get(Vector2i(x, z), []):
+				if (s["xf"] as Transform3D).origin.distance_squared_to(me) < REACH * REACH:
+					out.append(s)
+	return out
 
 
 func _lit(s: Dictionary) -> float:
@@ -124,11 +88,9 @@ func _lit(s: Dictionary) -> float:
 
 func _show() -> void:
 	var me := sys.player_pos()
-	var near: Array = []
-	for key: Vector3i in spots:
-		var s: Variant = spots[key]
-		if s != null and ((s["xf"] as Transform3D).origin).distance_squared_to(me) < REACH * REACH:
-			near.append(s)
+	var near := _near(me)
+	if near.size() > MOST:
+		near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["xf"] as Transform3D).origin.distance_squared_to(me) < (b["xf"] as Transform3D).origin.distance_squared_to(me))
 	var n := mini(near.size(), MOST)
 	stats["shown"] = n
 	stats["lit"] = 0
@@ -150,16 +112,17 @@ func _show() -> void:
 			_bass.play()
 	elif _bass.playing:
 		_bass.stop()
-	if spots.size() > 900:
-		spots.clear()
 
 
 func cheats(add: Callable, place: Callable) -> void:
 	add.call("Stadtbetrieb", "Zum Partykeller (abends)", func() -> String:
-		for key: Vector3i in spots:
-			var s: Variant = spots[key]
-			if s != null and s["party"]:
-				var xf: Transform3D = s["xf"]
-				place.call(xf.origin + xf.basis.z * 2.4, xf.origin)
-				return "Ab 20 Uhr wird hier geprobt" if _lit(s) <= 0.0 else "Hör mal am Fenster"
-		return "In der Nähe ist keiner, geh ein paar Straßen weiter")
+		var best: Dictionary = {}
+		var me := sys.player_pos()
+		for s: Dictionary in spots.values():
+			if s["party"] and (best.is_empty() or (s["xf"] as Transform3D).origin.distance_to(me) < (best["xf"] as Transform3D).origin.distance_to(me)):
+				best = s
+		if best.is_empty():
+			return "Hier gibt es keinen"
+		var xf: Transform3D = best["xf"]
+		place.call(xf.origin + xf.basis.z * 2.4, xf.origin)
+		return "Ab 20 Uhr wird hier geprobt" if _lit(best) <= 0.0 else "Hör mal am Fenster")

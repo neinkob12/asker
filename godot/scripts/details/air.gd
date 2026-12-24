@@ -169,7 +169,9 @@ func _find_kitchens() -> void:
 
 
 static func _runs(car: Node3D) -> bool:
-	return car.get("veh") != null or bool(car.get("driven")) or (car is RigidBody3D and (car as RigidBody3D).linear_velocity.length() > 0.5)
+	if car.get("veh") != null:
+		return not car.get("veh").vacant                 # wer gerade ausliefert, stellt den Motor ab
+	return bool(car.get("driven")) or (car is RigidBody3D and (car as RigidBody3D).linear_velocity.length() > 0.5)
 
 
 static func _length(car: Node3D) -> float:

@@ -15,7 +15,7 @@ Himmel, Klang und den Unterschied zwischen Dienstag und Sonntag. Abschalten mit 
 | `tram` | `tram_life.gd` | Funken am Fahrdraht, summende Schienen, auffliegende Tauben, Fahrtwind | `SPARK_*`, `HUM_*` |
 | `lamps` | `lamps.gd` | Laternen zünden nacheinander, jede sechzigste ist kaputt, Motten | `shaders/zuendung.gdshaderinc` |
 | `sky` | `sky.gd` | Flugzeug mit Kondensstreifen, Gänse, Stare, Hubschrauber, Heißluftballon | `SKY` |
-| `cellars` | `cellars.gd` | Kellerfenster mit Licht, eins von zwölf ist ein Partykeller | Konstanten oben in der Datei |
+| `cellars` | `cellars.gd` | Licht in den 1503 Kellerfenstern des Weltbaus, eins von zwölf ist ein Partykeller | Konstanten oben in der Datei |
 | `sound` | `city_sound.gd` | Hall in Durchfahrten, Bass vor Kneipen, ferne Klänge, Stimmen und Klavier aus Fenstern | `SOUNDS` |
 | `rhythm` | `rhythm.gd` | Wochentag und Uhrzeit für Verkehr und Leute, Feste, Sonntagsgeläut | `DAYS`, `FESTIVALS` |
 

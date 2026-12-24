@@ -81,7 +81,7 @@ func arrive() -> void:
 	var c := _side(-1.0, _z_front)
 	var a := hire("post", Vector3(c["at"].x, ground(c["at"]), c["at"].z), float(c["yaw"]) + PI)
 	a.begin([{"do": "act", "time": 0.7}, {"do": "go", "at": "slide"}, {"do": "act", "time": 0.35, "hands": {"near": "handle"}}, {"do": "call", "what": "open"}, {"do": "act", "time": 1.0},
-			{"do": "call", "what": "box"}, {"do": "act", "time": 0.7}, {"do": "go", "at": "door"}, {"do": "call", "what": "down"}, {"do": "act", "time": 0.6},
+			{"do": "call", "what": "box"}, {"do": "act", "time": 1.1}, {"do": "go", "at": "door"}, {"do": "call", "what": "down"}, {"do": "act", "time": 0.6},
 			{"do": "act", "time": 0.5, "hands": {"near": "bell"}}, {"do": "call", "what": "ring"}, {"do": "call", "what": "scan"}, {"do": "act", "time": _rng.randf_range(2.6, 5.0)},
 			{"do": "call", "what": "answer"}, {"do": "act", "time": 1.2}, {"do": "go", "at": "slide"}, {"do": "act", "time": 0.4, "hands": {"near": "handle"}}, {"do": "call", "what": "shut"},
 			{"do": "go", "at": "cab"}, {"do": "call", "what": "in"}, {"do": "act", "time": 0.6}])

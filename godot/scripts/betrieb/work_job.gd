@@ -75,7 +75,7 @@ func dismiss(a: RescueActor) -> void:
 ## `a` nimmt ein Ding auf Rädern in beide Hände: {node, ahead, lean, axle: Vector3, hands: [links, rechts], loop}. Es fährt vor ihm her und kippt an.
 func haul(a: RescueActor, h: Dictionary) -> void:
 	h["from"] = (h["node"] as Node3D).global_transform
-	h["k"] = 0.0
+	h["k"] = -0.7 if h.has("up") else 0.0          # erst greifen die Hände zu, dann hebt er
 	h["tilt"] = 0.0
 	hauls[a] = h
 

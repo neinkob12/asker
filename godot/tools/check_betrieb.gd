@@ -176,7 +176,20 @@ func _paket() -> void:
 	ok(await until(func() -> bool: return r.phase == "work", 90.0), "der Bote hält (%.0f s, Phase %s)" % [r.time, r.phase])
 	ok(r.state == "out", "er steigt aus")
 	var before: int = service.stats["parcels"]
-	await _watch(r, 120.0, func() -> bool: return r.phase != "work")
+	var grip := [0.0, 0, 0]
+	await _watch(r, 120.0, func() -> bool:
+		for a in r.hauls:
+			if float(r.hauls[a]["k"]) >= 1.0:
+				for s: String in ["L", "R"]:
+					grip[1] += 1
+					if a.pose.settled(s):
+						grip[2] += 1
+						if a.pose.error_of(s) > grip[0]:
+							grip[0] = a.pose.error_of(s)
+							if opts.has("lang"):
+								print("    %.3f %s %s" % [grip[0], s, a.step()])
+		return r.phase != "work")
+	ok(grip[1] > 60 and grip[2] > grip[1] * 0.7 and grip[0] < 0.06, "er trägt das Paket in beiden Händen (%d von %d Bildern, bis %.3f m daneben)" % [grip[2], grip[1], grip[0]])
 	print("     Halt %.0f s, Abbruch '%s', Zustand %s, liegen geblieben %d" % [r.phase_t, r.aborted, r.state, service.left_things.size()])
 	ok(r.aborted == "" and service.stats["parcels"] == before + 1, "das Paket ist an der Tür")
 	ok(r.crew.is_empty() and not r.v.vacant, "er sitzt wieder am Steuer")

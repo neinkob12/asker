@@ -168,14 +168,14 @@ func _set_hour(h: float) -> void:
 ## Standbilder von Laternen (`licht`), Himmel (`himmel`) und Kleinkram an Leuten, Autos, Bahn und Kellern (`klein`).
 func _stadt_bilder(what: String) -> void:
 	if what in ["himmel", "licht"]:
-		main.player.global_position = Vector3(float(opts.get("x", "20")), 0.3, float(opts.get("z", "20")))
-	var me: Vector3 = main.player.global_position + Vector3(0, 1.7, 0)
+		main.player.global_position = Vector3(float(opts.get("x", "134")), 0.3, float(opts.get("z", "150")))
+	var me: Vector3 = main.player.global_position + Vector3(0, 34.0 if what in ["himmel", "licht"] else 1.7, 0)          # über den Dächern
 	match what:
 		"licht":
 			var lamps: Node = sys.parts["lamps"]
 			for h: float in [18.0, 18.2, 18.35, 18.5, 18.7, 19.2]:
 				_set_hour(h)
-				_look(me, me + Vector3(-10, -0.6, -24))
+				_look(me, me + Vector3(-30, -16, -45))
 				await secs(1.5)
 				print("%.1f Uhr: Nacht %.2f" % [h, main.day_night.night])
 				await _snap()
@@ -230,13 +230,13 @@ func _stadt_bilder(what: String) -> void:
 			_look(Vector3(134, 2, 150), Vector3(134, 2, 140))
 			await until(func() -> bool: return c.stats["shown"] > 2, 20.0)
 			await secs(3.0)
-			var got: Array = c.spots.values().filter(func(q: Variant) -> bool: return q != null)
+			var got: Array = c.spots.values().filter(func(q: Variant) -> bool: return q != null and (q["xf"] as Transform3D).origin.distance_to(main.player.global_position) < 40.0)
 			for i in mini(2, got.size()):
 				got[i]["party"] = i == 1
 				got[i]["seed"] = posmod((10 if i == 1 else 95) - gs.day * 37, 100)          # an diesem Abend sicher an
 				c._show()
 				var xf: Transform3D = got[i]["xf"]
-				print("Keller ", xf.origin)
+				print("Keller %s, Spieler %s, Licht %.2f, Uhr %.1f" % [xf.origin, main.player.global_position, c._lit(got[i]), gs.hour])
 				for k: float in [0.0, 1.0] if i == 0 else [1.0]:
 					_look(xf.origin + xf.basis.z * (1.5 + k * 2.4) + xf.basis.x * (0.5 + k * 1.6) + Vector3(0, 0.7 + k * 0.6, 0), xf.origin)
 					await secs(0.8)
