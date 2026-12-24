@@ -584,7 +584,7 @@ Auftrag 63 (Godot: fünf Sessions nach dem Probespielen, 23.12.2026): Plan, Zwei
 `tools/check_placement.py` baut beim direkten Aufruf die ganze Welt neu: nie neben anderen Prüfungen starten.
 Session B daraus (`godot/docs/hindernisse.md`): System `obstacles`: Räder, E-Roller und Mopeds am Straßenrand sind mit E zu klauen (Art `moped` in `TwoWheeler`), fallen vor dem Auto um,
 Laternen, Eimer, Briefkästen und Schilder brechen ab einem Tempo (`BREAK`), Leute gehen über `WalkBlocks.steer` um alles herum. **Wer etwas Neues auf den Gehweg stellt, trägt es dort ein**
-(Weltmöbel und Kleinleben kommen von selbst hinein) und lässt `check_obstacles` laufen. Autos brauchen `continuous_cd`, sonst rutscht die Ecke bei 100 km/h durch Pfosten (`check_poles`).
+(Weltmöbel und Kleinleben kommen von selbst hinein, der Umriss wird aus dem Netz gemessen, `_walk_box`) und lässt `check_obstacles` laufen. Autos brauchen `continuous_cd`, sonst rutscht die Ecke bei 100 km/h durch Pfosten (`check_poles`).
 Session A „Haltestellen“ (`godot/docs/bahn.md`, „Bahnsteige und Tafeln“): Bahnsteige 0,60 m hoch mit Rampen und Stufen, das Gleis bleibt auf Straßenhöhe.
 **`PLATFORM_TOP` (`stops.py`), `LIFT` (`build_transit.py`) und `STOP_TOP` (`touch.gd`) immer zusammen ändern.** Abfahrtstafeln in `tram_boards.gd`, Prüfung `check_stops`
 (`--nur=masse,wege,leute,tafeln`), Bilder ohne Stadt `shot_stops.gd`. `underground_suedtor.py` braucht `trimesh` und `embreex`.
@@ -693,7 +693,8 @@ sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein
 Auftrag 67, Session F „Läden“ (24.12.2026, `godot/docs/laeden-grundriss.md`, Mängelliste `docs/auftraege/67-godot-laeden.md`): Alle 379 Läden der Karte haben einen Raum im Haus, geschnitten aus der Hausform (`build_shop_rooms.py`, 46 Raumarten).
 **Eine Raumart nennt nur Möbel als Bausteine, `RoomLayout` stellt sie auf: nie feste Koordinaten, nie annehmen, dass der Raum ein Rechteck ist oder die Theke zur Tür zeigt** (`info["counter_yaw"]`, `spot["yaw"]`, `RoomPlan.contains`, `way_end`).
 Nach jeder Änderung an Raum oder Modell `python3 tools/plan_shops.py [--nur=<art>]` (sucht je Laden die beste Aufstellung, merkt sich `salt` und Laufweg), dann `check_shop_layout` (vier Teile), `check_shop_models -- --alle`. Der Boden ist auf 0,03 gezeichnet:
-Teppiche darüber legen. Am Kartenrand weicht die unsichtbare Randwand Ladenräumen und Türen aus (`WorldBounds.room_cuts`, `door_bays`). `plan_shops.gd -- --eintragen` und das Spiegeln von Räumen gibt es nicht mehr. Offen: nur Standbilder gesehen, keine Bildrate.
+Teppiche darüber legen. Am Kartenrand weicht die unsichtbare Randwand Ladenräumen und Türen aus (`WorldBounds.room_cuts`, `door_bays`). `plan_shops.gd -- --eintragen` und das Spiegeln von Räumen gibt es nicht mehr. An der Tür lassen Leute dem Spieler den Vortritt (`ShopRoom._tick_yield`).
+In Prüfungen auf Räume und Wegenetz in echter Zeit warten (`wait_real` in `check_shop_doors`), nie in Bildern. Offen: nur Standbilder gesehen, keine Bildrate.
 Auftrag 67, Session A „Alle treffbar“ (24.12.2026, `godot/docs/waffen.md` „Alle Figuren sind treffbar“): Treffer fragen nur `BodyHit.cast` mit den Gruppen `bodies` (jeder `Pedestrian`) und
 `seated_people` (Insassen: `SeatedPerson`, `CarOccupant`). **Eine neue Figur außerhalb davon macht `check_everyone_hit` rot.** Bahn und Bus kann man übernehmen und fahren (`bahn.md`, `verkehr.md`): Die Bahn bleibt ein `Train` der
 Simulation mit `manual`, der Bus wird ein fahrbares `Vehicle`. Skripte am Verkehr nennen auch `Events` nicht beim Namen (sonst laden Prüfskripte nicht). Bilder `film_hits.gd`. Offen: nur Standbilder gesehen, Klang nicht gehört, keine Bildrate.

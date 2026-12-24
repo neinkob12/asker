@@ -198,6 +198,11 @@ Würfen (`salt`) die Einrichtung ohne Mängel und merkt sich den Laufweg (`nav`)
 **Bauen:** `build_shops.py`, `build_shop_rooms.py`, `plan_shops.py` (ohne `nav` finden Beamte nicht hinein), `shop_city.py`, `build_facades.py --alles`, `--import`.
 Nach jeder Änderung an einem Raum: `plan_shops.py --nur=<art>`, sonst meldet `check_shop_layout`, dass der Laufweg nicht mehr passt.
 
+**Vortritt an der Tür** (`ShopRoom._tick_yield`, Werte `DOOR_YIELD_*`): Durch eine Ladentür passt nur einer. Steht der Spieler höchstens 2,4 m davor oder
+darin, warten Passanten, die hinein oder hinaus wollen (höchstens 6 s), wer vor dem Eingang herumsteht, geht zur Seite, und wer schon in der Tür ist, hält
+ihn nicht auf (Ausnahme bei der Kollision, solange beide dort sind). Vorher schob ein Entgegenkommender den Spieler gegen die Hauswand. Beamte und der
+Verkäufer bleiben fest.
+
 **Welche Räume da sind** (`ShopSystem._pick_rooms`, viermal je Sekunde; Werte `HOUSE_*`):
 
 | Abstand zur Tür | Was da ist |
@@ -239,6 +244,9 @@ Bauschritt ist der Verkäufer (6 bis 9 ms). Was das eine Grafikkarte kostet, hat
 
 Grenzen: Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`). Stockwerke, Galerien und
 Stufen im Laden gibt es nicht: Boden und Decke sind in jedem Raum eben.
+
+**Wegenetz nach dem Start:** Die Engine rechnet die Türen im Hintergrund ans Wegenetz. In den ersten Sekunden nach dem Laden (gemessen 5 bis 7 s bei vier Läufen
+zugleich) findet noch niemand hinein, danach alle 379 auf einmal. Prüfskripte warten darauf mit `wait_real` in echter Zeit, nicht in Bildern.
 
 ## Schnittstelle für andere Systeme
 
