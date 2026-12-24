@@ -49,6 +49,7 @@ func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk:
 	_clerk_turn_in = _rng.randf_range(ShopBalance.CLERK_TURN_EVERY.x, ShopBalance.CLERK_TURN_EVERY.y)
 	_face_clerk_to_door()
 	Events.on("weapon_fired", _on_weapon_fired)
+	Events.on("crime", _on_crime)
 	if ShopBalance.CUSTOMERS_ENABLED:
 		_populate_in = 2                    # erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie)
 
@@ -64,6 +65,7 @@ func door_at(out := 0.0) -> Vector3:
 
 func _exit_tree() -> void:
 	Events.off("weapon_fired", _on_weapon_fired)
+	Events.off("crime", _on_crime)
 
 
 # --- Wie viele und wo ---
@@ -452,6 +454,18 @@ func _on_arrived(rec: Dictionary) -> void:
 
 
 # --- Reaktion auf Gewalt ---
+
+## Auch ohne Knall (Messer, Schläger, Faust): Wer im Laden sieht, wie jemand verletzt wird, will hinaus (Auftrag 67).
+func _on_crime(d: Dictionary) -> void:
+	if room == null or not is_instance_valid(room) or not String(d.get("kind", "")) in ["kill", "assault"]:
+		return
+	var pos: Vector3 = d.get("pos", Vector3.INF)
+	if not pos.is_finite() or pos.distance_to(xf.origin) > 12.0 or system.call("current_shop") != shop:
+		return
+	for rec in customers:
+		if String(rec["state"]) in ["browse", "seated"]:
+			_scare(rec, pos, 0.3)
+
 
 func _on_weapon_fired(d: Dictionary) -> void:
 	if room == null or not is_instance_valid(room):

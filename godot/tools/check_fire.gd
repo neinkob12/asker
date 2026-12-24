@@ -102,7 +102,7 @@ func _rules() -> void:
 			flung[k] = true
 	ok(W.BLASTS.size() >= 3, "es knallt mehrfach (%d)" % W.BLASTS.size())
 	for model: String in CarModels.SPECS:
-		if String(CarModels.SPECS[model].get("kind", "car")) != "car" and not CarModels.SPECS[model].has("mass"):
+		if String(CarModels.SPECS[model].get("kind", "car")) != "car":        # der Bus brennt anders (`BurningBus`)
 			continue
 		var v = _car(Vector3(0, 0, 40), model)
 		await physics_frame

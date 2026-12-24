@@ -254,25 +254,45 @@ static func of_ped(ped: Node3D, from: Vector3, to: Vector3, grow := 0.0) -> Dict
 	return ray(ped.skeleton, look_of(ped.model), from, to, ped.ragdoll if int(ped.state) == RAGDOLL else null, grow)
 
 
-## `skip`: Kennungen (RID) von Körpern, die nicht zählen, etwa der Schütze. Der vorderste Mensch auf dem Strahl (Passanten, Verkäufer, Leute auf Rädern) oder leer. Dazu `collider`: der Passant oder das Fahrzeug.
-static func cast(tree: SceneTree, from: Vector3, to: Vector3, skip: Array = [], grow := 0.0) -> Dictionary:
+## Alle Figuren, die man treffen kann (Auftrag 67). Hier meldet sich jede selbst an, nicht der Ort, an dem sie gerade ist:
+##   `bodies`          jeder `Pedestrian`, ob Passant, Verkäufer, Ladenkunde, Beamter oder Kontakt (auch wer nicht zum Straßenleben gehört)
+##   `seated_people`   wer in einem Fahrzeug sitzt oder steht und keinen eigenen Körper hat: `SeatedPerson` (Bahn, Bus), `CarOccupant` (Autos).
+##                     Sie bringen `body_ray(from, to, grow)`, `host_is(node)` und `take_shot(…)` mit.
+## Dazu die Fahrer auf Zweirädern im Verkehr (`has_rider`). Neue Figuren: eine der beiden Gruppen, sonst wird `check_everyone_hit` rot.
+const BODIES := &"bodies"
+const SEATED := &"seated_people"
+
+
+## Der vorderste Mensch auf dem Strahl oder leer. `skip`: Kennungen (RID) von Körpern, die nicht zählen, etwa der Schütze. Dazu `collider`:
+## die Figur selbst oder das Zweirad. `through`/`far`: Ein Blech, das der Strahl bei `to` erreicht hat; wer darin sitzt, wird bis `far` gesucht.
+static func cast(tree: SceneTree, from: Vector3, to: Vector3, skip: Array = [], grow := 0.0, through: Node = null, far := Vector3.INF) -> Dictionary:
 	var best := {}
 	var best_t := INF
-	for group: StringName in [&"pedestrians", &"clerks"]:
-		for n in tree.get_nodes_in_group(group):
-			var ped := n as Node3D
-			if ped == null or ped.get("skeleton") == null or skip.has((ped as CollisionObject3D).get_rid()):
-				continue
-			var mid := ped.global_position + Vector3(0, 0.8, 0)
-			if int(ped.state) == RAGDOLL:
-				mid = ped._hips_world()
-			if Geometry3D.get_closest_point_to_segment(mid, from, to).distance_to(mid) > REACH * 1.15:
-				continue
-			var r := of_ped(ped, from, to, grow)
-			if not r.is_empty() and float(r["t"]) < best_t:
-				best_t = r["t"]
-				best = r
-				best["collider"] = ped
+	for n in tree.get_nodes_in_group(BODIES):
+		var ped := n as Node3D
+		if ped == null or ped.get("skeleton") == null or skip.has((ped as CollisionObject3D).get_rid()):
+			continue
+		var mid := ped.global_position + Vector3(0, 0.8, 0)
+		if int(ped.state) == RAGDOLL:
+			mid = ped._hips_world()
+		if Geometry3D.get_closest_point_to_segment(mid, from, to).distance_to(mid) > REACH * 1.15 or not ped.is_visible_in_tree():
+			continue
+		var r := of_ped(ped, from, to, grow)
+		if not r.is_empty() and float(r["t"]) < best_t:
+			best_t = r["t"]
+			best = r
+			best["collider"] = ped
+	for n in tree.get_nodes_in_group(SEATED):
+		var inside: bool = through != null and far != Vector3.INF and n.host_is(through)
+		var end := far if inside else to
+		var mid3: Vector3 = (n as Node3D).global_position + Vector3(0, 0.8, 0)
+		if Geometry3D.get_closest_point_to_segment(mid3, from, end).distance_to(mid3) > REACH * 1.15:
+			continue
+		var r3: Dictionary = n.body_ray(from, end, grow)
+		if not r3.is_empty() and float(r3["t"]) < best_t:
+			best_t = r3["t"]
+			best = r3
+			best["collider"] = n
 	for n in tree.get_nodes_in_group(&"traffic_vehicles"):
 		if not n.has_method("has_rider") or not n.has_rider():
 			continue

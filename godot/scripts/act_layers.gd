@@ -160,6 +160,11 @@ func _arm(sk: Skeleton3D, which: String) -> void:
 	var i_hand := _bone(sk, "DEF-hand." + side)
 	LimbIK.reach(sk, _bone(sk, "DEF-upper_arm." + side), _bone(sk, "DEF-forearm." + side), i_hand,
 			arm_cur[which], Vector3(pl.x * sgn, pl.y, pl.z), w)
+	if spec.has("fist"):
+		var fingers := PedBox.fist(side)
+		for n: String in fingers:
+			var fi := _bone(sk, n)
+			sk.set_bone_pose_rotation(fi, sk.get_bone_pose_rotation(fi).slerp(fingers[n], w))
 	if spec.has("palm"):
 		# Handfläche zum Punkt drehen (Drehung um die Fingerachse; lokal zeigt Y zu den Fingern, die Fläche liegt bei −X (rechts) bzw. +X (links))
 		var pal: Vector3 = spec["palm"]

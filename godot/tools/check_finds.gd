@@ -166,15 +166,15 @@ func part_plan() -> void:
 	var b = plan.cell(Vector2i(0, 1), 3, 2)
 	ok(str(a["items"]) == str(b["items"]) and str(a["loot"]) == str(b["loot"]), "gleicher Tag, gleiche Zelle: gleiches Ergebnis")
 	ok(str(plan.cell(Vector2i(0, 1), 4, 3)["loot"]) != str(a["loot"]) or str(plan.cell(Vector2i(0, 1), 5, 4)["items"]) != str(a["items"]), "anderer Tag: anders verteilt")
-	# Abfuhrtag: deutlich mehr Säcke
+	# Abfuhrtag: deutlich mehr Säcke (ohne die kleinen neben den Straßeneimern, die hängen nicht am Wochentag), über die halbe Karte gezählt
 	var sacks := [0, 0]
-	for x in range(-3, 3):
-		for z in range(-3, 3):
+	for x in range(-8, 8):
+		for z in range(-6, 6):
 			var mid := Vector3((x + 0.5) * B.CELL, 0, (z + 0.5) * B.CELL)
 			var due: int = plan.collection_day(mid)
 			for k in 2:
 				for it in plan.cell(Vector2i(x, z), 2, due if k == 0 else (due + 3) % 7)["items"]:
-					if String(it[0]).begins_with("sack"):
+					if String(it[0]).begins_with("sack") and it[0] != "sack_small":
 						sacks[k] += 1
 	ok(sacks[0] > sacks[1] * 2, "am Abfuhrtag stehen mehr Säcke draußen (%d gegen %d)" % sacks)
 	if OS.get_cmdline_user_args().has("--zahlen=1"):

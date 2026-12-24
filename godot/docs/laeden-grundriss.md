@@ -44,7 +44,7 @@ Blicke: `tuer`, `kasse`, `hinten` (vom Mitarbeiter zur Tür), `oben` (ohne Decke
 
 ## Gemessen
 
-Aus `check_shop_models -- --alle` (24.12.2026, alle 378 Räume, ohne Bild, vier Prüfungen zugleich auf vier CPU-Kernen; allein gemessen dauert ein Raum im Mittel 65 bis 70 ms). Gebaut wird im Hilfsfaden. Eine Bildrate hat niemand gemessen.
+Aus `check_shop_models -- --alle` (24.12.2026, alle Räume, ohne Bild, vier Prüfungen zugleich auf vier CPU-Kernen; allein gemessen dauert ein Raum im Mittel 65 bis 70 ms). Gebaut wird im Hilfsfaden. Eine Bildrate hat niemand gemessen.
 
 | | Mittel | höchstens |
 |---|---|---|

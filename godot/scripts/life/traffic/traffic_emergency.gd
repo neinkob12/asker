@@ -31,14 +31,14 @@ static var _roof_cache: Dictionary = {}
 static var _strip_cache: Dictionary = {}     # Streifen je Karosserie, einmal gebaut
 ## Modelle mit eigenem Streifen im Modell (kein aufgesetzter Seitenstreifen) und eigener Höhe der Aufschrift (Löschfahrzeug:
 ## Streifen und Leiter gehören zum Modell `firetruck`, die Aufschrift sitzt über den Rollläden).
-const MODEL_HAS_STRIPE := ["firetruck", "mannschaftswagen"]
+const MODEL_HAS_STRIPE := ["firetruck", "mannschaftswagen", "rettungswagen"]
 const STRIPE_Y := 0.72                   # Mitte des Streifens (Meter über der Straße), auf der Tür
 const LABEL_Z := 0.15
-const LABEL_Z_BY_MODEL := {"mannschaftswagen": 2.12}     # hinter der Schiebetür, auch wenn sie offen steht
+const LABEL_Z_BY_MODEL := {"mannschaftswagen": 2.12, "rettungswagen": 1.55}     # hinter der Schiebetür, auch wenn sie offen steht
 const DOOR_MODEL := {"mannschaftswagen": "res://assets/vehicles/mannschaftswagen_tuer.glb"}   # Schiebetür rechts (Auftrag 56)
 const DOOR_SLIDE := 1.14                 # m, so weit gleitet das Blatt nach hinten
 const DOOR_TIME := 0.7                   # s
-const LABEL_HEIGHT := {"firetruck": 2.5, "mannschaftswagen": 1.13}
+const LABEL_HEIGHT := {"firetruck": 2.5, "mannschaftswagen": 1.13, "rettungswagen": 1.14}
 
 static var _siren_stream: AudioStreamWAV
 static var _mat_blue: StandardMaterial3D

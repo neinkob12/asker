@@ -230,6 +230,7 @@ func _physics_process(delta: float) -> void:
 		sim.night = _is_night_hour()
 	_beat += 1
 	_scan_all(delta)
+	_tick_halted(delta)
 	sim.step(delta)
 	_handle_events()
 	for trn in sim.trains:
@@ -265,7 +266,7 @@ func _on_crash(d: Dictionary) -> void:
 		return
 	var id := int(d.get("train", -1))
 	for trn in sim.trains:
-		if trn.id == id:
+		if trn.id == id and not trn.manual:
 			trn.crash_until = maxf(trn.crash_until, sim.time + float(d.get("hold", 10.0)))
 			trn.crash_brake = float(d.get("brake", 4.0))
 			var v = views.get(trn.id)
@@ -302,8 +303,113 @@ func _add_view(trn) -> void:
 	v.build(trn, rails[trn.track], _rail_y, String(game.args.get("passengers", "1")) != "0", sim.night)
 	views[trn.id] = v
 	trn.node = v
+	_watch_people(trn, v)
 	_update_signs(trn)
 	_rebuild_exclude()
+
+
+# ------------------------------------------------------------------------------------------------ Schüsse an Bord, Totmann, Ablösung (Auftrag 67)
+
+var _halted := {}                       # Zug-Kennung -> {"t": Sekunden seit der Notbremse, "calm": Sekunden seit dem letzten Treffer}
+
+
+func _watch_people(trn, v: Node3D) -> void:
+	v.wagons[0].driver_struck.connect(func(_i: Dictionary) -> void: emergency_stop(trn))
+	for w in v.wagons:
+		if w.riders != null:
+			w.riders.alarmed.connect(emergency_stop.bind(trn))
+			w.riders.struck.connect(func(_i: Dictionary) -> void: emergency_stop(trn))
+			w.riders.fled.connect(_ran_out)
+
+
+## Notbremse: Der Zug bremst voll, bleibt stehen, die Türen gehen auf. Der Fahrgastbetrieb beginnt von selbst wieder (`_tick_halted`).
+func emergency_stop(trn) -> void:
+	if trn.manual:
+		return                                  # der Spieler fährt: da hört niemand auf die Notbremse
+	if not trn.halt:
+		trn.halt = true
+		_halted[trn.id] = {"t": 0.0, "calm": 0.0}
+		stats["halts"] = int(stats.get("halts", 0)) + 1
+		var v = views.get(trn.id)
+		if v != null:
+			v.panic()
+	trn.want_doors = true
+	(_halted[trn.id] as Dictionary)["calm"] = 0.0
+
+
+## Der Spieler setzt sich ans Steuer (`TransitRide`).
+func take_over(trn) -> void:
+	_halted.erase(trn.id)
+	trn.halt = false
+	trn.manual = true
+	trn.throttle = 0.0
+	trn.hard_brake = false
+	_predict(trn)
+
+
+## Er steht auf oder ist weg: Der Zug bleibt stehen (Totmann), bis die Ablösung kommt.
+func hand_back(trn) -> void:
+	trn.manual = false
+	trn.throttle = 0.0
+	trn.hard_brake = false
+	trn.halt = true
+	_halted[trn.id] = {"t": 0.0, "calm": 0.0}
+	_predict(trn)
+
+
+func _tick_halted(delta: float) -> void:
+	for id in _halted.keys():
+		var trn: Object = null
+		for t in sim.trains:
+			if t.id == id:
+				trn = t
+		if trn == null or not trn.halt:
+			_halted.erase(id)
+			continue
+		var h: Dictionary = _halted[id]
+		h["t"] = float(h["t"]) + delta
+		h["calm"] = float(h["calm"]) + delta
+		var cab = views[id].wagons[0]
+		if cab.has_driver():
+			if float(h["calm"]) > B.HALT_SCARE:
+				_go_on(trn)
+			continue
+		var seen: bool = game.player_pos().distance_to(cab.to_world(cab.driver_seat(), cab.draw)) < B.RELIEF_NEAR
+		if float(h["calm"]) > (B.RELIEF_MAX if seen else B.RELIEF_AFTER):
+			cab.new_driver()
+			stats["reliefs"] = int(stats.get("reliefs", 0)) + 1
+			_go_on(trn)
+
+
+func _go_on(trn) -> void:
+	_halted.erase(trn.id)
+	sim.resume(trn)
+	_predict(trn)
+	_update_signs(trn)
+
+
+## Ein Fahrgast ist aus dem Wagen gerannt: Draußen läuft er als gewöhnlicher Passant weiter.
+func _ran_out(seed_value: int, pos: Vector3) -> void:
+	var people: Node = game.get("peds")
+	var host: Node = people if people != null else self
+	var ped := Pedestrian.new()
+	host.add_child(ped)
+	ped.setup(seed_value, {}, "civil")
+	ped.global_position = pos + Vector3(0, 0.03, 0)
+	ped.panic(game.player_pos())
+	stats["fled"] = int(stats.get("fled", 0)) + 1
+	get_tree().create_timer(40.0).timeout.connect(_forget_runner.bind(ped.get_instance_id()))
+
+
+## Wer weit genug weg ist, geht nach Hause.
+func _forget_runner(id: int) -> void:
+	var ped := instance_from_id(id) as Pedestrian
+	if ped == null or not is_inside_tree():
+		return
+	if ped.global_position.distance_to(game.player_pos()) > 45.0:
+		ped.queue_free()
+	else:
+		get_tree().create_timer(15.0).timeout.connect(_forget_runner.bind(id))
 
 
 ## Name eines Halts (erfunden): aus der Gleisdatei, sonst der eine bekannte oder eine Nummer.
@@ -358,6 +464,9 @@ func _handle_events() -> void:
 				_obs.erase(trn.id)
 				_scan_t.erase(trn.id)
 				_bell_t.erase(trn.id)
+				_halted.erase(trn.id)
+			"passed":
+				_update_signs(trn)
 			"arrived":
 				Events.send("tram_arrived", {"track": trn.track, "pos": rails[trn.track].pos_at(trn.s), "stop": trn.next_stop})
 			"departed":
@@ -395,6 +504,7 @@ func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
 	var best := INF
 	_query.exclude = _exclude
 	_query.shape = _box
+	_query.collision_mask = 4 if trn.manual else B.SCAN_MASK        # fährt der Spieler, bremst die Sicherung nur vor Fahrzeugen
 	var k := 0
 	while k * len_box < horizon:
 		var s0: float = trn.s + 0.3 + k * len_box
@@ -405,7 +515,7 @@ func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
 			best = _refine(track, s0, len_box, space)
 			break
 	# Spieler zu Fuß: auch dort, wo die Körperabfrage ihn nicht trifft (liegt, springt)
-	if game != null and game.player_mode() == "" and not WorldDepth.is_below(game.player_pos()):
+	if game != null and not trn.manual and game.player_mode() == "" and not WorldDepth.is_below(game.player_pos()):
 		var pp: Vector3 = game.player_pos()
 		var pr: Vector3 = track.project(pp, 8.0)
 		if absf(pr.y) < B.PLAYER_CORRIDOR and pr.x > trn.s - 1.0 and pr.x < trn.s + horizon and pr.x < best:
@@ -418,7 +528,7 @@ func _scan(trn, space: PhysicsDirectSpaceState3D) -> void:
 	if _obs.has(id):
 		trn.obs_s = float((_obs[id] as Dictionary)["s"])
 		var gap: float = trn.obs_s - trn.s
-		if gap < 70.0 and (trn.v > 0.5 or trn.blocked) and sim.time - float(_bell_t.get(id, -99.0)) > B.BELL_EVERY:
+		if gap < 70.0 and not trn.manual and (trn.v > 0.5 or trn.blocked) and sim.time - float(_bell_t.get(id, -99.0)) > B.BELL_EVERY:
 			_bell_t[id] = sim.time
 			var v = views.get(id)
 			if v != null:

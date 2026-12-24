@@ -34,6 +34,7 @@ SIDE_MAX = 9.0        # zweite Seite eines Eckladens höchstens so breit
 EAVE_MIN = 4.3        # die Front ist 3,95 m hoch: niedrigere Häuser (Hütten) bekommen keine
 WRONG_STREET = 11.0   # falsche Straße, im eigenen Haus (Eckhaus) nur halb so schlimm
 WRONG_HOUSE = 8.0
+DOORS_APART = 3.0     # um eine Hausecke herum liegen zwei Türen mindestens so weit auseinander, sonst kreuzen sich die Räume dahinter
 # Von Hand nach den Fotos: Punkt vor der richtigen Front, wo ein Eckhaus mehrere hat (Daten-Koordinaten).
 HINT = {"chlodwigplatz-5-pizzeria": (-26.6, -112.1), "chlodwigplatz-28-kneipe": (3.5, 11.7), "severinstr-2-feinkost": (-22.2, 51.2),
         "chlodwigplatz-2-pizzeria": (18.1, -126.8)}
@@ -171,6 +172,25 @@ def _slot(c: Chain, spec: dict, t0: float, t1: float, **more) -> dict:
             "b": c.part, "street": c.street, **more}
 
 
+def _turn_doors(slots: list, specs: dict) -> list:
+    """Zwei Läden eines Hauses mit den Türen an derselben Ecke: Einer bekommt die Tür an das andere Ende seiner Front (der schmalere zuerst)."""
+    main = [s for s in slots if not s["side"]]
+    turned = []
+    for s in sorted(main, key=lambda s: (s["w"], s["key"])):
+        def nearest(x, y, s=s):
+            return min((math.hypot(x - o["x"], y - o["y"]) for o in main
+                        if o is not s and o["b"] == s["b"] and o["n"][0] * s["n"][0] + o["n"][1] * s["n"][1] < 0.94), default=99.0)
+        if abs(s["door_x"]) < 0.3 or nearest(s["x"], s["y"]) >= DOORS_APART:
+            continue
+        dx, dy = -s["n"][1], s["n"][0]
+        door_x = layout(specs[s["key"]], s["w"], -s["door_x"])[2]
+        x, y = (round(s["c"][i] + d * door_x + s["n"][i] * DEPTH, 2) for i, d in ((0, dx), (1, dy)))
+        if min(math.hypot(x - o["x"], y - o["y"]) for o in main if o is not s) >= DOORS_APART / 2 and nearest(x, y) >= DOORS_APART:
+            s.update(x=x, y=y, door_x=round(door_x, 3))
+            turned.append(s["key"])
+    return turned
+
+
 def plan(houses, walls, eaves):
     specs = {f["key"]: f for f in load_fronts()}
     chains = chains_of(walls)
@@ -216,6 +236,8 @@ def plan(houses, walls, eaves):
             s = _slot(c, spec, i["t0"], i["t1"], corner=corner, side=False, home=i["home"], right=i["right"])
             s["dist"] = round(math.dist((s["x"], s["y"]), t["lage"]), 1)
             slots.append(s)
+    turned = _turn_doors(slots, specs)
+    print("  Tür von der gemeinsamen Hausecke weg: " + (", ".join(turned) or "keine"))
     main = [s for s in slots if not s["side"]]
     print(f"  Läden: {len(main)} an Straßenfronten ({sum(s['home'] and s['right'] for s in main)} im Haus und an der Straße der Adresse), "
           f"{len(slots) - len(main)} zweite Seiten an Ecken, ohne Front {len(left)}: " + ", ".join(t["schluessel"] for t in left[:12]))

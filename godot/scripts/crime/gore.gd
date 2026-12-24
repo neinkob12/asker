@@ -455,6 +455,18 @@ func spurt(pos: Vector3, dir: Vector3, amount := 1.0) -> void:
 		_wall_splash(pos, dir, amount)
 
 
+## Spritzer in einem Fahrzeug (Auftrag 67): nur die Teilchen; Tropfen und Wandflecken suchten sonst die Straße unter dem Wagen.
+func spurt_in(pos: Vector3, dir: Vector3) -> void:
+	if blood_on:
+		_burst("blood", pos, dir)
+
+
+## Fleck, der an `node` hängt und mitfährt (Weltpunkt und Normale), etwa im Wagen der Bahn.
+func stain_on(node: Node3D, pos: Vector3, normal: Vector3, size: float) -> void:
+	if blood_on and node != null and is_instance_valid(node):
+		_blood_on_vehicle(node, pos, normal, size * _size_scale(), "puddle%d" % (_rng.randi() % 3) if normal.y > 0.8 else "")
+
+
 ## Schrot aus der Nähe: Schwall hinter dem Getroffenen. `power` = Anteil der Kugeln, die getroffen haben (0 bis 1). Dichter Sprühstoß in der Luft,
 ## Fächer am Boden in Schussrichtung, viele Tropfen und ein großer Schwall mit Nebenspritzern an der Wand dahinter.
 func blast(pos: Vector3, dir: Vector3, power: float) -> void:

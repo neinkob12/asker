@@ -4,7 +4,7 @@ extends SceneTree
 ##     --script tools/shot_wreck.gd -- --out=<Ordner> --was=lantern,sign,litter,mailbox,scooter,bike,moped,bin240 --kmh=15,40,80 [--schritt=6] [--nacht=1] [--wagen=limousine]
 ## Jeder Fall: `<art>_<km/h>.png` (neun Bilder) und `<art>_<km/h>_nah.png`.
 
-const POLES := ["lantern", "sign", "litter", "mailbox"]
+const POLES := ["lantern", "sign", "litter", "litter_park", "mailbox"]
 const FRONT := ["parasol", "parasol_zu", "board", "clothes", "socks", "papers", "flowers", "bargain", "stack", "fruit", "crates"]      # vor den Läden (Auftrag 66)
 var opts := {}
 var cam: Camera3D

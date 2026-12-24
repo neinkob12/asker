@@ -7,7 +7,8 @@ extends SceneTree
 ## 8. Sichtweiten liegen im Streaming-Radius, und die Welt baut mit beiden Fassungen.
 
 const LAYER := 1 << 20
-const ROOF := ["g_", "kamin", "antenne", "dachfenster"]
+const ROOF := ["g_", "kamin", "antenne", "dachfenster", "lichtkuppel", "dachluke", "dachrohr", "solar"]
+const ON_ROOF := ["dachfenster", "lichtkuppel", "dachluke", "dachrohr", "solar"]      # liegen genau auf der Dachfläche
 const HEAD_LOW := 0.45                    # Kopfhöhe: dazwischen darf nichts weiter vorstehen als HEAD_OUT
 const HEAD_HIGH := 2.5
 const HEAD_OUT := 0.36
@@ -124,6 +125,10 @@ func _run() -> void:
 		if _starts(part, ROOF):
 			var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 7.0 - n * 0.4, at + Vector3.DOWN * 5.0 - n * 0.4, LAYER << 1)
 			_t(not space.intersect_ray(q).is_empty(), "Dachteil steht auf einem Dach", tag)
+			if _starts(part, ON_ROOF):
+				var flat := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.8, at + Vector3.DOWN * 0.8, LAYER << 1)
+				var on := space.intersect_ray(flat)
+				_t(not on.is_empty() and absf((on["position"] as Vector3).y - at.y) < 0.12, "Dachteil liegt auf der Dachfläche", "%s %s" % [tag, on.get("position", "nichts")])
 		elif part != "franz" and part != "blumen_balkon" and not part.begins_with("sat"):
 			var up := 0.15 if not part.begins_with("rohr_kopf") else 0.3
 			var mid := at + xf.basis.x * (boxes[part] as AABB).get_center().x if part.begins_with("quader") else at      # Eckquader hängen an der Kante

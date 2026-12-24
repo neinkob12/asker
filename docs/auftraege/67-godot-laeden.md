@@ -12,7 +12,7 @@ Wie es jetzt gebaut ist, steht in `godot/docs/laeden-grundriss.md` und `godot/do
 | --- | --- | --- |
 | Läden mit Tür auf der Karte | 379 | 379 |
 | davon zu betreten | 119 | 379 |
-| davon einfach durch die Tür, ohne Taste und Schwarzbild | 114 | 378 (einer wartet auf eine versetzte Tür) |
+| davon einfach durch die Tür, ohne Taste und Schwarzbild | 114 | 379 |
 | Raumarten | 22 | 46 |
 | Raumformen | 1 (Rechteck) | 9 |
 
@@ -40,7 +40,7 @@ außen keine Tür. Leer stehende Läden gibt es auf der Karte zurzeit keine.
 **Je Laden** (von den Bildern, Blick von Tür, Theke und oben):
 
 
-Alle 378 Läden sind auf Bildern angesehen. Was dabei auffiel, traf fast immer mehrere Läden und ist deshalb im Baukasten oder in der Raumart behoben:
+Alle Läden sind auf Bildern angesehen. Was dabei auffiel, traf fast immer mehrere Läden und ist deshalb im Baukasten oder in der Raumart behoben:
 
 | Wo | Mangel | Stand |
 | --- | --- | --- |
@@ -66,6 +66,5 @@ Was bleibt, weil das Haus es nicht hergibt:
 - Küche an anderer Stelle als hinter der Theke: doener chlodwigplatz-9, nudel severinstr-78 und ubierring-27, imbiss severinstr-28, sechs schmale Restaurants.
 - Kein Flaschenregal hinter der Theke (es steht an einer anderen Wand oder ist nur ein Bord): kneipe darmstaedterstr-6, severinstr-28, kartaeusergasse-30.
 - Eher sparsam eingerichtet: schluesseldienst chlodwigplatz-3 und darmstaedterstr-7, foto severinstr-39.
-- pizzeria chlodwigplatz-2: noch mit Taste E, bis die Tür in der Hausfront versetzt ist.
 
 Welche Möbel in welchem Laden keinen Platz fanden, sagt `python3 tools/plan_shops.py --pruefen`.

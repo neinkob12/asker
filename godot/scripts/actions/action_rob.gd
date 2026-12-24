@@ -106,6 +106,7 @@ func begin(p: Pedestrian) -> bool:
 
 
 func tick(delta: float) -> void:
+	_tick_ground(delta)
 	if not active:
 		return
 	if not is_instance_valid(ped) or ped.dead or ped.state != Pedestrian.State.THREAT or GameState.down \
@@ -163,11 +164,41 @@ func abort() -> void:
 	active = false
 	count_aborted += 1
 	sys.hud_ui.set_bar(false)
+	var fell := false
 	if is_instance_valid(purse):
 		purse.cancel()
+		if is_instance_valid(ped) and ped.dead and not purse.dropped.is_empty():
+			fell = true
+			var s := ActionRules.seed_of(ped)
+			_ground.append({"items": purse.dropped, "loot": ActionRules.rob_loot(s, int(attempts.get(s, 0))), "t": 0.0})
+			attempts[s] = int(attempts.get(s, 0)) + 1
 	purse = null
 	ped = null
-	GameState.toast.emit("Ausrauben abgebrochen.", "warn")
+	GameState.toast.emit("Die Geldbörse liegt am Boden." if fell else "Ausrauben abgebrochen.", "warn")
+
+
+var _ground: Array = []              # Börsen von Leuten, die mitten im Ausrauben starben (Auftrag 67): {items, loot, t}
+
+
+func _tick_ground(delta: float) -> void:
+	for i in range(_ground.size() - 1, -1, -1):
+		var g: Dictionary = _ground[i]
+		g["t"] = float(g["t"]) + delta
+		var items: Array = (g["items"] as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree())
+		if items.is_empty():
+			_ground.remove_at(i)
+			continue
+		var at := (items[0] as Node3D).global_position
+		if float(g["t"]) < 0.8 or active or at.distance_to(sys.player.global_position) > 1.5:
+			continue
+		_ground.remove_at(i)
+		last_loot = int(g["loot"])
+		GameState.add_dirty(float(g["loot"]))
+		Sfx.play("cash")
+		GameState.toast.emit("Geldbörse aufgehoben: %s" % ShopWare.euro(float(g["loot"])), "gain")
+		sys.player.hands.take_thing(items[0])
+		for k in range(1, items.size()):
+			(items[k] as Node).queue_free()
 
 
 ## Fertig: Beute oder Gegenwehr, dann rennt die Figur weg, Zeugen auch.

@@ -489,3 +489,52 @@ Laden: 3,8 s, 9 300 Knoten, 267 MB im Bezug; 4,9 bis 5,9 s, 15 800 Knoten, 457 M
 
 Der Hauptthread wartet nur über `PoolWait.done(task)` (`scripts/pool_wait.gd`), nie direkt mit `WorkerThreadPool.wait_for_task_completion`. Aufgaben mit niedriger Priorität laufen nacheinander, und der Raumbau der Läden
 braucht den Hauptthread: Wartet der auf eine Aufgabe dahinter, friert das Spiel ein. So blieb vorher etwa jedes dritte Beenden in `check_front_things` stehen; danach keiner von 15 Läufen.
+
+# Teil G: Ruckler, Einfrierer und Messfahrt (Auftrag 67, 24.12.2026)
+
+Gemessen wird nur Rechenzeit des Hauptfadens ohne Bild (`--headless`) und die Zahl der Zeichenaufrufe. Eine echte Bildrate hat hier niemand gesehen; dafür gibt es die Messfahrt.
+
+## Was die langen Bilder waren
+
+- **Karosserie:** Jeder Treffer baute das Netz des Autos neu, bei einer Explosion mehrmals je Bild und für alle Autos zugleich. `CarDamage` merkt sich jetzt nur noch, dass das Netz veraltet ist,
+  und `show_on(body_mi)` zeigt es im nächsten Bild (höchstens 4 ms je Bild, mindestens ein Auto). **Nie `body_mi.mesh = car_damage.mesh` im laufenden Spiel**, immer `show_on`.
+- **Streifenwagen:** `CarModels` maß Dach und Seiten für Blaulicht und Schrift bei jedem Wagen neu, jetzt einmal je Modell.
+- **Flucht:** Ein Fliehender suchte sieben Wege in einem Schritt, eine Gruppe alle zugleich. Jetzt sucht je Physikschritt nur einer einen Weg; bis dahin läuft er geradeaus weg.
+- **Bahn:** Aussteigende entstehen nacheinander, je Schritt einer.
+- **Zellen** planen auch nach 16 m Strecke neu (`REPLAN_DIST`), nicht nur alle 0,2 s.
+
+## Einfrieren beim Wechsel der Grafikstufe
+
+Entstand gerade ein Laden im Hintergrund und wechselte die Stufe, blieb das Bild für immer stehen: Die Engine wartete auf den Hilfsfaden (Shader), der auf den Hauptfaden (Netze).
+**Ein Auftrag im Hintergrund, der Netze, Texturen oder Materialien anlegt, startet mit `PoolWait.add`**; `GraphicsLevel.apply` ruft vorher `PoolWait.quiet()`. Prüfung in `check_messfahrt`.
+Die Automatik ändert außerdem die Weichheit der Schatten nicht mehr, denn das baut mitten im Spiel alle Shader neu. Wer die Stufe selbst wählt, bekommt sie weiterhin.
+
+## Messfahrt
+
+System `messfahrt`: Pausenmenü › Messfahrt, oder `-- --messfahrt` (`=alle` vergleicht die drei Stufen). Vier Orte (Platz am Tag, Platz nachts im Regen, Severinstraße, Fahrt mit 100 km/h), danach Bilder je Sekunde,
+langsamstes Prozent, längstes Bild und Ruckler auf der Seite, in `user://messfahrt.txt` und in der Zwischenablage. Danach ist alles wie vorher. Prüfung `check_messfahrt`.
+
+## Werkzeuge
+
+- `perf_stress.gd`: neue Lagen `severin`, `regennacht`, `schlaegerei`, `wohnung`, `hof`, `stand` (`--stand=boss`), `strasse` (100 km/h auf echten Straßen), `dauer` (`--minuten=15`); `--ausreisser=8` nennt die längsten Bilder.
+- `bench_render.gd`: Zeichenaufrufe und Dreiecke je Ort, Stunde und Stufe (braucht ein Bild; je Lauf eine Stufe). `bench_parts.gd`: einzelne Rechnungen.
+
+## Messwerte (ms, Mittel / 99 % / längstes Bild, zwei Runden im Wechsel gegen main)
+
+| Lage | main | mit Teil G |
+|---|---|---|
+| Explosion | 11,6 / 21,4 / 91,7 und 9,6 / 17,4 / 54,2 | 9,5 / 15,4 / 30,8 und 9,1 / 16,0 / 28,1 |
+| Fünf Sterne | 12,2 / 23,2 / 45,0 und 10,7 / 19,3 / 34,0 | 11,3 / 17,0 / 27,8 und 10,6 / 16,4 / 19,2 |
+| Severinstraße | 10,5 / 25,2 / 86,5 und 9,9 / 23,0 / 83,4 | 10,6 / 21,2 / 67,0 und 10,5 / 23,2 / 62,6 |
+| Straße, 100 km/h | 7,0 / 14,0 / 49,2 und 6,9 / 13,8 / 43,8 | 6,6 / 13,1 / 50,5 und 7,1 / 13,7 / 34,2 |
+
+Schlägerei, Wohnung, Ladezeit (rund 8 s) und Speicher (rund 940 MB) sind gleich geblieben. Dauerlauf 15 Minuten: Von Minute 1 bis 15 blieb der Speicher zwischen 1063 und 1076 MB, die Zahl der Knoten zwischen 27 800 und 28 600; nichts wächst.
+
+Grafikstufen am Platz, 13 Uhr (Software-Zeichner, 320 × 180, nur untereinander vergleichbar): Hoch 837 ms, Mittel 653 ms (78 %), Niedrig 237 ms (28 %). Zeichenaufrufe samt Schatten 1539, 1405 und 832,
+Dreiecke 1,05, 1,04 und 0,64 Millionen. Die Schatten sind bei Hoch fast zwei Drittel der Aufrufe.
+
+## Verworfen und offen
+
+- Feineres Raster in `finds_ground.gd`: Aufbau dreimal so lang, kaum schneller. Umkreis-Vorprüfung im Verkehr (`_obstacle_speed`, `_hits`): kein Gewinn, mit beiden Teilen 8 % langsamer.
+- `check_traffic` liegt je Lauf zwischen 1,27 und 1,63 ms (Grenze 1,5), in main genauso: Der Verkehr ist nicht schneller geworden. `check_shops` hält die Bauzeit (unter 80 ms) allein ein, neben anderen Läufen nicht.
+- Offen: Speicher und Ladezeit, lange Bilder in der Severinstraße und bei 100 km/h, Kompilieren von Shadern beim ersten Schuss (hier nicht messbar).

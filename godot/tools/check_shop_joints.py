@@ -3,7 +3,7 @@
 Zerlegt jedes Modell in seine Einzelteile und verbindet Teile, die sich berühren (Abstand bis TOL) oder durchdringen. Jede Gruppe muss am größten
 Teil hängen oder auf dem Boden stehen (bei `ground`). Was übrig bleibt, wird mit Lage und Lücke gemeldet; Ende mit Fehler, wenn es etwas gibt.
 
-  python3 tools/check_shop_joints.py [essen|handel|dienste] [modell …]
+  python3 tools/check_shop_joints.py [essen|handel|gastro|dienste|zimmer|kueche|bau] [modell …]
 """
 import hashlib
 import importlib
@@ -181,6 +181,17 @@ MODS = {}
 
 
 def load(src):
+    if src in ("zimmer", "kueche", "bau"):               # Einrichtung der eigenen Wohnung (build_home_models.py)
+        import build_home_models
+        import shopkit
+        sheet, _ = build_home_models.load(src)
+        if sheet.items:
+            sheet.pack()
+        shopkit.use_sheet(sheet)
+        for m in build_home_models.SOURCES[src]:
+            if m in sys.modules:
+                MODS[m] = sys.modules[m]
+        return
     b = importlib.import_module({"essen": "build_shop_food", "gastro": "build_shop_gastro", "handel": "build_shop_retail", "dienste": "build_shop_dienste"}[src])
     if src in ("essen", "gastro"):
         import shopkit

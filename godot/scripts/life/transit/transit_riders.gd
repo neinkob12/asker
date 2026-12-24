@@ -9,6 +9,9 @@ extends Node3D
 const B := preload("res://scripts/life/transit/transit_balance.gd")
 const TransitVehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
 
+const FLEE_SPEED := 2.7                # Panik: so schnell drängen sie durch den Wagen (m/s)
+const FEAR_TIME := 45.0                # so lange bleibt die Angst nach dem letzten Schuss
+
 const SEAT_FORWARD := 0.22             # so weit vorn sitzen die Figuren, damit der Rücken nicht in der Lehne steckt
 
 var v: Node3D                          # transit_vehicle.gd
@@ -16,6 +19,11 @@ var recs: Array = []                   # {seed, spot, mode (sit|stand|in|out), f
 var spots: Array = []                  # {pos: Vector3 (Gang), yaw, sit, reach}
 var active := false                    # Figuren sichtbar (nah genug)
 var player_spot := -1                  # auf diesem Platz sitzt der Spieler
+var fear := 0.0                        # > 0: Panik an Bord (Auftrag 67)
+var fear_d := 0.0                      # die Gefahr ist hier im Gang (Meter hinter der Nase)
+signal alarmed                         # jemand hat die Notbremse gezogen
+signal struck(info: Dictionary)        # ein Fahrgast ist getroffen: {killed, damage, zone, shooter, dir, person}
+signal fled(seed_value: int, pos: Vector3)      # ist hinausgerannt und steht jetzt draußen
 var player_lp := Vector3.INF           # Spieler an Bord (Gang): Stehende machen Platz
 
 var _rng := RandomNumberGenerator.new()
@@ -64,7 +72,7 @@ func _shuffle(a: Array) -> void:
 func _plan(spot: int) -> Dictionary:
 	var s: Dictionary = spots[spot]
 	var rec := {"seed": 52000 + _rng.randi_range(0, 9000), "spot": spot, "mode": "sit" if s["sit"] else "stand", "fig": null, "ap": null,
-		"lp": s["pos"], "yaw": float(s["yaw"]), "path": [], "done": Callable(), "door": -1, "lean": 0.0, "k": 1.0}
+		"lp": s["pos"], "yaw": float(s["yaw"]), "path": [], "done": Callable(), "door": -1, "lean": 0.0, "k": 1.0, "state": {}}
 	recs.append(rec)
 	return rec
 
@@ -170,6 +178,8 @@ func _make_figure(rec: Dictionary) -> void:
 	add_child(fig)
 	rec["fig"] = fig
 	rec["ap"] = fig.find_child("AnimationPlayer", true, false)
+	var body := SeatedPerson.attach(fig, v, rec["state"])
+	body.struck.connect(_on_struck.bind(rec))
 	rec["k"] = float((fig.get_meta("look") as Dictionary).get("scale", 1.0)) if fig.has_meta("look") else 1.0
 
 
@@ -195,10 +205,12 @@ func tick(delta: float, dist: float) -> void:
 		if not want:
 			for r in recs.duplicate():
 				_free_figure(r)
-				if r["mode"] == "out":
+				if r["mode"] == "out" or r["mode"] == "hide":
 					recs.erase(r)
 				elif r["mode"] == "in":
 					_settle(r)
+	if fear > 0.0:
+		_tick_fear(delta)
 	if not active:
 		return
 	# neue Figuren verteilt anlegen, sonst ruckelt die Einfahrt
@@ -234,14 +246,14 @@ func _walk(r: Dictionary, delta: float) -> void:
 	# Steht jemand (oder der Spieler) direkt im Weg, kurz warten statt hindurchzulaufen
 	var to := goal - lp
 	var flat := Vector2(to.x, to.z)
-	if player_lp != Vector3.INF and flat.length() > 0.05:
+	if player_lp != Vector3.INF and flat.length() > 0.05 and fear <= 0.0:
 		var pd := Vector2(player_lp.x - lp.x, player_lp.z - lp.z)
 		if pd.length() < 0.6 and pd.dot(flat) > 0.0 and float(r.get("wait", 0.0)) < 2.5:
 			r["wait"] = float(r.get("wait", 0.0)) + delta
 			_anim(r, "gait/Stand")
 			return
-	_anim(r, "Walk")
-	var step := B.RIDER_WALK * delta
+	_anim(r, "Jog_Fwd" if fear > 0.0 else "Walk")
+	var step := (FLEE_SPEED if fear > 0.0 else B.RIDER_WALK) * delta
 	if flat.length() <= step + 0.02:
 		r["lp"] = goal
 		path.pop_front()
@@ -277,12 +289,17 @@ func _arrived(r: Dictionary) -> void:
 		recs.erase(r)
 		if done.is_valid():
 			done.call(int(r["seed"]), int(r["door"]), pos)
+		else:
+			fled.emit(int(r["seed"]), pos)
 		return
 	_settle(r)
 
 
 func _settle(r: Dictionary) -> void:
 	r["path"] = []
+	if r["mode"] == "hide":
+		_anim(r, "Crouch_Idle")
+		return
 	if int(r["spot"]) < 0:
 		r["mode"] = "stand"
 		return
@@ -308,8 +325,105 @@ func _make_room(r: Dictionary, delta: float) -> void:
 	r["lean"] = move_toward(float(r["lean"]), goal, 1.6 * delta)
 
 
-## Erschrecken (Schuss an Bord): alle Stehenden und Sitzenden bleiben, wo sie sind, ducken sich aber.
-func scare() -> void:
+# ------------------------------------------------------------------------------------------------ Treffer und Panik (Auftrag 67)
+
+func _on_struck(info: Dictionary, r: Dictionary) -> void:
+	if info["killed"]:
+		r["mode"] = "dead"
+		r["path"] = []
+		r["spot"] = -1
+	info["person"] = r["fig"]
+	struck.emit(info)
+	scare(v.to_lane(info["shooter"], v.draw).z)
+
+
+## Schuss oder Angriff an Bord bei `d` (Gang): Alle springen auf und drängen weg davon, ducken sich, und rennen hinaus, sobald eine Tür offen
+## steht. Jemand zieht die Notbremse (`alarmed`).
+func scare(d := -1.0) -> void:
+	if d >= 0.0:
+		fear_d = d
+	var fresh := fear <= 0.0
+	fear = FEAR_TIME
+	if not fresh:
+		return
+	alarmed.emit()
 	for r in recs:
-		if r["mode"] == "stand":
-			_anim(r, "Crouch_Idle")
+		if _calm(r):
+			_hide(r)
+
+
+func _calm(r: Dictionary) -> bool:
+	return r["mode"] in ["sit", "stand", "in"] and not bool((r["state"] as Dictionary).get("dead", false))
+
+
+## Weg von der Gefahr, dort ducken.
+func _hide(r: Dictionary) -> void:
+	var lp: Vector3 = r["lp"]
+	var fl: float = v.lay["floor"]
+	var away := 1.0 if lp.z >= fear_d else -1.0
+	var z := clampf(lp.z + away * _rng.randf_range(2.0, 6.0), 3.4, float(v.lay["len"]) - (3.4 if v.kind == "tram" else 1.9))
+	r["mode"] = "hide"
+	r["spot"] = -1
+	r["path"] = [Vector3(_aisle(lp.z), fl, lp.z), Vector3(_aisle(z), fl, z), Vector3(_rng.randf_range(-0.3, 0.3), fl, z)]
+
+
+func _tick_fear(delta: float) -> void:
+	fear -= delta
+	if fear <= 0.0:
+		fear = 0.0
+		for r in recs:
+			if r["mode"] == "hide":
+				r["mode"] = "stand"
+				_anim(r, "gait/Stand")
+		return
+	if v.door < 0.55 or v.speed > 0.1:
+		return
+	# Türen offen: hinaus, jeder zur nächsten; durch eine Tür passt etwa jede halbe Sekunde jemand
+	for r in recs:
+		if r["fig"] == null or bool((r["state"] as Dictionary).get("dead", false)) or r["mode"] == "out":
+			continue
+		r["wait_out"] = float(r.get("wait_out", _rng.randf_range(0.0, 1.6))) - delta
+		if float(r["wait_out"]) <= 0.0:
+			_run_out(r)
+
+
+## Noch jemand rennt aus dem Wagen: der Fahrer von seinem Platz `lp` aus. false, wenn es hier gerade keine Figuren gibt.
+func send_out(seed_value: int, lp: Vector3, state: Dictionary) -> bool:
+	if not active:
+		return false
+	fear = maxf(fear, FEAR_TIME * 0.5)
+	var rec := {"seed": seed_value, "spot": -1, "mode": "out", "fig": null, "ap": null, "lp": lp, "yaw": PI, "path": [], "done": Callable(), "door": -1,
+		"lean": 0.0, "k": 1.0, "state": state}
+	recs.append(rec)
+	_run_out(rec)
+	_make_figure(rec)
+	return true
+
+
+## Lebende an Bord.
+func living() -> int:
+	return recs.size() - dead_count()
+
+
+func _run_out(r: Dictionary) -> void:
+	var lp: Vector3 = r["lp"]
+	var fl: float = v.lay["floor"]
+	var door := 0
+	for i in v.lay["doors"].size():
+		if absf(float(v.lay["doors"][i]) - lp.z) < absf(float(v.lay["doors"][door]) - lp.z):
+			door = i
+	var d: float = v.lay["doors"][door]
+	var side: int = v.door_side
+	r["mode"] = "out"
+	r["spot"] = -1
+	r["door"] = door
+	r["done"] = Callable()
+	r["path"] = [Vector3(_aisle(lp.z), fl, lp.z), Vector3(_aisle(d), fl, d), Vector3(side * 0.55, fl, d), Vector3(side * (float(v.lay["hw"]) + 0.6), fl - 0.03, d)]
+
+
+## Tote im Wagen.
+func dead_count() -> int:
+	var n := 0
+	for r in recs:
+		n += 1 if r["mode"] == "dead" else 0
+	return n

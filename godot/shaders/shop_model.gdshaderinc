@@ -7,6 +7,7 @@ const int OBERFLAECHEN = 16;               // so viele Felder sind Oberflächen 
 const float MITTEL = 0.5;
 
 uniform sampler2D spuren_bild : filter_linear_mipmap_anisotropic, repeat_enable;       // R Kratzer, G Finger und Ringe, B Flecken; 1 m
+instance uniform float umgebung : hint_range(0.0, 1.0) = 1.0;                          // wie hell das gedachte Spiegelbild ist (Wohnung: Licht aus = dunkel)
 instance uniform float spuren : hint_range(0.0, 1.0) = 0.5;                            // wie abgenutzt der Laden ist
 
 vec3 aus_srgb(vec3 c) {

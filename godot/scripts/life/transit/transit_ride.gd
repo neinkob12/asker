@@ -22,6 +22,8 @@ var vel := Vector3.ZERO                 # Tempo im Gang
 var seat := -1                          # Index in lay["seats"], −1 = steht
 var stats := {"boarded": 0, "left": 0, "turns": 0, "thrown": 0, "max_gap": 0.0}
 
+var driving := false                    # sitzt am Steuer der Bahn (Auftrag 67)
+
 var _lp_prev := Vector3.ZERO
 var _yaw := 0.0
 var _set_pos := Vector3.ZERO            # so stand der Spieler zuletzt: weicht er ab, hat ihn jemand versetzt
@@ -44,6 +46,8 @@ func setup(g: Node) -> void:
 	process_priority = 60               # nach Bahn und Verkehr: erst die Fahrzeuge setzen, dann den Spieler hinein
 	add_to_group("transit_ride")
 	Events.on("tram_departed", _on_departed)
+	Controls.add_key("tram_doors", KEY_X, "X  Türen auf / zu (am Steuer der Bahn)", true)
+	Controls.add_key("tram_bell", KEY_B, "B  Klingel (am Steuer der Bahn)", true)
 	for m in preload("res://scripts/life/transit/transit_models.gd").warm():
 		StreamWarmup.add_mesh(m)       # Türblätter, Balg und Innenräume einmal vorab zeichnen (kein Ruckler beim ersten Halt)
 
@@ -147,6 +151,7 @@ func _enter(v: Node3D, q: Vector3) -> void:
 	_set_pos = player.global_position
 	_lock(true)
 	_net(false)
+	driving = false
 	stats["boarded"] += 1
 	Events.send("rain_shelter", {"on": true})
 	Events.send("transit_boarded", {"kind": v.kind, "line": v.line, "dest": v.dest})
@@ -202,7 +207,9 @@ func move(p: CharacterBody3D, delta: float, wish: Vector3, speed: float, acting:
 	var b: Basis = v.frame_at(lp.z, v.phys).basis
 	var w := b.inverse() * wish
 	_ease_sit(delta)
-	if seat >= 0:
+	if driving:
+		_drive(delta, acting)
+	elif seat >= 0:
 		_sit(delta, w.length() > 0.5 and acting)
 	elif not _glide.is_empty():
 		_step_glide(delta)
@@ -338,7 +345,7 @@ func _step_glide(delta: float) -> void:
 ## Hinsetzen und Aufstehen auf einer Kurve (Auftrag 63): weich los, weich an. Vorher blieb `sit_drop` nach dem Aufstehen stehen, der Spieler
 ## war 47 cm zu klein, bis er den Wagen verließ.
 func _ease_sit(delta: float) -> void:
-	_sit_k = move_toward(_sit_k, 1.0 if seat >= 0 else 0.0, delta / B.RIDE_SIT_TIME)
+	_sit_k = move_toward(_sit_k, 1.0 if seat >= 0 or driving else 0.0, delta / B.RIDE_SIT_TIME)
 	player.sit_drop = B.RIDE_SIT_DROP * smoothstep(0.0, 1.0, _sit_k)
 
 
@@ -362,6 +369,74 @@ func _sit(delta: float, wants_up: bool) -> void:
 	if wants_up and _sit_k >= 0.9:
 		stand_up()
 
+
+# ------------------------------------------------------------------------------------------------ Am Steuer der Bahn (Auftrag 67)
+
+## Ist der Fahrerplatz frei und der Spieler davor?
+func _cab_free() -> bool:
+	return vehicle != null and vehicle.kind == "tram" and vehicle.index == 0 and not driving and seat < 0 and lp.z < B.CAB_REACH and not vehicle.has_driver()
+
+
+func take_cab() -> void:
+	var v := vehicle
+	if v.driver_body != null:
+		v.driver_body.lay_down(Vector3(0.0, float(v.lay["floor"]), B.CAB_BODY))       # der Tote kommt aus dem Sitz in den Gang
+	elif bool(v.driver_state.get("dead", false)):
+		v.driver_state["lp"] = Vector3(0.0, float(v.lay["floor"]), B.CAB_BODY)
+	driving = true
+	_glide = []
+	_sit_raise = 0.0
+	_look_yaw = 0.0
+	v.owner_node.get_parent().take_over(v.vehicle)
+	stats["driven"] = int(stats.get("driven", 0)) + 1
+	Events.send("crime", {"kind": "car_theft", "pos": player.global_position, "severity": 40})
+	Events.send("transit_driving", {"kind": v.kind, "on": true})
+	game.hud.toast("Du fährst die Bahn: W fahren, S bremsen, Leertaste Notbremse, X Türen, B Klingel, E aufstehen.")
+
+
+## Aufstehen: Der Zug bremst (Totmann) und bleibt stehen.
+func leave_cab(walk := true) -> void:
+	if not driving:
+		return
+	driving = false
+	_look_yaw = INF
+	game.hud.set_speed("")
+	if vehicle != null and is_instance_valid(vehicle) and vehicle.owner_node != null and is_instance_valid(vehicle.owner_node):
+		vehicle.owner_node.get_parent().hand_back(vehicle.vehicle)
+		if walk:
+			_glide = [Vector3(0.0, 0.0, B.CAB_OUT)]
+	Events.send("transit_driving", {"kind": "tram", "on": false})
+
+
+func _drive(delta: float, acting: bool) -> void:
+	var trn: Object = vehicle.vehicle
+	var at: Vector3 = vehicle.driver_seat()
+	vel = Vector3.ZERO
+	var to := Vector2(lp.x, lp.z).move_toward(Vector2(at.x, at.z), 2.6 * delta)
+	lp = Vector3(to.x, float(vehicle.lay["floor"]), to.y)
+	if _look_yaw != INF:
+		var now: float = wrapf(player.rotation.y - vehicle.yaw_at(lp.z, vehicle.draw), -PI, PI)
+		player.rotate_y(clampf(angle_difference(now, 0.0), -5.0 * delta, 5.0 * delta))
+		if absf(now) < 0.03:
+			_look_yaw = INF
+	if GameState.down:
+		leave_cab(false)
+		return
+	trn.throttle = Input.get_axis("move_back", "move_forward") if acting else 0.0
+	trn.hard_brake = acting and Input.is_action_pressed("jump")
+	if acting and Input.is_action_just_pressed("tram_doors") and trn.v < 0.05:
+		trn.want_doors = not trn.want_doors
+	if trn.throttle > 0.05 and trn.want_doors and trn.v < 0.05:
+		trn.want_doors = false                         # wer losfahren will, schließt erst die Türen
+	if acting and Input.is_action_just_pressed("tram_bell"):
+		vehicle.owner_node.ring()
+		var rail: Object = vehicle.owner_node.track
+		Events.send("horn", {"pos": rail.pos_at(trn.s), "dir": rail.dir_at(trn.s), "hl": 0.0, "hw": 1.25, "speed": trn.v, "who": "player", "id": 0})
+
+
+## Tempo für die Anzeige, solange der Spieler selbst fährt.
+func speed_text() -> String:
+	return "%d km/h" % roundi(vehicle.vehicle.v * 3.6) if driving and vehicle != null else ""
 
 func sit_down(i: int) -> void:
 	seat = i
@@ -417,8 +492,17 @@ func _seat_in_view() -> int:
 func hint(_p: Node) -> String:
 	if vehicle == null or not _glide.is_empty() or _turning:
 		return ""
+	if driving:
+		var g := String(vehicle.vehicle.guard)
+		if g == "obstacle":
+			return "Etwas steht im Gleis · E  Aufstehen"
+		return "Zug voraus · E  Aufstehen" if g == "train" else "E  Aufstehen"
 	if seat >= 0:
 		return "E  Aufstehen"
+	if _cab_free():
+		return "E  Fahrerplatz übernehmen"
+	if _at_bus_wheel():
+		return vehicle.owner_node.drive_hint()
 	if _can_force():
 		return "E  Notöffnung: aussteigen"
 	if _seat_in_view() >= 0:
@@ -430,8 +514,17 @@ func hint(_p: Node) -> String:
 func use(_p: Node) -> void:
 	if vehicle == null or not _glide.is_empty() or _turning:
 		return
+	if driving:
+		leave_cab()
+		return
 	if seat >= 0:
 		stand_up()
+		return
+	if _cab_free():
+		take_cab()
+		return
+	if _at_bus_wheel():
+		vehicle.owner_node.take_wheel()
 		return
 	if _can_force():
 		_force_out()
@@ -441,11 +534,21 @@ func use(_p: Node) -> void:
 		sit_down(i)
 
 
+## Steht der Spieler im Bus vorn beim Fahrerplatz (Auftrag 67)? Was E dort tut, weiß der Besitzer des Wagens (`TrafficBody`, `bus_vehicle.gd`).
+func _at_bus_wheel() -> bool:
+	if vehicle.kind != "bus" or vehicle.owner_node == null or not vehicle.owner_node.has_method("drive_hint"):
+		return false
+	var s: Vector3 = vehicle.driver_seat()
+	return Vector2(lp.x - s.x, lp.z - s.z).length() < B.WHEEL_REACH
+
+
 ## Die Polizei führt den Spieler zur Tür `k` hinaus (Auftrag 63): Er steht auf, geht durch den Gang und steigt aus.
 func escort(k: int) -> void:
 	if vehicle == null:
 		return
-	if seat >= 0:
+	if driving:
+		leave_cab()
+	elif seat >= 0:
 		stand_up()
 	else:
 		_glide = [Vector3(0.0, 0.0, lp.z)]
@@ -478,6 +581,7 @@ func _door_sides() -> Array:
 
 ## Ende der Fahrt. `step_out`: der Spieler steht draußen neben der Tür; sonst hat ihn schon jemand anders versetzt.
 func leave(step_out: bool) -> void:
+	leave_cab(false)
 	var v := vehicle
 	_hold(null)
 	_lock(false)

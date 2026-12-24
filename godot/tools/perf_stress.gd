@@ -16,8 +16,14 @@ extends SceneTree
 ##   regen     Gewitter am Platz (Bild: `--bild`), dazu `trocken` zum Vergleich an derselben Stelle
 ##   nacht     23 Uhr am Platz, `tag` wieder 13 Uhr (danach gilt `--stunde`)
 ##   fahrt     Betrachter mit 90 km/h quer durch die alte Karte (gleicher Weg in jedem Stand), `fahrtgross` durch die ganze neue
+##   strasse   mit 100 km/h auf echten Straßen (Auftrag 67)
 ##   bummel, vorbei  zu Fuß bzw. im Auto an den Läden am Platz entlang (Räume im Haus entstehen, Auftrag 62)
 ##   laden     zwölf Läden betreten und verlassen (Größtwert = Bild, in dem der Raum entsteht)
+##   severin   an der Severinstraße unter Leuten; `regennacht` Regen bei Nacht am Platz
+##   wohnung, hof   in der eigenen Wohnung und im Hof (Auftrag 67)
+##   schlaegerei    acht Leute prügeln sich mit dem Spieler
+##   stand     einen Spielstand laden (`--stand=boss`): Größtwert = längstes Bild
+##   dauer     Dauerlauf: `--minuten=15` Spielminuten quer durch die Karte, jede Minute Speicher, Knoten, Objekte
 ##   rhein     am Rheinufer stehen (nur große Karte)
 ## Ausgabe: Tabelle mit Mittel, 95-, 99-%-Wert und Größtwert der Bilddauer in ms, dazu Physik-Paare, aktive Körper und Figuren.
 ## Unter Linux zählt die Bilddauer als Rechenzeit des Hauptfadens (`/proc/self/schedstat`), nicht als Uhrzeit: andere Programme auf
@@ -111,6 +117,21 @@ func _initialize() -> void:
 			"fahrtgross":
 				await _ride(lage, [Vector3(-4, 0, 31), Vector3(-453, 0, -262), Vector3(-473, 0, 210), Vector3(35, 0, 270), Vector3(521, 0, -205), Vector3(-4, 0, 31)])
 				continue
+			"strasse":                          # mit 100 km/h auf echten Straßen durch die Karte (`fahrt` schneidet durch Häuser, dabei greift das Sicherheitsnetz)
+				var was0 := ride_step
+				ride_step = 100.0 / 3.6 / 60.0
+				var net = load("res://scripts/ui/map_net.gd").shared()
+				var road: Array = []
+				var stops := [Vector2(-453, -262), Vector2(521, -205), Vector2(35, 270), Vector2(-473, 210)]
+				for k in stops.size() - 1:
+					for q: Vector2 in net.route(stops[k], stops[k + 1], true):
+						road.append(Vector3(q.x, 0, q.y))
+				_player().global_position = road[0]
+				for i in 90:
+					await process_frame
+				await _ride(lage, road)
+				ride_step = was0
+				continue
 			"bummel", "vorbei":              # an den Läden rund um den Platz entlang: zu Fuß (5 m/s), im Auto (15 m/s)
 				var was := ride_step
 				ride_step = (5.0 if lage == "bummel" else 15.0) / 60.0
@@ -128,6 +149,29 @@ func _initialize() -> void:
 				_player().global_position = main.spawn_point
 				for i in 60:
 					await process_frame
+				continue
+			"severin":
+				_player().global_position = Vector3(-8, 1.0, -30)
+				_gather_crowd(25)
+			"regennacht":
+				await _weather("storm")
+				_hour(23.0)
+			"wohnung", "hof":
+				var home: Node = main.systems.get("home")
+				home.go_inside()
+				if lage == "hof":
+					_player().global_position = home.to_world(Vector3(9.0, 0.3, 6.5))
+				for i in 120:
+					await process_frame
+				print("           in der Wohnung: %s, im Hof: %s" % [home.inside, home.in_yard])
+			"schlaegerei":
+				for p in _gather_crowd(8):
+					if p.has_method("confront"):
+						p.confront(_player().global_position, true)
+			"stand":
+				main.systems["saves"].load_path("res://data/saves/%s.json" % String(opts.get("stand", "boss")))
+			"dauer":
+				await _endurance(float(opts.get("minuten", "15")))
 				continue
 			"beule":
 				_dent_cost()
@@ -182,6 +226,31 @@ func _ride(lage: String, path: Array) -> void:
 	pl.set_physics_process(true)
 	for i in 60:
 		await process_frame
+
+
+## Dauerlauf: im Kreis durch die Karte, dazwischen kurz stehen; wachsen Speicher oder Knoten von Runde zu Runde, bleibt etwas liegen.
+func _endurance(minutes: float) -> void:
+	var pl := _player()
+	pl.set_physics_process(false)
+	root.get_node("GameState").set("invulnerable", true)
+	_path = [Vector3(-4, 0, 31), Vector3(-453, 0, -262), Vector3(-473, 0, 210), Vector3(35, 0, 270), Vector3(521, 0, -205), Vector3(-4, 0, 31)]
+	_path_i = 0
+	print("Minute   MB  Knoten  Objekte  Ressourcen  verwaist  längstes Bild")
+	var worst := 0.0
+	var tp := _now_us()
+	for i in int(minutes * 3600.0) + 1:
+		await process_frame
+		worst = maxf(worst, (_now_us() - tp) / 1000.0)
+		tp = _now_us()
+		_tick_ride()
+		if _path_i >= _path.size() - 1:
+			_path_i = 0
+		if i % 3600 == 0:
+			print("%6d %5.0f %7d %8d %8d %8d %8.1f" % [int(i / 3600.0), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+					int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), worst])
+			worst = 0.0
+	_path = []
+	pl.set_physics_process(true)
 
 
 func _tick_ride() -> void:
@@ -366,7 +435,7 @@ func _weather(state: String) -> void:
 ## Was seit dem letzten Bild entstanden ist (für die Liste der Ausreißer).
 func _marks() -> Dictionary:
 	var w: Node = main.systems.get("wanted")
-	var out := {"Knoten": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "Figuren": int(_pm.created_total)}
+	var out := {"Knoten": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "Figuren": int(_pm.created_total), "Sprung": int(StreamCells.stats.get("flushes", 0))}
 	if w != null:
 		out["Wagen"] = int(w.stats["cars_sent"]) + int(w.stats["blocks"]) + int(w.stats["ems_sent"])
 		out["an"] = int(w.stats["cars_arrived"])

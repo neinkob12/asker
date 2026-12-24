@@ -8,6 +8,7 @@ extends RefCounted
 
 const MAX_HITS := 16                # wie im Shader
 const MAX_PANES := 20
+const MAX_SPATS := 8
 enum { WHOLE, CRAZED, OPEN }
 
 static var _layouts := {}
@@ -16,6 +17,7 @@ static var _shard_mat: StandardMaterial3D
 var layout := {}
 var state: PackedInt32Array = []    # je Scheibe WHOLE, CRAZED (nur Einscheibenglas) oder OPEN
 var hits: Array = []                # {pane, uv, reach, shot}
+var spats: Array = []               # Blut innen an der Scheibe (Auftrag 67): Vector4(uv, Größe, Scheibe)
 var material: ShaderMaterial        # erst ab dem ersten Schaden
 var _next := 0
 
@@ -32,6 +34,7 @@ func damaged() -> bool:
 func clear() -> void:
 	state.fill(WHOLE)
 	hits.clear()
+	spats.clear()
 	_next = 0
 	material = null
 
@@ -71,11 +74,14 @@ func by_distance(local: Vector3) -> Array:
 
 
 ## Strahl im Raum des Autos gegen die Scheiben: {pane, point} oder leer.
-func ray(from: Vector3, dir: Vector3) -> Dictionary:
+## `side` 1: nur Scheiben, in die der Strahl hineingeht, -1: nur solche, durch die er hinausgeht, 0: alle.
+func ray(from: Vector3, dir: Vector3, side := 0) -> Dictionary:
 	var pts: PackedVector3Array = layout["verts"]
 	var best := INF
 	var out := {}
 	for p in state.size():
+		if side != 0 and (layout["panes"][p]["normal"] as Vector3).dot(dir) * side >= 0.0:
+			continue
 		for t: Vector3i in layout["panes"][p]["tris"]:
 			var h: Variant = Geometry3D.ray_intersects_triangle(from, dir, pts[t.x], pts[t.y], pts[t.z])
 			if h != null and from.distance_squared_to(h) < best:
@@ -108,6 +114,26 @@ func hit(p: int, local: Vector3, reach: float, shot: bool) -> void:
 	if not laminated(p):
 		state[p] = CRAZED
 	_push()
+
+
+## Blut spritzt von innen an die Scheibe `p` (Auftrag 67). Nur aufrufen, wenn Blut an ist.
+func splash(p: int, local: Vector3, size: float) -> void:
+	if p < 0 or p >= state.size():
+		return
+	dress()
+	var uv := uv_of(p, local)
+	if spats.size() >= MAX_SPATS:
+		spats.pop_front()
+	spats.append(Vector4(uv.x, uv.y, size, p))
+	_push()
+
+
+## Das Glas bekommt sein eigenes Material, auch ohne Schaden (Autos des Verkehrs, in die man hineinsieht).
+func dress() -> ShaderMaterial:
+	if material == null:
+		_need_material()
+		_push()
+	return material
 
 
 ## Einschüsse in einer Scheibe.
@@ -146,6 +172,8 @@ func _need_material() -> void:
 	material.set_shader_parameter("cab_max", layout["cab_max"])
 	material.set_shader_parameter("belt", layout["belt"])
 	material.set_shader_parameter("bench", 1.0 if layout["bench"] else 0.0)
+	material.set_shader_parameter("seat", layout["seat"])
+	material.set_shader_parameter("rear", Vector2((layout["rear"] as Vector3).y, (layout["rear"] as Vector3).z))
 
 
 func _push() -> void:
@@ -162,6 +190,10 @@ func _push() -> void:
 	material.set_shader_parameter("hits", h)
 	material.set_shader_parameter("hit_count", hits.size())
 	material.set_shader_parameter("panes", p)
+	var b := PackedVector4Array(spats)
+	b.resize(MAX_SPATS)
+	material.set_shader_parameter("spat", b)
+	material.set_shader_parameter("spat_count", spats.size())
 
 
 ## Für den Spielstand (und zurück mit `restore`).
@@ -169,7 +201,10 @@ func capture() -> Dictionary:
 	var h: Array = []
 	for e: Dictionary in hits:
 		h.append([e["pane"], snappedf(e["uv"].x, 0.001), snappedf(e["uv"].y, 0.001), snappedf(e["reach"], 0.01), 1 if e["shot"] else 0])
-	return {"state": Array(state), "hits": h}
+	var out := {"state": Array(state), "hits": h}
+	if not spats.is_empty():
+		out["blood"] = spats.map(func(e: Vector4) -> Array: return [snappedf(e.x, 0.001), snappedf(e.y, 0.001), snappedf(e.z, 0.01), int(e.w)])
+	return out
 
 
 func restore(d: Dictionary) -> void:
@@ -183,7 +218,10 @@ func restore(d: Dictionary) -> void:
 			hits.append({"pane": p, "uv": Vector2(float(e[1]), float(e[2])), "reach": clampf(float(e[3]), 0.05, 2.0), "shot": int(e[4]) == 1})
 	for i in mini(s.size(), state.size()):
 		state[i] = clampi(int(s[i]), WHOLE, OPEN)
-	if level() > 0:
+	for e: Variant in (d["blood"] if d.get("blood") is Array else []):
+		if e is Array and (e as Array).size() >= 4 and spats.size() < MAX_SPATS:
+			spats.append(Vector4(float(e[0]), float(e[1]), clampf(float(e[2]), 0.02, 0.6), clampi(int(e[3]), 0, maxi(state.size() - 1, 0))))
+	if level() > 0 or not spats.is_empty():
 		_need_material()
 		_push()
 
@@ -285,7 +323,51 @@ static func layout_of(src: ArrayMesh, base_y: float) -> Dictionary:
 	out["cab_min"] = Vector3(a.x + 0.05, base_y + 0.12, a.z)
 	out["cab_max"] = Vector3(b.x - 0.05, b.y + 0.05, minf(b.z, a.z + 3.4))
 	out["bench"] = b.z - a.z > 2.2
+	_seats(out, a, b)
 	return out
+
+
+## Wo die Köpfe der Leute sitzen (Auftrag 67): vorn knapp vor dem hinteren Ende der vorderen Seitenscheibe (dort steht die B-Säule), sonst
+## säße der Fahrer hinter dem Pfosten; hinten auf der Bank. `seat`/`rear`: x Abstand von der Mitte, y Höhe, z Länge.
+static func _seats(out: Dictionary, a: Vector3, b: Vector3) -> void:
+	var roof := b.y
+	var belt := float(out["belt"])
+	var pillar := a.z + 1.35
+	var first := INF
+	for p: Dictionary in out["panes"]:
+		if absf((p["normal"] as Vector3).x) < 0.6 or float(p["area"]) < 0.08 or (p["center"] as Vector3).z >= first:
+			continue
+		first = (p["center"] as Vector3).z
+		pillar = -INF
+		for t: Vector3i in p["tris"]:
+			for i in 3:
+				pillar = maxf(pillar, (out["verts"][t[i]] as Vector3).z)
+	var x := (b.x - 0.05) * 0.5
+	var z := clampf(pillar - 0.19, a.z + 0.92, a.z + 1.24)
+	out["seat"] = Vector3(x, minf(roof - 0.15, belt + 0.30), z)
+	out["rear"] = Vector3(x, minf(roof - 0.18, belt + 0.26), minf((out["cab_max"] as Vector3).z - 0.62, z + 0.98))
+
+
+## Scheibenkoordinaten (UV) gleich in das Modell schreiben (Auftrag 67), solange es noch niemand benutzt: So zeigt jedes Auto Einschüsse und
+## Leute, indem es nur dem Glas ein anderes Material gibt. Von `CarModels.parts` je Modell einmal gerufen.
+static func map_panes(mesh: ArrayMesh) -> void:
+	for s in mesh.get_surface_count():
+		if mesh.surface_get_name(s) != "glass" or mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var lay := layout_of(mesh, mesh.get_aabb().position.y)
+		var mat := mesh.surface_get_material(s)
+		var arr := mesh.surface_get_arrays(s)
+		arr[Mesh.ARRAY_TEX_UV] = lay["uv"]
+		arr[Mesh.ARRAY_TEX_UV2] = lay["uv2"]
+		arr[Mesh.ARRAY_TANGENT] = null
+		mesh.surface_remove(s)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var last := mesh.get_surface_count() - 1
+		mesh.surface_set_name(last, "glass")
+		mesh.surface_set_material(last, mat)
+		# Das vereinfachte Netz für Tiefe und Schatten aus dem Import gehört zu den alten Flächen: Bliebe es, zeichnete Vulkan die Scheiben nicht
+		mesh.shadow_mesh = null
+		return
 
 
 static func _split(out: Dictionary, arr: Array) -> void:

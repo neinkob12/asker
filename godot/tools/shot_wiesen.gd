@@ -21,6 +21,16 @@ const VIEWS := {
 	"hecke": [Vector3(-474.0, 1.65, -210.0), Vector3(-484.0, 0.5, -217.0)],
 	"busch": [Vector3(447.0, 1.65, -45.0), Vector3(455.0, 0.4, -43.0)],
 	"hof": [Vector3(224.0, 1.65, -80.0), Vector3(250.0, 0.8, -100.0)],
+	# Mülleimer (tools/litter_bins.py)
+	"eimer": [Vector3(-29.20, 1.6, 77.28), Vector3(-28.60, 0.6, 79.60)],
+	"eimerstrasse": [Vector3(-35.62, 1.6, -67.57), Vector3(-32.60, 0.6, -66.50)],
+	"parkeimer": [Vector3(-400.20, 1.6, -177.22), Vector3(-399.90, 0.6, -179.80)],
+	"parkeimerbank": [Vector3(247.92, 1.6, -375.39), Vector3(249.55, 0.6, -378.60)],
+	"bank": [Vector3(-335.01, 1.35, -127.74), Vector3(-332.34, 0.45, -128.91)],                # Parkbank am Sachsenring, wie auf den Fotos
+	"bankrot": [Vector3(280.99, 1.5, -360.60), Vector3(283.98, 0.45, -363.08)],
+	"bankpark": [Vector3(431.07, 1.65, -23.18), Vector3(433.04, 0.6, -31.00)],
+	"bankhinten": [Vector3(-300.20, 1.3, -109.58), Vector3(-302.73, 0.45, -108.43)],
+	"bankallee": [Vector3(263.17, 1.5, -22.28), Vector3(261.20, 0.45, -26.90)],
 	"baumscheibe": [Vector3(-60.5, 1.65, 110.5), Vector3(-63.1, 0.2, 107.3)],              # Straßenbaum im Pflaster
 }
 const TIMES := {"tag": [13.0, ""], "gold": [17.3, ""], "nacht": [23.0, ""], "regen": [14.0, "rain"]}

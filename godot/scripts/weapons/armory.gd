@@ -352,11 +352,13 @@ func try_fire(dir_override := Vector3.ZERO) -> Dictionary:
 	for i in pellets:
 		var dir := base_dir if pellets == 1 else _pellet_dir(base_dir, def)
 		var hit := Shot.cast(space, from, dir, float(def.get("range", 60.0)), [player.get_rid()] + shot_exclude)
+		if player.ride != null and i == 0:
+			Shot.leave_cabin(get_tree(), from, dir, hit, gore)
 		var dist := from.distance_to(hit["position"]) if not hit.is_empty() else float(def.get("range", 60.0))
 		var fx: Gore = gore if (pellets == 1 or i % 3 == 0) else null          # Blut und Löcher: nicht für jede Kugel
 		var r := Shot.apply(hit, dir, def, shooter, fx, WeaponDefs.falloff_scale(def, dist))
 		_merge_hit(out, r, killed_peds)
-		if pellets > 1 and r["ped"] != null and float(r["damage"]) > 0.0:
+		if pellets > 1 and r["ped"] is Pedestrian and float(r["damage"]) > 0.0:
 			var id := (r["ped"] as Node).get_instance_id()
 			var sum: Array = struck.get(id, [0, Vector3.ZERO])
 			struck[id] = [int(sum[0]) + 1, (sum[1] as Vector3) + (r["pos"] as Vector3)]
@@ -625,6 +627,12 @@ func resolve_melee(charge := 0.0, dir_override := Vector3.ZERO) -> Dictionary:
 	var space := player.get_world_3d().direct_space_state
 	var tgt := Shot.melee_target(get_tree(), space, from, fwd, float(m.get("reach", 2.0)), float(m.get("arc_deg", 35.0)), [player.get_rid()])
 	var out := {"kind": "none", "pos": tgt["pos"], "ped": null, "zone": "", "killed": false, "damage": 0.0, "power": power, "weapon": current, "stunned": false, "bleeding": false}
+	# Wer in Bahn, Bus oder Auto sitzt (Auftrag 67)
+	var sat := Shot.seated_target(get_tree(), space, from, fwd, float(m.get("reach", 2.0)), [player.get_rid()])
+	if not sat.is_empty() and (String(tgt["kind"]) != "ped" or float(sat["t"]) < float(tgt["dist"])):
+		_melee_seated(out, sat, def, m, power, fwd)
+		swung.emit(out)
+		return out
 	match String(tgt["kind"]):
 		"ped":
 			_melee_ped(out, tgt, def, m, power, fwd)
@@ -708,6 +716,25 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 			knife.scare_quiet(ped, shooter)
 		else:
 			_scare_witnesses(ped, shooter, float(m.get("witness_radius", 0.0)))
+
+
+## Hieb oder Stich gegen jemanden, der in einem Fahrzeug sitzt: derselbe Weg wie ein Schuss, ohne Scheibe und ohne Fall.
+func _melee_seated(out: Dictionary, hit: Dictionary, def: Dictionary, m: Dictionary, power: float, fwd: Vector3) -> void:
+	var stab := float(m.get("bleed_dps", 0.0)) > 0.0
+	var alive: bool = not (hit["collider"] as Node).dead()
+	hit.erase("entry")
+	var r := Shot.apply(hit, fwd, def, player.global_position, gore, power)
+	for key: String in ["kind", "ped", "zone", "damage", "killed", "pos"]:
+		out[key] = r[key]
+	if audio != null:
+		audio.melee_hit("stab" if stab else "body", hit["position"])
+	if alive:
+		Events.send("crime", {"kind": String(def.get("crime", "assault")), "pos": player.global_position, "severity": ArmsBalance.MELEE_SEVERITY_STAB if stab else ArmsBalance.MELEE_SEVERITY})
+		if bool(out["killed"]):
+			Events.send("crime", {"kind": "kill", "pos": hit["position"], "severity": 100})
+		if ArmsBalance.MELEE_PANIC_ENABLED:
+			_scare_witnesses(null, player.global_position, float(m.get("witness_radius", 0.0)))
+	Events.send("melee_hit", {"target": r["ped"], "weapon": current, "pos": hit["position"], "damage": out["damage"], "zone": out["zone"], "killed": out["killed"], "stunned": false})
 
 
 ## Zeugen eines Nahkampftreffers (kein Knall, aber man sieht es): Passanten im Umkreis rennen weg, je weiter, desto später.
@@ -826,7 +853,8 @@ func _physics_process(delta: float) -> void:
 						hands.call("swing_landed", float(out.get("power", 1.0)))      # Auftrag 56: Halt und Rückprall im Trefferbild
 					wear_down(current)
 	# Im Auto, auf dem Rad oder am Boden steckt die Waffe weg
-	if armed() and (game.player_mode() != "" or GameState.down):
+	# An Bord von Bahn und Bus bleibt sie in der Hand (Auftrag 67), nur nicht am Steuer
+	if armed() and (not hands_free() or GameState.down):
 		if GameState.down or game.player_mode() != "car" or not car_ok_fn.is_valid() or not bool(car_ok_fn.call()):
 			holster()
 		return                # im Auto schießt und lädt `ActionDriveBy` (System `actions`), hier nichts doppelt
@@ -836,7 +864,7 @@ func _physics_process(delta: float) -> void:
 		_abort_charge()
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if game.player_mode() == "" and not hands.is_busy() and not phone_open:
+	if hands_free() and not hands.is_busy() and not phone_open:
 		if Input.is_action_just_pressed("weapon_toggle"):
 			toggle()
 		for n in range(1, WeaponDefs.ORDER.size() + 1):
@@ -854,6 +882,11 @@ func _physics_process(delta: float) -> void:
 			try_fire()
 	elif captured and Input.is_action_just_pressed("attack"):
 		try_fire()
+
+
+## Zu Fuß oder als Fahrgast an Bord (nicht am Steuer der Bahn): Dann ist Platz für Waffe, Faust und Wurf.
+func hands_free() -> bool:
+	return game.player_mode() == "" or game.player_mode() == "ride" and not bool(player.ride.get("driving"))
 
 
 func _melee_input(delta: float, captured: bool) -> void:
@@ -888,7 +921,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if b != MOUSE_BUTTON_WHEEL_UP and b != MOUSE_BUTTON_WHEEL_DOWN:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not player.can_act() or game.menus.is_open() or game.busy_scene \
-			or game.player_mode() != "" or hands.is_busy():
+			or not hands_free() or hands.is_busy():
 		return
 	cycle(1 if b == MOUSE_BUTTON_WHEEL_UP else -1)
 	get_viewport().set_input_as_handled()
