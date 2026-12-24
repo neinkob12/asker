@@ -1456,6 +1456,7 @@ func _punch_step(to: Vector3, dist: float) -> Vector3:
 ## Der gerade Schlag kommt mit links, der harte mit rechts (so sind `Punch_Jab` und `Punch_Cross` gebaut).
 func _fight_pose() -> void:
 	fight_posed = true
+	PedBox.prepare(anim_player)                     # auch, wenn „Neue Schläge“ erst mitten im Kampf angeht
 	var hitter := "main" if fight_cross == main_right else "off"
 	var arms := {"main": "box_main", "off": "box_off"} if HandBox.enabled() else {"main": "guard_main", "off": "guard_off"}
 	if box.active():

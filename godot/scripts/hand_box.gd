@@ -39,6 +39,7 @@ const BRAKE := 0.3                    # so viel vom weiteren Weg bleibt der Faus
 const HEAD_TURN := 0.26               # Anteil der gemessenen Kopfbewegung, den die Kamera mitmacht
 const HEAD_MOVE := 0.35
 
+const PATH := "user://schlaege.cfg"
 static var on := -1                   # −1 = aus den Startangaben (`-- --schlag=neu|alt`)
 static var _head := {}
 static var _data := PackedFloat32Array()
@@ -67,22 +68,43 @@ var _give := Vector3.ZERO             # abgefangener Schlag: Feder der Unterarme
 
 static func enabled() -> bool:
 	if on < 0:
-		on = 0
-		for a in OS.get_cmdline_user_args():
-			if String(a) == "--schlag=neu":
-				on = 1
+		on = maxi(_asked(), 0)
 	return on == 1
+
+
+## Startangabe `-- --schlag=neu|alt`: 1, 0 oder −1 (nichts gesagt)
+static func _asked() -> int:
+	var args := OS.get_cmdline_user_args()
+	return 1 if args.has("--schlag=neu") else (0 if args.has("--schlag=alt") else -1)
 
 
 static func force(yes: bool) -> void:
 	on = 1 if yes else 0
 
 
-## Schalter im Pausenmenü (Vorschlag, aus bis zum Ja des Spielers; `-- --schlag=neu` startet damit).
+## Schalter im Pausenmenü (Vorschlag, aus bis zum Ja des Spielers). Wirkt sofort und wird auf dem Gerät gemerkt; eine Startangabe geht vor.
 static func setup(main: Node) -> void:
+	var tool_run := main.get_tree().get_script() != null
+	if not tool_run and _asked() < 0:
+		force(remembered())
+	main.player.hands.set_boxing(enabled())
 	main.menus.add_pause_toggle("Neue Schläge", func() -> int: return 1 if enabled() else 0, func(v: int) -> void:
 		force(v == 1)
-		main.player.hands.set_boxing(v == 1), ["aus", "an"])
+		main.player.hands.set_boxing(v == 1)
+		if not tool_run:
+			remember(v == 1), ["aus", "an"])
+	main.menus.pause_toggles.push_front(main.menus.pause_toggles.pop_back())       # oben in der Liste, zum Vergleichen
+
+
+static func remember(yes: bool, path := PATH) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("kampf", "neue_schlaege", yes)
+	cfg.save(path)
+
+
+static func remembered(path := PATH) -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(path) == OK and bool(cfg.get_value("kampf", "neue_schlaege", false))
 
 
 func _init(h: Hands) -> void:

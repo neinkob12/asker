@@ -453,7 +453,7 @@ Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„se
 
 ## Schläge aus Aufnahmen (Auftrag 67, `HandBox`, wartet auf das Ja des Spielers)
 
-Ansehen: Pausenmenü „Neue Schläge“ oder `-- --haende=echt --schlag=neu`. Standard bleibt die Gelenkkette (`HandPunch`). Bild alt/neu: `bilder/schlaege-alt-neu.jpg`.
+Ansehen: Pausenmenü „Neue Schläge“ (wirkt sofort, wird in `user://schlaege.cfg` gemerkt) oder `-- --haende=echt --schlag=neu`. Standard bleibt die Gelenkkette (`HandPunch`). Bild alt/neu: `bilder/schlaege-alt-neu.jpg`.
 
 **Was vorher schlecht war** (Bildfolgen alt): Der Unterarm wuchs im Schlag dick und starr ins Bild und endete unten offen; der Oberarm sah aus wie ein zweites, angesetztes Rohr. Die Faust war im Haken halb offen und das Handgelenk geknickt. Die Gegenhand stand still, tief und
 mit gleicher Haltung. Alle Schläge kamen aus denselben sechs Haltungen, der Kopf ging kaum mit. Falten im Ärmel waren gleichmäßige Wülste.
