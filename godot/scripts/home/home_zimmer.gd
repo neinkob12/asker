@@ -6,6 +6,7 @@ extends RefCounted
 const B := preload("res://scripts/home/home_balance.gd")
 const Y := HomeBalance.FLOOR_Y
 const SOLID := {"solid": true}
+const FLAT := {"shadow": false}                # liegt flach: kein Schattenfleck darunter
 
 
 static func fill(m: ShopModels, _b: RoomBatch) -> void:
@@ -14,9 +15,9 @@ static func fill(m: ShopModels, _b: RoomBatch) -> void:
 	_desk(m)
 	_window(m)
 	# Klamotten: Haufen zwischen Bett und Tür, zwei Shirts und eines einzeln, Schuhe an der Wohnungstür
-	m.put("wz_kleiderhaufen", Vector3(21.95, Y, -1.3))
-	m.put("wz_shirt_paar", Vector3(22.62, Y, -1.58), 0.4)
-	m.put("wz_shirt_schwarz", Vector3(24.2, Y, 0.5), 2.0)
+	m.put("wz_kleiderhaufen", Vector3(21.95, Y, -1.3), 0.0, FLAT)
+	m.put("wz_shirt_paar", Vector3(22.62, Y, -1.58), 0.4, FLAT)
+	m.put("wz_shirt_schwarz", Vector3(24.2, Y, 0.5), 2.0, FLAT)
 	m.put("wz_turnschuhe", Vector3(23.445, Y, 1.8))
 	m.put("wz_rucksack", Vector3(22.58, Y, -2.02), PI + 0.15)
 	m.put("wz_kleiderstaender", Vector3(24.90, Y, -0.36), PI * 0.5)

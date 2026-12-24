@@ -14,7 +14,7 @@ def _legen(p, liste, key, streu):
         form, mat = ART[art]
         a, r = rng.uniform(0, 6.28), rng.uniform(0.2, 1) * streu
         import math
-        teil = falle(p, "%s%d" % (key, k), form(), "%s%d" % (key, k), h, (r * math.cos(a), r * math.sin(a)), float(rng.uniform(0, 6.28)), step=0.044, knauf=0.42 if streu else 0.6)
+        teil = falle(p, "%s%d" % (key, k), form(), "%s%d" % (key, k), h, (r * math.cos(a), r * math.sin(a)), float(rng.uniform(0, 6.28)), step=0.044, knauf=0.42 if streu > 0.02 else 0.30 if streu else 0.6)
         stueck(p, mat, teil, c)
 
 
@@ -32,4 +32,4 @@ def einzeln(name, liste, streu=0.0):
     return p
 
 
-BUILD = [haufen, partial(einzeln, "wz_shirt_paar", [("shirt", ROT), ("shirt", WEISS)], 0.05), partial(einzeln, "wz_shirt_schwarz", [("shirt", SCHWARZ)])]
+BUILD = [haufen, partial(einzeln, "wz_shirt_paar", [("shirt", ROT), ("shirt", WEISS)], 0.05), partial(einzeln, "wz_shirt_schwarz", [("shirt", SCHWARZ)], 0.01)]

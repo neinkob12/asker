@@ -133,7 +133,7 @@ def schrank():
         p.tube("stahl", [(0.728, y, z1 - 0.012), (0.735, y, z1 + 0.012), (0.752, y, z1 + 0.040)], 0.0055, "#a3a7ab", sides=6, flat=1.5)
     inhalt(p)
     p.solid((0, H / 2, 0), (BREIT, H, 0.58))
-    p.solid((0.795, H / 2, 0.525), (0.10, H, 0.46))
+    p.solid((0.785, H / 2, 0.440), (0.08, H, 0.31))                             # das letzte Stück der Tür ist frei: Daneben geht es in die Küche
     return p
 
 

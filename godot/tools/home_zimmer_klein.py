@@ -31,8 +31,8 @@ def regal():
     fx = (fw + i) / 2
     # oben links dunkler Stoff und heller, oben rechts Graues über einem Korb; unten weiße Tasche, dunkle Decke
     y = m + i / 2 + 0.001
-    for k, (c, mt, h) in enumerate((("#26262a", "strick", 0.075), ("#3a3c42", "stoff", 0.060), ("#1f1f22", "strick", 0.065))):
-        gelegt(p, mt, fw - 0.05 - 0.01 * k, 0.29, h, c, (-fx + 0.005 * k, y, 0.01), key="r%d" % k)
+    for k, (c, mt, h) in enumerate((("#26262a", "strick", 0.045), ("#3a3c42", "stoff", 0.035), ("#1f1f22", "strick", 0.040), ("#2d2f34", "stoff", 0.038), ("#26262a", "strick", 0.042))):
+        gelegt(p, mt, fw - 0.05 - 0.01 * k, 0.29, h, c, (-fx + 0.005 * k, y, 0.01), lagen=1, key="r%d" % k)
         y += h
     korb(p, (fx, m + i / 2 + 0.001, 0.0), 0.245, 0.26, 0.150, "#b7a489")
     kissen(p, "stoff", 0.235, 0.24, 0.13, "#85837d", "rk1", at=(fx, m + 0.105, 0.0), turn=rot(8, 4))
@@ -40,7 +40,7 @@ def regal():
     kissen(p, "stoff_fein", 0.24, 0.25, 0.13, "#d6d2c7", "rk2", at=(fx, U + t + 0.135, 0.0), turn=rot(-5, 3))
     y = U + t + 0.001
     for k, (c, mt, h) in enumerate((("#4c4a48", "strick", 0.095), ("#8b8781", "strick", 0.085))):
-        gelegt(p, mt, fw - 0.05, 0.30, h, c, (-fx, y, 0.0), key="u%d" % k)
+        gelegt(p, mt, fw - 0.05, 0.30, h, c, (-fx, y, 0.0), lagen=1, key="u%d" % k)
         y += h
     # oben drauf
     rng = seed("rahmen")
@@ -258,13 +258,13 @@ def korblampe(an):
     p.glow = g
     for k in range(m):                                                      # senkrechte Rippen
         a = math.tau * k / m
-        t = np.concatenate([np.linspace(0.005, 0.80, 10)])
+        t = np.concatenate([np.linspace(0.005, 0.905, 9)])
         r = rad(t)
         d = np.array((math.cos(a), 0, math.sin(a)))
         band(d * r[:, None] + np.outer(y0 - t * L, (0, 1, 0)), np.tile(d, (len(t), 1)), np.tile((-math.sin(a), 0, math.cos(a)), (len(t), 1)), 0.0033, farben[k % 4])
-    n = 22                                                                  # umlaufende Halme, über und unter den Rippen
+    n = 32                                                                  # umlaufende Halme, über und unter den Rippen
     for i in range(n):
-        t = 0.012 + (0.775 - 0.012) * i / (n - 1)
+        t = 0.012 + (0.885 - 0.012) * i / (n - 1)
         a = np.linspace(0, math.tau, m + 1)
         w = np.where(np.arange(m + 1) % 2 == i % 2, 1, -1) * 0.0030
         r = rad(t) + w
@@ -272,11 +272,11 @@ def korblampe(an):
         steig = (rad(t + 0.01) - rad(t - 0.01)) / (0.02 * L)
         quer = np.column_stack([-d[:, 0] * steig, np.ones(len(a)), -d[:, 2] * steig])
         quer /= np.linalg.norm(quer, axis=1, keepdims=True)
-        band(d * r[:, None] + np.outer(np.full(len(a), y0 - t * L) + 0.0012 * np.sin(a * 3 + i * 2.1), (0, 1, 0)), d, quer, 0.0072, farben[(i * 3) % 4])
+        band(d * r[:, None] + np.outer(np.full(len(a), y0 - t * L) + 0.0012 * np.sin(a * 3 + i * 2.1), (0, 1, 0)), d, quer, 0.0078, farben[(i * 3) % 4])
     for s in (-1, 1):                                                       # offener Rand: schräge Halme über Kreuz
         for k in range(m):
-            a = math.tau * (k + np.linspace(0, 1.6 * s, 4)) / m
-            t = np.linspace(0.815, 0.985, 4)
+            a = math.tau * (k + np.linspace(0, 1.0 * s, 2)) / m
+            t = np.linspace(0.915, 0.988, 2)
             d = np.column_stack([np.cos(a), 0 * a, np.sin(a)])
             pts = d * (rad(t) + s * 0.0014)[:, None] + np.outer(y0 - t * L, (0, 1, 0))
             v = np.gradient(pts, axis=0)
@@ -286,7 +286,7 @@ def korblampe(an):
         r = rad(t) + extra
         p.tube("eiche", [(r * math.cos(a), y0 - t * L, r * math.sin(a)) for a in np.linspace(0, math.tau, 33)], dicke, farbe, sides=6, cap=False)
     p.glow = g * 0.15
-    for t in (0.797, 0.812):
+    for t in (0.899, 0.914):
         reif(t, 0.0060, "#6b4526", extra=0.001)
     p.glow = g
     reif(0.990, 0.0065, "#c9945a")
