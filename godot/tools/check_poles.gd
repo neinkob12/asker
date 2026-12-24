@@ -76,7 +76,7 @@ func _traffic() -> void:
 		for p: Vector3 in _poles(k):
 			all.append([Vector2(p.x, p.z), k, 0.1])
 	for p in main.world.placement["props"]:
-		if p["model"] in ["litter", "mailbox", "bollard", "bikestand", "hydrant"]:
+		if p["model"] in ["litter", "litter_park", "mailbox", "bollard", "bikestand", "hydrant"]:
 			all.append([Vector2(p["x"], -p["y"]), p["model"], 0.12])
 	for t in main.world.placement["trees"]:
 		all.append([Vector2(t["x"], -t["y"]), "tree", 0.12])

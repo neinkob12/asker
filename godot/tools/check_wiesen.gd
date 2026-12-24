@@ -32,6 +32,8 @@ func _run() -> void:
 	_load("res://assets/world/ground.glb", ground, ["lawn", "sidewalk", "asphalt", "gutter", "setts", "trackbed", "ballast", "groove", "rail", "slabs", "plaza", "cobbles", "curb"])
 	_load("res://assets/world/buildings.glb", houses, ["roof"])
 	_places()
+	_benches()
+	_bins()
 	await _stream(cam)
 	await _pressing(cam)
 	_switching()
@@ -227,6 +229,68 @@ func _pressing(cam: Camera3D) -> void:
 	grass._walkers(cam.global_position)
 	ok(_force(grass, body.global_position) > 0.6, "unter Liegenden liegt das Gras")
 	body.queue_free()
+
+
+## Parkbänke (tools/park_benches.py): auf dem Rasen, nicht in Baum, Haus oder Möbel, und die Welt kennt das Modell.
+func _benches() -> void:
+	print("Parkbänke")
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/park_benches.json"))["props"]
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/placement.json"))
+	var furn := (load("res://assets/props/furniture.glb") as PackedScene).instantiate()
+	var off := []
+	var hit := []
+	for b: Dictionary in list:
+		var at := Vector2(float(b["x"]), -float(b["y"]))
+		var front := Vector2(cos(float(b["yaw"])), -sin(float(b["yaw"])))
+		var side := Vector2(-front.y, front.x)
+		for foot: Vector2 in [at + side * 0.96 + front * 0.26, at - side * 0.96 + front * 0.26, at + side * 0.96 - front * 0.4, at - side * 0.96 - front * 0.4]:
+			var top := _top(ground, foot)
+			if top[0] != "lawn" or absf(float(top[1]) - float(b["h"]) - 0.012) > 0.03 or _top(houses, foot)[0] != "":
+				off.append("%.0f,%.0f %s %.2f" % [at.x, at.y, top[0], top[1]])
+		for t: Dictionary in world["trees"]:
+			if at.distance_to(Vector2(float(t["x"]), -float(t["y"]))) < 0.75:
+				hit.append(at)
+		for p: Dictionary in world["props"]:
+			if at.distance_to(Vector2(float(p["x"]), -float(p["y"]))) < 0.8:
+				hit.append(at)
+	ok(list.size() > 40 and off.is_empty(), "%d Bänke stehen mit allen Beinen auf dem Rasen (daneben: %s)" % [list.size(), str(off)])
+	ok(hit.is_empty(), "keine Bank steckt in einem Baum oder Möbel (%s)" % str(hit))
+	ok(furn.get_node_or_null("bench_grid") != null and furn.get_node_or_null("bench_grid_red") != null, "beide Modelle sind in furniture.glb")
+	furn.free()
+
+
+## Mülleimer (tools/litter_bins.py): der grüne auf dem Rasen, der silberne auf dem Gehweg, keiner im Haus, Baum, Auto oder Möbel.
+func _bins() -> void:
+	print("Mülleimer")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/litter_bins.json"))
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/placement.json"))
+	var benches: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/park_benches.json"))["props"]
+	var off := []
+	var hit := []
+	var green := 0
+	for b: Dictionary in data["props"]:
+		var at := Vector2(float(b["x"]), -float(b["y"]))
+		var park: bool = b["model"] == "litter_park"
+		green += 1 if park else 0
+		for k in 4:
+			var foot := at + Vector2.from_angle(k * PI / 2 + 0.03) * (0.3 if park else 0.2)
+			var top := _top(ground, foot)
+			if (top[0] == "lawn") != park or float(top[1]) < 0.12 or float(top[1]) > 0.2 or _top(houses, foot)[0] != "":
+				off.append("%.1f,%.1f %s %.2f" % [at.x, at.y, top[0], top[1]])
+		for t: Dictionary in world["trees"]:
+			if at.distance_to(Vector2(float(t["x"]), -float(t["y"]))) < 0.5:
+				hit.append(at)
+		for p: Dictionary in world["props"] + benches:
+			if p["model"] != "litter" and at.distance_to(Vector2(float(p["x"]), -float(p["y"]))) < 0.5:
+				hit.append(at)
+	var known := {}
+	for p: Dictionary in world["props"]:
+		if p["model"] == "litter":
+			known[Vector2(p["x"], p["y"])] = true
+	var stale := (data["weg"] as Array).filter(func(e: Array) -> bool: return not known.has(Vector2(e[0], e[1])))
+	ok(off.is_empty(), "%d Eimer stehen auf dem richtigen Boden, %d davon grün auf Rasen (falsch: %s)" % [data["props"].size(), green, str(off)])
+	ok(hit.is_empty(), "kein Eimer steckt in Baum, Bank oder Möbel (%s)" % str(hit))
+	ok(stale.is_empty(), "die Liste passt zum Weltbau (%d veraltete Einträge, dann tools/litter_bins.py neu laufen lassen)" % stale.size())
 
 
 func _switching() -> void:

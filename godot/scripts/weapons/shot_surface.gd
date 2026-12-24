@@ -6,7 +6,7 @@ extends RefCounted
 
 const CELL := 4.0
 const WINDOW := Vector2(0.58, 1.88)              # halbe Breite und Höhe eines Fensters in Größe 1 (`tools/facade_kit.py`)
-const PROPS := {"bench": "wood", "bottle": "glass", "crate": "wood", "aframe": "wood", "chair": "wood", "table": "wood", "planter": "stone", "bin": "metal", "litter": "metal",
+const PROPS := {"bench_grid": "metal", "bench": "wood", "bottle": "glass", "crate": "wood", "aframe": "wood", "chair": "wood", "table": "wood", "planter": "stone", "bin": "metal", "litter": "metal", "litter_park": "metal",
 	"bollard": "metal", "bike": "metal", "cone": "plastic"}
 const SHOP_GLASS := Vector2(0.55, 2.55)          # Höhe der Scheiben eines Ladens
 
