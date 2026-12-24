@@ -8,6 +8,7 @@ extends Node3D
 const IN_CRATE := ["egg", "tomato", "onion", "apple", "orange", "banana", "bread", "yogurt", "milk", "pickles", "tennis"]
 const CRATE_SLOTS := [Vector2(-0.16, 0.05), Vector2(0.0, 0.05), Vector2(0.16, 0.05), Vector2(-0.16, -0.08), Vector2(0.0, -0.08), Vector2(0.16, -0.08)]
 const WALL_FROM := 1.3                 # m hinter dem Türpunkt beginnt, was als Hauswand gilt
+const WALL_RAY := 0.15                 # m: in Höhe des Sockels. Darüber ist bei offenem Raum eine Fuge zur Scheibe (0,35 m), dort fände man keine Wand
 const CRATE_FLOOR := 0.05               # m: die Ware liegt auf Papier, so sieht man sie über den Rand
 const CRATE_SCALE := Vector3(1.0, 0.5, 1.0)
 const B := preload("res://scripts/loses/loses_balance.gd")
@@ -17,6 +18,7 @@ var live := {}                           # id → Throwable
 var taken := {}                          # id → Tag
 var crates := {}                         # Gruppe → MeshInstance3D
 var _again := {}                         # verstellte Stelle → Zeit, ab der es noch einmal versucht wird
+var closed := {}                         # Kennung des Ladens → zu (Ereignis `laden_offen` von `hausleben`; ohne das System bleibt alles draußen)
 var _clock := 0.0
 var spilled := 0
 var _sys: Node
@@ -34,6 +36,7 @@ func setup(sys: Node) -> void:
 	var ev := get_node("/root/Events")
 	ev.call("on", "prop_crashed", _on_crashed)
 	ev.call("on", "sack_torn", _on_torn)
+	ev.call("on", "laden_offen", _on_shop_open)
 
 
 static func _warm_models() -> void:
@@ -53,6 +56,7 @@ func _exit_tree() -> void:
 	var ev := get_node("/root/Events")
 	ev.call("off", "prop_crashed", _on_crashed)
 	ev.call("off", "sack_torn", _on_torn)
+	ev.call("off", "laden_offen", _on_shop_open)
 
 
 func _today() -> int:
@@ -127,6 +131,9 @@ func step(delta: float) -> void:
 			(t as Node).queue_free()
 			live.erase(id)
 	_drop_crates(me)
+	for shop: String in closed:
+		if closed[shop] == "gleich":
+			_put_away(shop, true)
 	var car: Variant = _sys.get("game").get("current_vehicle")
 	if car is Node3D and is_instance_valid(car):
 		_ram(car)
@@ -136,6 +143,8 @@ func step(delta: float) -> void:
 		_at = (_at + 1) % spots.size()
 		var s: Dictionary = spots[_at]
 		if live.has(s["id"]) or taken.has(s["id"]) or float(_again.get(s["id"], 0.0)) > _clock or (s["door"] as Vector3).distance_squared_to(me) > B.LOT_RANGE * B.LOT_RANGE:
+			continue
+		if closed.has(String(s["id"]).get_slice(":", 0)):
 			continue
 		if _set_out(s):
 			return                                       # höchstens einer je Durchgang
@@ -154,12 +163,12 @@ func _set_out(s: Dictionary) -> bool:
 	if not space.intersect_ray(way).is_empty():
 		return false
 	# an die Hauswand rücken: Sie liegt rund 1,74 m hinter dem Türpunkt. Was der Strahl davor trifft, ist ein Tisch oder ein Ständer
-	var line: Vector3 = s["door"] + across * float(s["side"]) + Vector3(0, 0.35, 0)
+	var line: Vector3 = s["door"] + across * float(s["side"]) + Vector3(0, WALL_RAY, 0)
 	var back := PhysicsRayQueryParameters3D.create(line + face * 1.0, line - face * 2.4, 1 | PhysProps.LAYER | 128)
 	var wall := space.intersect_ray(back)
 	if wall.is_empty() or (wall["normal"] as Vector3).dot(face) < 0.8 or ((wall["position"] as Vector3) - line).dot(face) > -WALL_FROM:
 		return false
-	var p := (wall["position"] as Vector3) - Vector3(0, 0.35, 0) + face * float(s["out"])
+	var p := (wall["position"] as Vector3) - Vector3(0, WALL_RAY, 0) + face * float(s["out"])
 	var down := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.9, 0), p + Vector3(0, -0.8, 0), 1 | PhysProps.LAYER | 128)
 	var hit := space.intersect_ray(down)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.9 or (hit["position"] as Vector3).y > (s["door"] as Vector3).y + 0.3:
@@ -188,8 +197,52 @@ func _set_out(s: Dictionary) -> bool:
 	(th.get("container") as Node).add_child(t)
 	t.add_collision_exception_with(th.get("sys").get("player"))
 	t.global_transform = Transform3D(Basis(Vector3.UP, s["yaw"]), at)
+	t.set_meta("lot_at", at)
 	live[s["id"]] = t
 	return true
+
+
+## Ein Laden schließt auf oder zu (`laden_offen {shop, open, pos, jumped}`). Nach einem Zeitsprung wird still umgestellt.
+func _on_shop_open(d: Dictionary) -> void:
+	var shop := String(d.get("shop", ""))
+	if bool(d.get("open", true)):
+		closed.erase(shop)
+		for id: String in _again.keys():
+			if id.begins_with(shop + ":"):
+				_again.erase(id)
+		return
+	closed[shop] = "gleich"
+	_put_away(shop, not bool(d.get("jumped", false)))
+
+
+## Über Nacht kommt die Auslage herein. Sieht der Spieler gerade hin, wartet das, bis er wegschaut. Was er bewegt hat, bleibt liegen,
+## und Weggeräumtes gilt nicht als genommen: Morgens steht es wieder da.
+func _put_away(shop: String, wait: bool) -> void:
+	var mine := shop + ":"
+	var ids := live.keys().filter(func(id: String) -> bool: return id.begins_with(mine))
+	var boxes := crates.keys().filter(func(id: String) -> bool: return id.begins_with(mine))
+	if wait:
+		for id: String in ids:
+			if is_instance_valid(live[id]) and _watched((live[id] as Node3D).global_position):
+				return
+		for id: String in boxes:
+			if _watched((crates[id] as Node3D).global_position):
+				return
+	for id: String in ids:
+		var t: Variant = live[id]
+		if is_instance_valid(t) and (t as Node3D).global_position.distance_to((t as Node).get_meta("lot_at")) < 0.4:
+			(t as Node).queue_free()
+			live.erase(id)
+	for id: String in boxes:
+		WalkBlocks.drop("loses:" + id)
+		(crates[id] as Node).queue_free()
+		crates.erase(id)
+	closed[shop] = "zu"
+
+
+func _watched(p: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and cam.global_position.distance_to(p) < 30.0 and cam.is_position_in_frustum(p + Vector3(0, 0.1, 0))
 
 
 func _crate(id: String, at: Transform3D) -> void:

@@ -789,6 +789,47 @@ func _kiste() -> void:
 		lots.load_state(kept)
 		ok(kept["taken"] == [some] and lots.save()["taken"] == [some], "Genommenes schon, auch nach dem Laden")
 	lots.clear()
+	# Ladenschluss
+	for s in lots.spots:
+		if not lots.crates.is_empty():
+			break
+		if s["crate"] != "" and s["slot"] == 0:
+			main.player.global_position = (s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.2, 0)
+			await frames(90)
+	if not lots.crates.is_empty():
+		var shut: String = String(lots.crates.keys()[0]).get_slice(":", 0)
+		var of_shop := func() -> int: return lots.live.keys().filter(func(id: String) -> bool: return id.begins_with(shut + ":")).size() + lots.crates.keys().filter(func(id: String) -> bool: return id.begins_with(shut + ":")).size()
+		var eye := Camera3D.new()
+		main.add_child(eye)
+		var spot: Vector3 = (lots.crates.values()[0] as Node3D).global_position
+		var out: Vector3 = -(lots.crates.values()[0] as Node3D).global_basis.z.normalized()
+		eye.look_at_from_position(spot + out * 4.0 + Vector3(0, 1.6, 0), spot)
+		eye.make_current()
+		await frames(2)
+		var ev: Node = root.get_node("Events")
+		var had: int = of_shop.call()
+		ev.send("laden_offen", {"shop": shut, "open": false, "pos": spot, "jumped": false})
+		await frames(20)
+		ok(of_shop.call() >= had and had > 1, "Ladenschluss: solange man hinsieht, bleibt die Auslage stehen (%d)" % had)
+		eye.look_at_from_position(spot + out * 4.0 + Vector3(0, 1.6, 0), spot + out * 40.0)
+		await frames(20)
+		ok(of_shop.call() == 0, "sieht man weg, ist sie drinnen")
+		await frames(120)
+		ok(of_shop.call() == 0 and lots.save()["taken"].filter(func(id: String) -> bool: return id.begins_with(shut + ":")).is_empty(), "sie bleibt weg und gilt nicht als genommen")
+		ev.send("laden_offen", {"shop": shut, "open": true, "pos": spot, "jumped": false})
+		for i in 40:
+			await frames(30)
+			if of_shop.call() > 0:
+				break
+		ok(of_shop.call() > 0, "morgens steht sie wieder da")
+		eye.look_at_from_position(spot + out * 4.0 + Vector3(0, 1.6, 0), spot)
+		await frames(2)
+		ev.send("laden_offen", {"shop": shut, "open": false, "pos": spot, "jumped": true})
+		await frames(3)
+		ok(of_shop.call() == 0, "nach einem Zeitsprung sofort")
+		ev.send("laden_offen", {"shop": shut, "open": true, "pos": spot, "jumped": true})
+		eye.queue_free()
+	lots.clear()
 	var tries := 0
 	for s in lots.spots:
 		if not lots.crates.is_empty() or tries > 14:
@@ -814,6 +855,7 @@ func _kiste() -> void:
 	var car: Node = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(out, Vector3.UP, -along).orthonormalized(), at + out * 1.0 + Vector3(0, 0.3, 0)))
 	main.enter_vehicle(car)
 	for i in 24:                                           # anschieben: Je nach Laden steht noch anderes im Weg
+		car.global_position = at + out * 1.0 + along * (0.1 * i - 0.6) + Vector3(0, car.global_position.y - at.y, 0)
 		car.linear_velocity = along * 6.0
 		await frames(1)
 	await frames(70)
@@ -853,7 +895,7 @@ func _haengen() -> void:
 	shape.shape = slab
 	wall.add_child(shape)
 	main.add_child(wall)
-	var base: Vector3 = main.player.global_position + Vector3(0, 40, 0)
+	var base: Vector3 = main.player.global_position + Vector3(0, 16, 0)          # nah genug, dass jeder Schritt gerechnet wird (`FAR_STEP`)
 	wall.global_position = base + Vector3(0, 0, -3)
 	var air: Object = pa._air
 	var gale := _gale()
