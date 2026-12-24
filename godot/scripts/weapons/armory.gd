@@ -658,6 +658,7 @@ func _melee_ped(out: Dictionary, tgt: Dictionary, def: Dictionary, m: Dictionary
 	var bleeds := float(m.get("bleed_dps", 0.0)) > 0.0 and ArmsBalance.BLEED_ENABLED
 	if bleeds:
 		# Stich: wie ein Schuss (tötet, wirft Verwundete um), dazu eine Blutung
+		ped.blade_hit = true
 		var r := ped.take_shot(dir, float(def.get("damage", 10.0)) * power, shooter, pos, def.get("zones", {}))
 		out["damage"] = r["damage"]
 		out["killed"] = bool(r["killed"]) and alive_before

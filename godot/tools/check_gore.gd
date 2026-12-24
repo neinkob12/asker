@@ -178,7 +178,7 @@ func _initialize() -> void:
 	ok(EV.count("ped_wounded") == 1, "Ereignis ped_wounded kam")
 	ok(gore.count_of("stain") >= 1, "Fleck am Boden (%d)" % gore.count_of("stain"))
 	ok(gore.count_of("drop") >= 3, "Tropfen sind gelandet (%d)" % gore.count_of("drop"))
-	ok(gore.wound_marks_of(t1) == 2, "Wundmaske und Durchnässung an der Figur (%d)" % gore.wound_marks_of(t1))
+	ok(gore.wound_marks_of(t1) == 1 and gore.body.of(t1)[0].soak != null and not gore.body.of(t1)[0].blade, "ein Einschuss mit Fleck an der Figur (%d)" % gore.wound_marks_of(t1))
 	ok(EV.count("player_bloody") == 0, "Schuss aus 6 m: noch kein Blut an den Händen (Grenze %.0f m)" % GoreBalance.PLAYER_BLOODY_SHOT_NEAR)
 	ok(t1.bleeding and t1.health < Balance.PED_HEALTH * GoreBalance.BLEED_BELOW and EV.count("ped_bleeding") >= 1, "blutet: Gesundheit %.1f → %.1f, Ereignis ped_bleeding" % [h0, t1.health])
 	ok(t1.hold_part in ["chest", "belly"] and t1.state == PedClass.State.FLEE, "Hand an der Wunde und Flucht (%s, %d)" % [t1.hold_part, t1.state])
@@ -248,7 +248,10 @@ func _initialize() -> void:
 	await frames(4)
 	shoot(few_ped, 1.2)
 	gore.advance(1.0)
-	ok(gore.wound_marks_of(few_ped) == 1 and gore.count_of("wall") == 0, "wenig: Wundmaske ohne Durchnässung, keine Wandspritzer")
+	ok(gore.wound_marks_of(few_ped) == 1 and gore.count_of("wall") == 0, "wenig: Einschuss, keine Wandspritzer")
+	gore.body.of(few_ped)[0].age = 60.0
+	gore.body._grow(gore.body.of(few_ped)[0])
+	ok(gore.body.of(few_ped)[0].stage < gore.body.STAGES_FEW, "wenig: Der Fleck bleibt klein (Stufe %d von %d)" % [gore.body.of(few_ped)[0].stage + 1, gore.body.STAGES])
 	few_ped.global_position = ahead(95.0, 95.0)
 	sys.set_blood_level(2)
 
@@ -570,7 +573,7 @@ func _initialize() -> void:
 			node_counts.append(nodes_total())
 		peds_wound = maxi(peds_wound, gore.wound_marks_of(tgt))
 	ok(node_counts.size() == 2 and node_counts[0] == node_counts[1], "Knotenzahl nach 300 und nach 600 Treffern gleich (%s)" % str(node_counts))
-	ok(peds_wound <= GoreBalance.WOUNDS_PER_PED * 2, "Wunden je Figur höchstens %d (Teile %d)" % [GoreBalance.WOUNDS_PER_PED, peds_wound])
+	ok(peds_wound <= GoreBalance.WOUNDS_PER_PED, "Wunden je Figur höchstens %d (%d)" % [GoreBalance.WOUNDS_PER_PED, peds_wound])
 	ok(gore.count_of("wound") <= int(GoreBalance.POOL_MAX["wound"]) and gore.count_of("vehicle") <= int(GoreBalance.POOL_MAX["vehicle"]), "Wunden und Fahrzeugblut unter ihren Obergrenzen (%d, %d)" % [gore.count_of("wound"), gore.count_of("vehicle")])
 	for kind in GoreBalance.POOL_MAX:
 		var cap: int = int(GoreBalance.POOL_MAX[kind])
