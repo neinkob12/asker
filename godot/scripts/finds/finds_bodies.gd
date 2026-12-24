@@ -347,6 +347,7 @@ func tear(e: Dictionary) -> void:
 	var b: PhysProps.PropBody = e["body"]
 	((b.get_node("Bild")) as MeshInstance3D).mesh = M.mesh_of("sack_torn")
 	audio.play_at("bag", b.global_position, 2.0)
+	Events.send("sack_torn", {"pos": b.global_position, "vel": b.linear_velocity})
 	draft.global_position = b.global_position + Vector3(0, 0.3, 0)
 	draft.restart()
 	draft.one_shot = true

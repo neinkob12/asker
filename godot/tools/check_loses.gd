@@ -39,7 +39,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "loses,finds,actions,shops,life,crime,obstacles,details", "new": "1", "hour": "12", "nocustomers": "1", "nopatrol": "1"}
+	main.args = {"loses": "1", "systems": "loses,finds,actions,shops,life,crime,obstacles,details", "new": "1", "hour": "12", "nocustomers": "1", "nopatrol": "1"}
 	root.add_child(main)
 	while not main.game_ready:
 		await process_frame
@@ -157,3 +157,333 @@ func _papier() -> void:
 	gs.reset_all() if gs.has_method("reset_all") else p.clear()
 	await frames(100)
 	ok(p.sheets.size() > 30, "nach „Neues Spiel“ liegt wieder Papier (%d)" % p.sheets.size())
+
+
+# ------------------------------------------------------------------------------------------------ Liste
+
+func _liste() -> void:
+	var L := load("res://scripts/loses/throw_list.gd")
+	var BB := load("res://scripts/loses/loses_balance.gd")
+	var CB := load("res://scripts/actions/carry_balance.gd")
+	var bad := []
+	for k: String in L.ITEMS:
+		var it: Dictionary = L.ITEMS[k]
+		for f in ["name", "the", "mass", "damage", "view", "shape", "sound", "breaks", "bounce", "roll", "grip"]:
+			if not it.has(f):
+				bad.append(k + "." + f)
+		if not BB.SOUNDS.has(it.get("sound", "")) or not CB.GRIPS.has(it.get("grip", "")) or not CB.HELD.has(it.get("grip", "")):
+			bad.append(k + ": Klang oder Griff")
+		if float(it["breaks"]) > 0.0 and not L.MESS.has(it.get("mess", "")):
+			bad.append(k + ": bricht ohne Rest")
+		if it.has("leaves") and not L.ITEMS.has(it["leaves"]):
+			bad.append(k + ": Rest unbekannt")
+		var pic: MeshInstance3D = load("res://scripts/actions/throwable.gd").view_of(k)
+		if pic.mesh == null:
+			bad.append(k + ": kein Bild")
+		pic.free()
+	ok(bad.is_empty(), "%d kleine Dinge, jede Zeile vollständig %s" % [L.ITEMS.size(), bad])
+	bad.clear()
+	for k: String in BB.SOUNDS:
+		for i in int(BB.SOUNDS[k][0]):
+			if not ResourceLoader.exists("res://assets/audio/loses/%s_%d.wav" % [k, i]):
+				bad.append("%s_%d" % [k, i])
+	ok(bad.is_empty(), "alle Klänge sind da %s" % [bad])
+	# Vollständig? Alles, was in der Welt vorkommt, hat eine Zeile
+	bad.clear()
+	var need := {}
+	for p in main.world.placement["props"]:
+		need[p["model"]] = "Möbel"
+	for k in main.world.placement["shopfront"]["kinds"]:
+		need[k] = "Hauswand"
+	for k in load("res://scripts/finds/finds_bodies.gd").SPECS:
+		need[k] = "Kleinleben"
+	for k in load("res://scripts/obstacles/obstacles_balance.gd").STANDS:
+		need[k] = "Auslage"
+	for k in load("res://scripts/phys_props.gd").FROM_WORLD + ["cone", "aframe", "crate", "fruitcrate"]:
+		need[k] = "Gegenstand"
+	for k: String in need:
+		if not L.WORLD.has(k) and not L.ITEMS.has(k):
+			bad.append("%s (%s)" % [k, need[k]])
+	ok(bad.is_empty(), "%d Arten in der Welt, alle in der Liste %s" % [need.size(), bad])
+	# Stimmt „tragen“ und „fest“?
+	var fb := load("res://scripts/finds/finds_bodies.gd")
+	var brk: Dictionary = load("res://scripts/obstacles/obstacles_balance.gd").BREAK
+	bad.clear()
+	for k: String in L.WORLD:
+		var how := String(L.WORLD[k]["do"])
+		if how == "tragen" and fb.SPECS.has(k) and CB.class_of(float(fb.SPECS[k]["mass"])) == "too_heavy":
+			bad.append(k + " ist zu schwer")
+		if (how == "brechen") != brk.has(k):
+			bad.append(k + " bricht nicht wie angegeben")
+		if not BB.SOUNDS.has(L.WORLD[k]["sound"]):
+			bad.append(k + " ohne Klang")
+	ok(bad.is_empty(), "was man tragen, schieben oder nicht bewegen kann, stimmt mit der Physik überein %s" % [bad])
+	for k in load("res://scripts/loses/throw_list.gd").LOTS:
+		for row in L.LOTS[k]:
+			if not L.ITEMS.has(row[0]):
+				bad.append(row[0])
+	ok(bad.is_empty(), "vor den Läden liegt nur, was es gibt")
+
+
+# ------------------------------------------------------------------------------------------------ Wurf
+
+func _throw() -> Node:
+	return main.systems["actions"].throwing
+
+
+## Ein freier Platz vor einer gebauten Wand, weit genug weg von allem: [Standpunkt, Wandkörper]
+func _lab() -> Array:
+	var floor_ := StaticBody3D.new()
+	var at: Vector3 = main.player_pos() + Vector3(0, 34, 0)
+	for d in [[Vector3(30, 1, 30), Vector3(0, -0.5, 0)], [Vector3(30, 8, 1), Vector3(0, 3.5, -8.5)]]:
+		var cs := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = d[0]
+		cs.shape = b
+		cs.position = d[1]
+		floor_.add_child(cs)
+	main.add_child(floor_)
+	floor_.global_position = at
+	return [at, floor_]
+
+
+func _wurf() -> void:
+	var L := load("res://scripts/loses/throw_list.gd")
+	var th := _throw()
+	var splats: Node = sys.parts["splats"]
+	var lab := _lab()
+	var at: Vector3 = lab[0]
+	await frames(3)
+	# Jedes Ding einmal hart gegen die Wand
+	var wrong := []
+	var i := 0
+	for k: String in L.ITEMS:
+		var it: Dictionary = L.ITEMS[k]
+		if it.has("glide") or k == "cash":
+			continue
+		splats.clear()
+		sys.audio.played.clear()
+		var t: Node = th.spawn(k, at + Vector3(-6 + (i % 7) * 2.0, 1.4, -4), Vector3.ZERO, 1)
+		i += 1
+		t.launch(Vector3(0, 0.6, -14), at, 5)
+		await frames(28)
+		var gone := not is_instance_valid(t)
+		if gone != (float(it["breaks"]) > 0.0):
+			wrong.append("%s %s" % [k, "bricht" if gone else "bleibt ganz"])
+		if gone and splats.list.is_empty():
+			wrong.append(k + " hinterlässt nichts")
+		if sys.audio.played.is_empty():
+			wrong.append(k + " ist still")
+		if not gone:
+			t.queue_free()
+	ok(wrong.is_empty(), "jedes Ding klingt, bricht und hinterlässt, was in der Liste steht %s" % [wrong])
+	var left := 0
+	for n in get_nodes_in_group("throwables"):
+		if n.kind in ["can", "cup_empty", "paint_empty"] and n.global_position.y > at.y - 3:
+			left += 1
+			n.queue_free()
+	ok(left >= 3, "Dose, Becher und Farbdose bleiben leer liegen (%d)" % left)
+	# sanft fallen lassen: ein Ei bricht, eine Tomate nicht
+	var soft: Node = th.spawn("tomato", at + Vector3(0, 0.3, 0), Vector3.ZERO)
+	await frames(40)
+	ok(is_instance_valid(soft), "eine fallen gelassene Tomate bleibt ganz")
+	if is_instance_valid(soft):
+		soft.queue_free()
+	# Fleck am Auto fährt mit
+	var car := AnimatableBody3D.new()
+	car.add_to_group("vehicles")
+	car.collision_layer = 4
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(2, 2, 4)
+	cs.shape = b
+	cs.position.y = 1.0
+	car.add_child(cs)
+	main.add_child(car)
+	car.global_position = at + Vector3(0, 0, -5)
+	await frames(2)
+	splats.clear()
+	var egg: Node = th.spawn("egg", at + Vector3(0, 1.2, 0), Vector3.ZERO)
+	egg.launch(Vector3(0, 0.5, -13), at, 3)
+	await frames(25)
+	ok(splats.list.size() == 1 and splats.list[0].on == car, "das Ei klebt am Auto")
+	car.queue_free()
+	await frames(20)
+	ok(splats.list.is_empty(), "und verschwindet mit ihm")
+	# Leute ärgern sich
+	var moods := {}
+	var peds := get_nodes_in_group("pedestrians")
+	var hurt := 0
+	for n in peds.slice(0, 14):
+		if n.is_protected() or n.dead:
+			continue
+		var hp: float = n.health
+		var d := {}
+		var grab := func(x: Dictionary) -> void:
+			if x.get("ped") == n:
+				d.merge(x, true)
+		ev.on("throwable_hit", grab)
+		load("res://scripts/actions/throw_hit.gd").hit_ped(n, "egg", 0.7, 0.0, Vector3(0, 0, -12), n.global_position + Vector3(0, 1.4, 0), n.global_position + Vector3(0, 0, 5), 12.0)
+		ev.off("throwable_hit", grab)
+		moods[d.get("mood", "nichts")] = int(moods.get(d.get("mood", "nichts"), 0)) + 1
+		if n.health < hp:
+			hurt += 1
+	ok(moods.size() >= 2 and not moods.has("nichts") and hurt == 0, "wer ein Ei abbekommt, reagiert, ohne Schaden %s" % [moods])
+	# Obstkiste
+	ev.send("prop_crashed", {"kind": "fruitcrate", "pos": at, "vel": Vector3(0, 0, -4), "speed": 6.0, "body": _crate(at + Vector3(4, 0.5, 2))})
+	await frames(30)
+	var fruit := 0
+	for n in get_nodes_in_group("throwables"):
+		if n.kind in ["orange", "apple"] and n.global_position.y > at.y - 3:
+			fruit += 1
+	ok(fruit >= 6, "eine geworfene Obstkiste streut %d Früchte" % fruit)
+	# Papierflieger
+	var plane: Node = th.spawn("plane", at + Vector3(0, 1.6, 6), Vector3.ZERO)
+	plane.launch(Vector3(0, 0.8, -7), at, 1)
+	var air := 0
+	while is_instance_valid(plane) and air < 400 and plane.global_position.y > at.y + 0.1 and plane.linear_velocity.length() > 0.5:
+		air += 1
+		await physics_frame
+	ok(air > 75, "der Papierflieger gleitet %.1f s" % (air / 60.0))
+	# Papier aufheben, falten; Lage im Stapel
+	var pl: Node = main.player
+	th.carried.clear()
+	var sheet: Object = sys.parts["papers"].make("schein20", pl.global_position)
+	sheet.value = 20
+	var money: float = gs.dirty
+	th.take_paper(sheet)
+	ok(gs.dirty == money + 20.0 and th.carried.is_empty(), "ein Schein wandert in die Tasche")
+	th.take_paper(sys.parts["papers"].make("flyer", pl.global_position))
+	await frames(30)
+	ok(th.held_kind() == "paper" and pl.hands.carry_key == "paper", "ein Flyer wird zum Knäuel in der Hand")
+	th.fold_paper()
+	await frames(30)
+	ok(th.held_kind() == "plane" and pl.hands.carry_key == "plane", "R faltet einen Flieger daraus")
+	th.carried.clear()
+	th._refresh_held()
+	# Kleckse: Obergrenze
+	for k in 80:
+		splats.burst("ei", at + Vector3(k * 0.1, 0, 0), Vector3.UP)
+	ok(splats.list.size() <= int(_balance().SPLAT_MAX[0]), "höchstens %d Kleckse" % splats.list.size())
+	splats.clear()
+	(lab[1] as Node).queue_free()
+
+
+func _crate(at: Vector3) -> Node3D:
+	var b: Node3D = main.physprops.make_body("fruitcrate", Transform3D(Basis.IDENTITY, at))
+	return b
+
+
+# ------------------------------------------------------------------------------------------------ Rollen
+
+func _rollen() -> void:
+	var th := _throw()
+	var roll: Node = sys.parts["rolling"]
+	var lab := _lab()
+	var at: Vector3 = lab[0]
+	await frames(3)
+	var far := {}
+	for k in ["ball", "can", "orange", "brick"]:
+		var t: Node = th.spawn(k, at + Vector3(0, 0.02, 10), Vector3.ZERO, 1)
+		if k == "can":
+			t.rotation.z = PI * 0.5
+			t.global_position.y += 0.05
+		await frames(5)
+		var from: Vector3 = t.global_position
+		t.linear_velocity = Vector3(0, 0, -4)
+		await frames(150)
+		far[k] = from.distance_to(t.global_position)
+		t.queue_free()
+	ok(far["ball"] > 5.0 and far["ball"] > far["brick"] * 3.0 and far["can"] > far["brick"], "Ball rollt weit, Dose weniger, Ziegel gar nicht %s" % [far])
+	# Gefälle
+	var ramp := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(4, 0.2, 14)
+	cs.shape = b
+	ramp.add_child(cs)
+	main.add_child(ramp)
+	ramp.global_position = at + Vector3(10, 1.2, 0)
+	ramp.rotation.x = deg_to_rad(5)
+	await frames(2)
+	var o: Node = th.spawn("orange", at + Vector3(10, 1.6, 0), Vector3.ZERO)
+	await frames(150)
+	ok(o.global_position.distance_to(at + Vector3(10, 1.6, 0)) > 1.5, "eine Orange rollt den Hang hinunter")
+	o.queue_free()
+	# Tritt
+	var pl: Node = main.player
+	var ball: Node = th.spawn("ball", pl.global_position + Vector3(0, 0.02, -0.5), Vector3.ZERO)
+	await frames(3)
+	var n0: int = roll.kicked
+	roll._kick(pl.global_position, Vector3(0, 0, -5))
+	ok(roll.kicked == n0 + 1 and ball.linear_velocity.length() > 5.0, "der Fuß schießt den Ball (%.1f m/s)" % ball.linear_velocity.length())
+	# Zurückspielen
+	var ped: Node = null
+	for n in get_nodes_in_group("pedestrians"):
+		if n.state in [0, 1, 6] and not n.is_protected() and n.role != "officer" and n.global_position.distance_to(pl.global_position) > 5.0:
+			ped = n
+			break
+	var back := 0
+	for k in 12:
+		if ped == null:
+			break
+		ball.global_position = ped.global_position + Vector3(0.4, 0.05, 0)
+		ball.linear_velocity = Vector3(3, 0, 0)
+		ball.remove_meta("pass") if ball.has_meta("pass") else null
+		back = roll.returned
+		roll._maybe_return(ball, pl.global_position)
+		if roll.returned > back:
+			var way: Vector3 = pl.global_position - ped.global_position
+			ok(ball.linear_velocity.normalized().dot(Vector3(way.x, 0, way.z).normalized()) > 0.8, "ein Passant spielt den Ball zurück")
+			break
+	ok(roll.returned > 0, "das passiert auch (%d)" % roll.returned)
+	ball.queue_free()
+	var can: Node = th.spawn("can", pl.global_position + Vector3(0, 0.02, -1), Vector3.ZERO)
+	roll.squash(can)
+	ok(can.has_meta("platt"), "überrollte Dosen sind platt")
+	can.queue_free()
+	ramp.queue_free()
+	(lab[1] as Node).queue_free()
+	# Fundorte
+	var lots: Node = sys.parts["lots"]
+	var t0 := Time.get_ticks_usec()
+	lots._plan()
+	print("  Kosten Tagesplan: %d µs" % (Time.get_ticks_usec() - t0))
+	for k in ["egg", "tomato", "pot", "paint", "can", "ball"]:
+		t0 = Time.get_ticks_usec()
+		var probe: Node = load("res://scripts/actions/throwable.gd").create(k, 0)
+		print("  Kosten %s bauen: %d µs" % [k, Time.get_ticks_usec() - t0])
+		probe.free()
+	t0 = Time.get_ticks_usec()
+	root.get_node("Sfx").surface_at(main.player_pos())
+	print("  Kosten Belag: %d µs" % (Time.get_ticks_usec() - t0))
+	ok(lots.spots.size() > 100, "vor den Läden der Karte liegen Dinge an %d Stellen" % lots.spots.size())
+	var spot := {}
+	for s in lots.spots:
+		if s["kind"] == "egg":
+			spot = s
+			break
+	var home: Vector3 = pl.global_position
+	pl.global_position = (spot["door"] as Vector3) + (spot["face"] as Vector3) * 3.0 + Vector3(0, 0.2, 0)
+	var waited := 0
+	while lots.live.size() < 3 and waited < 900:
+		waited += 10
+		await frames(10)
+	ok(lots.live.size() >= 3, "beim Näherkommen liegen sie da (%d)" % lots.live.size())
+	await frames(60)
+	var hang := 0
+	for id in lots.live:
+		if is_instance_valid(lots.live[id]) and absf(lots.live[id].global_position.y - (spot["door"] as Vector3).y) > 1.0:
+			hang += 1
+	ok(hang == 0, "keines schwebt oder ist durch den Boden gefallen")
+	if not lots.live.is_empty():
+		var id: String = lots.live.keys()[0]
+		th.pick_up(lots.live[id])
+		await frames(12)
+		ok(lots.taken.has(id) and th.carried.size() > 0, "genommen heißt weg bis morgen")
+		var saved: Dictionary = lots.save()
+		lots.load_state(saved)
+		ok(lots.taken.has(id), "auch nach dem Laden")
+	th.carried.clear()
+	th._refresh_held()
+	pl.global_position = home

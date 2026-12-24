@@ -3,6 +3,8 @@ extends Node
 ## Klänge der losen Dinge (Auftrag 69) aus assets/audio/loses/ (tools/build_loses_audio.py). Fehlt eine Datei, bleibt es still.
 ## Der Untergrund färbt mit: Auf Wiese und Laub klingt derselbe Aufschlag dumpf und leise.
 
+static var current: LosesAudio            # null, solange das System nicht läuft
+
 const DIR := "res://assets/audio/loses/"
 const VOICES := 8
 
@@ -11,9 +13,11 @@ var _streams := {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _when := {}
+var _loops := {}
 
 
 func _ready() -> void:
+	current = self
 	for k: String in LosesBalance.SOUNDS:
 		var list: Array = []
 		for i in int(LosesBalance.SOUNDS[k][0]):
@@ -30,9 +34,36 @@ func _ready() -> void:
 		_pool.append(p)
 
 
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## Aufschlag: der Klang des Dings und darunter leiser der des Untergrunds (Blech scheppert, Glas klirrt mit). `speed` in m/s.
+func impact(key: String, pos: Vector3, speed: float, surface := "") -> void:
+	var db := clampf(-16.0 + speed * 1.5, -16.0, 3.0)
+	play_at(key, pos, db, clampf(1.06 - speed * 0.008, 0.85, 1.05), "grass" if surface == "earth" else "")
+	var under := ThrowList.echo(surface)
+	if under != "" and under != key and speed > 2.0:
+		play_at(under, pos, db - 5.0, 0.85)
+
+
 func stream(key: String) -> AudioStream:
 	var list: Array = _streams.get(key, [])
 	return null if list.is_empty() else list[0]
+
+
+## Dieselbe Datei als Schleife (Rollen).
+func looped(key: String) -> AudioStream:
+	if not _loops.has(key):
+		var w := stream(key) as AudioStreamWAV
+		if w == null:
+			return null
+		w = w.duplicate()
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = floori(w.get_length() * w.mix_rate)
+		_loops[key] = w
+	return _loops[key]
 
 
 ## `ground`: Belag aus `ground_at` ("grass", "asphalt", "pavement", "metal", "wood" …), leer = egal.

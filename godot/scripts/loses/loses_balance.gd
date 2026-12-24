@@ -8,6 +8,7 @@ const PARTS := {
 	"papers": {"file": "res://scripts/loses/papers.gd", "level": 3},
 	"splats": {"file": "res://scripts/loses/splats.gd", "level": 3},
 	"rolling": {"file": "res://scripts/loses/rolling.gd", "level": 3},
+	"lots": {"file": "res://scripts/loses/lots.gd", "level": 3},
 	"piles": {"file": "res://scripts/loses/piles.gd", "level": 3},
 	"flyers": {"file": "res://scripts/loses/flyer_man.gd", "level": 3},
 	"posters": {"file": "res://scripts/loses/posters.gd", "level": 3},
@@ -94,6 +95,27 @@ const PAPER := {
 	"fetzen": {"front": [27], "back": 31, "size": Vector2(0.26, 0.24), "heavy": 1.1, "fall": 1.0, "stiff": 0.3, "share": 0, "road": 0, "sound": "paper_big", "name": "Plakatfetzen"},
 	"asche": {"front": [28], "back": 28, "size": Vector2(0.11, 0.12), "heavy": 0.5, "fall": 0.55, "stiff": 0.3, "share": 0, "road": 0, "sound": "paper", "name": "verkohltes Papier"},
 }
+
+# ------------------------------------------------------------------------------------------------ Werfen, Rollen, Kleckse (die Liste steht in `ThrowList`)
+
+const SPLAT_MAX := [48, 36, 20]          # je Grafikstufe
+const SPLAT_RANGE := 55.0
+const SPLAT_RUN := 5.0                   # s: so lange läuft Flüssiges an der Wand herunter
+const RAIN_WASH := 6.0                   # im Regen altert ein Klecks so viel mal schneller
+const LOT_RANGE := 42.0                  # m: so nah liegen die Dinge vor den Läden als Körper
+const LOT_DROP := 60.0
+const LOT_MAX := 26
+const ROLL_VOICES := 3
+const ROLL_MIN := 0.7                    # m/s: ab da hört man es rollen
+const KICK_REACH := 0.55
+const KICK_BALL := 1.75                  # Anteil des eigenen Tempos, den der Ball bekommt …
+const KICK_BALL_MIN := 3.2               # … mindestens so viel m/s
+const KICK_LIFT := 0.16
+const GRASS_SLOWS := 3.2                 # Rollwiderstand auf Wiese mal so viel
+const RETURN_CHANCE := 0.55              # so oft spielt ein Passant den Ball zurück
+const RETURN_REACH := 1.5
+const RETURN_SPEED := 7.0
+const THROWN_STAYS := 600.0              # s: so lange bleibt liegen, was der Spieler geworfen oder abgelegt hat
 
 # ------------------------------------------------------------------------------------------------ Klänge (assets/audio/loses/, tools/build_loses_audio.py)
 

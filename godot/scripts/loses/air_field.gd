@@ -22,7 +22,11 @@ var _last := {}                          # Kennung → letzter Ort (für Tempo o
 var _rng := RandomNumberGenerator.new()
 
 
+static var current: AirField
+
+
 func setup(sys: Node) -> void:
+	current = self
 	_sys = sys
 	_rng.seed = 6901
 	var ev := get_node("/root/Events")
@@ -32,6 +36,8 @@ func setup(sys: Node) -> void:
 
 
 func _exit_tree() -> void:
+	if current == self:
+		current = null
 	var ev := get_node_or_null("/root/Events")
 	if ev != null and _sys != null:
 		ev.call("off", "weather_changed", _on_weather)

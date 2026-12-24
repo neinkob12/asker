@@ -587,6 +587,24 @@ func nearest(at: Vector3, r: float, kinds: Array = []) -> PaperSheet:
 	return best
 
 
+## Das Blatt, auf das jemand genau schaut (höchstens 2,2 m weit weg).
+func looked_at(eye: Vector3, dir: Vector3) -> PaperSheet:
+	var best: PaperSheet = null
+	var score := 0.2
+	for s in sheets:
+		if s.held or s.kind == "laub" or s.kind == "asche" or s.pos.distance_squared_to(eye) > 4.84:
+			continue
+		var to := s.pos - eye
+		var along := dir.dot(to)
+		if along <= 0.0:
+			continue
+		var off := (to - dir * along).length() - (0.05 if s.value > 0 else 0.0)
+		if off < score:
+			score = off
+			best = s
+	return best
+
+
 func sweep(at: Vector3, r: float) -> int:
 	var n := 0
 	for s in sheets.duplicate():
