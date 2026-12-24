@@ -195,5 +195,5 @@ Platz stehen, auch auf `main`; der neue Rettungswagen setzt den Spieler in der P
 - Der Wagen hält manchmal weit weg (gemessen: 65 m am Platz), dann laufen die Sanitäter die ganze Strecke. Den Halteplatz wählt der Verkehr.
 - Ein ganzer Transport dauert rund zwei Minuten. Ob das im Spiel zu lang wirkt, muss der Spieler sagen.
 
-**Gesehen:** alle Aufgaben als Bildfolgen ohne die Stadt, der Transport auch am Platz. **Nur gemessen:** Griffe (Hand am Griff unter 3 cm), Füße, Abbrüche, enge Straße, mehrere Opfer. **Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
+**Gesehen:** Bildfolgen ohne die Stadt, dazu am Platz der Transport und der Löscheinsatz (dort verdeckte eine Hausecke den Strahl). **Nur gemessen:** Griffe (Hand am Griff unter 3 cm), Füße, Abbrüche, enge Straße, mehrere Opfer. **Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
 **Rechenzeit** je laufendem Einsatz, ohne Grafik: im Mittel 45 bis 65 µs je Schritt, einzelne Spitzen 2 bis 3 ms.
