@@ -51,6 +51,11 @@ Oben der alte Stand, unten der neue zusammen mit dem Licht aus Teil A (`claude/f
 ![Severinstraße, oben Nacht, unten Abend](bilder/strasse_severin_abend.jpg)
 ![Platz in der Nacht](bilder/strasse_platz_nacht.jpg)
 
+Zweite Runde. Auslagen, oben vorher, unten nachher; darunter Giebel mit alter Werbung und die Severinstraße von Süden (nur neu):
+
+![Auslagen vorher und nachher](bilder/strasse_auslagen.jpg)
+![Giebel und Severinstraße](bilder/strasse_runde2.jpg)
+
 Scheiben von nah (Tag) und die Zeile am Abend, beide neu:
 
 ![Scheiben und Abend](bilder/strasse_scheiben.jpg)
@@ -83,6 +88,8 @@ Neue Dateien: rund 52 MB, die größte 24 MB. Zusammen mit dem Licht aus Teil A 
 - Bildrate: nie gemessen, es gab nur eine Software-Grafikkarte. Der Schaufenster-Shader geht je Bildpunkt viele Schritte durch das Tiefenbild
   und ist der teuerste neue Shader.
 - Bewegung: nur Standbilder gesehen. Ob beim Gehen etwas flimmert oder das Überblenden in den echten Raum auffällt, ist offen.
-- Ein Absturz in der Software-Grafikkarte (Lavapipe, beim Übersetzen eines Shaders) trat einmal auf und danach in keinem Lauf mehr.
+- Die zweite Runde (Kanten, Wände, Möbel, Pflaster) ist nur am Tag angesehen, nicht nachts und nicht bei Regen. Umfallende neue Ständer und Tische
+  sind geprüft (`check_front_things`), aber nie im Bild gesehen.
+- Ein Absturz in der Software-Grafikkarte (Lavapipe, beim Übersetzen eines Shaders) trat zweimal auf, sonst in keinem Lauf.
 - „Aus“ gegen den alten Stand verglichen: Häuser, Boden und Fronten sind am Tag gleich; Leute, Laub, Dunst und gestreamte Laden-Räume
   wechseln von Lauf zu Lauf.
