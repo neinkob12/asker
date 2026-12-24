@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://cw4u7fpn0ryf0"
+path.bptc="res://.godot/imported/moebel_flaeche.webp-e93f25a82dd0cd44e19ae37359d9dfd9.bptc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/platz/strasse/moebel_flaeche.webp"
+dest_files=["res://.godot/imported/moebel_flaeche.webp-e93f25a82dd0cd44e19ae37359d9dfd9.bptc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/high_quality_mode=0
+compress/lossy_quality=0.9
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=6
+slices/vertical=3

@@ -31,6 +31,7 @@ func finish() -> void:
 	if _task != -1:
 		PoolWait.done(_task)
 		_task = -1
+		PlatzFronten.step(_meshes, INF)
 		_place()
 
 
@@ -64,7 +65,7 @@ func _ranges() -> void:
 
 
 func tick(_delta: float) -> void:
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
+	if _task != -1 and WorkerThreadPool.is_task_completed(_task) and PlatzFronten.step(_meshes):
 		finish()
 
 

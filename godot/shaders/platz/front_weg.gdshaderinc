@@ -27,7 +27,8 @@ bool platz_weg(vec3 w) {
 		float s = sin(f.z);
 		vec2 q = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
 		float breit = abs(f.w) + 0.08 + ((f.w < 0.0 && w.y > 2.0 && q.y > 0.2) ? 1.65 : 0.0);
-		if (abs(q.x) < breit && q.y > -0.1 && (q.y < 0.75 || (w.y > 2.02 && q.y < platz_weit[nr]))) {
+		// Die Markise endet unter 2,32 m bei 1,6 m, die Sonnenschirme davor fangen erst darüber an
+		if (abs(q.x) < breit && q.y > -0.1 && (q.y < 0.75 || (w.y > 2.02 && q.y < (w.y < 2.32 ? 1.68 : platz_weit[nr])))) {
 			return true;
 		}
 	}
