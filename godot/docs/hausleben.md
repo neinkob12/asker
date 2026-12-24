@@ -20,6 +20,9 @@ Die Stücke, Maße, Farben und Schriftzüge liest `tools/build_markisen.py` aus 
 `build_shops.py` neu laufen lassen**, sonst passt die Summe nicht und es bleiben die festen Markisen. Der eine Haken in den Ladenfronten ist
 `ShopFronts.drop_awnings`: Er blendet die festen Ecken aus. Nah (58 m, höchstens 12) steht ein Netz je Markise, alle Fernen sind ein MultiMesh.
 
+Bilder aus der Stadt (`tools/shot_markisen.gd`) in `docs/bilder/hausleben/`: `markise_platz_neue_front.jpg`, `markise_alte_front.jpg`, `markise_regen_trocken.jpg`,
+`markise_vorzeigeplatz_an_aus_an.jpg`, `feierabend_tische.jpg`.
+
 ## Rollgitter (`rollgitter.gd`)
 
 Gitter und Rollläden der Läden fahren hörbar hoch und runter, statt um- und auszuspringen: kurz vor Schluss auf halbe Höhe (der Laden räumt auf), nach
