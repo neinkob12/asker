@@ -40,17 +40,18 @@ void fragment() {
 	vec2 q = UV - 0.5;
 	float r = length(q) * 2.0;
 	float n = vnoise(UV * 4.0 + v_z * 40.0) * 0.6 + vnoise(UV * 9.0 + v_z * 80.0) * 0.4;
-	float a = smoothstep(1.0, 0.15, r + (n - 0.5) * 0.7) * v_a;
+	// Fetzen statt Ball: Löcher, die mit dem Alter wachsen
+	float a = smoothstep(1.0, 0.0, r + (n - 0.5) * 0.9) * smoothstep(0.28, 0.68, n + 0.18 * (1.0 - r)) * v_a;
 	float d = texture(tiefe, SCREEN_UV).r;
 	vec4 h = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	a *= clamp((-(h.z / h.w) + VERTEX.z) * 5.0, 0.0, 1.0);
 	ALBEDO = vec3(0.78, 0.79, 0.81) * (0.85 + 0.3 * n);
-	EMISSION = pow(mix(probe_horizont * 0.3 + 0.15, vec3(0.16, 0.16, 0.18), probe_nacht), vec3(2.2)) * (0.8 + 0.4 * n);
+	EMISSION = pow(mix(probe_horizont * 0.3 + 0.15, vec3(0.09, 0.09, 0.11), probe_nacht), vec3(2.2)) * (0.8 + 0.4 * n);
 	ROUGHNESS = 1.0;
 	ALPHA = clamp(a, 0.0, 1.0);
 }
 
 // Dampf streut Licht nach allen Seiten: Laternen und Scheinwerfer machen ihn hell, egal woher sie kommen
 void light() {
-	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * 0.30;
+	DIFFUSE_LIGHT += min(ATTENUATION * LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? 0.07 : 0.16), vec3(0.8));
 }

@@ -322,11 +322,18 @@ func _air(sys: Node) -> void:
 	sky.tick(1.0)
 	var cloth: Node = sys.parts["cloth"]
 	var flags := 0
+	var wash := 0
 	for x in 6:
 		cloth._spread(Vector3(x * 70.0 - 200.0, 0, x * 30.0 - 60.0), 10.0)
 		flags += cloth.stats["flag"]
+		wash += cloth.stats["wash"]
 		ok(cloth.stats["flag"] <= 90 and cloth.stats["blanket"] <= 90, "Stoff bei Ort %d: %d Fahnen, %d Decken" % [x, cloth.stats["flag"], cloth.stats["blanket"]])
 	ok(flags > 6, "in den Straßen hängen Fahnen (%d)" % flags)
+	ok(wash > 3, "und Wäsche (%d)" % wash)
+	cloth._on_weather({"rain": 1.0, "wind": 0.4})
+	cloth._spread(Vector3.ZERO, 10.0)
+	ok(cloth.stats["wash"] == 0, "bei Regen ist die Wäsche drin")
+	cloth._on_weather({"rain": 0.0, "wind": 0.2})
 	cloth._spread(Vector3.ZERO, 16.0)
 	ok(cloth.stats["blanket"] == 0, "nachmittags sind die Decken drin")
 	var air: Node = sys.parts["air"]

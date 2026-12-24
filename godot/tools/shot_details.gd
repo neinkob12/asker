@@ -198,11 +198,11 @@ func _laterne() -> void:
 ## Die nächste Fahne und die nächste Decke, dazu die Straße entlang.
 func _tuch() -> void:
 	var c: Node = main.systems["details"].parts["cloth"]
-	for kind: String in ["flag", "blanket"]:
+	for kind: String in ["flag", "blanket", "wash"]:
 		var mm: MultiMesh = c._mm[kind]
 		for i in mini(mm.instance_count, 2):
 			var t := mm.get_instance_transform(i)
-			var out := t.basis.z.normalized() if kind == "blanket" else Vector3(t.basis.y.x, 0, t.basis.y.z).normalized()
+			var out := t.basis.z.normalized() if kind != "flag" else Vector3(t.basis.y.x, 0, t.basis.y.z).normalized()
 			_stand(t.origin + out * 8.0)
 			await _go(120)
 			await _snap(Vector3(t.origin.x, 1.7, t.origin.z) + out * 7.0 + out.cross(Vector3.UP) * 3.0, t.origin, 50.0)
@@ -255,7 +255,7 @@ func _autos() -> void:
 	await _go(200)
 	var best: Node3D = null
 	for v: Node3D in sys.cars():
-		if v.get("veh") != null and v.veh.kind == "car" and (best == null or v.global_position.length() < best.global_position.length()):
+		if sys.parts["air"]._runs(v) and (best == null or v.global_position.length() < best.global_position.length()):
 			best = v
 	for i in 3:
 		var f: Vector3 = best.global_basis.z.normalized() * -sys.parts["air"]._back_sign(best)
