@@ -662,7 +662,7 @@ func _dog_act(b: Dictionary, act: Dictionary, ped: Pedestrian, delta: float) -> 
 					goal.y = a.global_position.y
 					_walk(b, goal, 4.2, delta, 0.2)
 					var gap := Vector2(at.x - a.nose().x, at.z - a.nose().z).length()
-					if gap < 0.34 and t > float(act.get("nudge", 0.0)):       # mit der Nase angestupst
+					if gap < 0.42 and t > float(act.get("nudge", 0.0)):       # mit der Nase angestupst
 						act["nudge"] = t + 0.9
 						ball.sleeping = false
 						ball.linear_velocity = (at - a.global_position).normalized() * 2.6 + Vector3(0, 0.7, 0)

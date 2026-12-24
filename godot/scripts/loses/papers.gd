@@ -321,7 +321,7 @@ func _at_front(p: Vector3) -> bool:
 	for x in range(c.x - 1, c.x + 2):
 		for z in range(c.y - 1, c.y + 2):
 			for d: Vector3 in _doors.get(Vector2i(x, z), []):
-				if Vector2(d.x - p.x, d.z - p.z).length_squared() < B.HANG_FRONT * B.HANG_FRONT:
+				if p.y < d.y + 4.0 and Vector2(d.x - p.x, d.z - p.z).length_squared() < B.HANG_FRONT * B.HANG_FRONT:
 					return true
 	return false
 

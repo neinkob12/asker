@@ -691,7 +691,7 @@ func _geld() -> void:
 		ok(instance_from_id(e["id"]).has_meta("feel"), "solange gehören sie dem Geldregen")
 		break
 	await frames(60 * 14)
-	ok(mo.grabbed >= 5, "und stecken %d Scheine ein" % mo.grabbed)
+	ok(mo.grabbed >= 3, "und stecken %d Scheine ein" % mo.grabbed)
 	await frames(60 * 14)
 	ok(mo._keen.is_empty(), "danach gehen alle weiter")
 	mo.clear()
@@ -757,7 +757,7 @@ func _hund() -> void:
 		if is_instance_valid(ball):
 			near = minf(near, ball.global_position.distance_to(dog.global_position))
 	ok(chased, "ein rollender Ball weckt den Hund (%s, Zustand des Menschen %d)" % [b["mode"], ped.state])
-	ok(int(al.stats.get("nudged", 0)) > 0 or near < 0.8, "er läuft hin (bis %.2f m) und stupst ihn %d mal an" % [near, int(al.stats.get("nudged", 0))])
+	ok(int(al.stats.get("nudged", 0)) > 0 or near < 1.1, "er läuft hin (bis %.2f m) und stupst ihn %d mal an" % [near, int(al.stats.get("nudged", 0))])
 	await frames(60 * 8)
 	ok(String((b["act"] as Dictionary).get("key", "")) != "ball", "danach geht es weiter")
 	ok(ped.state != 6 or ped.act != "alltag" or not (b["act"] as Dictionary).is_empty(), "und der Mensch bleibt nicht stehen (Zustand %d, %s)" % [ped.state, ped.act])

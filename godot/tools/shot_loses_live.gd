@@ -187,30 +187,43 @@ func _plakat() -> void:
 				return
 
 
-## Jemand Freies in der Nähe
-func _someone() -> Node3D:
-	for t in 60:
-		for p in get_nodes_in_group("pedestrians"):
-			if main.systems["alltag"].is_free(p) and p.skeleton != null and p.global_position.distance_to(main.player_pos()) < 38.0:
-				return p
-		await _go(20)
-	return null
+## Jemand Freies, gleich neben dem Spieler (jedes Bild der Stadt dauert hier rund 0,3 s, da wartet man nicht auf Passanten)
+func _someone(seed_ := 5201) -> Node3D:
+	var p: Node3D = load("res://scripts/wanted/figure_reserve.gd").civilian(main, "bild", main, seed_, main.player_pos() + Vector3(2.0 + seed_ % 7, 0.1, 2.0))
+	await _go(20)
+	return p
 
 
 func _sammeln() -> void:
+	while not main.systems["alltag"].ready_now:            # vorher rechnet niemand die Haltungen; geladen wird nur, solange gezeichnet wird
+		RenderingServer.render_loop_enabled = true
+		await process_frame
+	_stand(Vector3(-22.0, 0.35, 22.0))                     # freie Fläche am Platz
+	await _go(10)
+	await _someone(5203)
 	var ped: Node3D = await _someone()
 	var mo: Node = sys.parts["money"]
-	mo.rain(ped.global_position + Vector3(2.0, 2.0, 0.6), Vector3.ZERO)
-	for i in 200:
+	mo.rain(ped.global_position + Vector3(1.2, 0.4, 0.6), Vector3.ZERO)
+	for i in 150:
+		if not mo._keen.is_empty():
+			ped = instance_from_id(mo._keen[0]["id"])
 		cam.look_at_from_position(ped.global_position + Vector3(2.4, 1.5, 2.0), ped.global_position + Vector3(0, 0.7, 0))
 		cam.make_current()                                  # wer nicht im Blick ist, bekommt keine gerechnete Haltung
 		await _go(2)
-		if not mo._keen.is_empty() and bool(mo._keen[0].get("down", false)) and float(mo._keen[0]["wait"]) < 0.35:
+		if not mo._keen.is_empty() and bool(mo._keen[0].get("down", false)) and float(mo._keen[0]["wait"]) < 0.25:
 			ped = instance_from_id(mo._keen[0]["id"])
 			break
+	mo._stoop(ped, true)                                    # für das Bild festhalten: unten, bis die Haltung ganz da ist
+	await _go(40)
 	var at := ped.global_position
-	print("  eingesammelt ", mo.grabbed)
-	await _snap(at + Vector3(2.4, 1.5, 2.0), at + Vector3(0, 0.7, 0), 55.0)
+	print("  eingesammelt ", mo.grabbed, " ", mo._keen, " ", ped.global_position)
+	var eye := at + Vector3(2.4, 1.5, 2.0)
+	for k in 12:                                           # freie Sicht, keine Säule davor
+		eye = at + Vector3(cos(k * TAU / 12.0) * 2.6, 1.3, sin(k * TAU / 12.0) * 2.6)
+		var q := PhysicsRayQueryParameters3D.create(eye, at + Vector3(0, 0.6, 0), 1 | 4)
+		if main.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			break
+	await _snap(eye, at + Vector3(0, 0.5, 0), 55.0)
 
 
 func _tauben() -> void:
@@ -225,7 +238,7 @@ func _tauben() -> void:
 	var bread: Node3D = sys.throwing().spawn("bread", at + Vector3(0.5, 0.1, 0.5), Vector3.ZERO)
 	bread.thrown = true
 	for i in 10:                                           # vier sitzen schon in der Nähe, der Rest ist die Regel
-		await _go(12)
+		await _go(8)
 		if i == 0:
 			print("  Tauben da: ", pig.enabled_now)
 			for g in pig.birds.slice(0, 5):
@@ -239,14 +252,20 @@ func _tauben() -> void:
 func _umfahren() -> void:
 	var lots: Node = sys.parts["lots"]
 	while lots._warm >= 0 or lots._more or lots.spots.is_empty():
-		await _go(5)
+		RenderingServer.render_loop_enabled = Engine.get_process_frames() % 15 == 0     # geladen wird nur, solange ab und zu gezeichnet wird
+		if Engine.get_process_frames() % 60 == 0:
+			print("  lädt: Auftrag ", lots._warm, " fertig ", lots._warm < 0 or WorkerThreadPool.is_task_completed(lots._warm), " geplant ", lots._planned, " Stellen ", lots.spots.size(), " nach ", Time.get_ticks_msec() / 1000, " s")
+		await process_frame
 	for s in lots.spots:
 		if not lots.crates.is_empty():
 			break
-		if s["crate"] != "" and s["slot"] == 0:
+		if s["crate"] != "" and s["slot"] == 0 and String(s["id"]).begins_with(String(opts.get("laden", ""))):
 			_stand((s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.1, 0))
-			await _go(80)
-	await _go(30)
+			for i in 90:                                        # gezeichnet: Der Laden lädt im Hintergrund nur dann weiter
+				RenderingServer.render_loop_enabled = i % 15 == 0
+				await process_frame
+			print("  ", s["id"], ": Kisten ", lots.crates.size(), " nach ", Time.get_ticks_msec() / 1000, " s")
+	await _go(10)
 	var box: Node3D = lots.crates.values()[0]
 	var at := box.global_position
 	var out := -box.global_basis.z.normalized()
