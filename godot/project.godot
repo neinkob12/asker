@@ -65,6 +65,22 @@ platz_kreis={
 "type": "vec4",
 "value": Vector4(-3, 18, 95, 25)
 }
+platz_sonne={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+platz_himmel={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+platz_himmel_hell={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+platz_himmel_hoch={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
 probe_an={
 "type": "float",
 "value": 1.0

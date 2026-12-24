@@ -63,7 +63,7 @@ func tick(delta: float) -> void:
 	var dn: DayNight = _sys.game.get("day_night")
 	if dn == null:
 		return
-	var show_it := dn.under < 0.5
+	var show_it := dn.under < 0.5 and dn.look == null       # der Vorzeige-Platz bringt seinen eigenen Himmel mit
 	if _dome.visible != show_it:
 		_dome.visible = show_it
 	if not show_it:
