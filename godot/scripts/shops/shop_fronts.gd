@@ -51,6 +51,7 @@ func open(path: String) -> bool:
 	items = head["items"]
 	tables = head.get("tables", [])
 	_prepare_quads()
+	Mats.shop_front_mesh()                  # Shader schon hier holen: Beim ersten nahen Netz kostete das ein Bild rund 5 ms
 	for c in cells:
 		c["node"] = null
 		c["task"] = -1
