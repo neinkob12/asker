@@ -70,7 +70,7 @@ void fragment() {
 	float w2 = wetter_nass * smoothstep(-0.2, 0.6, n_welt.y + 0.3);
 	c *= 1.0 - 0.3 * w2 * frei;
 	rau = mix(rau, 0.12, w2 * 0.7);
-	ALBEDO = c;
+	ALBEDO = c * min(1.0, 0.65 / max(max(c.r, max(c.g, c.b)), 0.001));      // nichts über 0,65, sonst brennt es im neuen Licht aus
 	ROUGHNESS = rau;
 	METALLIC = v_art.z * 0.9;
 	SPECULAR = 0.5;

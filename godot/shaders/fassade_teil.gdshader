@@ -58,6 +58,7 @@ void fragment() {
 			a *= mix(vec3(1.0), vec3(0.55, 0.52, 0.47), smoothstep(0.45, 0.8, lauf) * 0.65);
 			a = mix(a, vec3(0.13, 0.125, 0.1), smoothstep(0.7, 0.97, nw.y) * (0.35 + 0.5 * vnoise(q * 9.0)));
 			a *= mix(1.0, 0.72, smoothstep(0.6, 0.95, -nw.y));
+			a *= min(1.0, 0.65 / max(max(a.r, max(a.g, a.b)), 0.001));
 			c = mix(c, a, neu);
 			rough = mix(rough, clamp(f.z, 0.65, 1.0), neu);
 			vec3 seite = abs(nw.x) > abs(nw.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);

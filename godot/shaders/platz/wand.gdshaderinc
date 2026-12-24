@@ -48,5 +48,7 @@ void platz_wand(vec2 w, float seed, bool ziegel, bool stein, float alter, float 
 	float feucht = 0.3 + 0.75 * vnoise(vec2(w.x * 0.9 + seed * 20.0, 3.0)) + 0.18 * vnoise(w * 5.0);
 	a *= mix(vec3(1.0), vec3(0.62, 0.59, 0.54), 0.75 * (1.0 - smoothstep(feucht - 0.25, feucht + 0.1, w.y)));
 	a *= mix(vec3(1.0), vec3(0.45, 0.42, 0.38), exp(-max(w.y - 0.14, 0.0) * 9.0) * 0.8);
+	// heller Putz bleibt unter 0,65, sonst brennt er im neuen Licht aus
+	a *= min(1.0, 0.62 / max(max(a.r, max(a.g, a.b)), 0.001));
 	albedo = a;
 }

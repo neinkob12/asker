@@ -105,7 +105,7 @@ void platz_boden(vec2 p, float px, vec3 blick, float n2, inout vec3 albedo, inou
 		float row = floor(uv.y * 6.0);
 		vec2 zelle = vec2(floor(uv.x * 3.0 + (mod(row, 2.0) < 0.5 ? 0.5 : 0.0)), row);
 		float ton = hash21(zelle);
-		vec3 base = kind == 7 ? mix(vec3(0.3, 0.278, 0.25), vec3(0.4, 0.375, 0.34), ton) : (kind == 1 ? vec3(0.27, 0.262, 0.25) : vec3(0.165, 0.164, 0.166)) * (0.8 + 0.4 * ton);
+		vec3 base = kind == 7 ? mix(vec3(0.25, 0.232, 0.21), vec3(0.33, 0.31, 0.282), ton) : (kind == 1 ? vec3(0.27, 0.262, 0.25) : vec3(0.165, 0.164, 0.166)) * (0.8 + 0.4 * ton);
 		float fuge = 1.0 - smoothstep(0.3, 0.62, c.a);
 		vec3 a = base * mix(vec3(1.0), c.rgb, 1.15) * macro * mix(0.8, 1.0, s.w);
 		// Fugen: Sand und Moos, wo es feucht bleibt
