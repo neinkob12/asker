@@ -36,6 +36,8 @@ func setup(sys: HauslebenSystem) -> void:
 	Events.on("glass_hit", _on_glass)
 	Events.on("feel_used", _on_used)
 	if _teile != null and _fen != null and sys.allowed("bewohner"):       # gleich beim Laden: Im Spiel dauerte jede Figur ein langes Bild
+		for what: String in ["zigarette", "telefon", "tasse", "decke", "eimer", "kanne"]:
+			HelferDing.mesh(what)
 		for i in int(B.BEW_POOL[clampi(DetailsSystem.level(), 1, 2)]):
 			_build()
 
