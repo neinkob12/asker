@@ -37,7 +37,7 @@ func setup(at: Vector3, yaw: float, half: Vector2, floor_y: float, push: Vector3
 	carpet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	carpet.visibility_range_end = 40.0
 	add_child(carpet)
-	carpet.global_transform = Transform3D(_basis, Vector3(at.x, floor_y + 0.006, at.z))
+	carpet.global_transform = Transform3D(_basis, Vector3(at.x, floor_y + 0.02, at.z))
 	if not flying:
 		set_process(false)
 		return
@@ -53,12 +53,12 @@ func setup(at: Vector3, yaw: float, half: Vector2, floor_y: float, push: Vector3
 	_mm.custom_aabb = AABB(Vector3(-6, -12, -6), Vector3(12, 16, 12))
 	add_child(_mm)
 	_mm.global_transform = Transform3D(Basis.IDENTITY, at)
-	var cols := 5
+	var cols := 7
 	for i in B.PIECES:
 		var u := (float(i % cols) + rng.randf_range(0.15, 0.85)) / cols * 2.0 - 1.0
 		var row := floorf(float(i) / cols) / maxf(ceilf(float(B.PIECES) / cols) - 1.0, 1.0)
 		var w := clampf(row + rng.randf_range(-0.1, 0.1), 0.0, 1.0) * 2.0 - 1.0
-		var size := Vector2(half.x * 2.0 / cols, half.y * 0.42) * rng.randf_range(0.55, 1.25)
+		var size := Vector2(half.x * 2.0 / cols, half.y * 0.32) * rng.randf_range(0.45, 1.2)
 		_fall.append({"p": _basis * Vector3(u * half.x, w * half.y, 0.0), "v": push * rng.randf_range(0.3, 1.0) + _basis * Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.7)),
 			"spin": rng.randf_range(-5.0, 5.0), "axis": (_basis * Vector3(1.0, rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))).normalized(),
 			"rot": Basis(_basis.z, rng.randf() * TAU) * _basis, "wait": rng.randf_range(0.0, 0.10) + (1.0 - row) * 0.05, "size": Vector3(size.x, size.y, 1.0)})

@@ -8,6 +8,7 @@ const PARTS := {
 	"street": {"file": "res://scripts/details/street_power.gd", "level": 3},
 	"sky": {"file": "res://scripts/details/sky_dome.gd", "level": 3},
 	"air": {"file": "res://scripts/details/air.gd", "level": 2},
+	"cars": {"file": "res://scripts/details/car_weather.gd", "level": 3},
 	"cloth": {"file": "res://scripts/details/cloth.gd", "level": 2},
 	"marks": {"file": "res://scripts/details/car_marks.gd", "level": 3},
 	"water": {"file": "res://scripts/details/water/river_water.gd", "level": 3},

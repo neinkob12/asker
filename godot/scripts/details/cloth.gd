@@ -9,9 +9,9 @@ const LIMIT := {1: 90, 2: 60, 3: 0}      # Stück je Art und Grafikstufe; niedri
 ## `share`: Anteil der Fenster. `floors`: Höhe des Fensterbretts von bis (m). `hours`: von bis, leer = immer. `colors`, `looks`: Farbe und Muster
 ## im Shader (0 glatt, 1 zwei Streifen, 2 Regenbogen, 3 Karo, 4 Punkte).
 const KINDS := {
-	"flag": {"share": 0.022, "floors": Vector2(3.2, 11.0), "hours": [], "looks": [1, 1, 1, 2, 0],
+	"flag": {"share": 0.022, "floors": Vector2(4.2, 11.0), "hours": [], "looks": [1, 1, 1, 2, 0],
 		"colors": [Color(0.62, 0.03, 0.04), Color(0.62, 0.03, 0.04), Color(0.05, 0.12, 0.42), Color(0.55, 0.02, 0.03), Color(0.04, 0.25, 0.12)]},
-	"blanket": {"share": 0.024, "floors": Vector2(3.2, 16.0), "hours": [8.0, 12.5], "looks": [0, 3, 0, 4, 3],
+	"blanket": {"share": 0.024, "floors": Vector2(4.6, 16.0), "hours": [8.0, 12.5], "looks": [0, 3, 0, 4, 3],
 		"colors": [Color(0.72, 0.72, 0.70), Color(0.10, 0.20, 0.42), Color(0.55, 0.42, 0.28), Color(0.42, 0.10, 0.16), Color(0.12, 0.34, 0.30)]},
 }
 

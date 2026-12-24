@@ -1,7 +1,7 @@
 // Atem, Auspuff und Dampf aus Gullys (Auftrag 67, scripts/details/air.gd). Jedes Wölkchen rechnet seinen Weg selbst; das Spiel schreibt nur beim
 // Entstehen: Lage = Ort, Spalte x = Tempo (Welt), y.x = Größe am Ende, z.x = Zufall. Je Instanz: r = Beginn, g = Dauer, b = Dichte, a = Größe am Anfang.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, shadows_disabled, cull_disabled, unshaded;
+render_mode blend_mix, depth_draw_never, shadows_disabled, cull_disabled, specular_disabled;
 
 #include "common.gdshaderinc"
 
@@ -28,7 +28,7 @@ void vertex() {
 	if (k < 0.0 || k > 1.0) {
 		gr = 0.0;
 	}
-	v_a = INSTANCE_CUSTOM.b * smoothstep(0.0, 0.12, k) * (1.0 - k) * (1.0 - k);
+	v_a = INSTANCE_CUSTOM.b * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.4);
 	float w = v_z * 6.28 + t * 0.4 * (v_z - 0.5);
 	vec2 e = mat2(vec2(cos(w), sin(w)), vec2(-sin(w), cos(w))) * VERTEX.xy * gr;
 	vec4 p = VIEW_MATRIX * vec4(ort, 1.0);
@@ -45,6 +45,13 @@ void fragment() {
 	float d = texture(tiefe, SCREEN_UV).r;
 	vec4 h = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	a *= clamp((-(h.z / h.w) + VERTEX.z) * 5.0, 0.0, 1.0);
-	ALBEDO = pow(mix(probe_horizont * 0.45 + 0.42, vec3(0.34, 0.31, 0.32), probe_nacht), vec3(2.2)) * (0.85 + 0.3 * n);
+	ALBEDO = vec3(0.78, 0.79, 0.81) * (0.85 + 0.3 * n);
+	EMISSION = pow(mix(probe_horizont * 0.3 + 0.15, vec3(0.16, 0.16, 0.18), probe_nacht), vec3(2.2)) * (0.8 + 0.4 * n);
+	ROUGHNESS = 1.0;
 	ALPHA = clamp(a, 0.0, 1.0);
+}
+
+// Dampf streut Licht nach allen Seiten: Laternen und Scheinwerfer machen ihn hell, egal woher sie kommen
+void light() {
+	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * 0.30;
 }

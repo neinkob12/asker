@@ -12,10 +12,10 @@ const PEOPLE := 14                       # so viele Leute atmen zugleich sichtba
 
 ## size: Radius am Anfang und Ende (m), life: s, a: Dichte, every: s zwischen zwei Stößen (von bis)
 const PUFFS := {
-	"breath": {"size": Vector2(0.05, 0.24), "life": 1.1, "a": 0.34, "every": Vector2(2.6, 4.2)},
-	"exhaust": {"size": Vector2(0.06, 0.42), "life": 1.5, "a": 0.30, "every": Vector2(0.10, 0.18)},
-	"gully": {"size": Vector2(0.22, 1.15), "life": 3.8, "a": 0.26, "every": Vector2(0.28, 0.5)},
-	"kitchen": {"size": Vector2(0.14, 0.95), "life": 3.0, "a": 0.24, "every": Vector2(0.25, 0.45)},
+	"breath": {"size": Vector2(0.05, 0.24), "life": 1.1, "a": 0.55, "every": Vector2(2.6, 4.2)},
+	"exhaust": {"size": Vector2(0.06, 0.42), "life": 1.5, "a": 0.42, "every": Vector2(0.10, 0.18)},
+	"gully": {"size": Vector2(0.22, 1.15), "life": 3.8, "a": 0.46, "every": Vector2(0.28, 0.5)},
+	"kitchen": {"size": Vector2(0.14, 0.95), "life": 3.0, "a": 0.40, "every": Vector2(0.25, 0.45)},
 }
 const GULLIES := 3                       # die nächsten dampfen, aber nicht jeder: fest aus dem Ort
 const GULLY_SHARE := 0.3

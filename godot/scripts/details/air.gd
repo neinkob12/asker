@@ -139,11 +139,8 @@ func _look_around() -> void:
 		gull.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(me) < b.distance_squared_to(me))
 		for g: Vector3 in gull.slice(0, B.GULLIES):
 			_near.append(["gully", g])
-	for group: String in ["traffic_vehicles", "vehicles"]:
-		for c in get_tree().get_nodes_in_group(group):
-			var car := c as Node3D
-			if car == null or car.global_position.distance_to(me) > B.RANGE_CAR or not _is_car(car):
-				continue
+	for car: Node3D in _sys.cars():
+		if car.global_position.distance_to(me) < B.RANGE_CAR:
 			_near.append(["leaves", car.get_instance_id()])
 			if cold and _runs(car):
 				_near.append(["exhaust", car.get_instance_id()])
@@ -169,11 +166,6 @@ func _find_kitchens() -> void:
 			var out := Vector3(sin(yaw), 0, cos(yaw))
 			var side := Vector3(cos(yaw), 0, -sin(yaw))
 			_kitchens.append([Vector3(float(it["x"]), 3.55, float(it["z"])) + out * 0.35 + side * (float(it["w"]) * 0.5 - 0.35), out])
-
-
-static func _is_car(car: Node3D) -> bool:
-	var v: Variant = car.get("veh")
-	return v == null or not String(v.kind) in ["bike", "scooter", "ebike"]
 
 
 static func _runs(car: Node3D) -> bool:

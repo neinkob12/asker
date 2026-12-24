@@ -63,6 +63,19 @@ func player_pos() -> Vector3:
 	return game.player_pos()
 
 
+## Alle Autos, die es gerade als Körper gibt: fahrbare und die des Verkehrs, ohne Zweiräder.
+func cars() -> Array:
+	var out: Array = []
+	var own: Variant = game.get("vehicles")
+	if own is Node:
+		out.append_array((own as Node).get_children().filter(func(c: Node) -> bool: return c is Vehicle))
+	for c in get_tree().get_nodes_in_group("traffic_vehicles"):
+		var v: Variant = c.get("veh")
+		if v != null and not v.kind in ["bike", "scooter", "ebike", "moped"]:
+			out.append(c)
+	return out
+
+
 func _process(delta: float) -> void:
 	for t: Array in _ticks:
 		if not allowed(t[0]):

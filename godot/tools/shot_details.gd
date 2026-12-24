@@ -64,7 +64,8 @@ func _initialize() -> void:
 		sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
 	sheet.save_png(String(opts["aus"]) + "/details_%s_%s.png" % [opts["szene"], opts["stunde"]])
 	print("fertig")
-	quit()
+	# Beim ordentlichen Beenden baut der Software-Renderer noch minutenlang Shader fertig: Die Bilder liegen schon auf der Platte
+	OS.kill(OS.get_process_id())
 
 
 func _stand(at: Vector3) -> void:
@@ -216,8 +217,8 @@ func _luft() -> void:
 	_stand(at + Vector3(4.0, 1.7, 0))
 	await _go(260)
 	var car: Node3D = null
-	for v in get_nodes_in_group("traffic_vehicles") + get_nodes_in_group("vehicles"):
-		if air._is_car(v) and air._runs(v) and (car == null or v.global_position.distance_to(at) < car.global_position.distance_to(at)):
+	for v in main.systems["details"].cars():
+		if air._runs(v) and (car == null or v.global_position.distance_to(at) < car.global_position.distance_to(at)):
 			car = v
 	await _snap(at + Vector3(5.0, 1.5, 0), at + Vector3(0, 1.0, 0))
 	if car != null:
@@ -245,3 +246,19 @@ func _luft() -> void:
 	_stand(k[0] + k[1] * 6.0)
 	await _go(300)
 	await _snap(Vector3(k[0].x, 1.7, k[0].z) + k[1] * 6.5, k[0])
+
+
+## Regen: ein Auto des Verkehrs mit laufenden Wischern, ein geparktes daneben. Mit `--wetter=rain`.
+func _autos() -> void:
+	var sys: Node = main.systems["details"]
+	await _go(200)
+	var best: Node3D = null
+	for v: Node3D in sys.cars():
+		if v.get("veh") != null and v.veh.kind == "car" and (best == null or v.global_position.length() < best.global_position.length()):
+			best = v
+	for i in 3:
+		var f := -best.global_basis.z * -sys.parts["air"]._back_sign(best) * -1.0
+		_stand(best.global_position + f * 6.0 + best.global_basis.x * 3.0)
+		await _go(90)
+		f = best.global_basis.z.normalized() * -sys.parts["air"]._back_sign(best)
+		await _snap(best.global_position + f * (4.2 - i * 0.6) + best.global_basis.x * (1.6 - i * 0.4) + Vector3(0, 1.75, 0), best.global_position + f * 0.8 + Vector3(0, 1.0, 0))

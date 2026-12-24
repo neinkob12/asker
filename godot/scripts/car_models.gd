@@ -100,6 +100,8 @@ static func merged(name: String, lod := "") -> ArrayMesh:
 		out.surface_set_material(out.get_surface_count() - 1, _fix_material(groups[key]["mat"], dummy))
 		out.surface_set_name(out.get_surface_count() - 1, key)
 	root.free()
+	if name in NAMES:
+		CarScreen.dress(out, name, lod == "")
 	cache[name] = out
 	return out
 
@@ -114,6 +116,8 @@ static func parts(name: String) -> Dictionary:
 	var body := root.find_child("Body", true, false) as MeshInstance3D
 	var body_mesh := (body.mesh as ArrayMesh)
 	_replace_materials(body_mesh, dummy)
+	if name in NAMES:
+		body_mesh = CarScreen.dress(body_mesh, name, true)
 	info["body"] = body_mesh
 	info["size"] = body_mesh.get_aabb().size
 	info["aabb"] = body_mesh.get_aabb()

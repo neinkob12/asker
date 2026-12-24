@@ -30,7 +30,7 @@ const SCARE := 9.0                       # m: Leute in der Nähe erschrecken
 const REPAIR_HOUR := 7.0                 # am nächsten Tag ab dieser Uhrzeit ist die neue Scheibe drin
 const BOARD_AFTER := 3.0                 # Spielstunden, bis Platten vor dem Loch hängen
 const UNSEEN := 32.0                     # m: Platten und neue Scheiben kommen nur, wenn du nicht danebenstehst
-const PIECES := 26                       # fallende Stücke je Scheibe
+const PIECES := 49                       # fallende Stücke je Scheibe
 const LYING := 70                        # liegende Scherben je Scheibe
 # Aufteilung der Ladenfronten, wie `layout` und `window` in tools/shop_fronts.py
 const WIDE_DOOR := ["supermarkt", "drogerie", "kaufhaus", "haushalt", "bank", "baeckerei"]

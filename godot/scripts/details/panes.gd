@@ -346,7 +346,7 @@ func _ring(b: Dictionary, delta: float) -> void:
 			(b["node"] as Node).queue_free()
 		return
 	var on := fposmod(float(b["left"]) * 1.6, 1.0) > 0.72
-	(b["light"] as OmniLight3D).light_energy = 3.2 if on else 0.0
+	(b["light"] as OmniLight3D).light_energy = lerpf(0.5, 1.8, _sys.game.get("day_night").night) if on else 0.0
 	(b["mat"] as StandardMaterial3D).emission_energy_multiplier = 7.0 if on else 0.2
 	var s := b["sound"] as AudioStreamPlayer3D
 	if s.stream != null and not s.playing and Sfx.enabled:

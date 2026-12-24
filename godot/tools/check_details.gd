@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Auftrag 67 (docs/details.md): brechende Scheiben, Hydrant, Laternen. Läuft ohne Bild mit --fixed-fps 60:
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_details.gd -- [--nur=glas,strom,luft]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_details.gd -- [--nur=glas,strom,luft,autos]
 
 const D := 1.0 / 60.0
 
@@ -32,7 +32,7 @@ func _count(kind: String) -> Callable:
 
 
 func _initialize() -> void:
-	var only := "glas,strom,luft"
+	var only := "glas,strom,luft,autos"
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--nur="):
 			only = String(a).substr(6)
@@ -56,6 +56,8 @@ func _initialize() -> void:
 		await call("_street", sys.parts["street"])
 	if only.contains("luft"):
 		await _air(sys)
+	if only.contains("autos"):
+		await _cars(sys)
 	for k: String in sys.cost:
 		print("  Kosten %s: %.0f µs im Mittel, höchstens %.0f µs" % [k, sys.cost[k], sys.peak[k]])
 	print("details: %d Prüfungen, %d Fehler" % [checks, fails])
@@ -343,13 +345,51 @@ func _air(sys: Node) -> void:
 			who = p
 	main.player.global_position = who.global_position + Vector3(3, 0.3, 0)
 	await frames(240)
-	for n: String in ["traffic_vehicles"]:
-		for v: Node3D in get_nodes_in_group(n):
-			if air._is_car(v) and air._runs(v):
-				main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
-				break
+	for v: Node3D in sys.cars():
+		if air._runs(v):
+			main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
+			break
 	await frames(120)
 	ok(air.stats["gully"] > 5, "nachts dampft der Gully (%d)" % air.stats["gully"])
 	ok(air.stats["breath"] > 0, "und die Leute hauchen (%d)" % air.stats["breath"])
 	ok(air.stats["exhaust"] > 0, "Auspuff raucht (%d)" % air.stats["exhaust"])
 	ok(air.stats["leaves"] > 0, "hinter Autos wirbelt Laub (%d)" % air.stats["leaves"])
+
+
+# ------------------------------------------------------------------------------------------------------ Autos im Regen
+
+func _cars(sys: Node) -> void:
+	print("Autos im Regen")
+	var screen: GDScript = load("res://scripts/car_screen.gd")
+	var models: GDScript = load("res://scripts/car_models.gd")
+	for n: String in models.NAMES:
+		var body: ArrayMesh = models.parts(n)["body"]
+		var f: Dictionary = screen._mats[n]["frame"] if screen._mats.has(n) else {}
+		var wip := 0
+		for i in body.get_surface_count():
+			var uv: Variant = body.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV2]
+			if body.surface_get_name(i) == "plastic" and uv != null:
+				for u: Vector2 in uv:
+					wip += int(u.x > 0.5)
+		ok(not f.is_empty() and wip > 100 and float(f["w_lang"]) > 0.35 and int(f["taken"]) > 0, "%s: Wischer %.2f m lang, %d alte Dreiecke ersetzt" % [n, f.get("w_lang", 0.0), f.get("taken", 0)])
+	var cars: Node = sys.parts["cars"]
+	cars._look(0.1)
+	var mine: Node3D = null
+	for v: Node3D in cars._near:
+		if v.get("body_mi") != null:
+			mine = v
+	if mine == null:
+		mine = main.spawn_vehicle("kombi", Color(0.4, 0.1, 0.1), Transform3D(Basis.IDENTITY, main.player.global_position + Vector3(0, 3, -6)))
+		main.player.global_position = mine.global_position + Vector3(3, 0.5, 0)
+		cars._look(0.1)
+	mine.set("driven", true)
+	cars._on_weather({"rain": 0.9, "wet": 1.0})
+	await frames(180)
+	ok(cars.stats["wiping"] > 0 and mine.body_mi.get_instance_shader_parameter("wischen") == 1.0, "im Regen wischt es (%d Autos)" % cars.stats["wiping"])
+	cars._set_dirt(mine, 1.0)
+	cars._on_douse({"pos": mine.global_position, "radius": 3.0, "amount": 1.0, "kind": "water"})
+	ok(cars.dirt_of(mine) < 0.8, "Wasser wäscht den Schmutz ab (%.2f)" % cars.dirt_of(mine))
+	cars._on_weather({"rain": 0.0, "wet": 0.6})
+	await frames(180)
+	ok(cars.stats["wiping"] == 0 and mine.body_mi.get_instance_shader_parameter("wischen") == 0.0, "ist es vorbei, liegen die Wischer wieder")
+	mine.set("driven", false)
