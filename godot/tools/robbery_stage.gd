@@ -121,7 +121,7 @@ func customer() -> Vector3:
 	var t: Dictionary = info["till"]
 	var at: Vector3 = t["at"]
 	var pad: Vector3 = (t["pads"][0] as Array)[0]
-	return Vector3((at.x + pad.x) * 0.5, 0.0, at.z + 1.25)
+	return Vector3((at.x + pad.x) * 0.5, 0.0, (at.z + pad.z) * 0.5) + Vector3(0, 0, 1.25).rotated(Vector3.UP, float(t.get("yaw", 0.0)))
 
 
 func clear() -> void:

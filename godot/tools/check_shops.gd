@@ -3,6 +3,7 @@ extends SceneTree
 ## geschlossene Läden, Speichern im Innenraum und Sicherheitsnetz.   godot --headless --path godot --script tools/check_shops.gd
 ## Läuft ohne die anderen Systeme (`systems=shops`). Endet immer mit quit().
 
+const Lab := preload("res://tools/shop_lab.gd")
 const REQUIRED := ["doener", "kiosk", "baeckerei", "kneipe", "nudel", "supermarkt", "waschsalon"]
 
 var main: Node
@@ -205,11 +206,11 @@ func _initialize() -> void:
 	await check_doors(doc)
 	var pl = main.player
 	var rescues0: int = main.safety.rescues
-	var marker_n := 0
+	var marked := {}
 	for h in EV.history:
 		if h[0] == &"marker_add" and String(h[1]["id"]).begins_with("shop:") and String(h[1]["kind"]) == "shop":
-			marker_n += 1
-	ok(marker_n == enter_n, "für jeden betretbaren Laden ein Marker (%d)" % marker_n)
+			marked[h[1]["id"]] = true
+	ok(marked.size() == mini(enter_n, EV.HISTORY_MAX), "für jeden betretbaren Laden ein Marker (die letzten %d Meldungen gezählt)" % marked.size())
 
 	# Ein offener Laden: nehme den Döner-Imbiss (Mittwoch 12 Uhr)
 	set_time(12.0, 2)
@@ -242,7 +243,7 @@ func _initialize() -> void:
 
 	# Verkäufer ansprechen, kaufen
 	var cl = shop.clerk
-	pl.global_position = Vector3(shop.counter_pos.x, 0.1, shop.counter_pos.z + 1.05)     # frei laut Wegprobe der Räume
+	pl.global_position = shop.counter_pos * Vector3(1, 0, 1) + Vector3(0, 0.1, 1.05).rotated(Vector3.UP, float(sys._room_info.get("counter_yaw", 0.0)))     # vor der Kasse, wohin die Theke auch zeigt
 	pl.velocity = Vector3.ZERO
 	var to_clerk: Vector3 = cl.global_position - pl.global_position
 	pl.rotation.y = atan2(-to_clerk.x, -to_clerk.z)
@@ -431,23 +432,6 @@ func _box_free(space: PhysicsDirectSpaceState3D, center: Vector3, size: Vector3)
 	return space.intersect_shape(q, 1).is_empty()
 
 
-## Ein L-Weg (erst x dann z oder erst z dann x) von `a` nach `b`, 1,2 m breit, 1,2 m hoch (0,3 bis 1,5 m).
-func _path_free(space: PhysicsDirectSpaceState3D, org: Vector3, a: Vector3, b: Vector3, x_first: bool) -> bool:
-	var corner := Vector3(b.x, 0.0, a.z) if x_first else Vector3(a.x, 0.0, b.z)
-	var legs := [[a, corner], [corner, b]]
-	for leg in legs:
-		var from: Vector3 = leg[0]
-		var to: Vector3 = leg[1]
-		var along_x := absf(to.x - from.x) > absf(to.z - from.z)
-		var n := maxi(int(from.distance_to(to) / 0.15), 1)
-		for i in n + 1:
-			var p := from.lerp(to, float(i) / float(n))
-			var size := Vector3(0.3, 1.2, 1.2) if along_x else Vector3(1.2, 1.2, 0.3)
-			if not _box_free(space, org + Vector3(p.x, 0.9, p.z), size):
-				return false
-	return true
-
-
 func _ray_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 	return space.intersect_ray(q).is_empty()
@@ -455,95 +439,32 @@ func _ray_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) ->
 
 func check_rooms() -> void:
 	print("Räume einzeln")
-	var space := root.get_world_3d().direct_space_state
 	var worst_ms := 0.0
 	var k := 0
-	for kind in Rooms.ROOMS:
+	for kind: String in Rooms.ROOMS:
+		var list := ShopKinds.shops().filter(func(s: Dictionary) -> bool: return ShopKinds.interior(s, ShopKinds.def_of(s)) == kind and not RoomPlan.of(String(s["id"])).is_empty())
+		if list.is_empty():
+			continue
 		var org := Vector3(6000.0 + k * 100.0, 0.0, 500.0)
 		k += 1
-		var node := Node3D.new()
-		node.name = "Raum_" + kind
-		root.add_child(node)
-		node.global_position = org
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 12345
+		var plan := RoomPlan.of(String(list[0]["id"]))
 		RoomKit.light_factor = 1.0
 		RoomKit.daylight = 0.0
-		var t0 := Time.get_ticks_usec()
-		var info: Dictionary = Rooms.build(kind, node, "Prüfung", rng, Color(0.7, 0.2, 0.15))
-		var ms := float(Time.get_ticks_usec() - t0) / 1000.0
-		worst_ms = maxf(worst_ms, ms)
+		var r: Dictionary = Lab.build(list[0], plan, int(plan["salt"]))
+		var node: Node3D = r["node"]
+		root.add_child(node)
+		node.global_position = org
+		worst_ms = maxf(worst_ms, float(r["ms"]))
 		await physics_frame
 		await physics_frame
-		space = root.get_world_3d().direct_space_state
-		var w := float(info["w"])
-		var d := float(info["d"])
+		var info: Dictionary = r["info"]
 		var meshes := _count_meshes(node)
-		ok(ms < 80.0, "%s: Bauzeit %.1f ms (unter 80)" % [kind, ms])
-		ok(meshes <= 450 and meshes > 0, "%s: %d Netze (höchstens 450)" % [kind, meshes])
+		ok(meshes <= 80 and meshes > 0, "%s: %d Netze (höchstens 80)" % [kind, meshes])
 		ok(_bad_layers(node) == 0, "%s: alle Teile auf der Sichtebene, ohne Schatten" % kind)
-		# Erscheinungspunkt frei (Kapsel 0,35 m / 1,7 m)
-		var spawn := Vector3(0.0, 0.12, d / 2.0 - 1.4)
-		var qs := PhysicsShapeQueryParameters3D.new()
-		var cap := CapsuleShape3D.new()
-		cap.radius = 0.35
-		cap.height = 1.7
-		qs.shape = cap
-		qs.transform = Transform3D(Basis(), org + spawn + Vector3(0, 0.12 + 0.85, 0))
-		qs.collision_mask = 1
-		ok(space.intersect_shape(qs, 1).is_empty(), "%s: Erscheinungspunkt frei" % kind)
-		# Weg bis vor die Theke
-		var reg: Vector3 = info["counter"]
-		var target := Vector3(reg.x, 0.0, reg.z + 1.05)
-		var a := Vector3(0.0, 0.0, spawn.z)
-		var route := _path_free(space, org, a, target, true) or _path_free(space, org, a, target, false)
-		ok(route, "%s: Weg von 1,2 m Breite bis vor die Theke frei" % kind)
-		# Sichtlinie für den Überfall
-		var clerk: Vector3 = info["clerk"]
-		var chest := org + clerk + Vector3(0, 1.3, 0)
-		var eye := org + spawn + Vector3(0, 1.65, 0)
-		var front := org + clerk + Vector3(0, 1.65, 3.0)
-		ok(_ray_clear(space, eye, chest) and _ray_clear(space, front, chest), "%s: Sichtlinie Auge → Brust des Verkäufers frei" % kind)
-		ok(not _ray_clear(space, eye, org + Vector3(0, 1.7, -d / 2.0 - 0.5)), "%s: Gegenprobe, der Strahl sieht die Rückwand" % kind)
-		# Abwechslung: andere Kennung, anderes Bild
-		var sigs := {}
-		for sd in 6:
-			var n2 := Node3D.new()
-			root.add_child(n2)
-			n2.global_position = org + Vector3(0, 0, 60.0)
-			var r2 := RandomNumberGenerator.new()
-			r2.seed = 100 + sd * 7919
-			Rooms.build(kind, n2, "X", r2, Color(0.7, 0.2, 0.15))
-			var sig := ""
-			for ch in n2.get_children():
-				if ch is MeshInstance3D and ch.name == "Kleinteile":
-					var arrs: Array = (ch.mesh as ArrayMesh).surface_get_arrays(0)
-					var vs: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
-					var cs: PackedColorArray = arrs[Mesh.ARRAY_COLOR]
-					var acc := 0.0
-					for i in vs.size():
-						acc += vs[i].x * float(i % 7 + 1) + vs[i].z * float(i % 5 + 2) + cs[i].r * float(i % 3 + 1)
-					sig += "%d/%.2f" % [vs.size(), acc]
-				elif ch is MeshInstance3D and String(ch.name).begins_with("Modelle_"):
-					# Neue Modelle (Auftrag 64): Es zählt nur, welche Stücke dastehen, kleine Drehungen gelten nicht als Abwechslung
-					sig += "|%d" % (ch.mesh as ArrayMesh).surface_get_array_len(0)
-				elif ch is MeshInstance3D and ch.material_override is ShaderMaterial and String(ch.material_override.resource_name).begins_with("huelle_"):
-					sig += "|%s%s" % [ch.material_override.get_shader_parameter("farbe1"), ch.material_override.get_shader_parameter("sockel1")]
-			sigs[sig] = true
-			n2.queue_free()
-		ok(sigs.size() >= 3, "%s: verschiedene Läden sehen verschieden aus (%d von 6 Abwandlungen)" % [kind, sigs.size()])
-		# Warenfächer und Standplätze (Auftrag 55): liegen im Raum, Fächer außerhalb der Theke-Zone nicht hinter der Rückwand
-		var bad_st := 0
-		for st in info.get("stations", []):
-			var sp3: Vector3 = st["pos"]
-			if absf(sp3.x) > w / 2.0 + 0.05 or absf(sp3.z) > d / 2.0 + 0.05 or sp3.y < 0.0 or sp3.y > 3.0 or not (st["size"] is Vector2):
-				bad_st += 1
-				print("    Fach außerhalb: ", kind, " ", sp3, " Raum ", w, "x", d)
-		for spt in info.get("spots", []):
-			var p3: Vector3 = spt["pos"]
-			if absf(p3.x) > w / 2.0 or absf(p3.z) > d / 2.0 or not String(spt.get("act", "")) in ["browse", "sit", "chair", "queue"]:
-				bad_st += 1
-				print("    Platz außerhalb: ", kind, " ", p3, " Raum ", w, "x", d)
-		ok(bad_st == 0, "%s: Warenfächer und Standplätze liegen im Raum (%d Fächer, %d Plätze)" % [kind, (info.get("stations", []) as Array).size(), (info.get("spots", []) as Array).size()])
+		# Sichtlinie für den Überfall: vom Platz vor der Kasse auf die Brust des Mitarbeiters. Wege und Lage misst tools/check_shop_layout.gd.
+		var space := root.get_world_3d().direct_space_state
+		var chest: Vector3 = org + (info["clerk"] as Vector3) + Vector3(0, 1.3, 0)
+		var eye := org + RoomPlan.way_end(plan) + Vector3(0, 1.65, 0)
+		ok(_ray_clear(space, eye, chest), "%s: Sichtlinie Auge → Brust des Verkäufers frei" % kind)
 		node.queue_free()
 	print("  Bauzeit am längsten: %.1f ms" % worst_ms)

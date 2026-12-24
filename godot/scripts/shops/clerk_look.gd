@@ -91,7 +91,7 @@ static func cloth_accent(c: Color) -> Color:
 
 
 static func make(interior: String, shop_id: String, accent := Color(0.62, 0.14, 0.13)) -> Dictionary:
-	var spec: Dictionary = ROOMS.get(interior, ROOMS["kiosk"])
+	var spec: Dictionary = ROOMS.get(SAME.get(interior, interior), ROOMS["kiosk"])
 	var acc := cloth_accent(accent)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("mitarbeiter|" + shop_id)
