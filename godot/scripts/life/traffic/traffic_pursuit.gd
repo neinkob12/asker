@@ -611,13 +611,15 @@ func watch_emergency(v: TrafficVeh, dt: float) -> void:
 
 ## Dürfen die Beamten hier aussteigen und laufen? Nah am Einsatzort überall außer im Gleis, weiter weg nicht in einer Kreuzung oder
 ## ihrer Mündung (dort sperrte der leere Wagen allen den Weg), ganz weit weg gar nicht.
+## Hat er schon zweimal vergeblich zurückgesetzt und einen anderen Weg gesucht, gilt auch das Gleis nicht mehr als Grund: Er stand dort sonst
+## zwei Minuten und verschwand dann samt Besatzung (`STUCK_REMOVE_NEAR`).
 func _may_leave(v: TrafficVeh) -> bool:
-	if v.target_rs < 0.0 or v.in_zone:
+	if v.target_rs < 0.0 or (v.in_zone and v.jam_rounds < 2):
 		return false
 	var d := minf(target_pos(v).distance_to(v.pos), v.goal.distance_to(v.pos) if v.goal.is_finite() else INF)
 	if d < B.EM_FOOT_ANY or (v.jam_rounds >= 2 and d < B.EM_FOOT_LAST):
 		return true
-	if d > B.EM_FOOT_MAX or net.is_arc[v.lane] or net.ring[v.lane] >= 0 or v.s < v.hl + 3.0:
+	if v.in_zone or d > B.EM_FOOT_MAX or net.is_arc[v.lane] or net.ring[v.lane] >= 0 or v.s < v.hl + 3.0:
 		return false
 	return v.front() < v.rstart[v.ri] + net.length[v.lane] - net.hold[v.lane] - 2.0
 
@@ -636,15 +638,29 @@ func _other_way(v: TrafficVeh) -> void:
 	var goal_lane := -1
 	var goal_s := 0.0
 	if v.target_rs >= 0.0:
-		goal_lane = v.route[v.route.size() - 1]
-		goal_s = v.target_rs - v.rstart[v.route.size() - 1]
-	if begin_turn(v, goal_lane, goal_s):
+		# Der Einsatzort liegt mitten auf dem Weg, dahinter geht er bis zu einer Ausfahrt weiter: Mit der letzten Spur als Ziel führe der
+		# Wagen am Einsatz vorbei bis zum Kartenrand
+		var at := v.route.size() - 1
+		while at > 0 and v.rstart[at] > v.target_rs:
+			at -= 1
+		goal_lane = v.route[at]
+		goal_s = v.target_rs - v.rstart[at]
+	# Durch Einbahnstraßen kann das ein Kilometer sein: Dann lieber stehen bleiben, die Beamten laufen den Rest
+	var most := v.target_rs - v.rs + B.EM_DETOUR
+	var opp := opposite(v.lane)
+	if (goal_lane < 0 or opp < 0 or float(net._paths_from(opp)["dist"][goal_lane]) < most) and begin_turn(v, goal_lane, goal_s):
 		return
 	# die nächste Spur meiden (dort klemmt es)
 	var avoid := {}
 	for k in range(v.ri + 1, mini(v.ri + 4, v.route.size())):
 		if not net.is_arc[v.route[k]] and v.route[k] != goal_lane:
 			avoid[v.route[k]] = true
+	if goal_lane >= 0 and not avoid.is_empty():
+		var way := 0.0
+		for k in route_avoiding(net.next[v.lane][0] if net.is_arc[v.lane] else v.lane, goal_lane, avoid):
+			way += net.length[k]
+		if way > most:
+			return
 	if not avoid.is_empty() and reroute(v, goal_lane, goal_s, avoid):
 		sim.stats["em_rerouted"] = int(sim.stats.get("em_rerouted", 0)) + 1
 

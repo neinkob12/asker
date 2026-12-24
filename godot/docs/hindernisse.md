@@ -100,6 +100,8 @@ hinausgeschoben, und der Wagen fuhr mit 87 bis 93 km/h weiter.
   streifen selten einen Pfosten (12 bis 22 cm). Deshalb wirft der Verkehr auf dem Gehweg nichts um: Er kommt dort nicht hin.
 
 Prüfung `tools/check_poles.gd`: `--teil=1/2`, `--teil=2/2` (sechs Modelle, 30/60/100/140 km/h, mittig und Ecke), `--teil=verkehr`.
+Vor jedem Lauf räumt sie Wrackteile weg und verlangt freie Anfahrt: Ein Auto, das in etwas hinein gestellt wird, drückt die Physik durch den Boden, und dann fährt es
+unter dem Mast hindurch (so entstand „Tiefe 0.00“).
 
 ## Der Umriss für Leute (24.12.2026)
 

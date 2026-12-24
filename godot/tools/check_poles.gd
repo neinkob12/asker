@@ -63,9 +63,13 @@ func _player_cars() -> void:
 					i += 1
 					if i % int(part[1]) != int(part[0]) - 1:
 						continue
-					for attempt in 4:                      # stand etwas im Weg (Verkehr, Leute), der nächste Ort
+					var done := false
+					for attempt in 10:                     # stand etwas im Weg (Verkehr, Leute), der nächste Ort
 						if await _hit(kind, spots[(i + attempt * 7) % spots.size()], m, kmh, side):
+							done = true
 							break
+					if not done:
+						ok(false, "%s %s %.0f km/h: ein Ort mit freier Bahn" % [kind, m, kmh])
 
 
 ## Verkehr und Streifen haben keine eigene Physik, sie fahren auf Bahnen: Streift eine Standfläche einen Pfosten? Zwei Minuten an drei
@@ -204,6 +208,10 @@ func _hit(kind: String, spot: Array, model: String, kmh: float, side: float) -> 
 	var right := d.cross(Vector3.UP)
 	main.player.global_position = pole - d * (RUN + 9.0) + Vector3.UP * 0.3
 	await frames(45)
+	_sweep()
+	await frames(2)
+	if not _free_run(pole, d):
+		return false
 	var car = main.spawn_vehicle(model, Color(0.6, 0.2, 0.2), Transform3D(Basis.looking_at(d, Vector3.UP), pole - d * (RUN + 3.0) + Vector3.UP * 0.05))
 	await frames(2)
 	main.enter_vehicle(car)
@@ -220,10 +228,14 @@ func _hit(kind: String, spot: Array, model: String, kmh: float, side: float) -> 
 	var v_in := 0.0
 	var v_low := speed
 	var broke := false
+	var sunk := false
 	for i in int(60.0 * (RUN + 7.0) / speed) + 25:
 		await physics_frame
 		car.test_input = Vector2(1.0 if car.forward_speed() < speed else 0.0, 0.0)
 		var l: Vector3 = car.global_transform.affine_inverse() * pole
+		if car.global_position.y < -1.0:
+			sunk = true                            # durch den Boden: Er führe unter dem Mast hindurch, das sähe hier aus wie „nicht gebremst“
+			break
 		if not _standing(pole):
 			broke = true
 			v_low = minf(v_low, car.linear_velocity.length())
@@ -244,10 +256,33 @@ func _hit(kind: String, spot: Array, model: String, kmh: float, side: float) -> 
 		for i in range(ob.broken.size() - 1, -1, -1):
 			ob.mend(i)
 	await frames(3)
+	if sunk:
+		ok(false, "%-8s %-17s %3.0f km/h: das Auto ist durch den Boden gefallen, bei %s" % [kind, model, kmh, pole])
+		return true
 	if not met and not broke:
 		return false
 	ok(deep < DEEP and (broke or v_low < 0.6 * speed), "%-8s %-17s %3.0f km/h %-7s Tiefe %.2f m, %s, Tempo danach %.0f km/h" % [kind, model, kmh, "Ecke" if side > 0.0 else "mittig", deep, "gebrochen" if broke else "steht", v_low * 3.6])
 	return true
+
+
+## Teile früherer Aufpralle wegräumen: Stünde das nächste Auto auf ihnen, drückte die Physik es durch den Boden.
+func _sweep() -> void:
+	var fx = load("res://scripts/car_fx.gd")
+	for p in fx.parts.duplicate():
+		fx.parts.erase(p)
+		if is_instance_valid(p):
+			p.queue_free()
+
+
+## Ist die Anfahrt jetzt frei, auch von Verkehr und losen Dingen? `_spots` hat nur einmal am Anfang gesucht.
+func _free_run(pole: Vector3, d: Vector3) -> bool:
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.9, 1.2, RUN + 8.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.transform = Transform3D(Basis.looking_at(d, Vector3.UP), pole - d * (box.size.z * 0.5 + 0.35) + Vector3.UP * 0.95)
+	q.collision_mask = 1 | 4 | 32
+	return space.intersect_shape(q, 1).is_empty()
 
 
 func _standing(pole: Vector3) -> bool:
