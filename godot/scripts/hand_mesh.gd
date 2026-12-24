@@ -277,6 +277,8 @@ static func skinned(side: int, tattoo := false) -> ArrayMesh:
 ## Haut aus dem Modell: Ecken, Normalen und Gewichte aus den Daten; die linke Hand ist die gespiegelte rechte.
 static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 	var d := asset()
+	if d.has("mesh"):
+		return _real_mesh(String(d["mesh"]), sx)
 	var vs: Array = d["v"]
 	var ns: Array = d["n"]
 	var bs: Array = d["b"]
@@ -315,6 +317,65 @@ static func _asset_mesh(out: Dictionary, sx: float) -> ArrayMesh:
 	arrays[Mesh.ARRAY_BONES] = out["b"]
 	arrays[Mesh.ARRAY_WEIGHTS] = out["w"]
 	arrays[Mesh.ARRAY_INDEX] = out["i"]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	m.custom_aabb = AABB(Vector3(-0.16, -0.16, -0.34), Vector3(0.32, 0.32, 0.82))
+	return m
+
+
+## Echte Hand aus der Binärdatei von `tools/build_hands_real.py`: Zahl der Ecken und Dreiecke, dann Lage, Normale, Tangente (4), UV, drei Knochen,
+## drei Gewichte, Dreiecke. Die linke Hand ist gespiegelt (auch Tangente und Umlauf).
+static func _real_mesh(path: String, sx: float) -> ArrayMesh:
+	var f := FileAccess.open(path, FileAccess.READ)
+	var n := f.get_32()
+	var tris := f.get_32()
+	var fv := f.get_buffer(n * 12).to_float32_array()
+	var fn := f.get_buffer(n * 12).to_float32_array()
+	var tangents := f.get_buffer(n * 16).to_float32_array()
+	var fu := f.get_buffer(n * 8).to_float32_array()
+	var fb := f.get_buffer(n * 12).to_int32_array()
+	var fw := f.get_buffer(n * 12).to_float32_array()
+	var idx := f.get_buffer(tris * 12).to_int32_array()
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	v.resize(n)
+	nn.resize(n)
+	uv.resize(n)
+	bones.resize(n * 4)
+	weights.resize(n * 4)
+	for k in n:
+		var z := fv[k * 3 + 2]
+		v[k] = Vector3(fv[k * 3] * sx, fv[k * 3 + 1], z)
+		nn[k] = Vector3(fn[k * 3] * sx, fn[k * 3 + 1], fn[k * 3 + 2])
+		uv[k] = Vector2(fu[k * 2], fu[k * 2 + 1])
+		tangents[k * 4] *= sx
+		tangents[k * 4 + 3] *= sx
+		var share := smoothstep(float(WRIST_BLEND[0]), float(WRIST_BLEND[1]), z)
+		for q in 3:
+			var w := fw[k * 3 + q]
+			bones[k * 4 + q] = fb[k * 3 + q]
+			if fb[k * 3 + q] == BONE_ROOT and w > 0.0:
+				bones[k * 4 + 3] = BONE_FOREARM
+				weights[k * 4 + 3] = w * share
+				w *= 1.0 - share
+			weights[k * 4 + q] = w
+	if sx < 0.0:
+		for t in range(0, idx.size(), 3):
+			var keep := idx[t + 1]
+			idx[t + 1] = idx[t + 2]
+			idx[t + 2] = keep
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nn
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	m.custom_aabb = AABB(Vector3(-0.16, -0.16, -0.34), Vector3(0.32, 0.32, 0.82))
@@ -563,7 +624,8 @@ static func sleeve(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) 
 static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: float) -> ArrayMesh:
 	var hoodie := kind == "hoodie"
 	var clear := 0.0125 if hoodie else 0.0085
-	var segs := HandStyle.i("asegs")
+	var real := HandStyle.flag("real")
+	var segs := 56 if real else HandStyle.i("asegs")
 	var folds: Array = []                              # {z, a (Mitte am Umfang), tilt, h, w}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6607
@@ -578,7 +640,7 @@ static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: 
 	var z := z0 + cuff + 0.011
 	while z < 0.352:
 		zs.append([z, 1.0])
-		z += 0.0085 if segs > 16 else 0.013
+		z += 0.005 if real else (0.0085 if segs > 16 else 0.013)
 	zs.append([0.36, 1.0])
 	zs.append([0.38, 0.9])
 	var vs: Array = []
@@ -613,7 +675,7 @@ static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: 
 			var c := cuff_col if in_cuff else sleeve_col
 			var s := 1.0
 			if in_cuff:
-				s = 0.9 if j % 2 == 0 else 1.0                          # Rippen
+				s = 1.0 if real else (0.9 if j % 2 == 0 else 1.0)       # Rippen (echte Hand: aus dem Shader)
 			else:
 				s = clampf(0.9 + float(hs[r][j]) * 34.0, 0.62, 1.06)     # Täler dunkler
 				if zf < z0 + cuff + 0.006:
@@ -621,6 +683,8 @@ static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: 
 				elif j == int(segs * 0.75):
 					s *= 0.84                                         # Naht unten am Arm
 			st.set_color(Color(c.r * s, c.g * s, c.b * s, 1.0))
+			st.set_uv(Vector2(cos(TAU * j / segs), sin(TAU * j / segs)))          # Stoffmuster: Winkel um den Arm (ohne Naht) …
+			st.set_uv2(Vector2(zf, 1.0 if in_cuff else 0.0))                    # … Lage am Arm, Bündchen
 			st.add_vertex(vs[r][j])
 	for r in zs.size() - 1:
 		for j in segs:
@@ -634,12 +698,14 @@ static func _sleeve_folds(kind: String, sleeve_col: Color, cuff_col: Color, z0: 
 
 ## Höhe zu Breite des Handgelenks: die Hände nach echter Anatomie sind dort runder.
 static func _wrist_flat() -> float:
-	return 0.82 if HandStyle.text("file", "") in ["hand_natur", "hand_kante"] else 0.6
+	return 0.82 if HandStyle.text("file", "") in ["hand_natur", "hand_kante", "hand_echt"] else 0.6
 
 
 ## Uhr am Handgelenk (Band, Gehäuse, Zifferblatt mit Leuchtzeichen); Ursprung wie die Hand, Band bei z = 0.03.
 static func watch(strap: Color, case_col: Color) -> ArrayMesh:
 	var kit := ModelKit.new()
+	if HandStyle.flag("real"):
+		return _real_watch(kit, strap, case_col)
 	var secs: Array = []
 	for z in [0.0175, 0.019, 0.046, 0.0475]:
 		var w := _arm_w(float(z)) + (0.0008 if (float(z) < 0.018 or float(z) > 0.047) else 0.0022)
@@ -651,6 +717,27 @@ static func watch(strap: Color, case_col: Color) -> ArrayMesh:
 	kit.box(Vector3(0.0, top + 0.0083, 0.0325), Vector3(0.0016, 0.0008, 0.011), Color(0.8, 0.85, 0.8, ModelKit.POLY), 0.0)     # Zeiger
 	kit.box(Vector3(0.0035, top + 0.0083, 0.0325), Vector3(0.007, 0.0008, 0.0016), Color(0.8, 0.85, 0.8, ModelKit.POLY), 0.0)
 	kit.box(Vector3(0.0188, top + 0.0032, 0.0325), Vector3(0.004, 0.003, 0.004), case_col, 0.0008)                               # Krone
+	return kit.to_mesh()
+
+
+## Uhr der echten Hand: schmales Band, das an der Haut liegt, rundes Gehäuse mit Lünette, Glas, Zeigern und Krone.
+static func _real_watch(kit: ModelKit, strap: Color, case_col: Color) -> ArrayMesh:
+	var secs: Array = []
+	for q in [[0.0195, 0.0004], [0.0202, 0.0024], [0.0225, 0.0032], [0.0365, 0.0032], [0.0388, 0.0024], [0.0395, 0.0004]]:
+		var w := _arm_w(float(q[0])) - 0.0045 + float(q[1])
+		secs.append(_sec(float(q[0]), w, _wrist_flat(), _wrist_flat(), 2.2))
+	kit.tube(secs, 36, func(_p: Vector3, _n: Vector3) -> Color: return strap)
+	var top := (_arm_w(0.0295) - 0.0045) * _wrist_flat() + 0.0015
+	var c := Vector3(0, top, 0.0295)
+	kit.cyl(c + Vector3(0, 0.0035, 0), 1, 0.0178, 0.0065, case_col, 32)
+	kit.cyl(c + Vector3(0, 0.0072, 0), 1, 0.0168, 0.0016, Color(0.10, 0.11, 0.12, ModelKit.METAL), 32)
+	kit.cyl(c + Vector3(0, 0.0079, 0), 1, 0.0142, 0.0008, Color(0.03, 0.045, 0.05, ModelKit.POLY), 32)
+	for k in 12:
+		var a := TAU * k / 12.0
+		kit.box(c + Vector3(sin(a) * 0.0122, 0.0084, cos(a) * 0.0122), Vector3(0.0011, 0.0004, 0.0011), Color(0.8, 0.82, 0.76, ModelKit.POLY), 0.0)
+	kit.box(c + Vector3(0, 0.0086, -0.0045), Vector3(0.0009, 0.0005, 0.0095), Color(0.85, 0.87, 0.82, ModelKit.POLY), 0.0)
+	kit.box(c + Vector3(0.003, 0.0086, 0), Vector3(0.0065, 0.0005, 0.0012), Color(0.85, 0.87, 0.82, ModelKit.POLY), 0.0)
+	kit.box(c + Vector3(0.0188, 0.0035, 0), Vector3(0.0028, 0.003, 0.003), case_col, 0.0008)
 	return kit.to_mesh()
 
 

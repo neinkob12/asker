@@ -76,6 +76,7 @@ static func apply(hit: Dictionary, dir: Vector3, def: Dictionary, shooter_pos: V
 	var ped := ped_of(col)
 	if ped != null:
 		var alive_before := not ped.dead
+		ped.blade_hit = bool(def.get("blade", false))
 		var r := ped.take_shot(dir, float(def.get("damage", 10.0)) * scale, shooter_pos, pos, def.get("zones", {}))
 		out["kind"] = "ped"
 		out["ped"] = ped

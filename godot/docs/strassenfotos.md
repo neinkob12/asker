@@ -14,13 +14,12 @@ abgelesen, 386 Hausteile stehen in der Denkmalliste. Alle übrigen Farben und Fa
 | Geobasis NRW, Gebäudereferenzen (`ogc-api.nrw.de`) | amtliche Hausnummern mit Lage | dl-de/zero-2-0 | offen |
 | OpenStreetMap (`api.openstreetmap.org`) | Geschosse, Parken, Radwege, Beläge, Bäume, Bügel, Laternen | ODbL 1.0 | offen |
 | Panoramax (`api.panoramax.xyz`) | Straßenfotos mit Ort, Blickrichtung, Datum | CC BY-SA 4.0 | offen; höchstens 1000 Fotos je Abfrage, darum kleinere Kacheln |
+| **Mapillary** (`graph.mapillary.com`) | 9.532 Straßenfotos auf unserer Karte, davon 2.813 als 360°-Bild (7680 × 3840, Mai bis September 2026), mit Lage und Drehung der Kamera | CC BY-SA 4.0 | kostenloser Schlüssel als Netzwerk-Geheimnis der Umgebung, nie im Chat oder Repo; Bilder kommen von `scontent-iad3-1.xx.fbcdn.net` |
 | Listen der Baudenkmäler (Wikipedia) | Denkmal ja/nein, Baujahr | CC BY-SA 4.0 | offen |
 | Wikimedia Commons | Hausfotos mit Straße und Hausnummer im Namen | meist CC BY-SA 4.0 | offen, stark gedrosselt |
 
 Gesucht und nicht benutzbar (23.12.2026):
 
-- **Mapillary**: enthält Fahrten durch die Südstadt (belegt über den Datensatz StreetSurfaceVis auf Zenodo, elf Fotos auf unserer Karte, Lage zu ungenau für einzelne Häuser). Braucht einen kostenlosen Schlüssel; der gehört in
-  die Netzwerk-Geheimnisse der Umgebung für `graph.mapillary.com`, nie in den Chat oder ins Repo. Vermutlich die ergiebigste freie Quelle, die noch fehlt.
 - **Kameraauto der Stadt Köln** (Cyclomedia): nur für die Verwaltung, keine freie Lizenz gefunden. **Cityscapes**: nur für Forschung. **Global Streetscapes**: besteht nur aus Mapillary und KartaView.
 - **3D-Mesh NRW** (Luftbilder als texturiertes Modell, ganzes Land): von hier nicht erreichbar, Lizenz nicht geprüft. Ebenso Luftbilder und Laserscan (`opengeodata.nrw.de`, `wms.nrw.de`) und das Geoportal der Stadt.
 - **KartaView**: falsches Zertifikat, die Prüfung wird nicht umgangen. **Mapilio**: Schnittstelle meldet Fehler.
@@ -36,6 +35,7 @@ erfunden, auch wenn sie auf dem Foto stehen. Quellen stehen in `scripts/credits.
 ```
 python3 tools/photo_index.py         Schritt 1: Wo gibt es Fotos? → tools/kiez/<name>-fotos.json, docs/fotos-<name>.md, docs/bilder/fotos-<name>.png
                                      tools/kiez/<name>-gesehen.json: von Hand nach dem Ansehen eintragen (eine Zeile je Haus)
+python3 tools/photo_fronts.py laden | lage | boegen     Hausfronten aus den 360°-Bildern gerade herausrechnen, beschriftet mit der amtlichen Adresse (zum Ablesen)
 python3 tools/house_facts.py         Schritt 2: Steckbrief je Haus   → tools/kiez/<name>-haeuser.json
 python3 tools/street_facts.py        Schritt 2: Steckbrief je Straße → tools/kiez/<name>-strassen.json
 python3 tools/build_facades.py --alles        Schritt 3: baut die Häuser danach (tools/house_known.py), dann godot --import
@@ -51,16 +51,27 @@ Jede Angabe steht als `[Wert, Sicherheit, Quelle]`:
 | Sicherheit | Bedeutung |
 | --- | --- |
 | `gemessen` | aus LoD2 gerechnet: `traufe`, `first`, `dach` (flat, gabled, mansard, giebel), `neigung`, `staffel` |
-| `gesehen` | jemand hat es auf einem Foto gesehen: `farbe`, `material` (klinker, stuck, putz), `achsen`, `fenster`, `sturz`, `rahmung`, `schmuck`, `gurt`, `unten`, `gaube`, `dachfarbe`, `erker`, `balkon` |
+| `gesehen` | jemand hat es auf einem Foto gesehen: `bau`, `farbe`, `material` (klinker, stuck, putz), `achsen`, `fenster`, `sturz`, `rahmung`, `schmuck`, `gurt`, `unten`, `gaube`, `dachfarbe`, `erker`, `balkon` |
 | `kartiert` | aus OpenStreetMap: `geschosse` |
 | `geschätzt` | `geschosse` aus der Traufhöhe und der Geschosshöhe bekannter Häuser derselben Straße |
 
 Was fehlt, steht nicht da; dort würfelt weiter `facade_plan.py`. Sieht man ein Haus auf einem Foto (`material` ist gesetzt), gilt auch: Was nicht genannt ist (Erker,
 Balkon), gibt es nicht. Widerspricht ein Foto der Messung, gewinnt das Foto (Merowingerstraße 48: LoD2 kennt dort nur einen flachen Kasten, das Foto zeigt eine Mansarde).
 
-**Felder zum Eintragen** (`suedstadt-gesehen.json`): `farbe`, `schmuck`, `sockel`, `dachfarbe` als `#rrggbb` ohne Licht und Schatten; `fenster` oberlicht, zwei, ungleich, eine, sprossen;
+**Felder zum Eintragen** (`suedstadt-gesehen.json`): `farbe`, `schmuck`, `sockel`, `dachfarbe` als `#rrggbb` ohne Licht und Schatten; `fenster` oberlicht, zwei, ungleich, eine, sprossen, band (Fensterband, nur Nachkriegsbau);
+`bau` altbau, schlicht, nachkrieg, klinker, naturstein (entscheidet den Haustyp; `material: klinker` gibt jedem davon eine Ziegelwand, ein Klinkerhaus mit geraden Stürzen, Gesimsen je Geschoss und `schmuck` wird
+Gründerzeit mit Stuck auf Ziegel);
 `sturz` gerade, bogen, rund; `rahmen` weiss, gruen, braun, grau, rot, anthrazit; `gurt` 0 bis 2; `unten` [Farbe Erdgeschoss, Zahl der so gestrichenen Geschosse, Farbe der oberen davon];
 `gaube` rund, giebel, schlepp, keine; dazu immer `quelle` mit Urheber und Datum. Farben von Fotos dämpft `_calm` in `facade_plan.py`, weil Sonne und Farbstimmung sie im Spiel satter machen.
+
+## Fronten aus 360°-Fotos (`tools/photo_fronts.py`)
+
+Mapillary kennt Lage und Drehung jeder Aufnahme, LoD2 jede Hauswand: Damit rechnet das Werkzeug jede Front gerade heraus und beschriftet sie mit der amtlichen Adresse. Die Lage der Aufnahme ist bis etwa 5 m falsch;
+sie wird verschoben, bis die Dachlinie am Himmel zu den amtlichen Dachhöhen passt (Aufnahmen einer Fahrt gemeinsam, Bäume zählen nicht). Danach sitzen viele Fronten auf unter einen Meter, einzelne liegen noch bis 5 m daneben.
+Deshalb zeigen die Bögen die Nachbarhäuser mit Nummer und Traufhöhe: **Zuordnung an Hauskanten, Breite und Höhensprüngen prüfen, nicht der roten Linie glauben.**
+
+Stand 24.12.2026: 1.002 Häuser auf 167 Bögen, davon 868 abgelesen, 134 weggelassen (verdeckt, eingerüstet, Zuordnung unklar). Insgesamt stehen 904 Adressen in `suedstadt-gesehen.json` (vorher 212). Gelesen haben zwei Helfer nach
+Anleitung, stichprobenweise gegengeprüft (neun Bögen). Ein neuer Ausschnitt braucht nur eine andere Kartenfläche in `kiez_data.AREA` und die drei Schritte `laden`, `lage`, `boegen`.
 
 ## Einbau
 
@@ -98,6 +109,7 @@ Eine Bildrate hat niemand gemessen.
 Unterschiede liegen in der Schwankung. `census.gd` schätzt am Standort Merowingerstraße 0,84 Mio. Dreiecke (vorher 0,84) bei 942 Zeichenaufrufen (vorher 919), an der Bonner Straße 0,90 Mio. (vorher 0,81)
 bei 864 (vorher 818): mehr Gauben und Rahmungen. Eine Bildrate hat niemand gemessen, gesehen sind nur Standbilder aus dem Software-Renderer.
 
-**Bekannte Abweichungen:** Roter Klinker und rosa Putz wirken im Spiel kräftiger als auf dem Foto. Zwillingsfenster in nur einer Achse und Lisenen kennt der Baukasten nicht. Farben sind nach Augenmaß von Fotos mit
-wechselndem Licht genommen. Unsicher zugeordnet sind Karolingerring 4, 8, 10, 12, 32, 34, Ubierring 7, 9, 21, 27 bis 33, 40 und einzelne Nummern der Severinstraße und am Kartäuserwall. Von 227 Hausfotos auf Wikimedia Commons ist erst ein Teil
-angesehen: Der Server gibt nur alle paar Minuten eines heraus.
+**Bekannte Abweichungen:** Farben sind nach Augenmaß von Fotos mit wechselndem Licht genommen. Der Baukasten kennt nicht: Zwillingsfenster in nur einer Achse, Lisenen, farbige Brüstungsbänder, Platten- und Fliesenfassaden,
+Treppenhausachsen mit versetzten Fenstern, runde Erker, vorgestellte Stahlbalkone, Garagen und Durchfahrten, Staffelgeschosse mit Terrasse, geschweifte Giebel. Balkone, Erker und Gauben sitzen an gewürfelten Achsen.
+Rund 530 Häuser an der Straße haben weiter erfundene Farben, vor allem hinter Bäumen und in Höfen. Unsicher zugeordnet: Vondelstraße 47, 47a, 49, Vorgebirgstraße 11, 12, 21, Volksgartenstraße 3, Ubierring 39, 41, 44, Zugweg 14,
+Im Ferkulum 13 bis 60, Annostraße 19, 19a, 50.
