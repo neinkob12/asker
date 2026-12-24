@@ -10,6 +10,8 @@ extends Node
 var body: Node3D
 var danger := Vector3.INF                 # daher kam die letzte Gefahr
 var _driver_leaves := false
+## Ohne den Namen des Autoloads: Dieses Skript hängt am Verkehr, den auch Prüfskripte vor dem Start der Autoloads laden.
+var _events: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Events")
 
 
 func setup(b: Node3D) -> void:
@@ -21,13 +23,13 @@ func setup(b: Node3D) -> void:
 		transit.riders.alarmed.connect(_on_alarmed)
 		transit.riders.struck.connect(_on_rider_struck)
 		transit.riders.fled.connect(_on_fled)
-	Events.on("crime", _on_crime)
-	Events.on("vehicle_shot", _on_vehicle_shot)
+	_events.on("crime", _on_crime)
+	_events.on("vehicle_shot", _on_vehicle_shot)
 
 
 func _exit_tree() -> void:
-	Events.off("crime", _on_crime)
-	Events.off("vehicle_shot", _on_vehicle_shot)
+	_events.off("crime", _on_crime)
+	_events.off("vehicle_shot", _on_vehicle_shot)
 
 
 ## Der Fahrer will hinaus, sobald der Bus steht und die Türen offen sind.
