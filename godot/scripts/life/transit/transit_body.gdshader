@@ -72,7 +72,7 @@ void fragment() {
 		CLEARCOAT = lack * (1.0 - 0.85 * staub);
 		CLEARCOAT_ROUGHNESS = 0.05 + 0.2 * staub;
 		vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(n + (VIEW_MATRIX * vec4(blech, 0.0)).xyz)), 0.0)).xyz);
-		EMISSION = platz_spiegel(r, 0.15 + 0.4 * staub) * schlick(0.04, abs(dot(n, VIEW))) * lack * (1.0 - 0.8 * staub);
+		EMISSION = auto_spiegel(r, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, 0.15 + 0.4 * staub) * schlick(0.04, abs(dot(n, VIEW))) * lack * (1.0 - 0.8 * staub);
 		// unter dem Wagen und in tiefen Fugen kommt kaum Licht an
 		AO = mix(0.45, 1.0, smoothstep(0.10, 0.60, height));
 		AO_LIGHT_AFFECT = 0.3;

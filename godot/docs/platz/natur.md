@@ -3,8 +3,8 @@
 Bäume, geparkte Autos, abgestellte Räder und die Außenhaut von Bahn und Bus rund um den Chlodwigplatz. Alles liegt neben dem alten Bestand
 und schaltet mit dem Vorzeige-Platz um (`docs/platz.md`); Kollision, Schäden, Hindernisse und Wegenetz bleiben die alten.
 
-Bilder vorher und nachher: `docs/bilder/platz-natur/` (`…_aus.jpg`, `…_an.jpg`). `p4_tag`, `p4_abend` und `p4_nachtregen` sind mit dem neuen
-Licht aus `claude/f68-licht` gerechnet, dort ist nur dieser Teil einmal aus und einmal an.
+Bilder vorher und nachher: `docs/bilder/platz-natur/` (`…_aus.jpg`, `…_an.jpg`). Bei `p4_tag`, `p4_abend` und
+`p4_nachtregen` ist der ganze Vorzeige-Platz einmal aus und einmal an, also mit Licht, Straße und Häusern der anderen Teile.
 
 ## Was wo steht
 
@@ -35,7 +35,8 @@ Licht aus `claude/f68-licht` gerechnet, dort ist nur dieser Teil einmal aus und 
 - Geparkte Autos zeigen sie in der Nähe (rund 15 m und mehr, je nach Zelle), als eigenes Sammelbild, das in der Liste `mmis`
   des geparkten Autos steht. Deshalb nehmen Einsteigen, Wegstoßen und platte Reifen es von selbst mit. Schatten wirft weiter die grobe Stufe.
 - **Lack, Kunststoff und Scheiben** sind neu für alle Autos im Spiel (Zweig `platz_an` in `paint`, `autoplastik`, `autoscheibe`): Klarlack,
-  Metallflocken, blasse Spiegelung von Himmel und Häuserzeile, Straßenstaub unten. Hinter heilen Scheiben rechnet ein Strahl Sitze,
+  Metallflocken, Spiegelung des Platzes (`auto_spiegel` in `lack.gdshaderinc`: Rundbild am Platz, sonst die gerechnete Straße; nicht über
+  4,5 % von vorn drehen, sonst sieht es mit den Sonden nach Chrom aus), Straßenstaub unten. Hinter heilen Scheiben rechnet ein Strahl Sitze,
   Armaturenbrett und Lenkrad (Maße je Modell aus `CarGlass.layout_of`). Gesprungenes Glas bleibt das alte (`autoglas.gdshader`).
 - **Fahrende und fahrbare Autos** (`AutoFein`): die nächsten acht bis 32 m (mittel: drei bis 14 m) tragen dasselbe feine Netz als Kind „Fein“. Das alte bleibt
   darunter und trägt Schatten, Scheiben samt Sprüngen, Leuten und Blut, Splitter und Wischer; seine übrigen Flächen sind mit `verborgen` überschrieben.
@@ -91,8 +92,8 @@ zwischen zwei Läufen, weil Leute und Verkehr dazukommen. Es ist **keine Bildrat
 
 ## Ehrlich: was noch nach Spiel aussieht
 
-- **Autos:** Der Umriss ist der alte, weil Schäden, Türen und Kontakte an ihm hängen: große Räder, massige C-Säule. Die Umgebung spiegelt sich nur
-  gerechnet, nicht wirklich: Im Lack steht eine Häuserzeile, aber nicht die gegenüber. Nachts bleiben an feinen Kanten einzelne helle Punkte.
+- **Autos:** Der Umriss ist der alte, weil Schäden, Türen und Kontakte an ihm hängen: große Räder, massige C-Säule. Im Lack steht
+  das Rundbild des Platzes, dazu spiegeln die Reflexionssonden: die richtige Straße, aber keine Leute und keine anderen Autos. Nachts bleiben an feinen Kanten einzelne helle Punkte.
 - Rinde der Stämme aus der Nähe: gutes Muster, aber glatter Umriss. Laub wirkt in der Mittagssonne eher satt grün.
 - Bahn und Bus haben nur neue Oberflächen, das Netz ist das alte. Einsatzwagen haben neuen Lack, aber das alte Netz. Fahrbare Räder sind die alten.
 - Bäume außerhalb des Kreises sind die alten; am Rand stehen beide Sorten nebeneinander.

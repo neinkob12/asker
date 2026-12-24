@@ -5,6 +5,7 @@ render_mode cull_back;
 #include "../common.gdshaderinc"
 #include "../material.gdshaderinc"
 #include "../tropfen.gdshaderinc"
+#include "../platz.gdshaderinc"
 #include "lack.gdshaderinc"
 #include "teile.gdshaderinc"
 
@@ -41,7 +42,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.3;
 	vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
 	float f = schlick(0.04, abs(dot(NORMAL, VIEW)));
-	EMISSION = platz_spiegel(r, clamp(rau * 2.0, 0.0, 1.0)) * mix(vec3(f), farbe * 0.8, metall) * spiegel * (1.0 - staub) * frei * frei;
+	EMISSION = auto_spiegel(r, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, clamp(rau * 2.0, 0.0, 1.0)) * mix(vec3(f), farbe * 0.8, metall) * spiegel * (1.0 - staub) * frei * frei;
 	if (lampe > 0.5) {
 		EMISSION += lampe < 1.5 ? vec3(1.0, 0.86, 0.66) * COLOR.rgb * (v_teil.x < 0.0 ? lampen.x : lampen.y) : vec3(1.0, 0.03, 0.02) * lampen.z;
 	}
