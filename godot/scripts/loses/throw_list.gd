@@ -98,11 +98,11 @@ const WORLD := {
 ## Was vor welchen Läden herumsteht (Teil `lots`): Ladenart → [Ding, Zahl, Wahrscheinlichkeit]
 const LOTS := {
 	"kiosk": [["beer", 2, 0.9], ["can", 2, 0.8], ["cup", 1, 0.6]], "kneipe": [["bottle", 2, 0.8], ["beer", 1, 0.5]], "bar": [["bottle", 2, 0.7], ["beer", 1, 0.4]], "club": [["bottle", 3, 0.8], ["beer", 2, 0.7]],
-	"supermarkt": [["egg", 6, 1.0], ["milk", 1, 0.7], ["tomato", 3, 0.9], ["yogurt", 2, 0.6], ["pickles", 1, 0.6], ["tin", 2, 0.7]], "feinkost": [["tomato", 2, 0.8], ["onion", 2, 0.7], ["pickles", 1, 0.7], ["egg", 3, 0.5]],
-	"getraenke": [["limo", 2, 1.0], ["beer", 3, 1.0]], "baeckerei": [["bread", 3, 1.0], ["cup", 1, 0.7]], "cafe": [["cup", 2, 0.7], ["cup_ceramic", 1, 0.5]], "eis": [["cup_empty", 1, 0.6]],
-	"blumen": [["pot", 3, 1.0]], "haushalt": [["paint", 2, 1.0], ["pot", 1, 0.5]], "sonderposten": [["paint", 2, 1.0], ["tennis", 2, 0.8], ["ball", 1, 1.0]], "spielwaren": [["ball", 1, 1.0], ["tennis", 2, 0.9]],
-	"pizzeria": [["tomato", 2, 0.5], ["onion", 1, 0.5]], "doener": [["onion", 2, 0.7], ["tomato", 2, 0.6]], "imbiss": [["cup_empty", 1, 0.6], ["onion", 1, 0.4]], "restaurant": [["bottle", 1, 0.3], ["limo", 1, 0.2]], "reformhaus": [["apple", 3, 1.0], ["banana", 2, 0.8]],
-	"laden": [["cup_empty", 1, 0.3], ["tin", 1, 0.25]], "nudel": [["egg", 3, 0.4]], "waschsalon": [["cup", 1, 0.6]], "fahrrad": [["tennis", 1, 0.8]], "metzger": [["onion", 1, 0.4]],
+	"supermarkt": [["egg", 6, 1.0], ["milk", 3, 0.7], ["tomato", 5, 0.9], ["yogurt", 4, 0.6], ["pickles", 3, 0.6], ["tin", 2, 0.7]], "feinkost": [["tomato", 5, 0.8], ["onion", 5, 0.7], ["pickles", 3, 0.7], ["egg", 6, 0.5]],
+	"getraenke": [["limo", 2, 1.0], ["beer", 3, 1.0]], "baeckerei": [["bread", 5, 1.0], ["cup", 1, 0.7]], "cafe": [["cup", 2, 0.7], ["cup_ceramic", 1, 0.5]], "eis": [["cup_empty", 1, 0.6]],
+	"blumen": [["pot", 3, 1.0]], "haushalt": [["paint", 2, 1.0], ["pot", 1, 0.5]], "sonderposten": [["paint", 2, 1.0], ["tennis", 4, 0.8], ["ball", 1, 1.0]], "spielwaren": [["ball", 1, 1.0], ["tennis", 4, 0.9]],
+	"pizzeria": [["tomato", 5, 0.5], ["onion", 5, 0.5]], "doener": [["onion", 5, 0.7], ["tomato", 5, 0.6]], "imbiss": [["cup_empty", 1, 0.6], ["onion", 5, 0.4]], "restaurant": [["bottle", 1, 0.3], ["limo", 1, 0.2]], "reformhaus": [["apple", 6, 1.0], ["banana", 3, 0.8]],
+	"laden": [["cup_empty", 1, 0.3], ["tin", 1, 0.25]], "nudel": [["egg", 6, 0.4]], "waschsalon": [["cup", 1, 0.6]], "fahrrad": [["tennis", 4, 0.8]], "metzger": [["onion", 5, 0.4]],
 }
 
 

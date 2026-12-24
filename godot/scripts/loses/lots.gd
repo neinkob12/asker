@@ -7,6 +7,7 @@ extends Node3D
 ## Essen liegt nie auf dem Pflaster, sondern in einer flachen Klappkiste (halb hoch): Plätze darin (quer, vor), Boden der Kiste
 const IN_CRATE := ["egg", "tomato", "onion", "apple", "orange", "banana", "bread", "yogurt", "milk", "pickles", "tennis"]
 const CRATE_SLOTS := [Vector2(-0.16, 0.05), Vector2(0.0, 0.05), Vector2(0.16, 0.05), Vector2(-0.16, -0.08), Vector2(0.0, -0.08), Vector2(0.16, -0.08)]
+const CRATE_FLOOR := 0.05               # m: die Ware liegt auf Papier, so sieht man sie über den Rand
 const CRATE_SCALE := Vector3(1.0, 0.5, 1.0)
 const B := preload("res://scripts/loses/loses_balance.gd")
 
@@ -87,9 +88,9 @@ func _plan(count := 0) -> void:
 				continue
 			var base := side * (1.25 + 0.62 * n + r.randf() * 0.2)
 			var crate := String(row[0]) in IN_CRATE
-			var out := 0.3 + r.randf() * 0.05
+			var out := 0.23 + r.randf() * 0.04
 			for i in mini(int(row[1]), CRATE_SLOTS.size()):
-				spots.append({"id": "%s:%s%d" % [id, row[0], i], "kind": row[0], "door": door, "face": face, "side": base + (0.0 if crate else i * 0.17 * side), "out": out if crate else 0.32 + r.randf() * 0.18, "crate": "%s:%s" % [id, row[0]] if crate else "", "slot": i, "yaw": r.randf() * TAU, "look": r.randi() % 5})
+				spots.append({"id": "%s:%s%d" % [id, row[0], i], "kind": row[0], "door": door, "face": face, "side": base + (0.0 if crate else i * 0.17 * side), "out": out if crate else 0.14 + r.randf() * 0.14, "crate": "%s:%s" % [id, row[0]] if crate else "", "slot": i, "yaw": r.randf() * TAU, "look": r.randi() % 5})
 			n += 1
 			side = -side
 
@@ -122,6 +123,9 @@ func step(delta: float) -> void:
 			(t as Node).queue_free()
 			live.erase(id)
 	_drop_crates(me)
+	var car: Variant = _sys.get("game").get("current_vehicle")
+	if car is Node3D and is_instance_valid(car):
+		_ram(car)
 	if live.size() >= B.LOT_MAX:
 		return
 	for k in 40:
@@ -145,7 +149,13 @@ func _set_out(s: Dictionary) -> bool:
 	var way := PhysicsRayQueryParameters3D.create(from, from + across * float(s["side"]), 1 | 4 | PhysProps.LAYER | 128)
 	if not space.intersect_ray(way).is_empty():
 		return false
-	var p: Vector3 = s["door"] + face * float(s["out"]) + across * float(s["side"])
+	# an die Hauswand rücken: Die Tür liegt je nach Haus vor oder hinter ihr
+	var line: Vector3 = s["door"] + across * float(s["side"]) + Vector3(0, 0.35, 0)
+	var back := PhysicsRayQueryParameters3D.create(line + face * 1.3, line - face * 1.2, 1)
+	var wall := space.intersect_ray(back)
+	if wall.is_empty() or (wall["normal"] as Vector3).dot(face) < 0.8:
+		return false
+	var p := (wall["position"] as Vector3) - Vector3(0, 0.35, 0) + face * float(s["out"])
 	var down := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.9, 0), p + Vector3(0, -0.8, 0), 1 | PhysProps.LAYER | 128)
 	var hit := space.intersect_ray(down)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.9 or (hit["position"] as Vector3).y > (s["door"] as Vector3).y + 0.3:
@@ -157,7 +167,7 @@ func _set_out(s: Dictionary) -> bool:
 	if s["crate"] != "":
 		_crate(s["crate"], Transform3D(Basis(across, Vector3.UP, -face), hit["position"]))
 		var slot: Vector2 = CRATE_SLOTS[s["slot"]]
-		at += across * slot.x + face * slot.y + Vector3(0, 0.015, 0)
+		at = (crates[s["crate"]] as Node3D).global_position + across * slot.x + face * slot.y + Vector3(0, CRATE_FLOOR + 0.012, 0)
 	var t := Throwable.create(s["kind"], s["look"])
 	t.stays = true
 	t.set_meta("lot", s["id"])
@@ -177,7 +187,46 @@ func _crate(id: String, at: Transform3D) -> void:
 	add_child(mi)
 	mi.global_transform = Transform3D(at.basis.orthonormalized().scaled_local(CRATE_SCALE), at.origin)
 	crates[id] = mi
+	# Boden und Ränder nur für Wurfdinge und Getragenes (Ebene der `PhysProps`), Autos kennen die Ebene nicht
+	var body := StaticBody3D.new()
+	body.collision_layer = PhysProps.LAYER
+	body.collision_mask = 0
+	for w: Array in [[Vector3(0.54, 0.04, 0.38), Vector3(0, CRATE_FLOOR - 0.02, 0)], [Vector3(0.54, 0.12, 0.02), Vector3(0, 0.06, 0.18)], [Vector3(0.54, 0.12, 0.02), Vector3(0, 0.06, -0.18)],
+			[Vector3(0.02, 0.12, 0.38), Vector3(0.26, 0.06, 0)], [Vector3(0.02, 0.12, 0.38), Vector3(-0.26, 0.06, 0)]]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = w[0]
+		shape.shape = box
+		shape.position = w[1]
+		body.add_child(shape)
+	add_child(body)
+	body.add_collision_exception_with(_sys.get("game").get("player"))
+	body.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
+	mi.tree_exiting.connect(body.queue_free)
 	WalkBlocks.put("loses:" + id, [WalkBlocks.from_box(mi.global_transform, mi.mesh.get_aabb())])
+
+
+## Ein Auto fährt durch die Auslage: Die Kiste ist weg, was darin lag, kullert davon.
+func _ram(car: Node3D) -> void:
+	var v: Vector3 = car.get("linear_velocity")
+	if v.length() < 2.0:
+		return
+	for id: String in crates.keys():
+		var mi := crates[id] as Node3D
+		var off := car.global_transform.affine_inverse() * mi.global_position
+		if absf(off.x) > 1.25 or absf(off.z) > 2.7:
+			continue
+		(_sys.get("audio") as LosesAudio).play_at("plastic", mi.global_position, 2.0)
+		for s: Dictionary in spots:
+			if s["crate"] == id:
+				var t: Variant = live.get(s["id"])
+				if is_instance_valid(t):
+					(t as RigidBody3D).sleeping = false
+					(t as RigidBody3D).linear_velocity = v * 0.6 + Vector3(sin(float(s["yaw"])), 2.0, cos(float(s["yaw"])))
+				taken[s["id"]] = _day
+		WalkBlocks.drop("loses:" + id)
+		mi.queue_free()
+		crates.erase(id)
 
 
 func _drop_crates(me: Vector3, all := false) -> void:

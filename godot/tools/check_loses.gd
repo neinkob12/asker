@@ -490,10 +490,30 @@ func _rollen() -> void:
 		waited += 10
 		await frames(10)
 	ok(lots.live.size() >= 3, "beim Näherkommen liegen sie da (%d)" % lots.live.size())
+	await frames(90)
+	# die erste Stelle kann verstellt sein: durch die Läden gehen, bis irgendwo eine Kiste steht
+	var tries := 0
+	for s in lots.spots:
+		if not lots.crates.is_empty() or tries > 14:
+			break
+		if s["crate"] != "" and s["slot"] == 0:
+			tries += 1
+			pl.global_position = (s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.2, 0)
+			await frames(60)
 	await frames(60)
+	var which: String = lots.crates.keys()[0] if not lots.crates.is_empty() else ""
+	var box: Node3D = lots.crates.get(which)
+	ok(box != null, "Essen liegt in einer Kiste (nach %d weiteren Läden: %s)" % [tries, which])
+	if box != null:
+		var inside := 0
+		for id in lots.live:
+			var off: Vector3 = box.global_position - lots.live[id].global_position
+			if String(id).begins_with(which) and absf(off.x) < 0.35 and absf(off.z) < 0.35 and off.y < -0.04:
+				inside += 1
+		ok(inside >= 2, "und bleiben darin (%d)" % inside)
 	var hang := 0
 	for id in lots.live:
-		if is_instance_valid(lots.live[id]) and absf(lots.live[id].global_position.y - (spot["door"] as Vector3).y) > 1.0:
+		if is_instance_valid(lots.live[id]) and absf(lots.live[id].global_position.y - pl.global_position.y) > 1.6:
 			hang += 1
 	ok(hang == 0, "keines schwebt oder ist durch den Boden gefallen")
 	if not lots.live.is_empty():
