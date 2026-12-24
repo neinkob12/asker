@@ -42,7 +42,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"new": "1", "systems": "details,shops,obstacles,figures,life", "nopatrol": "1", "nocustomers": "1", "hour": opts["stunde"], "weather": opts["wetter"]}
+	main.args = {"new": "1", "systems": "details,shops,obstacles,figures,life" + (",traffic" if opts["szene"] in ["autos", "luft"] else ""), "nopatrol": "1", "nocustomers": "1", "hour": opts["stunde"], "weather": opts["wetter"]}
 	root.add_child(main)
 	RenderingServer.render_loop_enabled = false
 	while not main.game_ready:
