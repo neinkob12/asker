@@ -39,6 +39,7 @@
 | `fonts/Barlow*.ttf` | Schrift der Anzeigen: Barlow Condensed und Barlow Semi Condensed | **The Barlow Project Authors** (Jeremy Tribby, `github.com/jpt/barlow`), **SIL Open Font License 1.1**, unverändert. Lizenztext: `fonts/OFL.txt`. |
 | `ui/hud_icons.png` | Symbole der Anzeigen (55 Formen: Stern, Geld, Läden, Hände …) | Selbst gezeichnet mit `tools/build_hud_icons.py` (Vielecke in Python), keine fremden Vorlagen. Eigene Arbeit des Projekts. |
 | `platz/licht/himmel_*.res` | Himmel am Vorzeige-Platz (fünf HDR-Halbkugeln) | **Poly Haven** (polyhaven.com), **CC0 1.0**: `kloofendal_48d_partly_cloudy_puresky`, `kloppenheim_06_puresky`, `qwantani_dusk_1_puresky`, `kloppenheim_07_puresky`, `overcast_soil_puresky`. Gepackt mit `tools/build_himmel.py`. `platz/licht/voxel_*.res` sind aus der eigenen Stadt gerechnet (`tools/build_licht.gd`). |
+| `alltag/`, `audio/alltag/` | Dinge in den Händen der Leute, Schachtisch, Schlaflager, Tiere (Hunde, Katzen, Ratte, Fuchs, Spatz, Möwe) und ihre Klänge (Auftrag 69) | Selbst gemacht: Modelle und Bilder mit `tools/build_alltag.py`, Tiere mit `tools/build_animals.py` (Formen in Python), Klänge gerechnet mit `tools/build_alltag_audio.py`. Keine fremden Vorlagen, Marken erfunden. Eigene Arbeit des Projekts. Das Knien beim Schuhebinden kommt aus `characters/people/rescue.res` (oben). |
 
 Alles Fremde steht auch im Spiel unter „Mitwirkende“ (`../scripts/credits.gd`); neue Einträge gehören an beide Stellen.
 
