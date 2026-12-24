@@ -355,7 +355,8 @@ func tick(delta: float) -> void:
 	_chore_t -= 0.5
 	if _chore_t <= 0.0:
 		_chore_t = _rng.randf_range(B.HELP_EVERY.x, B.HELP_EVERY.y)
-		_chore()
+		if not _sys.crowded():
+			_chore()
 
 
 func _run(c: Dictionary, delta: float) -> void:

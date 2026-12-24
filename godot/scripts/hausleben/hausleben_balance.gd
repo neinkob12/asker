@@ -61,6 +61,7 @@ const GATE_LOOPS := 3
 # --- Leute vor den Läden ----------------------------------------------------------------------------------------------------------------
 
 const HELP_MAX := 3                      # höchstens so viele zugleich draußen
+const CROWD_MAX := 44                     # sind schon so viele Leute unterwegs, kommt niemand zusätzlich aus Laden oder Haus (Rechenzeit)
 const HELP_RESERVE := 2                  # so viele stehen fertig im Vorrat
 const HELP_RANGE := 55.0                 # m: weiter weg kommt niemand heraus
 const HELP_DOOR_FROM := 24.0             # m: ab hier darf jemand gleich an der Tür erscheinen, wenn der Raum dahinter nicht steht

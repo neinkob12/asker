@@ -74,6 +74,7 @@ func _build() -> Dictionary:
 	var body := SeatedPerson.attach(fig, null, state)
 	var p := {"fig": fig, "hand": HelferHand.attach_figure(fig), "body": body, "ap": ap, "state": state, "busy": false, "sex": String(look.get("sex", "m"))}
 	body.struck.connect(_on_struck.bind(p))
+	fig.process_mode = Node.PROCESS_MODE_DISABLED        # im Vorrat rechnet das Skelett sonst in jedem Bild mit
 	pool.append(p)
 	return p
 
@@ -207,6 +208,7 @@ func _run(a: Dictionary, delta: float, cam: Vector3) -> void:
 			if _fen.value(a["win"], "open") > 0.55 and _fen.value(a["win"], "shut") < 0.4:
 				fig.global_transform = Transform3D((a["xf"] as Transform3D).basis, a["from"])
 				fig.visible = true
+				fig.process_mode = Node.PROCESS_MODE_INHERIT
 				(p["ap"] as AnimationPlayer).active = true
 				_play(p, "Walk" if a["kind"] == "balkon" else "gait/Stand")
 				stats["came"] += 1
@@ -271,6 +273,7 @@ func _end(a: Dictionary) -> void:
 	var p: Dictionary = a["p"]
 	(p["hand"] as HelferHand).drop()
 	(p["fig"] as Node3D).visible = false
+	(p["fig"] as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
 	(p["ap"] as AnimationPlayer).active = false
 	p["busy"] = false
 

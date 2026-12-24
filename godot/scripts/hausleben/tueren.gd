@@ -132,7 +132,7 @@ func tick(delta: float) -> void:
 	_next -= delta
 	if _next <= 0.0:
 		_next = _rng.randf_range(B.DOOR_EVERY.x, B.DOOR_EVERY.y) * (2.6 if _sys.hour() < 6.0 or _sys.hour() > 22.5 else 1.0)
-		if trips.size() < B.DOOR_MAX:
+		if not _sys.crowded() and trips.size() < B.DOOR_MAX:
 			_somebody("in" if _rng.randf() < B.DOOR_HOME else "out")
 
 

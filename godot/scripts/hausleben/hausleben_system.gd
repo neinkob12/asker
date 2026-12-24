@@ -76,6 +76,11 @@ func allowed(key: String) -> bool:
 	return DetailsSystem.level() <= int(HauslebenBalance.PARTS[key]["level"])
 
 
+## Ist die Straße schon voll? Dann kommt niemand Zusätzliches heraus; jede Figur kostet Rechenzeit.
+func crowded() -> bool:
+	return get_tree().get_node_count_in_group("pedestrians") >= HauslebenBalance.CROWD_MAX
+
+
 func player_pos() -> Vector3:
 	return game.player_pos()
 
