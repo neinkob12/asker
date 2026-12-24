@@ -5,6 +5,7 @@ render_mode cull_back;
 
 #include "../common.gdshaderinc"
 #include "../material.gdshaderinc"
+#include "teile.gdshaderinc"
 
 uniform float breite = 0.10;         // halbe Laufflächenbreite (m)
 varying float v_flanke;
@@ -13,6 +14,9 @@ varying vec3 v_teil;
 void vertex() {
 	v_flanke = COLOR.r;
 	v_teil = VERTEX;
+	if (teil_weg(UV2.y)) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 float hoehe(vec2 q, float flanke, float fein, out float rille) {

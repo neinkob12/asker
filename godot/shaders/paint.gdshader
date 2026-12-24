@@ -25,6 +25,7 @@ varying flat float v_sorte;               // Vorzeige-Platz: 0 Unilack, 1 Metall
 #include "tropfen.gdshaderinc"
 #include "platz.gdshaderinc"
 #include "platz/lack.gdshaderinc"
+#include "platz/teile.gdshaderinc"
 
 void vertex() {
 	v_tint = tint;
@@ -38,6 +39,13 @@ void vertex() {
 		v_schmutz = 0.12 + 0.75 * z * z;
 	}
 	v_sorte = lack_sorte(v_tint);
+	if (teil_weg(UV2.y)) {
+		VERTEX = vec3(0.0);
+	} else if (kaputt > 0.5) {                // feines Netz: Beulen rechnet der Shader, das Blech knittert dort wie beim alten
+		vec3 neu = verbeult(VERTEX);
+		COLOR.a = 1.0 - min(distance(neu, VERTEX) / 0.07, 1.0);
+		VERTEX = neu;
+	}
 }
 
 void fragment() {
@@ -94,6 +102,11 @@ void fragment() {
 	if (platz_an > 0.5) {
 		platz_lack(lack * COLOR.rgb, v_sorte, v_frei, v_teil, v_world, v_schmutz, COLOR.a, n, VIEW, INV_VIEW_MATRIX, VIEW_MATRIX * MODEL_MATRIX, -VERTEX.z,
 				ALBEDO, METALLIC, ROUGHNESS, SPECULAR, CLEARCOAT, CLEARCOAT_ROUGHNESS, EMISSION, NORMAL, AO);
+		// Lippen und Kanten, die schmaler als ein Bildpunkt sind, glänzten sonst als einzelne helle Punkte
+		float eng = clamp(length(fwidth(n)) - 0.12, 0.0, 1.0);
+		CLEARCOAT_ROUGHNESS = max(CLEARCOAT_ROUGHNESS, min(eng * 1.4, 0.75));
+		CLEARCOAT *= 1.0 - 0.8 * smoothstep(0.1, 0.7, eng);
+		ROUGHNESS = max(ROUGHNESS, min(eng * 1.6, 0.9));
 		AO_LIGHT_AFFECT = 0.25;
 	}
 }

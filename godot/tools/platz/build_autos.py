@@ -9,12 +9,13 @@ UV = Meter auf Reifen und Schild. Keine Marken, keine echten Kennzeichen.
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Polygon, box
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -41,7 +42,7 @@ M = {
 # ------------------------------------------------------------------ feinere Werkzeuge
 class FinePatch(Patch):
     """Wie `Patch`, aber die Gitterlinien quer liegen höchstens `DV` Meter auseinander (die Längslinien sind schon dicht)."""
-    DV = 0.055
+    DV = 0.042
 
     def __init__(self, mesh, f, us, vs, out, creases=(), shade=None, mirror=True, step=0.004):
         us, vs = np.asarray(us, np.float64), np.asarray(vs, np.float64)
@@ -55,17 +56,29 @@ class FinePatch(Patch):
                 new += [a + (b - a) * k / n for k in range(1, n + 1)]
             return new
         vs = refine(vs, lambda o, v: f(o, v))
+        self.rings = []                              # Flächen, an deren Rand das Netz zusätzlich geteilt wird (von innen nach außen)
         super().__init__(mesh, f, us, vs, out, creases, shade, mirror, step)
+
+
+    def fill(self, material, region, color=None, off=0.0, plain=False, mirror=None):
+        for ring in self.rings:
+            if region.is_empty:
+                return
+            inside = region.intersection(ring)
+            if not inside.is_empty:
+                super().fill(material, inside, color, off, plain, mirror)
+                region = region.difference(ring)
+        super().fill(material, region, color, off, plain, mirror)
 
 
 class FineField(bc.Field):
     """Schmale schwarze Felder werden Rillen: Boden 11 mm tief, Wände in Lack."""
-    groove = 0.011
+    groove = 0.014
 
     def put(self, region, material, color, off=0.0, walls=None):
         if region.area < 7e-5:
             return Polygon()
-        if material is not None and material.name == "metal" and not off:      # Zierrahmen stehen 4 mm vor dem Blech
+        if material is not None and material.name == "metal" and not off and not walls:      # Zierrahmen stehen 4 mm vor dem Blech
             got = super().put(region, material, color, 0.004)
             raised(self.patch, material, got, 0.004, color)
             return got
@@ -124,9 +137,91 @@ class Fein(bc.Car):
         cols = super().columns()
         out = [cols[0]]
         for a, b in zip(cols, cols[1:]):
-            n = max(1, int(math.ceil((b - a) / 0.055)))
+            z = float(np.interp((a + b) / 2, self.ds, self.bz))
+            near = min(abs(z - self.zf), abs(z - self.zr)) < self.arch_r + 0.16          # am Radlauf ändert sich die Fläche auf wenigen Zentimetern
+            n = max(1, int(math.ceil((b - a) / (0.032 if near else 0.075))))
             out += [a + (b - a) * k / n for k in range(1, n + 1)]
         return out
+
+    # -------------------------------------------------------------- Flanke
+    # Die alte Fläche quillt um die Räder weich auf, das sieht aus wie Knete. Hier: straffe Flanke mit einer scharfen Linie über die ganze Länge, darunter
+    # ein Hinterschnitt, schmale Radlauf-Lippen und ein flacher Muskel über den Achsen. Größte Breite und Höhen sind die alten (Umriss, Kontakte, Räder).
+    WIDE, LIP_OUT, HAUNCH, CREASE = 0.020, 0.014, 0.014, 0.80
+
+    def _flank(self, i, y):
+        yr = self.yr[i]
+        yc, yt, yl = lerp(yr[bc.R_CREASE], yr[bc.R_L1], self.CREASE), yr[bc.R_TOP], yr[bc.R_LIP]
+        if y >= yc:
+            u = min((y - yc) / max(yt - yc, 0.05), 1.15)
+            return 0.024 * u + 0.044 * u ** 2.4
+        t = yc - y
+        w = min(t / max(yc - yl, 0.05), 1.0)
+        cut = 0.016 * (1.0 - math.exp(-t / 0.034)) * (1.0 - float(smooth01((w - 0.12) / 0.62)))
+        sill = 0.030 * float(smooth01((w - 0.72) / 0.28)) + max(yl - y, 0.0) * 0.35
+        return cut + sill
+
+    def shell(self, s, v):
+        if s < 0 or s > self.S:
+            q = self.shell(-s if s < 0 else 2 * self.S - s, v)
+            return np.array([-q[0], q[1], q[2]])
+        g = min(max(s / self.S, 0.0), 1.0) * (len(self.ds) - 1)
+        i = min(int(g), len(self.ds) - 2)
+        t = g - i
+        x, z = lerp(self.bx[i], self.bx[i + 1], t), lerp(self.bz[i], self.bz[i + 1], t)
+        nx, nz = lerp(self.nx[i], self.nx[i + 1], t), lerp(self.nz[i], self.nz[i + 1], t)
+        yr = lerp(self.yr[i], self.yr[i + 1], t)
+        y = float(np.interp(v, self.vref, yr))
+        if v > self.vref[-1]:
+            y = yr[-1] + (v - self.vref[-1])
+        elif v < self.vref[0]:
+            y = yr[0] + (v - self.vref[0])
+        face = lerp(self._inset(i, y), self._inset(i + 1, y), t)
+        d = lerp(self._flank(i, y), self._flank(i + 1, y), t)
+        k = nx * nx
+        rr = min(math.hypot(z - hub, max(y - self.r, 0.0)) for hub in (self.zf, self.zr)) - self.arch_r
+        near = 1.0 - float(smooth01((rr - 0.020) / 0.15))
+        lip = 1.0 - float(smooth01((rr - 0.026) / 0.030))
+        wide = 1.0 - float(smooth01(rr / 0.42))
+        low = float(smooth01((y - yr[bc.R_LIP]) / 0.24))              # unten läuft die Lippe in den Schweller aus
+        near, lip = near * (0.35 + 0.65 * low), lip * low
+        d = lerp(d, min(d, 0.010), near)
+        off = k * (self.WIDE + self.LIP_OUT * lip + self.HAUNCH * wide - d) - face
+        return np.array([x + nx * off, y, z + nz * off])
+
+    def _base_curve(self):
+        super()._base_curve()
+        wz = (self.nz ** 2)[:, None]
+        self.ir = np.where(self.nz[:, None] < 0, np.array(self.s["inset_front"])[None], np.array(self.s["inset_rear"])[None]) * wz
+
+    # -------------------------------------------------------------- Fenster
+    def _cabin_side(self, ts):
+        """Wie die alte Kabinenseite, aber mit erhabener Leiste rundum: außen Chrom oder Schwarz, innen Gummi. Das Glas bleibt, wo es war."""
+        s = self.s
+        outline, win, dark = self.windows()
+        inner = [self._in(t, self.fil[0]) for t in ts]
+        zz = np.linspace(self.pz[-1] + 0.02, self.pz[0] - 0.02, 10)
+        base = Polygon([(z, self.base_line(z)[1] - 0.005) for z in zz] + [(self.pz[0] - 0.02, 9), (self.pz[-1] + 0.02, 9)])
+        dom = unary_union(polys(Polygon([(self.pz[0], 0.2)] + inner + [(self.pz[-1], 0.2)]).buffer(0).intersection(base)))
+        y0, y1 = min(self.py) - 0.1, max(self.py) + 0.05
+        z0, z1 = self.pz[0] - 0.1, self.pz[-1] + 0.1
+        sp = bc.Patch(self.mesh, self.side, np.linspace(z0, z1, max(4, int((z1 - z0) / 0.12))), [y0, lerp(y0, y1, 0.42), lerp(y0, y1, 0.7), y1], (1.0, 0.2, 0), shade=self.shade)
+        self.side_patch = sp
+        sf = bc.Field(sp, dom)
+        for z0b, y0b, z1b, y1b, m, c in s.get("side_bands", ()):
+            sf.put(box(z0b, y0b, z1b, y1b), m, c)
+        for z in s.get("cabin_seams", ()):
+            sf.put(box(z - 0.003, 0, z + 0.003, 5).difference(win.buffer(0.03)), bc.MATS["plastic"], bc.BLACK)
+        for pts in s.get("cabin_lines", ()):
+            sf.put(LineString(pts).buffer(0.003, cap_style=2, join_style=2).difference(win.buffer(0.03)), bc.MATS["plastic"], bc.BLACK)
+        sf.put(win.difference(dark).buffer(-0.004), bc.MATS["glass"], WHITE)
+        got = sf.put(dark, bc.MATS["gloss"], bc.PIANO, 0.003)
+        raised(sp, bc.MATS["gloss"], got, 0.003, bc.PIANO)
+        rubber = sf.put(win.buffer(0.007, join_style=1), bc.MATS["plastic"], bc.BLACK, 0.004)
+        raised(sp, bc.MATS["plastic"], rubber, 0.004, bc.BLACK)
+        chrome = s.get("trim") == "chrome"
+        ring = sf.put(win.buffer(0.019 if chrome else 0.022, join_style=1), bc.MATS["metal" if chrome else "gloss"], bc.SILVER if chrome else bc.PIANO, 0.0075 if chrome else 0.006)
+        raised(sp, bc.MATS["metal" if chrome else "gloss"], ring, 0.0075 if chrome else 0.006, bc.SILVER if chrome else bc.PIANO)
+        sf.finish(self.paint)
 
     def arch(self, hub, grow=0.0):
         n, r = 56, self.arch_r + grow
@@ -134,8 +229,36 @@ class Fein(bc.Car):
         pts = [(hub - r * 0.985, -0.3)] + pts + [(hub + r * 0.985, -0.3)]
         return Polygon([(self.s_z(z), self.v_y(self.s_z(z), y)) for z, y in pts])
 
-    def lines(self, region_lines, w=0.0055):
+    def lines(self, region_lines, w=0.0065):
         return unary_union([LineString(p).buffer(w / 2, cap_style=2, join_style=1) for p in region_lines])
+
+    def _wipers(self):
+        """Merkt sich die Dreiecke der vorderen Wischer: Am fahrenden Auto zeichnet sie das alte Netz, dort drehen sie sich."""
+        add, tris = self.add, []
+
+        def note(m, t, *a):
+            tris.append(t)
+            add(m, t, *a)
+        self.add = note
+        super()._wipers()
+        self.add = add
+        self.blades = {tuple(q) for t in tris[:4] for q in np.round(np.asarray(t, np.float32).reshape(-1, 3, 3).mean(axis=1), 3).tolist()}
+
+    def build_shell(self):
+        """Gitterlinien an der Schulterlinie und Ringe um die Radläufe, damit beide scharf und ohne Wellen herauskommen."""
+        vc = lerp(self.vref[bc.R_CREASE], self.vref[bc.R_L1], self.CREASE)
+        rings = [self.arch(hub, g) for g in (0.026, 0.041, 0.056, 0.08, 0.11, 0.14, 0.17, 0.22) for hub in (self.zf, self.zr)]
+        plain, me = bc.Patch, self
+
+        def make(mesh, f, us, vs, *a, **kw):
+            if f != me.shell:
+                return plain(mesh, f, us, vs, *a, **kw)
+            pt = plain(mesh, f, us, sorted([*vs, *(vc + o for o in (-0.05, -0.025, -0.009, -0.003, 0.003, 0.009, 0.03))]), *a, **kw)
+            pt.rings = rings
+            return pt
+        bc.Patch = make
+        super().build_shell()
+        bc.Patch = plain
 
     def _side_seams(self):
         """Türfugen als weiche Linie statt als Streckenzug."""
@@ -282,15 +405,15 @@ class Fein(bc.Car):
         g = self.s["back"]
         reg = lambda pts, r=0.0: ck.rounded([(self.S + 0.2 if abs(a - self.S) < 1e-9 else a, b) for a, b in self.qr(pts, True)], r, 6)  # noqa: E731
         lamp = unary_union([reg(p, 0.014) for p in g["lamp"]])
-        got = self.housing(fld, lamp, 0.034, (0.10, 0.012, 0.012), "deckel_rot")
+        got = self.housing(fld, lamp, 0.034, (0.035, 0.004, 0.004), "deckel_rot")
         pt = fld.patch
         for pts, c in g.get("cells", ()):
             for cell in polys(reg(pts, 0.004).intersection(got.buffer(-0.004))):
-                col = {"reverse": (0.75, 0.75, 0.75), "amber": (0.62, 0.24, 0.03), "lit": (0.6, 0.05, 0.04), "dark": (0.16, 0.012, 0.012)}[c]
+                col = {"reverse": (0.75, 0.75, 0.75), "amber": (0.62, 0.24, 0.03), "lit": (0.6, 0.05, 0.04), "dark": (0.30, 0.02, 0.02)}[c]
                 pt.fill(M["reflektor"], cell, col, -0.018)
         for pts, w in g.get("strips", ()):
             ln = [(self.S + 0.05 if abs(a - self.S) < 1e-9 else a, b) for a, b in self.qr(pts, True)]
-            self.strip(pt, ln, w, got, 0.008, "linse", (0.80, 0.10, 0.08))
+            self.strip(pt, ln, w, got, 0.006, "linse", (0.95, 0.16, 0.12), 0.010)
         g2 = {k: v for k, v in g.items() if k not in ("lamp", "cells", "strips")}
         g2["lamp"] = [[(0.9, 3.0), (0.9001, 3.0), (0.9, 3.0001)]]
         self.s = {**self.s, "back": g2}
@@ -442,7 +565,7 @@ def tire(prims, r, w, rim, side, c):
     prims.append(Primitive(M["gummi"], pp, tri.reshape(-1), nn, np.stack([flank, flank * 0, flank * 0], axis=1), U.reshape(-1, 2)))
 
 
-def wheel(mesh, prims, spec, side, center):
+def wheel(mesh, prims, spec, side, center, brake=None):
     r, w = spec["radius"], spec["tire"]
     rim = r - spec.get("sidewall", 0.085)
     col = np.array(spec.get("rim_color", bc.SILVER))
@@ -458,7 +581,7 @@ def wheel(mesh, prims, spec, side, center):
     rev(F, [(w * 0.44, rim * 0.925), (w * 0.10, rim * 0.90), (-w * 0.12, rim * 0.88)], tuple(col * 0.55), 40, 60)
     rev(B, [(-w * 0.12, rim * 0.88), (-w * 0.12, 0.0)], bc.BLACK, 28)
     disc = rim * 0.72
-    rev(M["reflektor"], [(w * 0.030, disc), (w * 0.030, rim * 0.36)], (0.36, 0.35, 0.34), 40)
+    rev(M["reflektor"], [(w * 0.030, disc), (w * 0.030, rim * 0.36)], (0.17, 0.17, 0.17), 40)
     rev(B, [(w * 0.030, rim * 0.36), (w * 0.05, rim * 0.33), (w * 0.05, 0.0)], (0.09, 0.085, 0.08), 28)
     rev(B, [(-w * 0.03, disc), (w * 0.03, disc)], (0.10, 0.095, 0.09), 40, 0)
     cal = spec.get("caliper", (0.10, 0.10, 0.11)) or (0.10, 0.10, 0.11)
@@ -467,7 +590,7 @@ def wheel(mesh, prims, spec, side, center):
         e = math.sin(math.pi * (a - 0.10) / 0.95) ** 0.35
         sec = [(w * 0.02, disc * 0.66), (w * 0.17 * e, disc * 0.68), (w * 0.20 * e, disc * 0.86), (w * 0.16 * e, disc * 1.05), (w * 0.02, disc * 1.09)]
         rings.append([c + np.array([side * x, math.sin(a) * q, math.cos(a) * q]) for x, q in sec])
-    mesh.tris(bc.MATS["gloss"], loft(rings), cal, 45)
+    (brake or mesh).tris(bc.MATS["gloss"], loft(rings), cal, 45)
     # Speichen: gerundeter Querschnitt, an Nabe und Horn weich angebunden
     from car_wheels import RIMS
     st = RIMS[spec.get("rim", "fuenf")]
@@ -542,6 +665,174 @@ def occlusion(prims, rays=72, reach=0.55):
             p.uv = np.zeros((len(ao), 2), np.float32)
 
 
+# ------------------------------------------------------------------ Teile, die sich am fahrenden Auto bewegen oder fehlen können
+KINDS = ["door_l", "door_r", "door_rl", "door_rr", "hood", "trunk", "back_l", "back_r"]       # Nummer 1 bis 8 in UV2.y (× 1/32), wie `AutoFein.KINDS`
+WHEEL, WIPER = 11, 12
+
+
+class Panels:
+    """Welches Dreieck zu Tür, Haube oder Klappe gehört: dieselbe Regel wie `PanelCut._kind` (scripts/panels/panel_cut.gd), dieselben Fugen."""
+
+    def __init__(self, name, prims, arches):
+        self.arches = arches                         # (z, y, Halbmesser) der Radläufe
+        self.s = json.loads((HERE.parents[1] / "data/car_panels.json").read_text())[name]
+        self.hw = max(float(np.abs(p.position[:, 0]).max()) for p in prims)
+        self.rear = max(float(p.position[:, 2].max()) for p in prims)
+        x = top = 0.0
+        z = 1e9
+        for p in prims:
+            if p.material.name == "glass":
+                k = (p.normal[:, 2] > 0.45) & (p.position[:, 2] > 0)
+                if k.any():
+                    x, top, z = float(np.abs(p.position[k, 0]).max()), float(p.position[k, 1].max()), float(p.position[k, 2].min())
+        self.glass = (x, top, z)
+
+    @staticmethod
+    def at(line, y):
+        return float(np.interp(y, [q[1] for q in line], [q[0] for q in line]))
+
+    def belt(self, z):
+        return float(np.interp(z, [q[0] for q in self.s["belt"]], [q[1] for q in self.s["belt"]]))
+
+    @staticmethod
+    def in_rim(rim, ax, z):
+        for a, b in zip(rim, rim[1:]):
+            if abs(b[1] - a[1]) > 0.06 and min(a[1], b[1]) <= z < max(a[1], b[1]):
+                return ax < lerp(a[0], b[0], (z - a[1]) / (b[1] - a[1]))
+            if abs(b[1] - a[1]) <= 0.06 and a[0] <= ax < b[0] and lerp(a[1], b[1], (ax - a[0]) / (b[0] - a[0])) < z < rim[-1][1]:
+                return True
+        return False
+
+    @staticmethod
+    def face_x(face, y):
+        x = 0.0
+        for a, b in zip(face, face[1:]):
+            if y >= min(a[1], b[1]) - 0.001:
+                dy = b[1] - a[1]
+                x = lerp(a[0], b[0], min(max((y - a[1]) / dy, 0.0), 1.0)) if abs(dy) > 0.01 else max(a[0], b[0])
+        return x
+
+    def kind(self, c, n, low_y):
+        """`low_y`: tiefste Ecke. Sie entscheidet an der Fensterkante (sonst Zacken) und hält das Radhaus von der Haube fern."""
+        if abs(n[0]) < 0.6 and any(math.hypot(c[2] - hz, c[1] - hy) < r + 0.012 and abs(c[0]) < self.hw * 0.97 for hz, hy, r in self.arches):
+            return ""                                # Radhaus
+        side, ax, y, z, s = "l" if c[0] < 0 else "r", abs(c[0]), c[1], c[2], self.s
+        if ax > self.hw * 0.5:
+            belt = self.belt(z)
+            for i, d in enumerate(s["doors"]):
+                if y < d["low"] or d["slide"]:
+                    continue
+                if y < belt + 0.006:
+                    if self.at(d["front"], y) < z < self.at(d["back"], y) and ax > self.hw * 0.68:
+                        return ("door_" if i == 0 else "door_r") + side
+                elif i == 0 and ax > self.hw * 0.86 and d["front"][-1][0] - 0.25 < z < 0.3 and y < belt + 0.45:
+                    return "door_" + side
+        h = s.get("hood")
+        if h and y > h["y"] - 0.03 and low_y > h["y"] - 0.07 and n[1] > 0.12 and z < h["hinge"][1]:
+            f = h["front"]
+            for a, b in zip(f, f[1:]):
+                if a[0] <= ax < b[0]:
+                    if z > lerp(a[1], b[1], (ax - a[0]) / (b[0] - a[0])):
+                        return "hood"
+                    break
+            else:
+                if self.in_rim(h["rim"], ax, z):
+                    return "hood"
+        b, low = s["back"], s["back"]["low"]
+        if b["kind"] == "lid" and y > low + 0.004 and z > b["hinge"][1]:
+            if n[1] > 0.6 and y > self.belt(9.0) - 0.12:
+                return "trunk" if self.in_rim(b["rim"], ax, z) or (z >= b["rim"][-1][1] and ax < b["rim"][-1][0]) else ""
+            if ax < self.face_x(b["face"], y) and z > b["rim"][-1][1] - 0.25:
+                return "trunk"
+        elif b["kind"] == "hatch" and z > self.glass[2] - 0.02 and n[2] > 0.2 and y > low + 0.004:
+            if y > self.belt(9.0) + 0.03:
+                return "trunk" if ax < self.glass[0] + 0.03 and y < self.glass[1] + 0.03 else ""
+            if ax < self.face_x(b["face"], y):
+                return "trunk"
+        elif b["kind"] == "doors":
+            wide = b["face"][1][0] + 0.004
+            if z > self.rear - 0.16 and abs(y - self.belt(9.0)) < 0.09 and ax < wide and n[2] > 0:
+                return "back_" + side
+            if n[2] > (0.6 if y < 1.7 else 0.3) and y > low + 0.01 and ax < wide and z > 1.5:
+                return "back_" + side
+        return ""
+
+    def tag(self, p):
+        """Nummer je Dreieck."""
+        t = p.position[p.index.reshape(-1, 3)].astype(np.float64)
+        n = p.normal[p.index.reshape(-1, 3)].sum(axis=1).astype(np.float64)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        return np.array([KINDS.index(k) + 1 if k else 0 for k in (self.kind(c, m, y) for c, m, y in zip(t.mean(axis=1), n, t[:, :, 1].min(axis=1)))], np.int64)
+
+
+def split_belt(p, cut):
+    """Schneidet Dreiecke, die an der Flanke über die Fensterkante laufen, dort durch: Sonst hat eine offene Tür oben Zacken."""
+    pos = p.position.astype(np.float64)
+    door = cut.s["doors"]
+    lo, hi = door[0]["front"][-1][0] - 0.1, door[-1]["back"][-1][0] + 0.1
+    h = pos[:, 1] - np.array([cut.belt(z) for z in pos[:, 2]]) - 0.006
+    near = (np.abs(pos[:, 0]) > cut.hw * 0.5) & (pos[:, 2] > lo) & (pos[:, 2] < hi)
+    tri = p.index.reshape(-1, 3).astype(np.int64)
+    side = np.where(np.abs(h) < 1e-4, 0, np.sign(h))[tri]
+    cross = near[tri].all(axis=1) & (side.min(axis=1) < 0) & (side.max(axis=1) > 0)
+    if not cross.any():
+        return p
+    cols = [k for k in ("position", "normal", "color", "uv", "uv2") if getattr(p, k) is not None]
+    val = {k: [np.asarray(getattr(p, k), np.float64)] for k in cols}
+    n, new, out = len(pos), {}, [tri[~cross]]
+
+    def mid(a, b):
+        nonlocal n
+        key = (min(a, b), max(a, b))
+        if key not in new:
+            t = h[key[0]] / (h[key[0]] - h[key[1]])
+            for k in cols:
+                q = lerp(val[k][0][key[0]], val[k][0][key[1]], t)
+                val[k].append((unit(q) if k == "normal" else q)[None])
+            new[key] = n
+            n += 1
+        return new[key]
+    for a in tri[cross]:
+        for sg in (-1, 1):
+            poly = []
+            for i in range(3):
+                u, v = a[i], a[(i + 1) % 3]
+                if h[u] * sg >= 0:
+                    poly.append(u)
+                if h[u] * h[v] < 0:
+                    poly.append(mid(u, v))
+            out += [np.array([[poly[0], poly[i], poly[i + 1]]]) for i in range(1, len(poly) - 1)]
+    v = {k: np.concatenate(val[k]).astype(np.float32) for k in cols}
+    return Primitive(p.material, v["position"], np.concatenate(out).astype(np.uint32), v.get("normal"), v.get("color"), v.get("uv"), v.get("uv2"))
+
+
+def tagged(p, tags):
+    """Teilt Ecken, an denen zwei Teile zusammenstoßen, und schreibt die Nummer nach UV2.y."""
+    key = p.index.astype(np.int64) * 64 + np.repeat(tags, 3)
+    use, inv = np.unique(key, return_inverse=True)
+    v = use // 64
+    uv2 = p.uv2[v].copy()
+    uv2[:, 1] = (use % 64) / 32.0
+    return Primitive(p.material, p.position[v], inv.astype(np.uint32), p.normal[v], None if p.color is None else p.color[v], p.uv[v], uv2)
+
+
+def joined(prims):
+    """Je Material ein Netz."""
+    out = {}
+    for p in prims:
+        out.setdefault(p.material.key(), []).append(p)
+    merged = []
+    for ps in out.values():
+        off = np.cumsum([0] + [len(p.position) for p in ps[:-1]])
+        cat = lambda k: np.concatenate([getattr(p, k) for p in ps])  # noqa: E731, B023
+        merged.append(Primitive(ps[0].material, cat("position"), np.concatenate([p.index + o for p, o in zip(ps, off)]), cat("normal"), cat("color"), cat("uv"), cat("uv2")))
+    return merged
+
+
+def moved(prims, c):
+    return [Primitive(p.material, p.position - np.asarray(c, np.float32), p.index, p.normal, p.color, p.uv, p.uv2) for p in prims]
+
+
 def build(name, folder):
     global PAINT_WALL
     spec = SPECS[name]
@@ -551,26 +842,35 @@ def build(name, folder):
     PAINT_WALL = car.paint
     car.plates = []
     car.build()
-    tires = []
-    for (x, z) in car.wheel_specs().values():
-        wheel(car.mesh, tires, spec, 1 if x > 0 else -1, (x, spec["radius"], z))
-    prims = car.mesh.primitives() + tires
+    body = car.mesh.primitives()
     for q, sg in car.plates:
         idx = [0, 1, 2, 0, 2, 3]
-        prims.append(Primitive(M["schild"], q, idx, [(0, 0, sg)] * 4, [WHITE] * 4, [(0, 1), (1, 1), (1, 0), (0, 0)]))
-    occlusion(prims)
-    # Reifen und Schilder je zu einem Teil zusammenlegen
-    out = {}
-    for p in prims:
-        out.setdefault(p.material.key(), []).append(p)
-    merged = []
-    for ps in out.values():
-        off = np.cumsum([0] + [len(p.position) for p in ps[:-1]])
-        cat = lambda k: np.concatenate([getattr(p, k) for p in ps])  # noqa: E731, B023
-        merged.append(Primitive(ps[0].material, cat("position"), np.concatenate([p.index + o for p, o in zip(ps, off)]), cat("normal"), cat("color"), cat("uv"), cat("uv2")))
+        body.append(Primitive(M["schild"], q, idx, [(0, 0, sg)] * 4, [WHITE] * 4, [(0, 1), (1, 1), (1, 0), (0, 0)]))
+    wheels = []                                      # (Lage, Rad, Bremssattel)
+    for (x, z) in car.wheel_specs().values():
+        tires, spin, brake = [], Mesh(), Mesh()
+        at = (x, spec["radius"], z)
+        wheel(spin, tires, spec, 1 if x > 0 else -1, at, brake)
+        wheels.append((at, spin.primitives() + tires, brake.primitives()))
+    occlusion(body + [p for w in wheels for p in w[1] + w[2]])
+    cut = Panels(name, body, [(h, car.r, car.arch_r) for h in (car.zf, car.zr)])
+    parts = []
+    for p in body:
+        p = split_belt(p, cut)
+        t = cut.tag(p)
+        if p.material.name == "plastic":
+            c = p.position[p.index.reshape(-1, 3)].mean(axis=1)
+            t[[tuple(q) in car.blades for q in np.round(c, 3).tolist()]] = WIPER
+        parts.append(tagged(p, t))
+    parts += [tagged(p, np.full(len(p.index) // 3, WHEEL)) for w in wheels for p in w[1] + w[2]]
+    merged = joined(parts)
+    nodes = [Node("Auto", merged)]
+    for side, key in ((-1, "l"), (1, "r")):          # Rad und Bremssattel für das fahrende Auto, Nabe im Ursprung
+        at, spin, brake = min((w for w in wheels if w[0][0] * side > 0), key=lambda w: w[0][2])
+        nodes += [Node("rad_" + key, joined(moved(spin, at))), Node("bremse_" + key, joined(moved(brake, at)))]
     w = Writer()
     w.compact = True
-    size = w.write(Path(folder) / f"auto_{name}.glb", [Node("Auto", merged)])
+    size = w.write(Path(folder) / f"auto_{name}.glb", nodes)
     tris = {p.material.name: len(p.index) // 3 for p in merged}
     print(f"  {name}: {size / 1024:.0f} KB, {sum(tris.values())} Dreiecke {tris}")
 

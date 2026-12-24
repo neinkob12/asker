@@ -7,6 +7,7 @@ const FINE_RANGE := {2: 15.0, 1: 7.0}       # bis hier steht das feine Auto, daz
 
 var trees: Node3D
 var bikes: RadPark
+var moving: AutoFein
 var cars: Array[Dictionary] = []            # {fine, near: MultiMeshInstance3D, reach}
 
 
@@ -28,6 +29,9 @@ func setup(sys: Node) -> void:
 	for model: String in CarModels.NAMES:
 		AutoLook.furnish(model)
 	_park(world)
+	moving = AutoFein.new()
+	moving.name = "Fahrende"
+	add_child(moving)
 	var finds: Node = (sys.game.systems as Dictionary).get("finds")
 	if finds != null and finds.get("chunks") != null:
 		bikes = RadPark.new()
@@ -96,6 +100,7 @@ func apply(on: bool) -> void:
 	if bikes != null:
 		bikes.apply(on)
 	AutoLook.glaze(Transit.glass(), on)
+	moving.apply(on)
 	for c in cars:
 		var fine: MultiMeshInstance3D = c["fine"]
 		var near: MultiMeshInstance3D = c["near"]

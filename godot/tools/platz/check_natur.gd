@@ -34,6 +34,48 @@ func _coarse(chunks: Node) -> Array:
 	return out
 
 
+## Fahrbares Auto und Auto des Verkehrs: feines Netz an, Tür auf, Beule, aus, Explosion
+func _moving(main: Node, part: Node, sys: Node) -> void:
+	var at: Vector3 = root.get_camera_3d().global_position
+	var v: Node3D = main.spawn_vehicle("kombi", Color(0.2, 0.3, 0.5), Transform3D(Basis.IDENTITY, Vector3(at.x + 4.0, 0.3, at.z + 4.0)))
+	v.freeze = true
+	await _wait(4)
+	var id: int = v.body_mi.get_instance_id()
+	ok(part.moving.worn.has(id), "fahrbares Auto trägt das feine Netz")
+	if not part.moving.worn.has(id):
+		return
+	var hidden := func() -> int:
+		var n := 0
+		for s in v.body_mi.mesh.get_surface_count():
+			n += 1 if v.body_mi.get_surface_override_material(s) != null else 0
+		return n
+	ok(hidden.call() >= 4 and v.wheel_views.all(func(w: Node3D) -> bool: return w.spin_node.mesh != w._spec["mesh"]), "altes Blech versteckt (%d Flächen), feine Räder" % hidden.call())
+	var rig: Node = load("res://scripts/panels/panel_rig.gd").of(v)
+	rig.swing(["door_l"], true)
+	v.take_hit(14.0, v.to_global(Vector3(-0.3, 0.6, -v.size.z * 0.5)))
+	await _wait(6)
+	var k: RefCounted = part.moving.worn[id]
+	ok(k.leaves.has("door_l") and int(k.fine.get_instance_shader_parameter("teile")) & 2 == 2, "offene Tür hängt fein am Blatt und fehlt an der Karosserie")
+	var paint: ShaderMaterial = k.fine.get_surface_override_material(range(k.fine.mesh.get_surface_count()).filter(func(s: int) -> bool: return k.fine.mesh.surface_get_name(s) == "paint")[0])
+	ok(int(paint.get_shader_parameter("beulen")) == v.car_damage.dents.size() and v.car_damage.dents.size() > 0, "Beulen im Shader: %d" % v.car_damage.dents.size())
+	ok(paint != v.car_damage.paints()[0], "verbeultes Auto hat eigene Materialien")
+	load("res://scripts/car_fx.gd").burst_tire(v, 1)
+	sys.switch(false)
+	await _wait(3)
+	ok(hidden.call() == 0 and v.find_children("Fein*", "MeshInstance3D", true, false).is_empty() and part.moving.worn.is_empty(), "aus: nichts mehr überschrieben")
+	ok(v.wheel_views.all(func(w: Node3D) -> bool: return not String(w.spin_node.mesh.resource_path).contains("natur")), "aus: alte Räder")
+	ok(float(v.body_mi.get_instance_shader_parameter("teile")) == 0.0, "aus: Kunststoff wieder ganz")
+	sys.switch(true)
+	await _wait(4)
+	ok(part.moving.worn.has(id), "wieder an")
+	v._explode()
+	await _wait(3)
+	ok(not part.moving.worn.has(id), "explodiert: wieder das alte Netz")
+	v.queue_free()
+	await _wait(3)
+	ok(not part.moving.worn.has(id), "weg: nichts bleibt übrig")
+
+
 func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.save_path = "user://check_natur.json"
@@ -97,6 +139,7 @@ func _run() -> void:
 			if info["mmis"][0] == c["near"] and not (info["mmis"] as Array).has(c["fine"]):
 				cars_ok = false
 	ok(cars_ok, "feine Autos hängen an der Liste der geparkten Wagen")
+	await _moving(main, part, sys)
 	for q: int in [1, 0, 2]:
 		load("res://scripts/platz/platz_look.gd").quality = q
 		sys.set_process(false)

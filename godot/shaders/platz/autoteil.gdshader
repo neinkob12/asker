@@ -6,17 +6,25 @@ render_mode cull_back;
 #include "../material.gdshaderinc"
 #include "../tropfen.gdshaderinc"
 #include "lack.gdshaderinc"
+#include "teile.gdshaderinc"
 
 uniform float metall = 0.0;
 uniform float rau = 0.3;
 uniform float glanz = 0.5;           // SPECULAR
 uniform float spiegel = 0.5;         // wie viel von der Häuserzeile sich spiegelt
 uniform float linse = 0.0;           // klarer Kunststoff: Kante hell, Mitte tief
+instance uniform vec3 lampen : instance_index(4) = vec3(0.0);     // Scheinwerfer links, rechts, Rücklicht
+uniform float lampe = 0.0;           // 1 leuchtet vorn, 2 hinten
 uniform float staubig = 0.0;         // Bremsstaub auf der Felge
 varying vec3 v_teil;
 
 void vertex() {
 	v_teil = VERTEX;
+	if (teil_weg(UV2.y)) {
+		VERTEX = vec3(0.0);
+	} else if (kaputt > 0.5) {
+		VERTEX = verbeult(VERTEX);
+	}
 }
 
 void fragment() {
@@ -34,4 +42,7 @@ void fragment() {
 	vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
 	float f = schlick(0.04, abs(dot(NORMAL, VIEW)));
 	EMISSION = platz_spiegel(r, clamp(rau * 2.0, 0.0, 1.0)) * mix(vec3(f), farbe * 0.8, metall) * spiegel * (1.0 - staub) * frei * frei;
+	if (lampe > 0.5) {
+		EMISSION += lampe < 1.5 ? vec3(1.0, 0.86, 0.66) * COLOR.rgb * (v_teil.x < 0.0 ? lampen.x : lampen.y) : vec3(1.0, 0.03, 0.02) * lampen.z;
+	}
 }

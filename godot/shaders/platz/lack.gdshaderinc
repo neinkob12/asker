@@ -6,7 +6,7 @@ float lack_sorte(vec3 farbe) {
 	float hi = max(farbe.r, max(farbe.g, farbe.b));
 	float lo = min(farbe.r, min(farbe.g, farbe.b));
 	float satt = (hi - lo) / max(hi, 0.001);
-	return hi > 0.62 ? 0.0 : (satt > 0.80 && hi > 0.30 ? 0.35 : 1.0);
+	return hi > 0.62 ? 0.45 : (satt > 0.80 && hi > 0.30 ? 0.35 : 1.0);
 }
 
 // Spiegelbild der Umgebung ohne Raster: weicher Himmel mit hellem Horizont, davor eine Häuserzeile aus Sonnen- und Schattenseiten mit Dachkante,
@@ -56,7 +56,7 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	float film = clamp(dreck - 0.1, 0.0, 1.0);
 	float staub = clamp(unten * fleck * (0.35 + 1.1 * film) + film * 0.16 * fleck * (0.5 + 0.5 * max(hoch.y, 0.0)), 0.0, 1.0) * (1.0 - 0.65 * wetter_nass);
 	// Weiß aus der Dose ist kein Papierweiß; sonst brennt es in der Sonne aus
-	farbe *= mix(1.0, 0.80, smoothstep(0.45, 0.85, min(farbe.r, min(farbe.g, farbe.b))));
+	farbe *= mix(1.0, 0.66, smoothstep(0.40, 0.80, min(farbe.r, min(farbe.g, farbe.b))));
 	// Flip-Flop: Metallic wird zur Kante hin dunkler, die Farbe satter
 	vec3 grund = mix(farbe, farbe * mix(vec3(0.70), vec3(1.15), pow(v, 1.4)), sorte);
 	grund = mix(grund, vec3(0.155, 0.140, 0.120) * (1.0 - 0.4 * wetter_nass), staub * 0.75);
@@ -66,12 +66,15 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	specular = 0.5;
 	coat = heil > 0.5 ? 1.0 - 0.92 * staub : 0.4 * heil;
 	coat_rough = mix(0.022, 0.22, clamp(film * 0.35 * fleck + staub, 0.0, 1.0));
-	ao = frei;
+	// Straßenschlucht: Oben sieht das Blech den Himmel, die Flanke zur Hälfte Hauswand und Asphalt, unter der Schulterlinie fast nur noch die Straße
+	ao = frei * mix(0.40, 1.0, smoothstep(-0.35, 0.75, hoch.y));
 	// Klarlack spiegelt Himmel und Häuserzeile
 	float welle = nah * 0.0016;
 	vec3 haut = vec3(vnoise(teil.zy * 210.0) - 0.5, vnoise(teil.xz * 210.0 + 7.0) - 0.5, vnoise(teil.xy * 210.0 + 3.0) - 0.5) * welle;
 	vec3 r = normalize((inv_view * vec4(reflect(-view, normalize(n + haut)), 0.0)).xyz);
-	float f = schlick(0.04, v) * coat;
+	// Klarlack auf hellem Lack geht im Streulicht unter; etwas mehr als 4 % holt Häuserzeile und Himmel auf Flanke und Haube sichtbar heraus
+	float f = (0.11 + 0.89 * pow(1.0 - v, 4.0)) * coat;
+	albedo *= 1.0 - 0.6 * f;
 	emission = platz_spiegel(r, 0.12) * f * (0.35 + 0.65 * frei) * smoothstep(0.0, 0.35, frei);
 	// Flocken verschieben nur die Normale des Grundlacks; der Klarlack rechnet mit der glatten
 	if (sorte > 0.1 && nah > 0.02) {

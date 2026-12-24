@@ -6,6 +6,7 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 #include "wischer.gdshaderinc"
 #include "platz.gdshaderinc"
+#include "platz/teile.gdshaderinc"
 
 varying vec3 v_teil;
 varying float v_frei;
@@ -28,6 +29,11 @@ void vertex() {
 		float o = dot(NORMAL, w_n);
 		m = vec2(c * m.x - s * m.y, s * m.x + c * m.y);
 		NORMAL = normalize(vec3(m.x, 0.0, 0.0) + w_v * m.y + w_n * o);
+	}
+	if (teile <= -100.0 ? UV2.x < 1.0 : teil_weg(UV2.y)) {          // -100: altes Netz unter dem feinen, nur seine Wischer
+		VERTEX = vec3(0.0);
+	} else if (kaputt > 0.5) {
+		VERTEX = verbeult(VERTEX);
 	}
 }
 

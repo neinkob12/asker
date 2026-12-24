@@ -12,7 +12,7 @@ const LEAF := {"platane": Color(1.06, 1.04, 1.06), "linde": Color(1.10, 1.07, 1.
 ## Nummer `variant` in placement.json -> neue Bäume (abwechselnd). Der junge Baum mit Pfählen (6) bleibt, wie er ist.
 const KINDS := {0: ["linde"], 1: ["pappel"], 2: ["platane_a", "platane_c"], 3: ["ahorn"], 4: ["birke"], 5: ["platane_b"], 7: ["robinie"]}
 ## Stufen: bis zu diesen Abständen (m) nah und mittel, dann fern bis zum Ende. Je Güte (1 mittel, 2 hoch); dazwischen lösen sich die Stufen auf 5 m auf.
-const RANGES := {2: [22.0, 58.0, 230.0], 1: [12.0, 38.0, 180.0]}
+const RANGES := {2: [15.0, 44.0, 230.0], 1: [12.0, 38.0, 180.0]}
 const BAND := 5.0
 
 static var _mats := {}
