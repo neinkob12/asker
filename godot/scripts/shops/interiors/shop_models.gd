@@ -44,9 +44,20 @@ func _init(batch: RoomBatch = null) -> void:
 
 # ------------------------------------------------------------------------------------------------ Vorrat
 
+## Nimmt die Sperre. Der Hauptfaden wartet nie blind: Wer sie im Hilfsfaden hält, legt vielleicht gerade Netze oder Texturen an und braucht
+## dafür den Hauptfaden (wie `PoolWait`). Sonst warten beide aufeinander und das Spiel friert beim Start ein.
+static func _enter() -> void:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		_lock.lock()
+		return
+	while not _lock.try_lock():
+		RenderingServer.force_sync()
+		OS.delay_usec(200)
+
+
 ## Liest die Modelle einmal ein (beim ersten Raum, auch im Thread).
 static func warm() -> void:
-	_lock.lock()
+	_enter()
 	if not _loaded:
 		for src: String in SOURCES:
 			if FileAccess.file_exists(SOURCES[src] + src + ".json") and ResourceLoader.exists(SOURCES[src] + src + ".glb"):
@@ -109,7 +120,7 @@ static func _v(a: Array) -> Vector3:
 
 ## Flächen eines Modells als Felder, einmal ausgelesen: [fest, glas] (null, wenn es die Fläche nicht gibt).
 static func _arrays(key: String, far := false) -> Array:
-	_lock.lock()                                     # Laden-Raum und Wohnung können gleichzeitig entstehen
+	_enter()                                     # Laden-Raum und Wohnung können gleichzeitig entstehen
 	var out := _read_arrays(key, far)
 	_lock.unlock()
 	return out
@@ -134,7 +145,7 @@ static func _read_arrays(key: String, far: bool) -> Array:
 
 
 static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial:
-	_lock.lock()
+	_enter()
 	var m := _make_material(src, glass, spin)
 	_lock.unlock()
 	return m
