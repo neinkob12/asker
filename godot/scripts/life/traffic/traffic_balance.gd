@@ -160,6 +160,8 @@ const EM_YIELD_AHEAD := 38.0              # so weit voraus weichen Fahrzeuge der
 const EM_PULL_LAT := 1.25                 # (früher fester Versatz der Ausweichenden; heute bis an den Rand der Spur, `TrafficPursuit.lat_range`)
 const EM_YIELD_SPEED := 3.2               # Ausweichende fahren höchstens so schnell, solange sie nach rechts rücken (m/s)
 const EM_YIELD_CREEP := 1.3               # steht der Wagen dicht hinter ihnen: Schritttempo, aber nie ganz stehen (m/s)
+const EM_YIELD_PATIENCE := 6.0            # so lange schleichen sie, wenn er trotzdem nicht vorbeikommt (s) ...
+const EM_YIELD_RUN := 7.0                 # ... dann fahren sie so lange normal voraus und machen dort wieder Platz (s)
 # --- Rettungsgasse, Vorbeifahren, Entklemmen (Auftrag 56, `traffic_pursuit.gd`) ---
 const PLAN_EVERY := 0.2                   # so oft sucht ein Einsatzfahrzeug seinen Versatz neu (s)
 const PLAN_STEP := 2.0                    # Abstand der Proben auf dem Weg (m)
@@ -197,6 +199,7 @@ const TURN_TIME := 2.6                    # so lange dauert sie (s)
 const CIVIL_TURN_AFTER := 14.0            # so lange steht ein Auto, bis es wendet (nur Straßen mit Gegenspur)
 const EM_JAM_REVERSE := 1.6               # Einsatzfahrzeug steht so lange: zurücksetzen (s)
 const EM_JAM_REROUTE := 4.0               # ... anderer Weg oder wenden
+const EM_DETOUR := 300.0                  # so viel länger (m) darf der andere Weg höchstens sein
 const EM_JAM_LEAVE := 8.0                 # ... die Beamten steigen aus und laufen
 const EM_JAM_RAIL := 14.0                 # vor einer Bahn darf es so lange warten
 const EM_REVERSE := 5.0                   # m

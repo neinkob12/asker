@@ -118,7 +118,8 @@ func _run() -> void:
 		ok(body.sleeping, "Körper schläft nach dem Aktivieren")
 		ok(absf(body.global_position.y - o.y) < 0.08 and up_y(body) > 0.98, "Tonne steht an ihrem Platz (Δy %.3f)" % (body.global_position.y - o.y))
 		ok(entry.get("hidden", false), "Die Instanz im MultiMesh ist ausgeblendet (Merker; im Bild geprüft, headless liefert der Renderer nichts)")
-		pl.global_position = o + Vector3(300, 0.5, 0)
+		# In die Karte hinein: Hinter ihrem Rand fiele der Spieler, und das Sicherheitsnetz holte ihn zur Tonne zurück
+		pl.global_position = o + Vector3(-300.0 * signf(o.x), 0.5, 0)
 		pl.velocity = Vector3.ZERO
 		await wait(1.0)
 		ok(entry["body"] == null, "Weit weg wird der Körper wieder abgebaut")

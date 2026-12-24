@@ -1246,7 +1246,14 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			limit_kind = stop_kind
 	# --- Platz machen (Rettungsgasse): rechts heran und langsam weiterrollen. Wo kein Platz zum Vorbeifahren ist (schmale Straße, Bogen,
 	# Gleis), fährt es zügig weiter bis zur nächsten Lücke, statt mitten auf der Spur zu halten (Auftrag 56: daran stand der Bus)
-	if v.em_yield and pursuit.can_be_passed(v, v.lane):
+	# Kommt der Wagen trotzdem nicht vorbei, schleicht es nicht ewig vor ihm her, sondern fährt ein Stück voraus und versucht es dort wieder.
+	if not v.em_yield:
+		v.em_crept = 0.0
+	elif v.em_gap <= 9.0 or v.em_crept > B.EM_YIELD_PATIENCE:
+		v.em_crept += dt
+		if v.em_crept > B.EM_YIELD_PATIENCE + B.EM_YIELD_RUN:
+			v.em_crept = 0.0
+	if v.em_yield and v.em_crept <= B.EM_YIELD_PATIENCE and pursuit.can_be_passed(v, v.lane):
 		var ys := B.EM_YIELD_SPEED if v.em_gap > 9.0 else B.EM_YIELD_CREEP
 		if ys < vt:
 			vt = ys
