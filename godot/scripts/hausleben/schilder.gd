@@ -58,7 +58,7 @@ func _open(p: Dictionary) -> float:
 
 
 func pace() -> int:
-	return 1 if signs.values().any(func(s: Schild) -> bool: return s.side != s.goal and s.wait <= 0.0) else 8
+	return 1 if signs.values().any(func(s: Schild) -> bool: return s.side != s.goal and s.wait <= 0.0) else 4
 
 
 func tick(delta: float) -> void:
@@ -80,7 +80,7 @@ func tick(delta: float) -> void:
 	if _all.is_empty():
 		return
 	var added := 0
-	for i in 12:                                     # reihum, alle nach einer Dreiviertelsekunde
+	for i in 12:                                     # reihum, alle nach gut zwei Sekunden
 		_turn += 1
 		if _turn >= _all.size():
 			_turn = 0

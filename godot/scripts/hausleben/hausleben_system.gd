@@ -45,6 +45,7 @@ func setup(g: Node) -> void:
 		set_process(false)
 		return
 	shops = g.systems.get("shops") if g.get("systems") != null else null
+	HausTon.warm()
 	Events.on("weather_changed", _on_weather)
 	Events.on("cheats_collect", _on_cheats_collect)
 	for key: String in HauslebenBalance.PARTS:

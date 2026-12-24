@@ -362,11 +362,11 @@ func _schilder(part: Node) -> void:
 	hour(12.0)
 	var id := "bonnerstr-13-cafe"
 	put((sys.part("helfer").places[id]["xf"] as Transform3D) * Vector3(0, 0.3, 4.0))
-	ok(await until(func() -> bool: return not part.signs.is_empty(), 10.0), "Türschilder hängen (%d)" % part.signs.size())
-	if part.signs.is_empty():
+	var close := func(q: Variant) -> bool: return is_instance_valid(q) and (q as Node3D).global_position.distance_to(main.player.global_position) < 8.0
+	ok(await until(func() -> bool: return part.signs.values().any(close), 10.0), "Türschilder hängen (%d)" % part.signs.size())
+	var all: Array = part.signs.values().filter(close)      # Schilder eines früheren Teils hängen womöglich noch weit weg
+	if all.is_empty():
 		return
-	await frames(60)                             # Schilder eines früheren Teils sind jetzt weg
-	var all: Array = part.signs.values().filter(func(q: Variant) -> bool: return is_instance_valid(q))
 	all.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		return a.global_position.distance_squared_to(main.player.global_position) < b.global_position.distance_squared_to(main.player.global_position))
 	var s: Object = all[0]
