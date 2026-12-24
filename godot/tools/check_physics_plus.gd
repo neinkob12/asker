@@ -73,6 +73,7 @@ func _initialize() -> void:
 	await _test_crash()
 	await _test_pool()
 	await _test_fire()
+	await _test_car_fall()
 	await _test_props()
 	await _test_ragdoll()
 	_test_fall()
@@ -441,6 +442,7 @@ func _test_fire() -> void:
 	dummy.position = Vector3(-4.0, 0, 2.0)
 	root.add_child(dummy)
 	dummy.add_to_group("pedestrians")
+	dummy.add_to_group("bodies")                    # danach sucht die Druckwelle (`BodyHit.BODIES`, Auftrag 67)
 	var crate_x0: float = crate.global_position.x
 	var exploded := [false]
 	v.exploded.connect(func(_v) -> void: exploded[0] = true)
@@ -464,6 +466,18 @@ func _test_fire() -> void:
 	crate.queue_free()
 	props.queue_free()
 	dummy.queue_free()
+	await _remove(v)
+
+
+func _test_car_fall() -> void:
+	print("Auto unter dem Boden")
+	var v = _car("suv", Vector3(12.0, 0, -30.0))
+	await wait(1.5)
+	var home: Vector3 = v.global_position
+	v.global_position = home + Vector3(6.0, -2.5, -4.0)
+	v.linear_velocity = Vector3(3.0, -4.0, 0.0)
+	await wait(2.0)
+	ok(v.global_position.distance_to(home) < 0.4 and v.linear_velocity.length() < 0.5, "Durch den Boden gefallen: es steht wieder dort, wo es zuletzt stand (%.2f m daneben)" % v.global_position.distance_to(home))
 	await _remove(v)
 
 
