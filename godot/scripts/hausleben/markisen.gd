@@ -611,7 +611,7 @@ func _tick_dry() -> void:
 			var deep := Markise.ROLL.z + Markise.DIR.z * m.reach()
 			d.size = Vector3(m.b - m.a + 0.5, 0.16, deep + 0.5)
 			add_child(d)
-			d.global_transform = m.xf * Transform3D(Basis.IDENTITY, Vector3((m.a + m.b) * 0.5, 0.0, deep * 0.5 - 0.1))
+			d.global_transform = m.xf * Transform3D(Basis.IDENTITY, Vector3((m.a + m.b) * 0.5, ShopFronts.FLOOR, deep * 0.5 - 0.1))
 			_dry[m] = d
 		d.albedo_mix = move_toward(d.albedo_mix, goal * 0.62, 0.10 if goal > d.albedo_mix else 0.2)
 		if d.albedo_mix <= 0.0:
