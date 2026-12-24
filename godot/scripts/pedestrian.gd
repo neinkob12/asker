@@ -1221,6 +1221,8 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 ## Auftrag 63, Hupe: einem Wagen bei `from` mit Fahrtrichtung `dir` Platz machen; `half` = so weit neben seiner Mitte ist Platz genug.
 ## Wer steht oder schlendert, geht zur näheren freien Seite ("aside"), wer schon quert oder ein Ziel hat, geht schneller ("hurry"). "" = nein.
 func make_way(from: Vector3, dir: Vector3, half: float, speed: float) -> String:
+	if climber != null:
+		return ""                           # wer bei der Arbeit geführt wird, lässt sich nicht weghupen (Auftrag 69)
 	if state == State.WANDER and cross.get("phase", "") == "over":
 		cross["hurry"] = speed
 		return "hurry"

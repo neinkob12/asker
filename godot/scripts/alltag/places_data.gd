@@ -18,6 +18,7 @@ const QUEUES := {"kiosk": "kaffee", "eis": "eis", "baeckerei": "brezel", "doener
 const QUEUE_HOURS := {"eis": [12.0, 21.0], "baeckerei": [6.0, 17.0], "doener": [11.0, 24.0], "blumen": [9.0, 18.0], "supermarkt": [7.0, 22.0], "metzger": [8.0, 18.0], "feinkost": [9.0, 19.0]}
 const QUEUE_MAX := 4
 const QUEUE_TURN := [7.0, 13.0]          # s, bis der Nächste dran ist
+const QUEUE_PATIENCE := 3.5              # s ohne Annäherung, dann neuer Versuch, nach dem zweiten gibt er auf
 
 const CHESS_SAY := ["Schach.", "Hm. Der Springer. Immer der Springer.", "Nimm dir Zeit. Ich hab den ganzen Tag.", "Das war ein Fehler, Junge.", "Remis? Niemals."]
 const CHESS_WATCH := ["Kiebitze schweigen, ja?", "Setz dich ruhig dazu, aber sag nichts.", "Der Turm, denkst du? Ha. Das denkt er auch."]

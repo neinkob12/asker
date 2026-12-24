@@ -30,9 +30,17 @@ Jeder Teil hat `setup`, `tick`, `clear`, `cheats` und, wo nötig, `save`/`load_s
 
 ## Wem gehört eine Figur
 
-Treffer und Sturz > Flucht > Bedrohung > Befehle > Alltag (`zusammenspiel.md`). Alltag nimmt nur Leute, für die `sys.is_free(ped)` gilt, belegt sie mit
+Treffer und Sturz > Flucht > Bedrohung > Befehle > Alltag (`zusammenspiel.md`). Alltag nimmt nur Leute, für die `sys.is_free(ped)` gilt (nie jemanden mit der Marke `reserve`: Busgäste und
+Fahrgäste führt ihr eigenes System, zwei Herren ziehen eine Figur minutenlang hin und her), belegt sie mit
 `sys.take(ped, warum)` (Marken `alltag`, `feel`, `keep_live`) und gibt sie mit `sys.let_go(ped)` zurück. Wer Alltag von außen beendet, braucht nichts zu tun:
 Wechselt die Figur in Flucht oder Sturz, merkt es das selbst. Haltungen liegen als letzte Schicht in `AlltagPose`, `act_layers.gd` bleibt unberührt.
+
+## Schlange
+
+Sie beginnt erst, wenn jemand Freies wirklich hinkommt (`_who_comes`, `_way_open`), und diese Person ist die erste; dazu müssen die ersten drei Plätze frei sein (`_room`).
+**Das Wegenetz kennt Tische und Auslagen vor den Läden nicht**, deshalb fährt eine Kapsel die letzten zehn Meter des Weges ab. Jeder geht dann über das Wegenetz an
+seinen Platz, die letzten zwei Meter geradeaus (`_to_place`). Wer 3,5 s nicht vom Fleck kommt (`QUEUE_PATIENCE`, Warten am Bordstein zählt kaum), versucht es neu, beim zweiten
+Mal oder nach zu langem Weg gibt er auf und stellt sich eine Minute nicht wieder an. Wer schon steht, ist vor dem dran, der noch läuft. Zeiten laufen in Spielzeit (`sys.clock`).
 
 ## Rempeln
 
@@ -62,8 +70,9 @@ Im Spielstand stehen nur zwei Zähler: gegebenes Geld und gestreichelte Tiere. A
 
 ## Leistung
 
-Teile und Haltungen zusammen: im Mittel 0,14 bis 0,32 ms, Spitze meist 0,9 bis 2,2 ms (`check_alltag -- --nur=lauf`, ohne Grafik;
-in 3 von rund 12 Läufen eine einzelne Spitze von 3 bis 13 ms, zweimal bei den Tieren, Ursache nicht gefunden). Dafür sorgen: höchstens 14, 11 oder 6
+Teile und Haltungen zusammen: im Mittel 0,12 bis 0,32 ms, Spitze 1,0 bis 1,2 ms, mit Schlange in der Nähe 2,1 bis 2,5 ms (eine Wegsuche, höchstens alle 3 s; `check_alltag -- --nur=lauf`, ohne Grafik, allein laufen lassen). Laufen mehrere
+Prüfungen nebeneinander, zeigt `höchstens` 2 bis 13 ms: Das ist Wartezeit auf den Prozessor (Zeitscheiben von 4 ms), nicht Rechenarbeit, nachgemessen mit
+`/proc/thread-self/schedstat`. Schach und Lager öffnen nur, wenn ihre Figuren fertig im Vorrat stehen (eine frisch zu bauen kostet rund 12 ms). Dafür sorgen: höchstens 14, 11 oder 6
 Träger je Grafikstufe (`EQUIP_MAX`), Haltungen und Tiere nur im Blick (`sys.seen`, gröber als `in_view`, mit Rand), Finger nur bis 5,5 m (`FINGERS`).
 `AlltagPose.spent` zählt mit, was im Skelett gerechnet wird: Das steht in keinem Takt und war anfangs das Teuerste.
 
