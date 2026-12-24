@@ -12,6 +12,7 @@ const COLORS := [Color(0.10, 0.12, 0.2), Color(0.55, 0.12, 0.14), Color(0.12, 0.
 		Color(0.2, 0.36, 0.22), Color(0.72, 0.62, 0.2), Color(0.36, 0.16, 0.38)]
 
 var game: Node
+var roofs: Array = []                     # Markisen in der Nähe (Ereignis `rain_roofs`, Auftrag 69)
 var shelters: Array = []                  # Vector3, auf dem Navigationsnetz
 var carrying := {}                        # Pedestrian -> Node3D (Schirm)
 var sheltering := {}                      # Pedestrian -> Sekunden seit dem Losgehen
@@ -115,11 +116,21 @@ func _share_of(ped: Node) -> bool:
 func _umbrella_for(ped: Node, dist: float, raining: bool) -> void:
 	var has := carrying.has(ped)
 	var want := raining and dist <= B.UMBRELLA_RANGE and _fit(ped) and _share_of(ped) and not sheltering.has(ped)
+	if want and not roofs.is_empty() and int(ped.state) != Pedestrian.State.WANDER and _under_roof(ped.global_position):
+		want = false                       # steht im Trockenen (wer nur darunter durchgeht, lässt ihn auf)
 	if want and not has and carrying.size() < B.UMBRELLA_MAX:
 		carrying[ped] = _make_umbrella(ped)
 		stats["umbrellas_added"] += 1
-	elif has and (not want and (not raining or dist > B.UMBRELLA_RANGE * 1.3 or not _fit(ped))):
+	elif has and (not want and (not raining or dist > B.UMBRELLA_RANGE * 1.3 or not _fit(ped) or (not roofs.is_empty() and _under_roof(ped.global_position)))):
 		_drop(ped)
+
+
+func _under_roof(p: Vector3) -> bool:
+	for r: Dictionary in roofs:
+		var q := (r["xf"] as Transform3D).affine_inverse() * p
+		if absf(q.x) < float(r["half"]) and q.z > float(r["back"]) and q.z < float(r["front"]):
+			return true
+	return false
 
 
 func _make_umbrella(ped: Node) -> Node3D:

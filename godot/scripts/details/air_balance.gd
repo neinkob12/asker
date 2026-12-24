@@ -15,6 +15,8 @@ const PUFFS := {
 	"breath": {"size": Vector2(0.04, 0.20), "life": 1.1, "a": 0.34, "every": Vector2(2.6, 4.2)},
 	"exhaust": {"size": Vector2(0.06, 0.42), "life": 1.5, "a": 0.30, "every": Vector2(0.10, 0.18)},
 	"gully": {"size": Vector2(0.20, 1.30), "life": 4.6, "a": 0.34, "every": Vector2(0.28, 0.5)},
+	"zug": {"size": Vector2(0.03, 0.26), "life": 1.9, "a": 0.42, "every": Vector2(1.0, 1.0)},          # Zigarettenrauch am Fenster (System hausleben)
+	"staub": {"size": Vector2(0.12, 0.75), "life": 2.4, "a": 0.26, "every": Vector2(1.0, 1.0)},       # ausgeschlagene Decke (System hausleben)
 	"kitchen": {"size": Vector2(0.14, 0.95), "life": 3.0, "a": 0.20, "every": Vector2(0.25, 0.45)},
 }
 const GULLIES := 3                       # die nächsten dampfen, aber nicht jeder: fest aus dem Ort
