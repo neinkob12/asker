@@ -31,6 +31,11 @@ Fehlerfrei: `check_facades --alle` (jetzt auch: Dachteile liegen auf der Dachfl�
 - `check_traffic` liegt auf diesem Rechner über der Grenze von 1,5 ms je Bild, wie vorher.
 - Leute klemmen am Bahnsteig manchmal kurz am Wartehäuschen und an den Automaten (nicht an den Laternen); das Spiel befreit sie selbst.
 
+Nachtrag (nach dem Einmischen der Wiesen, Welt noch einmal neu gebaut): Durchgang von 0,9 m neben jedem Ding (acht Dinge entfernt, `check_streets.py` fehlerfrei) und zwei Läden eines Hauses
+haben ihre Türen nie mehr an derselben Ecke (`_turn_doors` in `shop_walls.py`, betrifft die Pizzeria Chlodwigplatz 2). Danach fehlerfrei: `check_facades --alle`, `check_world`, `check_wiesen`, `check_systems`,
+`check_together`, `check_curbs`, `check_finds`, `check_home`, `check_shop_doors` (alle), `check_front_things`, `check_contacts`, `check_stream`, `check_tram`, `check_fronts`. `check_crossing` in drei von vier Läufen:
+Einmal erfasste die Bahn zwei Leute am Bahnsteigende bei (32, 80). Ursache nicht gefunden.
+
 Leistung ohne Bild gemessen (`census.gd` je einmal, `perf_stress.gd` je dreimal alt und neu, zwei der neuen Läufe schon mit `main`): Rechenzeit je Bild gleich im Rahmen der Schwankung (Mittel Menge 19,2 zu 19,6 ms, Fahrt 13,8 zu 13,6 ms), Dreiecke im Bild gleich, geschätzte Zeichenaufrufe rund 12 % mehr
 (Bonner Straße 767 zu 862) durch die Dachteile und Laternen. Keine Bildrate gemessen, nur Standbilder angesehen.
 
