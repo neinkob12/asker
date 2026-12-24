@@ -419,6 +419,8 @@ func hint(_p: Node) -> String:
 		return ""
 	if seat >= 0:
 		return "E  Aufstehen"
+	if _at_bus_wheel():
+		return vehicle.owner_node.drive_hint()
 	if _can_force():
 		return "E  Notöffnung: aussteigen"
 	if _seat_in_view() >= 0:
@@ -433,12 +435,23 @@ func use(_p: Node) -> void:
 	if seat >= 0:
 		stand_up()
 		return
+	if _at_bus_wheel():
+		vehicle.owner_node.take_wheel()
+		return
 	if _can_force():
 		_force_out()
 		return
 	var i := _seat_in_view()
 	if i >= 0:
 		sit_down(i)
+
+
+## Steht der Spieler im Bus vorn beim Fahrerplatz (Auftrag 67)? Was E dort tut, weiß der Besitzer des Wagens (`TrafficBody`, `bus_vehicle.gd`).
+func _at_bus_wheel() -> bool:
+	if vehicle.kind != "bus" or vehicle.owner_node == null or not vehicle.owner_node.has_method("drive_hint"):
+		return false
+	var s: Vector3 = vehicle.driver_seat()
+	return Vector2(lp.x - s.x, lp.z - s.z).length() < B.WHEEL_REACH
 
 
 ## Die Polizei führt den Spieler zur Tür `k` hinaus (Auftrag 63): Er steht auf, geht durch den Gang und steigt aus.

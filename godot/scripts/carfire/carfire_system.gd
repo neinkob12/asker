@@ -129,7 +129,7 @@ func _on_shot(d: Dictionary) -> void:
 
 
 func _in_engine(node: Node, kind: String, local: Vector3) -> bool:
-	if kind == "bus":
+	if kind == "bus" or node.has_method("become_fire"):
 		return local.z > 3.5               # Heckmotor
 	var half := 2.2
 	if node is Vehicle:
@@ -175,7 +175,7 @@ func _update_stage(rec: Dictionary) -> void:
 
 
 func _hood(rec: Dictionary) -> Vector3:
-	if String(rec["kind"]) == "bus":
+	if String(rec["model"]) == "bus_solo":
 		return Vector3(0, 2.4, 5.6)
 	var a: AABB = CarModels.parts(String(rec["model"]))["aabb"]
 	return Vector3(0, a.position.y + a.size.y * 0.62, a.position.z + a.size.z * 0.14)
@@ -208,7 +208,7 @@ func _ignite(rec: Dictionary) -> void:
 	cars.erase(node.get_instance_id())
 	match String(rec["kind"]):
 		"own":
-			target = node
+			target = node.call("become_fire") if node.has_method("become_fire") else node      # Bus des Spielers (Auftrag 67)
 		"parked":
 			var gone: Array[RID] = [(node as CollisionObject3D).get_rid()]
 			var info: Dictionary = game.world.take_parked(node)
@@ -241,7 +241,7 @@ func _on_crashed(d: Dictionary) -> void:
 	var impact := float(d.get("impact", 0.0))
 	if v == null or impact < B.CRASH_FROM or v.damage >= PhysicsBalance.WRECK_DAMAGE:
 		return                                     # ab Totalschaden zündet das Auto selbst (`Vehicle._become_wreck`)
-	var front := v.to_local(d["pos"]).z < -v.size.z * 0.2
+	var front := v.to_local(d["pos"]).z < -v.size.z * 0.2 if not v.has_method("become_fire") else _in_engine(v, "own", v.to_local(d["pos"]))
 	hurt_engine(v, (impact - B.CRASH_FROM) * B.CRASH_PER_MS * (1.0 if front else B.CRASH_REAR), "player" if v.driven else "")
 
 

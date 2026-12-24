@@ -45,7 +45,7 @@ static func of(hit: Dictionary) -> String:
 
 static func _big(node: Node) -> bool:
 	var veh: Variant = node.get("veh")
-	return veh != null and String(veh.get("kind")) == "bus"
+	return node.has_method("become_fire") or veh != null and String(veh.get("kind")) == "bus"
 
 
 static func _shape(hit: Dictionary, node: Node) -> Shape3D:

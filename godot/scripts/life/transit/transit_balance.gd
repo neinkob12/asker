@@ -35,6 +35,7 @@ const RIDE_DOOR_EDGE := 0.12           # so weit innerhalb des Türrahmens muss 
 const RIDE_HOLD_REACH := 2.4           # wer so nah vor der offenen Tür steht und darauf zugeht, für den bleibt sie auf (m)
 const RIDE_IN := 0.44                  # Einstieg, sobald die Mitte so nah an der Außenhaut ist (Kollisionsradius 0,34 plus Spiel)
 const RIDE_OUT := 0.47                 # Ausstieg, sobald sie so weit draußen ist (größer als RIDE_IN: kein Hin und Her)
+const WHEEL_REACH := 1.25                # Bus: so nah am Fahrersitz kommt man ans Steuer (m, Auftrag 67)
 const RIDE_E_REACH := 2.2              # E „Einsteigen“: so nah an einer Tür, längs gemessen
 const RIDE_RADIUS := 0.22              # Körper im Gang schmaler als draußen: der Gang im Bus ist 0,57 m breit
 const RIDE_HEAD := 1.80                # Höhe des Kopfes über den Füßen (Decke)

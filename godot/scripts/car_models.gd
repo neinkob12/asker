@@ -4,6 +4,7 @@ extends RefCounted
 ##  - `merged(name)`: Karosserie und Räder in einem Mesh (für geparkte Autos als MultiMesh)
 ##  - `parts(name)`: Karosserie-Mesh, Räder (Mesh + Lage + Radius) und Maße (für fahrbare Autos)
 
+const BusModel := preload("res://scripts/bus_model.gd")
 const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen", "minivan"]
 ## Radradius, Radstand etc. stehen im Modell (`tools/build_cars.py`); hier nur, was die Physik zusätzlich braucht (Auftrag 56: jedes
 ## Modell fährt anders): `power` Zugkraft (6500 = mittel), `top` Höchsttempo (m/s), `lat_g` Kurventempo und `steer` Lenkgeschwindigkeit
@@ -20,6 +21,7 @@ const SPECS := {
 	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5, "top": 34.0, "lat_g": 0.62, "steer": 0.62, "stiff": 0.95, "tilt": 1.3},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
 	"minivan": {"mass": 1900.0, "power": 8200.0, "radius": 0.35, "top": 41.0, "lat_g": 0.88, "steer": 0.88, "stiff": 0.95, "tilt": 1.25},      # Familienbus mit Schiebetüren
 	"mannschaftswagen": {"mass": 3100.0, "power": 8200.0, "radius": 0.37, "top": 40.0, "lat_g": 0.74, "steer": 0.76, "stiff": 0.95, "tilt": 1.35},   # Mannschaftswagen der Polizei (tools/build_teamvan.py)
+	"bus_solo": {"mass": 11000.0, "power": 2700.0, "brake": 0.66, "radius": 0.48, "top": 24.0, "lat_g": 0.4, "steer": 0.55, "stiff": 1.0, "tilt": 0.9, "parts": false, "kind": "bus"},      # Linienbus (`bus_vehicle.gd`, Auftrag 67): nichts fällt ab
 }
 
 static var _merged: Dictionary = {}
@@ -107,6 +109,9 @@ static func merged(name: String, lod := "") -> ArrayMesh:
 ## Teile eines fahrbaren Autos: {"body": Mesh, "wheels": [{id, pos, radius, steer, mesh}], "size": Vector3, "wheelbase": ...}
 static func parts(name: String) -> Dictionary:
 	if _parts.has(name):
+		return _parts[name]
+	if name == BusModel.NAME:
+		_parts[name] = BusModel.parts()
 		return _parts[name]
 	var root := scene(name)
 	var info := {"body": null, "wheels": [], "size": Vector3.ONE}

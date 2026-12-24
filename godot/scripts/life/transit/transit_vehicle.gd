@@ -143,18 +143,61 @@ func _set_fine(i: int, on: bool) -> void:
 		return
 	if nd["fine"] == null:
 		nd["fine"] = _mi(nd["holder"], Models.inside(nd["model"]), false)
-		nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
+		if nd["plain"] == null:
+			nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
 		(nd["plain"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_param(nd["fine"], "door", 1.0 if _blink_shown else 0.0)
 	(nd["fine"] as Node3D).visible = on
 	(nd["plain"] as Node3D).visible = on
-	(nd["solid"] as MeshInstance3D).mesh = Models.part(nd["model"], "Body")["solid"] if on else Models.whole(nd["model"])
+	if nd.has("own"):
+		_show_middle(nd)
+	else:
+		(nd["solid"] as MeshInstance3D).mesh = Models.part(nd["model"], "Body")["solid"] if on else Models.whole(nd["model"])
 	for j in _bellows.size():                 # am Gelenk neben einem genauen Teil auch der Balg
 		var want := level == 0 and (_is_fine(j) or _is_fine(j + 1))
 		if want and _folds[j] == null:
 			_folds[j] = _mi(_bellows[j], Models.inside("transit_bellows"), false)
 		if _folds[j] != null:
 			(_folds[j] as Node3D).visible = want
+
+
+## Eigene Karosserie samt Glas statt der gemeinsamen (Bus des Spielers, `bus_vehicle.gd`): So sieht man Beulen und zerschossene Scheiben.
+## Der einfache Innenraum steht dann als eigenes Netz darin, solange der genaue fern ist.
+func set_body(mesh: Mesh) -> void:
+	var nd: Dictionary = _nodes[0]
+	nd["own"] = true
+	(nd["solid"] as MeshInstance3D).mesh = mesh
+	(nd["glass"] as MeshInstance3D).mesh = null
+	if nd["plain"] == null:
+		nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
+	_show_middle(nd)
+
+
+func _show_middle(nd: Dictionary) -> void:
+	var fine: bool = nd["fine"] != null and (nd["fine"] as Node3D).visible
+	var plain: MeshInstance3D = nd["plain"]
+	plain.visible = level != 1
+	plain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fine else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Die Räder zeichnet ab jetzt der Besitzer (gefederte Räder des fahrbaren Busses).
+func drop_wheels() -> void:
+	for w in _wheels:
+		(w["holder"] as Node).queue_free()
+	_wheels.clear()
+
+
+func body_seed() -> int:
+	return _seed
+
+
+## Nummer der Tür, die `d` am nächsten liegt.
+func nearest_door(d: float) -> int:
+	var best := 0
+	for i in lay["doors"].size():
+		if absf(float(lay["doors"][i]) - d) < absf(float(lay["doors"][best]) - d):
+			best = i
+	return best
 
 
 func _is_fine(i: int) -> bool:
@@ -350,6 +393,8 @@ func set_level(l: int) -> void:
 		(n["solid"] as Node3D).visible = l == 0
 		(n["glass"] as Node3D).visible = l == 0
 		(n["far"] as Node3D).visible = l == 1
+		if n.has("own"):
+			_show_middle(n)
 		for sd in [-1, 1]:
 			for mi in n["shut"][sd]:
 				mi.visible = l == 0
@@ -422,13 +467,24 @@ func _param(mi: MeshInstance3D, pname: String, v: float) -> void:
 
 ## Eine Person am Steuer (nur vorn und nur nah). Tot liegt sie, wo sie hingefallen ist oder hingezogen wurde (`driver_state`).
 func _add_driver() -> void:
-	_driver = sitting_figure(70000 + _seed + int(driver_state.get("shift", 0)) * 131)
+	_driver = sitting_figure(driver_seed())
 	_nodes[0]["root"].add_child(_driver)
 	var lp: Vector3 = driver_state.get("lp", driver_seat())
 	_driver.position = Vector3(lp.x, lp.y, lp.z - _c[0])
 	_driver.rotation.y = PI
 	driver_body = SeatedPerson.attach(_driver, self, driver_state)
 	driver_body.struck.connect(func(info: Dictionary) -> void: driver_struck.emit(info))
+
+
+## Der Fahrer ist ausgestiegen (geflohen oder herausgeholt), der Platz bleibt leer.
+func leave_driver() -> void:
+	drop_driver()
+	driver_state["gone"] = true
+
+
+## Samen seines Aussehens: Draußen ist es derselbe Mensch.
+func driver_seed() -> int:
+	return 70000 + _seed + int(driver_state.get("shift", 0)) * 131
 
 
 ## Wo die Füße des Fahrers stehen (Gang).
