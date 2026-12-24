@@ -170,6 +170,11 @@ func use(_p: Node) -> void:
 
 # ------------------------------------------------------------------------------------------------ Hinaus
 
+## Wie `TransitRide.speed_text`: Beim Schwimmen steht kein Tempo da.
+func speed_text() -> String:
+	return ""
+
+
 func climb_out(e: Dictionary) -> void:
 	climbing = e
 	u = 0.0
