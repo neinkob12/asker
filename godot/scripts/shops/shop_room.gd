@@ -378,17 +378,24 @@ func _tick_yield() -> void:
 	for id: int in now:
 		if not _soft.has(id):
 			(game.player as CollisionObject3D).add_collision_exception_with(now[id])
-	for id: int in _soft:
-		if not now.has(id) and is_instance_valid(_soft[id]) and is_instance_valid(game.player):
-			(game.player as CollisionObject3D).remove_collision_exception_with(_soft[id])
+	var before := _soft
 	_soft = now
+	_harden(before)
 
 
 func _end_yield() -> void:
-	for id: int in _soft:
-		if is_instance_valid(_soft[id]) and game != null and is_instance_valid(game.player):
-			(game.player as CollisionObject3D).remove_collision_exception_with(_soft[id])
+	var before := _soft
 	_soft = {}
+	_harden(before)
+
+
+## Wer nicht mehr in der Tür steht, ist wieder fest, außer die Tür nebenan braucht ihn noch weich.
+func _harden(before: Dictionary) -> void:
+	for id: int in before:
+		if _soft.has(id) or not is_instance_valid(before[id]) or game == null or not is_instance_valid(game.player):
+			continue
+		if not (system.get("rooms") as Dictionary).values().any(func(q: ShopRoom) -> bool: return q._soft.has(id)):
+			(game.player as CollisionObject3D).remove_collision_exception_with(before[id])
 
 
 ## Ein Passant, der vor der Tür herumsteht: zwei Schritte neben den Eingang, danach geht er seiner Wege.

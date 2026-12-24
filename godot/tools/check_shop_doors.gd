@@ -209,6 +209,36 @@ func part_walk() -> void:
 	var without: Array = sys.all_shops().filter(func(p: Node) -> bool: return not sys.has_house(p)).map(func(p: Node) -> String: return p.shop_id)
 	ok(without.is_empty(), "jeder Laden hat einen Raum im Haus %s" % [without])
 	await part_yield()
+	part_two_doors()
+
+
+## Ein Platz auf der Straße vor diesem Laden, der vor keiner Ladentür liegt (gegenüber und nebenan sind auch welche).
+func away_from_doors(r: Node) -> Vector3:
+	for out: float in [6.0, 5.0, 7.0, 8.0, 9.0, 10.0]:
+		for side: float in [0.0, 3.0, -3.0, 6.0, -6.0]:
+			var p: Vector3 = r.door_at(out) + r.global_basis.x * side + Vector3(0, 0.1, 0)
+			if sys.rooms.values().all(func(q: Node) -> bool: return q.door_at().distance_to(p) > 4.5):
+				return p
+	return r.door_at(6.0) + Vector3(0, 0.1, 0)
+
+
+## Stehen zwei Ladentüren nebeneinander, darf die eine einen Menschen nicht fest machen, den die andere noch weich braucht.
+func part_two_doors() -> void:
+	var a := room("severinstr-22-mode")
+	var b := room(PILOTS[2])
+	var pl = main.player
+	var ped: Node = get_nodes_in_group("pedestrians")[0]
+	a.set_process(false)
+	b.set_process(false)
+	pl.add_collision_exception_with(ped)
+	a._soft = {ped.get_instance_id(): ped}
+	b._soft = {ped.get_instance_id(): ped}
+	a._end_yield()
+	ok(pl.get_collision_exceptions().has(ped), "zwei Türen, eine gibt frei: Die Person bleibt für die andere weich")
+	b._end_yield()
+	ok(pl.get_collision_exceptions().is_empty(), "beide geben frei: wieder fest")
+	a.set_process(a.is_up())
+	b.set_process(b.is_up())
 
 
 ## Jemand kommt dem Spieler in der Tür entgegen oder steht davor: Er kommt trotzdem hinein.
@@ -248,8 +278,8 @@ func part_yield() -> void:
 			var inside := await walk(func() -> bool: return r.to_room(pl.global_position).z < hz - 0.8, 150)
 			ok(inside, "%s: %s, man kommt hinein (%s)" % [id, way, (r.to_room(pl.global_position) - Vector3(float(r.plan["door_x"]), 0, hz)).snappedf(0.1)])
 			await frames(20)
-			pl.global_position = r.door_at(9.0) + Vector3(0, 0.1, 0)
-			await frames(20)
+			pl.global_position = away_from_doors(r)
+			await wait_for(func() -> bool: return pl.get_collision_exceptions().is_empty(), 60)
 			ok(pl.get_collision_exceptions().is_empty(), "%s: danach ist jeder wieder fest" % id)
 			ok(await wait_for(func() -> bool: return not is_instance_valid(ped) or not ped.has_meta("keep_live"), 1500), "%s: und geht seiner Wege" % id)
 
