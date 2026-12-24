@@ -11,6 +11,7 @@ var game: Node
 var parts := {}
 var cost := {}                           # Kurzname -> geglättete Zeit je Bild in µs
 var peak := {}
+var last := {}                           # Zeit im letzten Bild in µs
 var staff: StaffReserve
 var _ticks: Array = []
 var _streams := {}
@@ -26,6 +27,7 @@ func setup(g: Node) -> void:
 	staff = StaffReserve.new()
 	staff.name = "Personal"
 	add_child(staff)
+	staff.fill_all()
 	const KIT := preload("res://scripts/betrieb/betrieb_kit.gd")
 	KIT.has("")                              # Teile und Punkte beim Laden holen, nicht bei der ersten Fahrt
 	KIT.data("")
@@ -81,11 +83,13 @@ func in_view(at: Vector3, far := 90.0) -> bool:
 
 func _process(delta: float) -> void:
 	for t: Array in _ticks:
+		last[t[0]] = 0.0
 		if not allowed(t[0]):
 			continue
 		var t0 := Time.get_ticks_usec()
 		(t[1] as Node).call("tick", delta)
 		var us := float(Time.get_ticks_usec() - t0)
+		last[t[0]] = us
 		cost[t[0]] = lerpf(float(cost[t[0]]), us, 0.02)
 		peak[t[0]] = maxf(float(peak[t[0]]), us)
 

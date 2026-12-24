@@ -92,11 +92,10 @@ func find_target(from: Vector2) -> Dictionary:
 		for e: Dictionary in office.tickets:
 			if e["tow"] and Rows.usable(e["car"]):
 				list.append([0.0, e["car"]])
-	for b: Variant in sys.game.world.parked:
-		if Rows.usable(b):
-			var d := Vector2((b as Node3D).global_position.x, (b as Node3D).global_position.z).distance_to(from)
-			if d > 14.0 and d < 110.0 and int((b as Node3D).global_position.x * 7.0) % 3 == 0:
-				list.append([absf(d - 35.0) + 1.0, b])
+	for b: Node3D in Rows.near(sys.game.world, from, 110.0):
+		var d := Vector2(b.global_position.x, b.global_position.z).distance_to(from)
+		if d > 14.0 and int(b.global_position.x * 7.0) % 3 == 0:
+			list.append([absf(d - 35.0) + 1.0, b])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for e: Array in list.slice(0, 5):
 		var c: Node3D = e[1]

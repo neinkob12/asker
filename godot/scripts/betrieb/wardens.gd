@@ -11,6 +11,7 @@ const TICKET_SHARE := 0.45               # so viele Autos bekommen eins
 const TOW_SHARE := 0.35                  # … und so viele davon werden abgeschleppt
 const TICKETS_MAX := 14
 const FINE := 25.0
+const B_FAR := 150.0                     # m: weiter weg endet die Runde
 const OWN_REACH := 45.0                  # m: so weit geht sie für das Auto des Spielers aus dem Weg
 const LINES := ["Schein liegt nicht aus. Macht 25 Euro.", "Steht hier jeden Tag. Und jeden Tag krieg ich ihn.", "Ich schreib nur auf, ich hab die Schilder nicht gemacht.", "Nee, Sie können jetzt nicht mehr schnell wegfahren."]
 const OWN_LINES := ["Ist das Ihrer? Der steht mitten auf der Straße!", "Zweite Reihe, kein Warnblinker. Das wird teuer."]
@@ -207,6 +208,8 @@ func stray_car() -> Node3D:
 
 
 func begin(seen := false) -> bool:
+	if seen and beat != null:
+		_end()                                              # Testmenü: die alte Runde irgendwo anders zählt nicht
 	if beat != null or not sys.staff.has_ready("amt", 1) and not seen:
 		return false
 	var me := sys.player_pos()
@@ -214,7 +217,8 @@ func begin(seen := false) -> bool:
 	if own != null and own.global_position.distance_to(me) < OWN_REACH:
 		var p := own.global_position + own.global_basis.x * 14.0
 		return _start([own], _walkable(p))
-	_rows = Rows.rows(sys.game.world, 3)
+	var around := Rows.near(sys.game.world, Vector2(me.x, me.z), 78.0)
+	_rows = Rows.rows(sys.game.world, 3, around) if around.size() > 2 else []
 	var best: Array = []
 	var score := INF
 	for r: Array in _rows:
@@ -257,8 +261,8 @@ func _end() -> void:
 
 
 func tick(delta: float) -> void:
-	if beat != null and not beat.tick(delta):
-		_end()
+	if beat != null and (not beat.tick(delta) or beat.crew[0].ped.global_position.distance_to(sys.player_pos()) > B_FAR):
+		_end()                                              # fertig, oder niemand ist mehr da, der ihr zusieht
 	_t -= delta
 	if _t > 0.0:
 		return

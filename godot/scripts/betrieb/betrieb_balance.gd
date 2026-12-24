@@ -68,7 +68,7 @@ const STAFF := {
 	"liefer": {"top": "hoodie", "top_c": Color(0.17, 0.27, 0.33), "bottom": "cargo", "bottom_c": Color(0.12, 0.13, 0.15), "layer": "", "hats": ["cap", "beanie", ""], "hat_c": Color(0.12, 0.13, 0.15), "grime": 0.25, "stock": 1},
 	"bau": {"top": "tee", "top_c": Color(0.42, 0.40, 0.36), "bottom": "cargo", "bottom_c": Color(0.30, 0.27, 0.20), "layer": "hivis", "layer_c": Color(0.86, 0.88, 0.12), "hats": ["hardhat"], "hat_c": Color(0.94, 0.92, 0.88), "grime": 0.8, "stock": 2},
 	"schlepp": {"top": "hoodie", "top_c": Color(0.20, 0.22, 0.24), "bottom": "cargo", "bottom_c": Color(0.13, 0.14, 0.16), "layer": "hivis", "layer_c": Color(0.90, 0.60, 0.05), "hats": ["cap", ""], "hat_c": Color(0.80, 0.55, 0.05), "grime": 0.5, "stock": 1},
-	"privat": {"any": true, "stock": 2},
+	"privat": {"any": true, "stock": 3},
 	"amt": {"top": "polo", "top_c": Color(0.60, 0.70, 0.80), "bottom": "trousers", "bottom_c": Color(0.09, 0.11, 0.18), "layer": "", "hats": ["cap"], "hat_c": Color(0.09, 0.11, 0.18), "grime": 0.0, "stock": 1},
 }
 

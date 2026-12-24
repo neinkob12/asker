@@ -153,7 +153,17 @@ static func lanes_at(net: TrafficNet, at: Vector2, r: float) -> Array:
 		var best := INF
 		var bs := 0.0
 		var s := 1.0
-		while s < net.length[lane]:
+		while s < net.length[lane]:                      # grob suchen, dann um den besten Punkt fein
+			var d := net.pos_at(lane, s).distance_to(at)
+			if d < best:
+				best = d
+				bs = s
+			s += 6.0
+		if best > r + 6.0:
+			continue
+		s = maxf(bs - 4.5, 1.0)
+		var last := minf(bs + 4.6, net.length[lane])
+		while s < last:
 			var d := net.pos_at(lane, s).distance_to(at)
 			if d < best:
 				best = d

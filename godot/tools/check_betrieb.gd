@@ -59,6 +59,7 @@ func start(systems: String, hour: String, more := {}) -> void:
 	while not main.game_ready:
 		await process_frame
 	sys = main.systems["betrieb"]
+	gs.invulnerable = true                         # er steht minutenlang auf der Straße: überfahren hieße sechs Stunden später am Büdchen
 
 
 func _initialize() -> void:
@@ -66,11 +67,14 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var only: PackedStringArray = String(opts.get("nur", "muell,paket,laden,kehren,bau,amt,schlepp,autos,bahn,licht,himmel,klang,woche")).split(",")
-	var extra := ",life" if Array(only).any(func(n: String) -> bool: return n in ["bahn", "licht", "himmel", "klang", "woche", "spitzen"]) else ""
+	var extra := ",life" if Array(only).any(func(n: String) -> bool: return n in ["bahn", "licht", "himmel", "klang", "woche", "spitzen", "kosten"]) else ""
 	await start("traffic,finds,obstacles,feel,tram,betrieb" + extra, "8")
 	for n in only:
 		if has_method("_" + n):
 			print("== ", n)
+			if main.systems.has("life"):                   # jeder Teil fängt trocken an, egal was davor lief
+				main.systems["life"].set_weather("clear")
+				main.systems["life"].model.wet = 0.0
 			await call("_" + n)
 	print("%d Prüfungen, %d Fehler" % [checks, fails])
 	quit(1 if fails > 0 or checks == 0 else 0)
@@ -254,7 +258,8 @@ func _bau() -> void:
 	var w: Node = sys.parts["works"]
 	sys.parts["service"].auto = false
 	await until(func() -> bool: return not w.sites.is_empty(), 5.0)
-	var cars: int = main.world.parked.size()
+	var up: int = w.sites.reduce(func(n: int, q: RefCounted) -> int: return n + (3 if q.up else 0), 0)      # wer hier ankommt, hat vielleicht schon eine aufgebaut
+	var cars: int = main.world.parked.size() + up
 	ok(w.sites.size() == 3, "drei Baustellen auf der Karte: %s" % [w.sites.map(func(q: RefCounted) -> Vector3: return q.root.global_position.snapped(Vector3.ONE))])
 	if w.sites.is_empty():
 		return
@@ -317,6 +322,7 @@ func _amt() -> void:
 	main.player.global_position = Vector3(float(opts.get("x", 134.0)), 0.6, float(opts.get("z", 150.0)))
 	await secs(1.0)
 	await real(func() -> bool: return sys.staff.has_ready("amt", 1), 40.0)
+	print("     vorher läuft: %s, Autos ringsum %d" % [o.beat != null, preload("res://scripts/betrieb/parked_rows.gd").near(main.world, Vector2(main.player.global_position.x, main.player.global_position.z), 78.0).size()])
 	ok(o.begin(true), "die Kraft vom Ordnungsamt ist unterwegs")
 	if o.beat == null:
 		return
@@ -358,6 +364,8 @@ func _schlepp() -> void:
 	if r == null:
 		return
 	ok(await until(func() -> bool: return r.phase == "work", 60.0), "er hält neben dem Auto (%.0f s)" % r.time)
+	if r.phase != "work":
+		print("     Phase %s, Zustand %s, Tempo %.1f, steht %.0f s, Ziel %s, Wagen %s, Grund %s, vor ihm %s" % [r.phase, r.v.state, r.v.speed, r.v.still, r.target.get("at", "-"), r.v.pos, r.v.block_kind, r.v.lead.kind if r.v.lead != null else "-"])
 	ok(r.state == "out", "der Fahrer steigt aus")
 	# In der Ferne verschwindet der Körper: Die beweglichen Teile müssen das überleben und an den nächsten Körper kommen
 	var rig: Node3D = r.rigs["saeule"]
@@ -522,7 +530,7 @@ func _bahn() -> void:
 	print("     Funke %.2f m hoch, %.1f m hinter der Zugspitze" % [at.y, at.distance_to(rail.pos_at(trn.s))])
 	ok(at.y > 5.0 and at.y < 6.0, "am Fahrdraht")
 	await secs(2.0)
-	ok(not f["node"].visible, "und ist wieder aus")
+	ok(not f["node"].visible or f["t"] < 1.3, "und ist wieder aus")      # bei Nässe kann es inzwischen neu funken
 	_cost("tram")
 
 
@@ -559,6 +567,8 @@ func _licht() -> void:
 			lo = minf(lo, e)
 			hi = maxf(hi, e)
 	ok(hi > 0.5 and lo < hi * 0.3, "die kaputte flackert (%.2f bis %.2f)" % [lo, hi])
+	print("     Spieler %s, Gesundheit %.0f, sitzt %s" % [main.player.global_position, gs.health, main.systems["feel"].get("touch").get("sitting") if main.systems["feel"].get("touch") != null else "?"])
+	print("     %.2f Uhr (Ziel %.2f, läuft %s), Nacht %.2f, unten %.2f, Nässe %.2f, Stufe %.2f, Laternen %d" % [main.day_night.hour, main.day_night.target_hour, main.day_night.running, main.day_night.night, main.day_night.under, float(main.day_night.weather.get("wet", 0.0)), Mats.lamp_level(main.day_night.night), l._near.size()])
 	ok(l._moths.visible, "Motten kreisen")
 	_cost("lamps")
 
@@ -660,8 +670,9 @@ func _woche() -> void:
 	await secs(14.0)
 	print("     Schals %d, Fähnchen %d, Leute nah %d" % [r.stats["scarves"], r.stats["flags"], main.peds.peds.size()])
 	ok(r.stats["scarves"] > 0, "Leute tragen Schals")
+	var goals: int = r.stats["goals"]                   # auch das Spiel selbst trifft
 	r.goal(0)
-	ok(r.stats["goals"] == 1, "Tor")
+	ok(r.stats["goals"] == goals + 1, "Tor")
 	r.forced = ""
 	gs.weekday = 1
 	await secs(1.5)
@@ -696,3 +707,77 @@ func _spitzen() -> void:
 		all_worst = maxf(all_worst, worst)
 	service.clear()
 	ok(all_worst < 16000.0, "keine Fahrt hält ein Bild auf (%.1f ms)" % [all_worst / 1000.0])
+
+
+# ------------------------------------------------------------------------------------------------------ Kosten im Alltag und jede Fahrt vom ersten Bild an
+
+## Mittel je Teil an drei Orten mit laufender Uhr, danach jede Fahrt kalt losgeschickt und bis zum Ende begleitet. Meldet jedes Bild über 1 ms mit dem Anlass.
+func _kosten() -> void:
+	var service: Node = sys.parts["service"]
+	var sum := {}
+	var loud: Array = []
+	var steps := [0]
+	for at: Vector3 in [Vector3(134, 0.6, 150), Vector3(20, 0.6, 20), Vector3(30, 0.6, 60)]:
+		main.player.global_position = at
+		await secs(1.0)
+		var goal := Engine.get_process_frames() + 60 * int(opts.get("sek", "25"))
+		while Engine.get_process_frames() < goal:
+			var what := "Schritt %s, Vorrat %s, %s" % [service._pending.get("step", "-"), sys.staff._job, service.rounds.map(func(r: RefCounted) -> String: return "%s:%s %.0f %s" % [r.kind, r.phase, r.phase_t, r.crew.map(func(a: RefCounted) -> Variant: return a.step().get("at", a.step().get("what", a.step().get("do", "-"))))])]
+			await process_frame
+			steps[0] += 1
+			for k: String in sys.last:
+				sum[k] = float(sum.get(k, 0.0)) + float(sys.last[k])
+				if float(sys.last[k]) > 1000.0:
+					loud.append([float(sys.last[k]) / 1000.0, k, what])
+	var total := 0.0
+	var txt := ""
+	for k: String in sum:
+		total += sum[k] / steps[0]
+		txt += " %s %.0f" % [k, sum[k] / steps[0]]
+	print("     Mittel je Bild:%s, zusammen %.0f µs" % [txt, total])
+	service.auto = false
+	service.clear()
+	main.player.global_position = Vector3(134, 0.6, 150)
+	await secs(2.0)
+	if opts.has("kurz"):
+		opts["arten"] = "garbage"
+	var worst := 0.0
+	for kind: String in String(opts.get("arten", "parcel,cargo,sweeper,garbage,tow,home,away,errand")).split(","):
+		var need: Array = preload("res://scripts/betrieb/betrieb_balance.gd").ROUNDS[kind]["staff"]
+		for s: String in need:
+			await real(func() -> bool: return sys.staff.has_ready(s, need.count(s)), 40.0)
+		var high := 0.0
+		var acc := 0.0
+		var n := 0
+		var lines := ""
+		for i in 5:
+			service._pending = {"kind": kind, "step": 0}
+			while not service._pending.is_empty():
+				await process_frame
+				if float(sys.last["service"]) > 1000.0:
+					lines += "\n        %.1f ms beim Losschicken, Schritt %s" % [sys.last["service"] / 1000.0, service._pending.get("step", "?")]
+				high = maxf(high, sys.last["service"])
+			if not service.rounds.is_empty():
+				break
+			await secs(1.0)
+		var goal := Engine.get_process_frames() + 60 * 75
+		while not service.rounds.is_empty() and Engine.get_process_frames() < goal:
+			var r: RefCounted = service.rounds[0]
+			var what := "%s %s" % [r.phase, r.crew.map(func(a: RefCounted) -> Dictionary: return a.step())]
+			await process_frame
+			var us := float(sys.last["service"])
+			acc += us
+			n += 1
+			high = maxf(high, us)
+			if us > 1000.0 and lines.count("\n") < 12:
+				lines += "\n        %.1f ms: %s" % [us / 1000.0, what.left(110)]
+		print("     %s: %d Bilder, Mittel %.0f µs, höchstens %.1f ms%s" % [kind, n, acc / maxf(n, 1.0), high / 1000.0, lines])
+		worst = maxf(worst, high)
+		service.clear()
+		await secs(0.5)
+	loud.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for e: Array in loud.slice(0, 24):
+		print("     Alltag: %.1f ms %s (%s)" % e)
+	print("     Bilder über 1 ms im Alltag: %d von %d" % [loud.size(), steps[0]])
+	ok(total < 400.0, "im Mittel unter 0,4 ms (%.0f µs)" % total)
+	ok(worst < 6000.0, "keine Fahrt braucht ein Bild lang mehr als 6 ms (%.1f ms)" % [worst / 1000.0])
