@@ -120,7 +120,7 @@ func _markisen(part: Node) -> void:
 	await frames(60 * 12)
 	ok(k.water > 0.02, "Auf dem Tuch sammelt sich Wasser (%.2f)" % k.water)
 	var life: Node = main.systems["life"]
-	ok(not life.rain_fx.roofs.is_empty() and k.covers(main.player.global_position), "Darunter fällt kein Regen (%d Dächer gemeldet)" % life.rain_fx.roofs.size())
+	ok(not life.rain_fx.roofs.is_empty() and k.covers(main.player.global_position), "Darunter fällt kein Regen (%d Dächer gemeldet, Spieler bei %s, Tuch %.2f)" % [life.rain_fx.roofs.size(), k.xf.affine_inverse() * main.player.global_position, k.out])
 	k.water = 0.7
 	k.out = 1.0
 	k.hold = 0.0
@@ -229,7 +229,7 @@ func _helfer(part: Node) -> void:
 	ok(await until(func() -> bool: return part.stats["came"] > 0, 12.0), "und steht vor der Tür")
 	var ped: Variant = part.crew[0]["ped"] if not part.crew.is_empty() else null
 	ok(ped != null and is_instance_valid(ped) and ped.has_meta("keep_live"), "Der Streamer lässt die Figur stehen")
-	ok(await until(func() -> bool: return not part.heaps.is_empty() and float(part.heaps[0]["size"]) > 0.4, 45.0), "Ein Kehrhaufen liegt da")
+	ok(await until(func() -> bool: return not part.heaps.is_empty() and float(part.heaps[0]["size"]) > 0.4, 45.0), "Ein Kehrhaufen liegt da (%s)" % [part.crew.map(func(c: Dictionary) -> Array: return [c["job"], c["steps"].size(), c["steps"][0].slice(0, 2) if not c["steps"].is_empty() else [], c["t"], c["ped"].state, xf.affine_inverse() * c["ped"].global_position, c["hand"].strokes, part.heaps])])
 	ok(part.stats["err"] < 0.08, "Hände am Besen (Fehler %.3f m)" % part.stats["err"])
 	if not part.heaps.is_empty():
 		ev.on("kehrhaufen_zertreten", func(_d: Dictionary) -> void: got["heap"] = true)
@@ -374,7 +374,7 @@ func _schilder(part: Node) -> void:
 	ev.on("tuerschild_gedreht", func(_d: Dictionary) -> void: got["sign"] = true)
 	part.by_player(s)
 	await frames(120)
-	ok(is_instance_valid(s) and s.goal != was and absf(s.side - s.goal) < 0.01 and got.has("sign"), "Der Spieler dreht es um")
+	ok(is_instance_valid(s) and s.goal != was and absf(s.side - s.goal) < 0.01 and got.has("sign"), "Der Spieler dreht es um (%s)" % [[s.goal, s.side, s.wait, s.hired, got.has("sign"), s.shop] if is_instance_valid(s) else ["weg", main.player.global_position]])
 	part.clear()
 
 
