@@ -7,15 +7,10 @@ const B := preload("res://scripts/home/home_balance.gd")
 const M := preload("res://scripts/finds/finds_models.gd")
 const Y := HomeBalance.FLOOR_Y
 const GROUND := 0.14
-const STEEL := Color(0.42, 0.44, 0.47)
-const GATE := Color(0.42, 0.485, 0.525)
 const WALL := Color(0.91, 0.895, 0.86)
 const HALL := Color(0.87, 0.78, 0.57)
 const KITCHEN := Color(0.93, 0.84, 0.67)
 const WHITE := Color(0.9, 0.905, 0.9)
-const HALL_DOOR := Color(0.56, 0.54, 0.49)       # Türen und Rahmen im Treppenhaus
-const DOOR_BROWN := Color(0.17, 0.115, 0.085)
-const RIBBED := Color(0.72, 0.62, 0.4)
 
 const GATE_H := 2.44
 const FOOT_LEAF := 1.31                  # Breite des Flügels für Fußgänger; der andere nimmt den Rest der Öffnung
@@ -120,7 +115,7 @@ static func outside(root: Node3D, home: Dictionary) -> Dictionary:
 	foot.build(FOOT_LEAF, GATE_H, 1.0, 91.0, 0.07)
 	foot.speed = 1.5
 	foot.sound = "gate"
-	_leaf(foot, FOOT_LEAF, true)
+	HomeBau.blade(foot, "bau_tor_fuss")
 	var wide := HomeDoor.new()
 	wide.name = "TorBreit"
 	wide.title = "Ganzes Tor"
@@ -130,7 +125,7 @@ static func outside(root: Node3D, home: Dictionary) -> Dictionary:
 	wide.build(z1 - z0 - FOOT_LEAF, GATE_H, -1.0, -91.0, 0.07)
 	wide.speed = B.GATE_SPEED
 	wide.sound = "gate"
-	_leaf(wide, z1 - z0 - FOOT_LEAF, false)
+	HomeBau.blade(wide, "bau_tor_breit")
 	out["foot"] = foot
 	out["wide"] = wide
 
@@ -138,27 +133,10 @@ static func outside(root: Node3D, home: Dictionary) -> Dictionary:
 	var od: Array = home["openings"]["house_door"]
 	var x0 := float(od[0])
 	var x1 := float(od[1])
-	var b := RoomBatch.new()
-	var top := float(od[3])
-	for x: float in [x0 + 0.02, x1 - 0.02]:
-		b.box(Vector3(0.05, top - Y, 0.09), Vector3(x, (top + Y) * 0.5, DOOR_Z), DOOR_BROWN)
-	b.box(Vector3(x1 - x0, 0.09, 0.08), Vector3((x0 + x1) * 0.5, Y + 2.27, DOOR_Z), DOOR_BROWN)
-	b.box(Vector3(x1 - x0, 0.2, 0.07), Vector3((x0 + x1) * 0.5, top - 0.08, DOOR_Z), DOOR_BROWN)
-	b.box(Vector3(x1 - x0 - 0.06, 0.36, 0.012), Vector3((x0 + x1) * 0.5, Y + 2.46, DOOR_Z), RIBBED, 0.18)
-	b.box(Vector3(0.04, 0.4, 0.05), Vector3((x0 + x1) * 0.5, Y + 2.46, DOOR_Z), DOOR_BROWN)
-	b.push(Vector3(x1 - 0.04, Y + 0.01, DOOR_Z))
-	_glass_leaf(b, x1 - x0 - 0.08 - HOUSE_LEAF, 2.21, -1.0)
-	b.pop()
 	HomeShell.solid(fixed, Vector3(x0 + 0.04 + HOUSE_LEAF, Y, DOOR_Z - 0.03), Vector3(x1, Y + 2.2, DOOR_Z + 0.03))
-	# Gummimatte mit Löchern, Klingeln, Hausnummer, Schrift auf der Scheibe
-	b.box(Vector3(0.95, 0.022, 0.5), Vector3(19.25, GROUND + 0.016, 0.36), Color(0.05, 0.05, 0.052))
-	for i in 10:
-		for k in 5:
-			b.cyl(0.026, 0.026, 0.002, Vector3(18.83 + i * 0.093, GROUND + 0.0265, 0.18 + k * 0.09), Color(0.17, 0.17, 0.165), 0.0, 6)
-	b.box(Vector3(0.12, 0.26, 0.03), Vector3(18.55, 1.42, 0.015), Color(0.72, 0.73, 0.75))
-	for i in 5:
-		b.box(Vector3(0.07, 0.025, 0.01), Vector3(18.54, 1.51 - i * 0.045, 0.032), Color(0.92, 0.91, 0.85))
-	batch_node(b, root, "Hofteile")
+	# Rahmen mit Oberlicht, fester Flügel, Gummimatte mit Löchern, Klingeln
+	HomeBau.hang(root, [["bau_hausrahmen", Vector3((x0 + x1) * 0.5, Y, DOOR_Z), 0.0], ["bau_haustuer_fest", Vector3(x1 - 0.04, Y + 0.01, DOOR_Z), PI],
+			["bau_gummimatte", Vector3(19.25, GROUND + 0.005, 0.36), 0.0], ["bau_klingel", Vector3(18.55, 1.45, 0.0), 0.0]], "Hofteile")
 	var face := gx - 0.15
 	text(root, B.HOUSE_NUMBER, Vector3(face - 0.022, 2.55, 5.305), -PI * 0.5, 0.0017, Color(0.93, 0.93, 0.9))
 	for t: Array in [["Hundesalon", 2.62, 0.0068, 0], ["Flocke", 2.33, 0.0076, 1], ["Pflege aller Rassen", 2.09, 0.0036, 0], ["Termine nach Absprache", 1.93, 0.0027, 0]]:
@@ -172,9 +150,7 @@ static func outside(root: Node3D, home: Dictionary) -> Dictionary:
 	door.position = Vector3(x0 + 0.045, Y + 0.01, DOOR_Z)
 	root.add_child(door)
 	door.build(HOUSE_LEAF, 2.21, 1.0, 88.0)
-	var db := RoomBatch.new()
-	_glass_leaf(db, HOUSE_LEAF, 2.21, 1.0)
-	batch_node(db, door, "Blatt")
+	HomeBau.blade(door, "bau_haustuer")
 	out["door"] = door
 
 	# Laternen im Hof (nachts); in der Durchfahrt brennt immer etwas Licht, dort ist es auch mittags dunkel
@@ -269,64 +245,13 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 		HomeShell.solid(fixed, Vector3(STAIR_X, Y + 0.18 * i, -2.15 - i * 0.25), Vector3(STAIR_X + 0.05, Y + 0.18 * i + 1.1, -1.9 - i * 0.25))
 
 
-## Ein Torflügel: graublaues Blech in einem Winkelrahmen, Naht auf Hüfthöhe, Drücker, unten Rost, am zweiten Flügel ein Schild.
-static func _leaf(door: HomeDoor, w: float, foot: bool) -> void:
-	var b := RoomBatch.new()
-	var s := door.side
-	var h := GATE_H
-	b.box(Vector3(w - 0.02, h, 0.03), Vector3(s * w * 0.5, h * 0.5, 0), GATE)
-	for z: float in [-0.022, 0.022]:
-		for x: float in [0.035, w - 0.035]:
-			b.box(Vector3(0.05, h, 0.014), Vector3(s * x, h * 0.5, z), GATE.darkened(0.08))
-		for y: float in [0.03, 0.86, h - 0.03]:
-			b.box(Vector3(w - 0.03, 0.045 if y != 0.86 else 0.02, 0.012), Vector3(s * w * 0.5, y, z), GATE.darkened(0.1))
-	b.box(Vector3(w - 0.1, 0.3, 0.004), Vector3(s * w * 0.5, 0.21, -0.018), GATE.lerp(Color(0.5, 0.47, 0.43), 0.35))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7 if foot else 8
-	for i in (5 if foot else 14):            # Rost und abgeplatzter Lack
-		var r := rng.randf_range(0.012, 0.05)
-		b.box(Vector3(r * 2.0, r * rng.randf_range(0.6, 1.4), 0.003), Vector3(s * rng.randf_range(0.15, w - 0.15), rng.randf_range(0.07, 0.34), -0.0205), Color(0.42, 0.22, 0.13).lightened(rng.randf() * 0.1))
-	for y: float in [0.3, 1.2, h - 0.3]:
-		b.cyl(0.022, 0.022, 0.16, Vector3(0.0, y, 0.0), GATE.darkened(0.25), 0.0, 8)
-	if foot:
-		for z: float in [-1.0, 1.0]:
-			b.box(Vector3(0.05, 0.27, 0.012), Vector3(s * (w - 0.06), 1.02, z * 0.034), Color(0.72, 0.71, 0.66))
-			b.box(Vector3(0.12, 0.022, 0.022), Vector3(s * (w - 0.1), 1.08, z * 0.07), Color(0.76, 0.75, 0.7))
-			b.box(Vector3(0.02, 0.02, 0.04), Vector3(s * (w - 0.05), 1.08, z * 0.05), Color(0.76, 0.75, 0.7))
-	else:
-		b.box(Vector3(0.32, 0.27, 0.006), Vector3(s * w * 0.58, 1.72, -0.021), Color(0.93, 0.93, 0.9))
-		b.box(Vector3(0.03, 0.62, 0.03), Vector3(s * (w - 0.06), 0.34, 0.035), STEEL.darkened(0.3))     # Bodenriegel
-		text(door, "Ausfahrt\nTag u. Nacht\nfreihalten", Vector3(s * w * 0.58, 1.72, -0.026), PI, 0.00115, Color(0.12, 0.12, 0.14), true)
-	batch_node(b, door, "Blatt")
-
-
-## Flügel der Haustür: dunkles Holz, zwei hohe Felder aus gelblichem Riffelglas, unten eine Füllung.
-static func _glass_leaf(b: RoomBatch, w: float, h: float, s: float) -> void:
-	var c := DOOR_BROWN
-	b.box(Vector3(w - 0.12, h - 0.75, 0.012), Vector3(s * w * 0.5, 0.65 + (h - 0.75) * 0.5, 0), RIBBED, 0.18)
-	for i in int((w - 0.16) / 0.035):
-		b.box(Vector3(0.012, h - 0.78, 0.018), Vector3(s * (0.09 + i * 0.035), 0.65 + (h - 0.75) * 0.5, 0), RIBBED.lightened(0.08), 0.14)
-	for x: float in [0.05, w - 0.05]:
-		b.box(Vector3(0.1, h, 0.05), Vector3(s * x, h * 0.5, 0), c)
-	b.box(Vector3(w, 0.66, 0.045), Vector3(s * w * 0.5, 0.33, 0), c)
-	b.box(Vector3(w - 0.24, 0.42, 0.055), Vector3(s * w * 0.5, 0.35, 0), c.lightened(0.04))
-	for y: float in [1.42, h - 0.05]:
-		b.box(Vector3(w, 0.08 if y < 2.0 else 0.1, 0.046), Vector3(s * w * 0.5, y, 0), c)
-	if w > 0.7:
-		for z: float in [-1.0, 1.0]:
-			b.box(Vector3(0.035, 0.2, 0.01), Vector3(s * (w - 0.05), 1.05, z * 0.03), Color(0.62, 0.55, 0.36))
-			b.box(Vector3(0.12, 0.02, 0.02), Vector3(s * (w - 0.1), 1.09, z * 0.055), Color(0.7, 0.62, 0.42))
-		b.box(Vector3(0.21, 0.29, 0.003), Vector3(s * w * 0.45, 1.75, -0.011), Color(0.93, 0.92, 0.88))          # Aushang
-		b.box(Vector3(0.15, 0.1, 0.003), Vector3(s * w * 0.45, 1.8, -0.013), Color(0.55, 0.55, 0.55))
-
-
 ## Türen in der Wohnung: Wohnungstür (ins Zimmer, Angel rechts wie im Video), Küchentür (in die Küche, vor das Ende der Zeile), Badtür (ins Bad).
 static func inner_doors(rooms: Node3D) -> Dictionary:
 	var out := {}
 	for e: Array in [
-			["flat", "Wohnungstuer", "Wohnungstür", Vector3(B.WALL_X - 0.035, Y + 0.01, B.FLAT_DOOR.y - 0.022), -PI * 0.5, B.FLAT_DOOR.y - B.FLAT_DOOR.x - 0.044, 2.09, -1.0, -88.0, HALL_DOOR.lightened(0.1)],
-			["kitchen", "Kuechentuer", "Küchentür", B.FLAT * Vector3(B.KITCHEN_X0 - 0.025, Y + 0.01, B.KITCHEN_DOOR.x + 0.022), -PI, B.KITCHEN_DOOR.y - B.KITCHEN_DOOR.x - 0.044, 2.07, 1.0, 88.0, Color(0.93, 0.92, 0.88)],
-			["bath", "Badtuer", "Badtür", B.FLAT * Vector3(B.BATH_X0 - 0.025, Y + 0.01, B.BATH_DOOR.x + 0.022), -PI, B.BATH_DOOR.y - B.BATH_DOOR.x - 0.044, 2.045, 1.0, 96.0, Color(0.95, 0.86, 0.68)]]:
+			["flat", "Wohnungstuer", "Wohnungstür", Vector3(B.WALL_X - 0.035, Y + 0.01, B.FLAT_DOOR.y - 0.022), -PI * 0.5, B.FLAT_DOOR.y - B.FLAT_DOOR.x - 0.044, 2.09, -1.0, -88.0, "wohnung"],
+			["kitchen", "Kuechentuer", "Küchentür", B.FLAT * Vector3(B.KITCHEN_X0 - 0.025, Y + 0.01, B.KITCHEN_DOOR.x + 0.022), -PI, B.KITCHEN_DOOR.y - B.KITCHEN_DOOR.x - 0.044, 2.07, 1.0, 88.0, "kueche"],
+			["bath", "Badtuer", "Badtür", B.FLAT * Vector3(B.BATH_X0 - 0.025, Y + 0.01, B.BATH_DOOR.x + 0.022), -PI, B.BATH_DOOR.y - B.BATH_DOOR.x - 0.044, 2.045, 1.0, 96.0, "bad"]]:
 		var d := HomeDoor.new()
 		d.name = e[1]
 		d.title = e[2]
@@ -334,30 +259,9 @@ static func inner_doors(rooms: Node3D) -> Dictionary:
 		d.rotation.y = e[4]
 		rooms.add_child(d)
 		d.build(e[5], e[6], e[7], e[8])
-		door_blade(d, e[9], e[0] != "bath")
+		HomeBau.blade(d, "bau_tuer_" + String(e[9]))
 		out[e[0]] = d
 	return out
-
-
-## Türblatt mit vier Füllungen und Klinke (Altbau).
-static func door_blade(door: HomeDoor, color: Color, panels := true) -> void:
-	var b := RoomBatch.new()
-	var w := door.width
-	var h := door.height
-	var s := door.side
-	b.box(Vector3(w, h, 0.036), Vector3(s * w * 0.5, h * 0.5, 0), color)
-	if panels:
-		var pw := (w - 0.36) * 0.5
-		for z: float in [-1.0, 1.0]:
-			for x: float in [0.12 + pw * 0.5, w - 0.12 - pw * 0.5]:
-				for p: Array in [[h * 0.68, h * 0.46], [h * 0.235, h * 0.29]]:
-					b.box(Vector3(pw, p[1], 0.006), Vector3(s * x, p[0], z * 0.0185), color.darkened(0.16))
-					b.box(Vector3(pw - 0.05, float(p[1]) - 0.05, 0.012), Vector3(s * x, p[0], z * 0.0185), color.lightened(0.03))
-	for z: float in [-1.0, 1.0]:
-		b.box(Vector3(0.035, 0.2, 0.01), Vector3(s * (w - 0.06), 1.0, z * 0.024), Color(0.62, 0.62, 0.62))
-		b.cyl(0.009, 0.009, 0.045, Vector3(s * (w - 0.06), 1.03, z * 0.045), Color(0.7, 0.7, 0.7), 0.0, 6)
-		b.box(Vector3(0.12, 0.018, 0.018), Vector3(s * (w - 0.11), 1.05, z * 0.062), Color(0.7, 0.7, 0.71))
-	batch_node(b, door, "Blatt")
 
 
 # ====================================================================================================== Hülle der Räume

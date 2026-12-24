@@ -7,6 +7,7 @@ extends RefCounted
 const B := preload("res://scripts/home/home_balance.gd")
 const Y := HomeBalance.FLOOR_Y
 const WORN := 0.4                        # Gebrauchsspuren: bewohnt, aber geputzt
+const DOOR_SHINE := 0.35                  # Spiegelung an Türen (sie stehen halb im Haus, halb im Hof)
 const NAMES := {"room": "Zimmer", "kitchen": "Kueche", "bath": "Bad", "bau": "Bauteile"}
 ## Küche und Bad sind in eigenen Maßen gezeichnet und stehen um 90° gedreht im Haus (`at_kitchen`): x von der Wand mit der Zeile (KX0) zur
 ## Fensterwand (KX1), z von der Tür zum Zimmer (KZ1) zur Wand mit der Badtür (KZ0), dahinter das Bad (TZ1 bis TZ0).
