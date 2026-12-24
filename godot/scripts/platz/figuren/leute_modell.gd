@@ -28,7 +28,7 @@ const OUTFITS := ["civil", "customer"]
 
 const MUTE := 0.62                # echter Stoff ist blasser als die alten Figurenfarben
 
-static var active := false     # nur `scripts/platz/figuren.gd` schaltet es ein; Prüfskripte sehen immer die alten Figuren
+static var active := OS.get_cmdline_user_args().has("--leute")     # sonst schaltet nur `scripts/platz/figuren.gd`; `-- --leute` für Prüf- und Bildskripte
 static var _hulls := {}
 static var _pools := {}
 static var _skin: Skin

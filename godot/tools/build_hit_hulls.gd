@@ -15,6 +15,9 @@ func _initialize() -> void:
 	var group := PackedInt32Array()
 	for b: String in PersonModel._bones:
 		group.append(BodyHit.group_of(b))
+	var neck_y := sk.get_bone_global_rest(sk.find_bone("DEF-neck")).origin.y - 0.01
+	var arm_x := absf(sk.get_bone_global_rest(sk.find_bone("DEF-upper_arm.L")).origin.x) - 0.005
+	print("Schulter bei %.3f m" % arm_x)
 	var inv: Array[Transform3D] = []
 	for g in BodyHit.GROUPS:
 		inv.append(sk.get_bone_global_rest(sk.find_bone(g[0])).affine_inverse())
@@ -68,6 +71,11 @@ func _initialize() -> void:
 					sum[g] = float(sum.get(g, 0.0)) + w[i * 4 + k]
 			var gs := {}
 			for g: int in sum:
+				# Kragen, Kapuze und Kinnbart hängen am Hals, liegen aber auf der Brust: Dort zählte ein Brustschuss als Kopftreffer
+				if leute and g in [3, 4] and v[i].y < neck_y:
+					continue
+				if leute and g == 2 and absf(v[i].x) > arm_x:          # Ärmel gehören zum Arm, nicht zur Brust
+					continue
 				if sum[g] >= (MIN_TORSO if leute and g < 3 else MIN_WEIGHT):
 					gs[g] = inv[g] * v[i]
 			mine.append(gs)
