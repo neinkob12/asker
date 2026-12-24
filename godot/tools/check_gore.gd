@@ -251,7 +251,7 @@ func _initialize() -> void:
 	ok(gore.wound_marks_of(few_ped) == 1 and gore.count_of("wall") == 0, "wenig: Einschuss, keine Wandspritzer")
 	gore.body.of(few_ped)[0].age = 60.0
 	gore.body._grow(gore.body.of(few_ped)[0])
-	ok(gore.body.of(few_ped)[0].soak.size.z < gore.body.SOAK_TO * 0.5, "wenig: Der Fleck bleibt klein (%.0f cm)" % (gore.body.of(few_ped)[0].soak.size.z * 100.0))
+	ok(gore.body.of(few_ped)[0].stage < gore.body.STAGES_FEW, "wenig: Der Fleck bleibt klein (Stufe %d von %d)" % [gore.body.of(few_ped)[0].stage + 1, gore.body.STAGES])
 	few_ped.global_position = ahead(95.0, 95.0)
 	sys.set_blood_level(2)
 

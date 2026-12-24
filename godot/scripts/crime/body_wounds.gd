@@ -12,8 +12,10 @@ const RANGE := 30.0                      # m: weiter weg tropft nichts
 const CUT := Vector2(0.030, 0.062)       # m: Breite und Länge des Bilds mit dem Schnitt (der Schnitt selbst ist gut 4 cm lang)
 const HOLE := Vector2(0.034, 0.056)      # m: Bild mit dem Einschuss, leicht bis schwer (das Loch selbst ist ein Drittel davon)
 const CLUSTER := 0.11                    # m: Löcher so nah beieinander (Schrot, Dauerfeuer) bluten in einen gemeinsamen Fleck
-const SOAK_FROM := 0.05
-const SOAK_TO := 0.30                    # m: Höhe des Flecks, wenn er voll ist (Breite 0,62 davon)
+const SOAK := Vector2(0.20, 0.355)       # m: Bild mit dem Fleck in der Kleidung; es bleibt gleich groß, das Blut darin breitet sich aus
+const SOAK_AT := 0.26                    # die Wunde liegt um diesen Anteil der Höhe über der Bildmitte (`build_blood.py`)
+const STAGES := 12                       # Stufen je Fleck
+const STAGES_FEW := 4                    # „wenig“: weiter läuft es nicht
 const ON_LIMB := {"arm": 0.55, "leg": 0.8, "head": 0.5}      # auf schmalen Teilen bleibt der Fleck kleiner
 const SOAK_TIME := 45.0                  # s: so lange wächst er
 const DEEP := 0.16                       # m: so tief greift das Bild (die Trefferhülle liegt unter weiter Kleidung einige cm unter dem Stoff)
@@ -27,6 +29,8 @@ class Wound:
 	var mark: Decal
 	var soak: Decal                      # fehlt, wenn die Wunde im Fleck einer anderen liegt
 	var part := ""
+	var look := 0                        # welcher Fleck
+	var stage := -1
 	var normal := Vector3.UP             # im Knochenraum
 	var seen := 0                        # Takte am Knochen
 	var age := 0.0
@@ -37,7 +41,7 @@ var list: Array[Wound] = []
 var drops := 0                           # Zähler für die Prüfung
 var _cut_tex: ImageTexture
 var _hole_tex: Array[ImageTexture] = []
-var _soak_tex: Array[ImageTexture] = []
+var _soak_tex: Array = []                # je Variante die Stufen
 var _wet: ImageTexture
 var _drip: Array[CPUParticles3D] = []
 var _rng := RandomNumberGenerator.new()
@@ -52,7 +56,10 @@ func _init(g: Gore) -> void:
 func _ready() -> void:
 	_cut_tex = _cut_image()
 	for i in 3:
-		_soak_tex.append(_soak_image(i))
+		var row: Array[Texture2D] = []
+		for k in STAGES:
+			row.append(load("res://assets/blood/lauf_%d_%02d.webp" % [i, k]))
+		_soak_tex.append(row)
 		_hole_tex.append(_hole_image(i))
 	var o := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	o.fill(Color(1.0, 0.22, 0.0))        # nass: glatt, kein Metall
@@ -122,7 +129,8 @@ func add(ped: Node3D, site: Dictionary, blade: bool, severity := 0.5) -> bool:
 		s.mark.size = Vector3(d, DEEP, d)
 	s.hook.add_child(s.mark)
 	if not _in_stain(s):
-		s.soak = _decal(_soak_tex[_rng.randi() % _soak_tex.size()], 0.05)
+		s.look = _rng.randi() % _soak_tex.size()
+		s.soak = _decal(_soak_tex[s.look][0], 0.05)
 		s.hook.add_child(s.soak)
 	s.next = 0.2
 	list.append(s)
@@ -193,9 +201,14 @@ func _grow(s: Wound) -> void:
 	if s.soak == null:
 		return
 	var u := 1.0 - pow(1.0 - clampf(s.age / SOAK_TIME, 0.0, 1.0), 2.2)
-	var h := lerpf(SOAK_FROM, SOAK_TO, u) * (1.0 if gore._allowed("soak") else 0.45) * float(ON_LIMB.get(s.part, 1.0))
-	s.soak.size = Vector3(h * 0.62, DEEP, h)
-	s.soak.position = Vector3(0, 0, h * 0.27)         # die Wunde sitzt oben im Fleck, von da läuft es hinunter
+	var k := mini(int(u * STAGES), (STAGES if gore._allowed("soak") else STAGES_FEW) - 1)
+	if k == s.stage:
+		return
+	s.stage = k
+	s.soak.texture_albedo = _soak_tex[s.look][k]
+	var h: float = SOAK.y * float(ON_LIMB.get(s.part, 1.0))
+	s.soak.size = Vector3(h * SOAK.x / SOAK.y, DEEP, h)
+	s.soak.position = Vector3(0, 0, h * SOAK_AT)
 
 
 ## Takt von `Gore` (0,1 s)
@@ -261,12 +274,12 @@ func _cut_image() -> ImageTexture:
 			var gap := 0.17 * body                                 # halbe Breite des Spalts, spitz an beiden Enden
 			var lip := gap + 0.13 * sqrt(body) + 0.04 * e
 			var a := absf(u + 0.05 * sin(v * 3.0))
-			var c := Color(0.24, 0.008, 0.012, 0.0)
+			var c := Color(0.14, 0.005, 0.007, 0.0)
 			if body > 0.0 and a < gap:
 				c = Color(0.035, 0.0, 0.003).lerp(Color(0.16, 0.004, 0.008), smoothstep(gap * 0.5, gap, a))
 				c.a = 1.0
 			elif body > 0.0 and a < lip:
-				c = Color(0.42, 0.03, 0.03).lerp(Color(0.27, 0.01, 0.014), smoothstep(gap, lip, a))
+				c = Color(0.28, 0.018, 0.018).lerp(Color(0.16, 0.006, 0.009), smoothstep(gap, lip, a))
 				c.a = 1.0
 			else:
 				c.a = clampf(1.0 - (sqrt(u * u * 0.9 + v * v) - 0.45 - 0.3 * e) / 0.4, 0.0, 1.0) * 0.85
@@ -297,45 +310,11 @@ func _hole_image(variant: int) -> ImageTexture:
 				c = Color(0.02, 0.0, 0.002).lerp(Color(0.11, 0.003, 0.006), smoothstep(hole * 0.55, hole, d))
 				c.a = 1.0
 			elif d < lip:
-				c = Color(0.36, 0.025, 0.025).lerp(Color(0.24, 0.01, 0.013), smoothstep(hole, lip, d))
+				c = Color(0.25, 0.015, 0.016).lerp(Color(0.15, 0.006, 0.008), smoothstep(hole, lip, d))
 				c.a = 1.0
 			else:
-				c = Color(0.23, 0.008, 0.012)
+				c = Color(0.14, 0.005, 0.007)
 				c.a = clampf(1.0 - (d - 0.5 - 0.35 * e) / 0.4, 0.0, 1.0) * 0.85 * smoothstep(1.0, 0.85, d)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-## Vollgesogener Stoff: oben ein unregelmäßiger Fleck, nach unten laufen Bahnen aus. +V ist unten.
-func _soak_image(variant: int) -> ImageTexture:
-	var w := 96
-	var h := 160
-	var img := Image.create(w, h, true, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 40 + variant
-	noise.frequency = 0.035
-	noise.fractal_octaves = 3
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 900 + variant
-	var runs: Array = []
-	for i in 4:
-		runs.append([rng.randf_range(-0.42, 0.42), rng.randf_range(0.25, 0.95), rng.randf_range(0.05, 0.12)])     # Lage, Ende, halbe Breite
-	for y in h:
-		for x in w:
-			var u := (x + 0.5) / w * 2.0 - 1.0
-			var v := (y + 0.5) / h * 2.0 - 1.0
-			var e := noise.get_noise_2d(x, y)
-			var q := Vector2(u / 0.78, (v + 0.5) / 0.44)
-			var a := 1.0 - smoothstep(0.62, 1.0, q.length() + e * 0.55)
-			for r: Array in runs:
-				var x0 := float(r[0]) + 0.05 * sin(v * 5.0 + float(r[1]) * 9.0)
-				var wide := float(r[2]) * (1.0 + 0.5 * smoothstep(float(r[1]) - 0.25, float(r[1]) - 0.05, v))      # unten sammelt sich ein Tropfen
-				var run := (1.0 - smoothstep(wide * 0.6, wide, absf(u - x0))) * (1.0 - smoothstep(float(r[1]) - 0.06, float(r[1]), v)) * smoothstep(-0.6, -0.4, v)
-				a = maxf(a, run * 0.95)
-			var deep := smoothstep(0.2, 1.0, a) * (0.8 + 0.4 * e)
-			var c := Color(0.30, 0.012, 0.016).lerp(Color(0.13, 0.004, 0.008), clampf(deep, 0.0, 1.0))
-			c.a = a * 0.93
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

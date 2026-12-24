@@ -44,18 +44,26 @@ const LEVEL_OFF := GoreBalance.LEVEL_OFF
 const LEVEL_FEW := GoreBalance.LEVEL_FEW
 const LEVEL_MANY := GoreBalance.LEVEL_MANY
 
+## Flüssigkeit mit Dicke (`tools/build_blood.py`: R, G Normale, B Dicke, A Deckung): dünn hellrot, dick fast schwarz, nass spiegelnd. Getrocknet wird vom
+## Rand her, dort bleibt wie beim Kaffeefleck ein dunkler Saum.
 const SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex : filter_linear_mipmap_anisotropic, repeat_disable;
 instance uniform vec4 tint : source_color = vec4(0.5, 0.02, 0.03, 1.0);
 instance uniform float wet : hint_range(0.0, 1.0) = 1.0;
 void fragment() {
 	vec4 t = texture(tex, UV);
-	ALBEDO = tint.rgb * t.rgb;
-	ALPHA = t.a * tint.a;
-	ROUGHNESS = mix(0.92, 0.2, wet);
-	SPECULAR = mix(0.2, 0.65, wet);
+	float thick = t.b;
+	float here = smoothstep(0.0, 0.45, wet * 1.45 - (1.0 - thick) * 0.45);
+	vec3 col = tint.rgb * mix(0.62, 0.22, smoothstep(0.1, 0.9, thick));
+	float rim = smoothstep(0.02, 0.3, thick) * (1.0 - smoothstep(0.3, 0.75, thick));
+	ALBEDO = col * mix(1.0 - 0.45 * rim, 1.0, here);
+	ALPHA = t.a * tint.a * mix(0.86, 1.0, smoothstep(0.0, 0.5, thick));
+	NORMAL_MAP = vec3(t.rg, 1.0);
+	NORMAL_MAP_DEPTH = mix(0.35, 1.0, here);
+	ROUGHNESS = mix(0.78, 0.17, here);
+	SPECULAR = mix(0.2, 0.26, here);             // wenig, sonst wird die Lache unter blauem Himmel lila
 }
 """
 
@@ -73,7 +81,7 @@ var blood_on: bool:
 
 var _pools := {}                                # Sorte -> Array[Mark]
 var _next := {}                                 # Sorte -> nächster Platz im Ring
-var _textures := {}                             # Name -> ImageTexture
+var _textures := {}                             # Name -> Texture2D
 var _mats := {}                                 # Name -> ShaderMaterial
 var _shader: Shader
 var _plane: PlaneMesh
@@ -107,13 +115,8 @@ func _ready() -> void:
 	_hole_mesh.size = Vector2(0.085, 0.085)
 	_shader = Shader.new()
 	_shader.code = SHADER
-	for i in 3:
-		_add_texture("stain%d" % i, _make_stain_texture(i))
-	_add_texture("drop", _make_drop_texture())
-	_add_texture("puddle", _make_puddle_texture())
-	_add_texture("spray0", _make_spray_texture(0))
-	_add_texture("spray1", _make_spray_texture(1))
-	_add_texture("print", _make_print_texture())
+	for id: String in GoreBalance.PICTURES:
+		_add_texture(id, load("res://assets/blood/%s.webp" % GoreBalance.PICTURES[id]))
 	body = BodyWounds.new(self)
 	add_child(body)
 	_hole_mat = StandardMaterial3D.new()
@@ -182,9 +185,9 @@ func _allowed(feature: String) -> bool:
 	return GoreBalance.ENABLED and _level >= int(GoreBalance.MIN_LEVEL.get(feature, 1)) and _level > 0
 
 
-# --- Texturen aus Zahlen ---
+# --- Bilder ---
 
-func _add_texture(id: String, t: ImageTexture) -> void:
+func _add_texture(id: String, t: Texture2D) -> void:
 	_textures[id] = t
 	var m := ShaderMaterial.new()
 	m.shader = _shader
@@ -192,111 +195,6 @@ func _add_texture(id: String, t: ImageTexture) -> void:
 	_mats[id] = m
 
 
-func _make_stain_texture(variant: int) -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var r := RandomNumberGenerator.new()
-	r.seed = 900 + variant * 31
-	var ph1 := r.randf() * TAU
-	var ph2 := r.randf() * TAU
-	var drops: Array = []
-	for k in 5:
-		var a := r.randf() * TAU
-		drops.append([cos(a) * r.randf_range(0.5, 0.8), sin(a) * r.randf_range(0.5, 0.8), r.randf_range(0.05, 0.11)])
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var ang := atan2(v, u)
-			var edge := 0.5 + 0.12 * sin(3.0 * ang + ph1) + 0.07 * sin(7.0 * ang + ph2)
-			var a := 1.0 - smoothstep(edge - 0.1, edge, d)
-			for dr in drops:
-				var dd := sqrt((u - float(dr[0])) ** 2 + (v - float(dr[1])) ** 2)
-				a = maxf(a, 1.0 - smoothstep(float(dr[2]) * 0.6, float(dr[2]), dd))
-			var shade := 0.85 + 0.15 * sin(d * 9.0 + ph2)
-			img.set_pixel(x, y, Color(shade, shade, shade, a * 0.94))
-	return ImageTexture.create_from_image(img)
-
-
-func _make_drop_texture() -> ImageTexture:
-	var n := 16
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u * 0.9 + v * v * 1.1)
-			img.set_pixel(x, y, Color(1, 1, 1, 1.0 - smoothstep(0.55, 0.95, d)))
-	return ImageTexture.create_from_image(img)
-
-
-## Lache: glatter, leicht unregelmäßiger Rand, innen etwas heller (Glanz kommt aus dem Material).
-func _make_puddle_texture() -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var ang := atan2(v, u)
-			var edge := 0.82 + 0.07 * sin(2.0 * ang + 0.7) + 0.05 * sin(5.0 * ang + 2.1) + 0.025 * sin(9.0 * ang)
-			var a := 1.0 - smoothstep(edge - 0.07, edge, d)
-			var shade := 0.82 + 0.18 * (1.0 - d)
-			img.set_pixel(x, y, Color(shade, shade, shade, a * 0.96))
-	return ImageTexture.create_from_image(img)
-
-
-## Spritzer an einer senkrechten Fläche: Mitte mit Strahlen nach außen und Tropfspuren nach unten (+V ist unten).
-func _make_spray_texture(variant: int) -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var r := RandomNumberGenerator.new()
-	r.seed = 4100 + variant * 17
-	var rays: Array = []
-	for k in 9:
-		rays.append([r.randf() * TAU, r.randf_range(0.42, 0.85), r.randf_range(0.05, 0.1)])
-	var runs: Array = []
-	for k in 3:
-		runs.append([r.randf_range(-0.35, 0.35), r.randf_range(0.35, 0.9), r.randf_range(0.035, 0.06)])
-	for y in n:
-		for x in n:
-			var u := (float(x) / (n - 1)) * 2.0 - 1.0
-			var v := (float(y) / (n - 1)) * 2.0 - 1.0
-			var d := sqrt(u * u + v * v)
-			var ang := atan2(v, u)
-			var a := 1.0 - smoothstep(0.2, 0.34, d)
-			for ray in rays:
-				var da := absf(wrapf(ang - float(ray[0]), -PI, PI))
-				var width := float(ray[2]) / maxf(d, 0.15)
-				if d < float(ray[1]):
-					a = maxf(a, (1.0 - smoothstep(width * 0.5, width, da)) * (1.0 - smoothstep(float(ray[1]) * 0.6, float(ray[1]), d)))
-			for run in runs:
-				if v > 0.0 and v < float(run[1]):
-					a = maxf(a, 1.0 - smoothstep(float(run[2]) * 0.5, float(run[2]), absf(u - float(run[0]))))
-			var shade := 0.9 + 0.1 * sin(d * 11.0)
-			img.set_pixel(x, y, Color(shade, shade, shade, clampf(a, 0.0, 1.0) * 0.92))
-	return ImageTexture.create_from_image(img)
-
-
-## Schuhsohle: Ballen vorn (oben im Bild), Ferse hinten, dazwischen eine Lücke.
-func _make_print_texture() -> ImageTexture:
-	var w := 32
-	var h := 64
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	for y in h:
-		for x in w:
-			var u := (float(x) / (w - 1)) * 2.0 - 1.0
-			var v := float(y) / (h - 1)
-			var front := 1.0 - smoothstep(0.82, 1.0, sqrt((u / 0.92) ** 2 + ((v - 0.3) / 0.3) ** 2))
-			var heel := 1.0 - smoothstep(0.8, 1.0, sqrt((u / 0.58) ** 2 + ((v - 0.84) / 0.15) ** 2))
-			var a := maxf(front, heel) * 0.88
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
-
-
-## Wunde: dunkles Loch mit ausgefranstem Rand.
 func _make_hole_texture() -> ImageTexture:
 	var n := 32
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -486,7 +384,7 @@ func stain_at(pos: Vector3, size := 0.7) -> bool:
 	if hit.is_empty():
 		return false
 	var normal: Vector3 = hit["normal"]
-	var m := _acquire("stain", "stain%d" % (_rng.randi() % 3))
+	var m := _acquire("stain", "stain%d" % (_rng.randi() % 4))
 	var d := size * _size_scale()
 	_put(m, (hit["position"] as Vector3) + normal * 0.014, surface_basis(normal, _rng.randf() * TAU), d, d, 0.01)
 	return true
@@ -547,6 +445,8 @@ func spurt(pos: Vector3, dir: Vector3, amount := 1.0) -> void:
 	if not blood_on:
 		return
 	_burst("blood", pos, dir)
+	if amount >= GoreBalance.MIST_FROM and _allowed("mist"):
+		_burst("mist", pos, dir)
 	if not GoreBalance.ENABLED or not is_inside_tree():
 		return
 	if _allowed("drops"):
@@ -575,7 +475,7 @@ func _throw_drops(pos: Vector3, dir: Vector3, amount: float) -> void:
 		var land := Vector3(pos.x + v.x * t, gy, pos.z + v.z * t)
 		if Vector2(land.x - pos.x, land.z - pos.z).length() > 6.0:
 			continue
-		_pending.append({"t": t, "pos": land, "size": _rng.randf_range(GoreBalance.DROP_SIZE_MIN, GoreBalance.DROP_SIZE_MAX)})
+		_pending.append({"t": t, "pos": land, "size": lerpf(GoreBalance.DROP_SIZE_MIN, GoreBalance.DROP_SIZE_MAX, pow(_rng.randf(), 2.2)), "dir": Vector3(v.x, 0, v.z)})
 
 
 func _land_drop(e: Dictionary) -> void:
@@ -584,9 +484,15 @@ func _land_drop(e: Dictionary) -> void:
 	if hit.is_empty():
 		return
 	var normal: Vector3 = hit["normal"]
-	var m := _acquire("drop", "drop")
 	var d := float(e["size"]) * _size_scale()
-	_put(m, (hit["position"] as Vector3) + normal * (0.011 + _rng.randf() * 0.004), surface_basis(normal, _rng.randf() * TAU), d * 0.4, d, 0.12)
+	var at := (hit["position"] as Vector3) + normal * (0.011 + _rng.randf() * 0.004)
+	var flight: Vector3 = e.get("dir", Vector3.ZERO)
+	if flight.length() > GoreBalance.DASH_FROM:
+		# schräg aufgetroffen: ein Strich, die Spitze zeigt in Flugrichtung, um so länger, je flacher er kam
+		var stretch := clampf(flight.length() * 0.55, 0.9, 1.9)
+		_put(_acquire("drop", "dash%d" % (_rng.randi() % 2)), at, _heading_basis(normal, flight.normalized()) * Basis.from_scale(Vector3(0.62, 1.0, 1.45 * stretch)), d * 0.6, d, 0.06)
+	else:
+		_put(_acquire("drop", "drop%d" % (_rng.randi() % 3)), at, surface_basis(normal, _rng.randf() * TAU), d * 0.5, d, 0.1)
 
 
 ## Spritzer an einer Fläche hinter dem Treffer. Fahrzeuge tragen den Fleck mit (Kind des Fahrzeugs).
@@ -608,7 +514,7 @@ func _wall_splash(pos: Vector3, dir: Vector3, amount: float) -> void:
 	if on_vehicle:
 		_blood_on_vehicle(col, p, n, size)
 		return
-	var m := _acquire("wall", "spray%d" % (_rng.randi() % 2))
+	var m := _acquire("wall", "spray%d" % (_rng.randi() % 3))
 	_put(m, p, wall_basis(n), size * 0.6, size, 0.18)
 
 
@@ -623,7 +529,7 @@ func _blood_on_vehicle(v: Node3D, p: Vector3, n: Vector3, size: float, tex := ""
 		var mk: Mark = m
 		if mk.active and mk.owner_id == id and is_instance_valid(mk.node):
 			mine.append(mk)
-	var use := tex if tex != "" else "spray%d" % (_rng.randi() % 2)
+	var use := tex if tex != "" else "spray%d" % (_rng.randi() % 3)
 	var m2: Mark
 	if mine.size() >= GoreBalance.VEHICLE_BLOOD_PER_CAR:
 		m2 = mine[0]
@@ -676,15 +582,60 @@ func _make_source(kind: String) -> CPUParticles3D:
 	mesh.rings = 2
 	match kind:
 		"blood":
+			# runde, im Flug gestreckte Tropfen, viele winzig, wenige groß
 			p.amount = CrimeBalance.SPURT_PARTICLES
-			p.lifetime = 0.55
-			p.spread = 38.0
-			p.initial_velocity_min = 1.6
-			p.initial_velocity_max = 4.2
-			p.gravity = Vector3(0, -9.0, 0)
-			mesh.radius = 0.014
-			mesh.height = 0.028
-			mat.albedo_color = Color(0.5, 0.02, 0.03)
+			p.lifetime = 0.6
+			p.spread = 30.0
+			p.initial_velocity_min = 1.0
+			p.initial_velocity_max = 4.6
+			p.gravity = Vector3(0, -9.8, 0)
+			p.particle_flag_align_y = true
+			p.scale_amount_min = 0.25
+			p.scale_amount_max = 1.5
+			var few := Curve.new()
+			few.add_point(Vector2(0.0, 1.0))
+			few.add_point(Vector2(1.0, 0.45))
+			p.scale_amount_curve = few
+			mesh.radial_segments = 8
+			mesh.rings = 5
+			mesh.radius = 0.0045
+			mesh.height = 0.019
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			mat.albedo_color = Color(0.42, 0.012, 0.016)
+			mat.roughness = 0.25
+		"mist":
+			# feiner Nebel, nur einen Augenblick
+			p.amount = 7
+			p.lifetime = 0.2
+			p.spread = 26.0
+			p.initial_velocity_min = 0.5
+			p.initial_velocity_max = 2.0
+			p.damping_min = 4.0
+			p.damping_max = 7.0
+			p.gravity = Vector3(0, -1.5, 0)
+			p.angle_min = -180.0
+			p.angle_max = 180.0
+			p.scale_amount_min = 0.4
+			p.scale_amount_max = 1.2
+			var open_up := Curve.new()
+			open_up.add_point(Vector2(0.0, 0.35))
+			open_up.add_point(Vector2(1.0, 1.0))
+			p.scale_amount_curve = open_up
+			var fade := Gradient.new()
+			fade.set_color(0, Color(1, 1, 1, 0.42))
+			fade.set_color(1, Color(1, 1, 1, 0.0))
+			p.color_ramp = fade
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.17, 0.17)
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+			mat.albedo_color = Color(0.36, 0.012, 0.016)
+			mat.albedo_texture = load("res://assets/blood/nebel.webp")
+			mat.vertex_color_use_as_albedo = true
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			quad.material = mat
+			p.mesh = quad
+			return p
 		"dust":
 			p.amount = 10
 			p.lifetime = 0.55
@@ -849,7 +800,7 @@ func _vehicle_splatter(v: Node3D, pos: Vector3, speed: float, amount: float, ove
 	_blood_on_vehicle(v, xf * p_bumper, (xf.basis * face).normalized(), (0.3 + 0.2 * amount) * sc)
 	if speed >= 5.0 or overrun:
 		var hood := Vector3(edge.x, box.position.y + box.size.y * 0.55, edge.z) - face * 0.6 + sideways * -jitter
-		_blood_on_vehicle(v, xf * hood, (xf.basis * Vector3.UP).normalized(), (0.4 + 0.25 * amount) * sc, "stain%d" % (_rng.randi() % 3))
+		_blood_on_vehicle(v, xf * hood, (xf.basis * Vector3.UP).normalized(), (0.4 + 0.25 * amount) * sc, "stain%d" % (_rng.randi() % 4))
 	if speed >= 8.0:
 		var glass := Vector3(edge.x, box.position.y + box.size.y * 0.8, edge.z) - face * 1.15 + sideways * jitter * 0.6
 		var gn := (face * 0.55 + Vector3.UP * 0.85).normalized()
@@ -956,7 +907,11 @@ func _tick_victims(dt: float) -> void:
 			var step := GoreBalance.TRAIL_STEP_CRAWL if ped.crawling else GoreBalance.TRAIL_STEP
 			if float(v["trail_acc"]) >= step:
 				v["trail_acc"] = 0.0
-				_trail_drop(pos, GoreBalance.TRAIL_SIZE * (1.6 if ped.crawling else 1.0))
+				if ped.crawling and v.get("from") != null:
+					_smear(v["from"], pos)
+				else:
+					_trail_drop(pos, GoreBalance.TRAIL_SIZE)
+				v["from"] = pos
 		if bleeding and _allowed("puddle") and (float(v["still"]) >= GoreBalance.PUDDLE_STILL_TIME or (ped.crawling and ped.state == Pedestrian.State.KO and speed < 0.05)):
 			_feed_puddle(v, ped)
 		elif ped.dead and v["puddle"] != null:
@@ -968,9 +923,25 @@ func _trail_drop(pos: Vector3, size: float) -> void:
 	if hit.is_empty():
 		return
 	var normal: Vector3 = hit["normal"]
-	var m := _acquire("drop", "drop")
+	var m := _acquire("drop", "drop%d" % (_rng.randi() % 3))
 	var d := size * _size_scale() * _rng.randf_range(0.8, 1.2)
 	_put(m, (hit["position"] as Vector3) + normal * (0.011 + _rng.randf() * 0.004), surface_basis(normal, _rng.randf() * TAU), d * 0.5, d, 0.1)
+
+
+## Schmierspur eines Kriechenden zwischen zwei Stellen
+func _smear(from: Vector3, to: Vector3) -> void:
+	var way := to - from
+	way.y = 0.0
+	if way.length() < 0.1 or way.length() > 1.0:
+		return
+	var hit := _ray_down((from + to) * 0.5 + Vector3(0, 0.5, 0), 2.0)
+	if hit.is_empty():
+		return
+	var normal: Vector3 = hit["normal"]
+	var m := _acquire("drop", "smear%d" % (_rng.randi() % 2))
+	m.alpha = 0.85
+	var wide := GoreBalance.SMEAR_WIDTH * _size_scale() * _rng.randf_range(0.85, 1.15)
+	_put(m, (hit["position"] as Vector3) + normal * (0.010 + _rng.randf() * 0.003), _heading_basis(normal, way.normalized()) * Basis.from_scale(Vector3(wide, 1.0, way.length() * 1.7)), 1.0, 1.0, 0.01)
 
 
 ## Wo der Körper wirklich ist: Solange er fällt, bleibt der Knoten der Figur dort stehen, wo sie stand (Auftrag 65: die Lache lag daneben).
@@ -992,7 +963,7 @@ func _feed_puddle(v: Dictionary, ped: Pedestrian) -> void:
 		if hit.is_empty():
 			return
 		var normal: Vector3 = hit["normal"]
-		m = _acquire("puddle", "puddle")
+		m = _acquire("puddle", "puddle%d" % (_rng.randi() % 3))
 		m.owner_id = ped.get_instance_id()
 		_put(m, (hit["position"] as Vector3) + normal * (0.009 + float(_victims.size() % 5) * 0.0006), surface_basis(normal, _rng.randf() * TAU), GoreBalance.PUDDLE_START_R * 2.0, want_r * 2.0, GoreBalance.PUDDLE_GROW_TIME)
 		v["puddle"] = m
@@ -1037,11 +1008,11 @@ func _tick_tracks(_dt: float) -> void:
 			if hit.is_empty():
 				continue
 			var normal: Vector3 = hit["normal"]
-			var m := _acquire("print", "drop")
+			var m := _acquire("print", "track")
 			m.alpha = 0.7 * fade
 			m.life *= 0.7
 			var bas := _heading_basis(normal, dirv)
-			_put(m, (hit["position"] as Vector3) + normal * 0.012, bas * Basis.from_scale(Vector3(0.5, 1.0, 1.7)), 0.2, 0.2, 0.01)
+			_put(m, (hit["position"] as Vector3) + normal * 0.012, bas * Basis.from_scale(Vector3(0.19, 1.0, 1.0)), 1.0, 1.0, 0.01)
 
 
 ## Ausrichtung auf dem Boden: Y = Normale, −Z = `heading` (Blickrichtung des Abdrucks).

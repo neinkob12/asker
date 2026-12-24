@@ -100,6 +100,7 @@ In `check_hands` neu und nur für diesen Stil: höheres Dreiecks-Budget.
 neu gerechnet (`tools/fit_grips.py`), Unterarm in Verlängerung der Waffe, Arm weiter gestreckt. `check_hands` misst jetzt gegen die sichtbare Waffe, höchstens 5 mm; die Ausnahme von 21 mm ist weg, dafür neu: Daumen dürfen sich nicht schneiden.
 
 **Fertig: Stich- und Schusswunden** (Nachträge: „Und die bluten dann die ganze Zeit.“, „Bitte auch Schusswunden hinzufügen“). Schnitt am Einstich, Loch am Einschuss (Schrot blutet in einen gemeinsamen Fleck), Fleck läuft nach unten, Tropfen und Spur, bis jemand hilft (`godot/docs/blut.md`). Die Überlebenschance ist unverändert.
+**Fertig: Blut neu** („das Blut sieht noch zu schlecht aus“): neue Bilder mit Dicke und Glanz für Flecken, Lachen, Wände, Tropfen, Spuren und Kleidung, Tropfen im Flug statt eckiger Splitter (`godot/docs/blut.md`, „Bilder und Material“).
 Fremde Dateien klein berührt: `gore.gd`, `pedestrian.gd`, `shot.gd`, `hand_smoke.gd` (Handgelenk beim Rauchen gerader, gilt für alle Stile).
 **Gesehen:** Standbilder und Bildfolgen ohne die Stadt. **Nicht geprüft:** Bildrate, Klang, Gefühl im laufenden Spiel.
 

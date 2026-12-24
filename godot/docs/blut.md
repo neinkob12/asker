@@ -28,9 +28,9 @@ sie weich aus).
 
 | Sorte | Pool (viel) | Wann | Verhalten |
 | --- | --- | --- | --- |
-| Spritzer (`spurt`) | Teilchen + Tropfen | jeder Treffer (`blood_burst`, `ped_wounded`) | Richtung folgt dem Schuss, 6 Tropfen fliegen ballistisch (höchstens 90 in der Luft, 12 landen je Takt) und landen als kleine Flecken |
+| Spritzer (`spurt`) | Teilchen + Tropfen | jeder Treffer (`blood_burst`, `ped_wounded`) | Richtung folgt dem Schuss, 9 Tropfen fliegen ballistisch (höchstens 90 in der Luft, 12 landen je Takt) und landen rund, schnelle als Strich in Flugrichtung; bei „viel“ steht 0,2 s ein feiner Nebel |
 | Fleck (`stain`) | 40 | Treffer, Überfahren | wie früher, verblasst nach 70 s in 35 s |
-| Tropfen (`drop`) | 110 | gelandete Spritzer, Tropfspur | 0,05 bis 0,14 m |
+| Tropfen (`drop`) | 110 | gelandete Spritzer, Tropfspur | 0,022 bis 0,14 m, viele kleine, wenige große |
 | Lache (`puddle`) | 14 | unter Verletzten und Toten am Boden | wächst in 40 s (Verletzter 0,42 m, Toter 0,85 m Radius), trocknet in 45 s dunkel und matt, verblasst am Ende; **eine Lache je Opfer** |
 | Wand (`wall`) | 28 | Treffer mit Fläche bis 2,4 m dahinter (Wand, Auto, Scheibe) | Spritzer mit Strahlen und Tropfspur nach unten, nur bei „viel“ |
 | Fahrzeug (`vehicle`) | 24 | Treffer an Autos, `vehicle_hit_ped` (Überfahren) | Kind-Flächen am Fahrzeug (Stoßstange, Haube, Scheibe aus dem Umriss), je Fahrzeug höchstens 6, kein Eingriff in fremde Dateien |
@@ -59,6 +59,15 @@ Bilder `bilder/stichwunden.jpg` und `bilder/schusswunden.jpg`.
 * **Grenzen:** 8 je Person, 36 zugleich, 6 davon tropfen sichtbar (die nächsten), ab 30 m tropft nichts mehr. Alle zusammen kosten rund 0,1 ms je Takt.
 * **Stufen:** „aus“ zeigt nichts, „wenig“ die Wunde mit kleinem Fleck, „viel“ alles.
 * **Prüfen:** `check_knife -- --nur=wunden` und `check_gore`, Bilder ohne Stadt `tools/shot_wounds.gd -- --out=… --zeiten=2,12,45 [--schuss=1|schrot] [--blut=1] [--teile=arm,bein,ruecken]`.
+
+## Bilder und Material (Auftrag 66)
+
+Der Spieler fand das Blut „noch zu schlecht“. Seither kommen alle Bilder aus `tools/build_blood.py` (gerechnet, keine Fotos, Ordner `assets/blood/`, danach einmal `--import`):
+
+- **Flüssigkeit mit Dicke:** R und G sind die Normale, B die Dicke, A die Deckung. Das Material in `gore.gd` macht daraus dünn hellrot, dick fast schwarz, einen gewölbten Rand und Glanz.
+- **Trocknen:** vom Rand her matt und braun, mit dunklem Saum. Die Spiegelung ist absichtlich schwach (`SPECULAR` 0,26), sonst wird die Lache unter blauem Himmel lila.
+- **Sorten** stehen in `GoreBalance.PICTURES`: vier Flecken, drei Tropfen, zwei Striche, drei Lachen, drei Wandspritzer mit Läufen, Sohle mit Profil, Reifenspur, zwei Schmierspuren (Kriechende).
+- **Kleidung:** Decals können kein eigenes Material. Deshalb gibt es drei Flecken in je zwölf Stufen (`lauf_<variante>_<stufe>`): Der Fleck wird voller, die Läufe werden länger, das Bild bleibt gleich groß. „Wenig“ bleibt bei Stufe 4.
 
 ## Trefferreaktionen (`scripts/pedestrian.gd`, kleine Eingriffe)
 
@@ -141,6 +150,8 @@ Verbluten, Versorgen, Handy, Polizist mit Armtreffer, Kopftreffer), Hilferuf und
 `blood`), Einträge im Testmenü, Knotenzahl, Kosten des Takts. `check_crime.gd` (72 Prüfungen) bleibt grün.
 
 ## Ein Bild
+
+Boden, Wand und Tropfenflug ohne die Stadt in 20 s: `tools/shot_blood.gd` (`--nacht=1`), Wunden: `tools/shot_wounds.gd`.
 
 `tools/shot_gore.gd` macht genau ein Bild (links Verletzter in der Lache vor einer Wand mit Spritzer, rechts nah an Wunde, Lache und
 Fußabdrücken), Aufruf im Kopf der Datei (xvfb und lavapipe, rund zwei Minuten). Der einzige Lauf zeigte Lache (Form, Glanz, dunkle

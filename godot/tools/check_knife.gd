@@ -297,13 +297,13 @@ func _wounds() -> void:
 	var hook: Node3D = mine[0].hook
 	check(hook.global_position.distance_to(kn.spot_world()) < 0.05, "sie sitzt %.0f mm neben dem Einstich" % (hook.global_position.distance_to(kn.spot_world()) * 1000.0))
 	check(hook.global_basis.z.normalized().y < -0.7, "das Blut läuft nach unten (%.2f)" % hook.global_basis.z.normalized().y)
-	var early: float = mine[0].soak.size.z
+	var early: int = mine[0].stage
 	p.health = 900.0
 	for k in 3:
 		var d0: int = w.drops
 		gore.advance(60.0)
 		check(w.drops - d0 >= 30, "Minute %d: es tropft weiter (%d Tropfen)" % [k + 1, w.drops - d0])
-	check(mine[0].soak.size.z > early * 2.0 and mine[0].soak.size.z <= w.SOAK_TO + 0.001, "der Fleck ist von %.0f auf %.0f cm gewachsen" % [early * 100.0, mine[0].soak.size.z * 100.0])
+	check(early <= 1 and mine[0].stage == w.STAGES - 1, "der Fleck ist von Stufe %d auf Stufe %d gewachsen" % [early + 1, mine[0].stage + 1])
 	check(gore.count_of("drop") <= int(GoreBalance.POOL_MAX["drop"]), "die Tropfen bleiben in ihrem Ring (%d)" % gore.count_of("drop"))
 	p.treat()
 	var d1: int = w.drops
@@ -316,9 +316,9 @@ func _wounds() -> void:
 	q.take_shot(Vector3(0, 0, -1), 10.0, Vector3.ZERO, q.global_position + Vector3(0, 1.2, 0.1))
 	check(w.of(q).size() == 1 and not w.of(q)[0].blade, "ein Schuss macht ein Loch, keinen Schnitt")
 	var d2: int = w.drops
-	var h2: float = w.of(q)[0].soak.size.z
+	var h2: int = w.of(q)[0].stage
 	gore.advance(60.0)
-	check(w.drops - d2 >= 30 and w.of(q)[0].soak.size.z > h2 * 2.0, "auch der Einschuss blutet weiter (%d Tropfen in der Minute)" % (w.drops - d2))
+	check(w.drops - d2 >= 30 and w.of(q)[0].stage >= h2 + 3, "auch der Einschuss blutet weiter (%d Tropfen in der Minute)" % (w.drops - d2))
 	# Schrot: viele Löcher dicht beieinander, ein gemeinsamer Fleck
 	var v = _ped(Vector3(3.0, 0.02, -2.0), 0.0, 9111)
 	await _wait(0.1)
