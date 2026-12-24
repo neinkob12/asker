@@ -258,7 +258,7 @@ func _place(sk: Skeleton3D, it: Dictionary, dt: float) -> void:
 		"stick":
 			_stick(sk, it, dt)
 			return
-	xf.basis = xf.basis.scaled(Vector3.ONE * shrink)
+	xf.basis = xf.basis.scaled(Vector3.ONE * shrink * float(it.get("size", 1.0)))
 	node.transform = xf
 
 
