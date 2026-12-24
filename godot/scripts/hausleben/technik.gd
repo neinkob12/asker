@@ -91,6 +91,10 @@ func _runs(o: int) -> bool:
 	return HauslebenSystem.luck(str(o), 41 + floori(_sys.clock() * 1.5)) < (0.75 if h > 10.0 and h < 21.5 else 0.25)
 
 
+func pace() -> int:
+	return 1 if _hum != null else 2
+
+
 func tick(delta: float) -> void:
 	if _teile == null or not _teile.ready_:
 		return

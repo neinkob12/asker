@@ -9,6 +9,9 @@ var signs := {}                          # Laden -> Schild
 var forced := {}                         # Laden -> [offen?, bis (Spielstunde)]
 var stats := {"turned": 0}
 var _sys: HauslebenSystem
+var _all: Array = []
+var _turn := 0
+var _round := 0.75
 var _t := 0.0
 
 
@@ -35,10 +38,14 @@ func setup(sys: HauslebenSystem) -> void:
 
 
 func clear() -> void:
+	rest()
+	forced.clear()
+
+
+func rest() -> void:
 	for s: Schild in signs.values():
 		s.queue_free()
 	signs.clear()
-	forced.clear()
 
 
 func _open(p: Dictionary) -> float:
@@ -50,15 +57,15 @@ func _open(p: Dictionary) -> float:
 	return 1.0 if _sys.open_at(p["def"], B.SIGN_EARLY * HauslebenSystem.luck(p["shop"], 31)) else 0.0
 
 
+func pace() -> int:
+	return 1 if signs.values().any(func(s: Schild) -> bool: return s.side != s.goal and s.wait <= 0.0) else 8
+
+
 func tick(delta: float) -> void:
 	for s: Schild in signs.values():
 		if s.side != s.goal and s.wait <= 0.0 and not s.hired:
 			s.side = move_toward(s.side, s.goal, delta * 1.7)
 			_pose(s)
-	_t -= delta
-	if _t > 0.0:
-		return
-	_t = 0.4
 	var helfer := _sys.part("helfer")
 	if helfer == null:
 		return
@@ -67,8 +74,19 @@ func tick(delta: float) -> void:
 			clear()
 		return
 	var at := _sys.player_pos()
+	_t += delta
+	if _all.size() != helfer.places.size():
+		_all = helfer.places.values()
+	if _all.is_empty():
+		return
 	var added := 0
-	for p: Dictionary in helfer.places.values():
+	for i in 12:                                     # reihum, alle nach einer Dreiviertelsekunde
+		_turn += 1
+		if _turn >= _all.size():
+			_turn = 0
+			_round = _t
+			_t = 0.0
+		var p: Dictionary = _all[_turn]
 		var d: float = (p["xf"] as Transform3D).origin.distance_to(at)
 		var id: String = p["shop"]
 		if signs.has(id):
@@ -98,7 +116,7 @@ func _want(s: Schild, p: Dictionary) -> void:
 				s.wait = 0.0
 				_clack(s)})
 	elif s.side != s.goal:
-		s.wait -= 0.4
+		s.wait -= _round
 		if s.wait <= 0.0:
 			s.hired = false
 

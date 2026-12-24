@@ -114,6 +114,10 @@ func _far(e: Dictionary) -> float:
 
 # --- Ablauf ----------------------------------------------------------------------------------------------------------------------------------
 
+func pace() -> int:
+	return 1 if not moving.is_empty() else 8
+
+
 func tick(delta: float) -> void:
 	if _front == null:
 		return

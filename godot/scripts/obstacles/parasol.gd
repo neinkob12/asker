@@ -197,7 +197,8 @@ func _pose() -> void:
 		var t := Transform3D(b.inverse() * lean * b, Vector3.ZERO)
 		t.origin = Vector3(0, MAST_LOW, 0) - t.basis * Vector3(0, MAST_LOW, 0)
 		low.transform = t
-		roof.transform = t
+		var up := Vector3(lerpf(1.0, 0.15, fold), lerpf(1.0, 1.9, fold), lerpf(1.0, 0.15, fold)) if open else Vector3.ONE      # Auftrag 69: nachts zugeklappt
+		roof.transform = t * Transform3D(Basis.from_scale(up), Vector3(0, TOP * (1.0 - up.y), 0))
 		return
 	if high != null:
 		var box := low.mesh.get_aabb()

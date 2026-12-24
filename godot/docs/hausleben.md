@@ -11,7 +11,7 @@ Alle 104 Markisen der Karte fahren. Morgens gehen sie mit der Öffnung aus (jede
 
 - **Antrieb:** Rohrmotor (13 s) oder Kurbel (rund 19 s, ruckt mit jeder Umdrehung). Beim Halt klappern Rohr und Gelenkarme, das Tuch schwingt nach.
 - **Tuch:** hängt durch, flattert im Wind (globaler Shaderwert `wind`), altert je Laden, lässt von unten Sonne durch.
-- **Regen:** Unter dem Tuch fällt keiner (`rain_roofs`), Leute darunter klappen den Schirm zu. Wasser sammelt sich in der Mulde, tropft von der Kante und
+- **Regen:** Unter dem Tuch fällt keiner (`rain_roofs`), Leute darunter klappen den Schirm zu, und auf nassem Pflaster bleibt ein trockener Streifen (`_tick_dry`, ein Decal). Wasser sammelt sich in der Mulde, tropft von der Kante und
   schwappt beim Einfahren herunter; wer dort steht, wird nass (`got_wet`, `person_splashed`).
 - **Spieler:** E an der Kurbelstange kurbelt selbst, Weggehen lässt sie halb offen. Das bleibt drei Spielstunden so und steht im Spielstand.
 - **Treffer:** Schüsse stanzen Löcher ins Tuch (höchstens vier, nach 20 Stunden geflickt). `markise_hit {pos, power}` stößt das Gestell an.
@@ -38,6 +38,12 @@ hat Zeit, der Teil macht es allein. Hände greifen per IK (`HelferHand`, Haltung
 Kisten, Ständer und Aufsteller vor den Läden werden morgens einzeln hinaus- und abends hineingetragen oder gerollt. Ist der Spieler weit weg oder springt die
 Uhr, stehen sie gleich richtig. Hat jemand etwas umgeworfen oder herausgenommen, bleibt es beim Umschalten. Am Vorzeige-Platz wird die neue Form getragen (`_dress`). Die Türschilder „Offen“ und „Geschlossen“ dreht
 der Laden oder der Spieler (E); wer einen offenen Laden zudreht, hört davon.
+
+## Tische, Stühle, Schirme (`tische.gd`)
+
+222 Stücke vor 48 Lokalen. Nach Ladenschluss trägt sie jemand einzeln hinein, zur Öffnung wieder hinaus (Schritte aus `auslagen._steps`, je Runde vier Stücke). Wo noch
+jemand sitzt, wartet der Tisch. Verrücktes und Umgeworfenes bleibt liegen. Sonnenschirme klappen zu und bleiben als Körper (`Parasol`, `fold`) stehen, den man umfahren kann.
+Was drinnen ist, gilt bei `PhysProps` als `gone` (zusätzlich `drin`) und bei `ShopFronts` als versteckt; Gäste und `WalkBlocks` wissen es dadurch von selbst.
 
 ## Fenster (`hausteile.gd`, `fenster.gd`, `hausleben_fenster.gdshader`)
 
@@ -66,9 +72,17 @@ nach Hause. Farbe und Höhe des Türblatts stehen in `data/hausleben_tueren.bin`
 sonst passt das offene Blatt nicht zur gemalten Tür. An jede Haustür kann man klopfen (E). Lüfter in Klimageräten drehen sich und brummen; an einem Teil der Lokale hängt abends ein Ausleger mit
 Leuchtbuchstaben (nur Gattungen wie „BAR“), der beim Einschalten zuckt, summt und manchmal einen toten Buchstaben hat.
 
+## Rechenzeit
+
+- **Niemand kommt zusätzlich** (`HauslebenSystem.trade`): Tritt jemand aus einem Laden oder Haus, pausiert dafür ein Passant, den gerade niemand sieht. Ist die Figur
+  wieder weg, läuft er außer Sicht weiter.
+- `pace()` je Teil: Wer nichts bewegt, rechnet nur jedes siebte oder achte Bild. Bewohner und Helfer rechnen ihre Haltung in der Ferne seltener (`_advance`, `_thin`).
+- Fällt die Grafikstufe, räumt der abgeschaltete Teil auf (`rest` oder `clear`), sonst bliebe jemand eingefroren am Fenster stehen.
+- Messen mit `tools/measure_hausleben.gd`: schaltet im selben Lauf um, damit Passanten und Wetter nichts verfälschen.
+
 ## Grenzen
 
-Tische, Stühle und Sonnenschirme vor Lokalen stehen fest im Netz der Fronten und bleiben nachts draußen. Loggien und Erker haben keine Bewohner.
+Loggien und Erker haben keine Bewohner.
 Ohne Mitarbeiter in Sicht (zu weit, Uhr gesprungen) wechselt alles still in den richtigen Stand.
 
 ## Ereignisse
@@ -82,7 +96,9 @@ Ohne Mitarbeiter in Sicht (zu weit, Uhr gesprungen) wechselt alles still in den 
 | `markise_hit` | hört | `{pos, power}`, etwas stößt ans Gestell |
 | `gitter_moved` | sendet | `{key, shop, pos, open}` |
 | `gitter_hit` | hört | `{pos, power}` |
-| `auslage_geraeumt` | sendet | `{key, shop, out, pos}` |
+| `auslage_geraeumt` | sendet | `{key, shop, out, pos, boxes: [[Lage, Größe]]}`, getragen oder still umgestellt; `out` sagt, ob sie jetzt draußen steht |
+| `tische_geraeumt` | sendet | `{shop, out, pos}`, wenn vor einem Lokal alles umgeräumt ist |
+| `laden_offen` | sendet | `{shop, open, pos, jumped}`, beim Auf- und Zuschließen, nach Laden und Zeitsprung für alle Läden |
 | `kehrhaufen_zertreten` | sendet | `{pos, shop}` |
 | `tuerschild_gedreht` | sendet | `{shop, open, pos}`, vom Spieler |
 | `tuer_geklopft` | sendet | `{pos}` |

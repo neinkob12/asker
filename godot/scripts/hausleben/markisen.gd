@@ -31,6 +31,10 @@ var _drop_mat: ShaderMaterial
 var _drop_t := 0.0
 var _platz := {}                         # Netz der neuen Fronten am Platz (Auftrag 68) -> Ecken der festen Markisen, leer = erledigt
 var _platz_t := 0.0
+var _decide_t := 0.0
+var _slow_t := 0.0
+var _fast := false                       # in der Nähe bewegt sich eine: jedes Bild
+var _dry := {}                           # Markise -> trockener Streifen auf nassem Boden (Decal)
 
 
 func setup(sys: HauslebenSystem) -> void:
@@ -110,7 +114,7 @@ func _read() -> bool:
 ## auf einen Punkt zusammen. An den Dateien des Platzes ändert das nichts.
 func _tick_platz(delta: float) -> void:
 	_platz_t -= delta
-	if _platz_t > 0.0:
+	if _platz_t > 0.0 or not PlatzLook.on():
 		return
 	_platz_t = 1.0
 	var p: Node = _sys.game.systems.get("platz")
@@ -159,6 +163,10 @@ func _set_far(m: Markise) -> void:
 
 # --- Ablauf ---------------------------------------------------------------------------------------------------------------------------------
 
+func pace() -> int:
+	return 1 if _fast or _by_player != null else 7
+
+
 func tick(delta: float) -> void:
 	if list.is_empty():
 		return
@@ -166,14 +174,28 @@ func tick(delta: float) -> void:
 		settle()
 	if not _platz.is_empty():
 		_tick_platz(delta)
-	_decide(delta)
+	_decide_t += delta
+	if _decide_t > 0.12:
+		_decide(_decide_t)
+		_decide_t = 0.0
 	_tick_loading()
 	_tick_player()
+	_fast = false
+	_slow_t += delta
+	var slow := _slow_t > 0.1
 	for i in range(_busy.size() - 1, -1, -1):
-		if not _move(_busy[i], delta):
+		var m := _busy[i]
+		var near := m.dist < B.AWN_NEAR and (m.goal != m.out or m.swing != 0.0 or m.swing_v != 0.0)      # fern und beim bloßen Volllaufen reichen zehn Bilder je Sekunde
+		_fast = _fast or near
+		if not near and not slow:
+			continue
+		if not _move(m, delta if near and not bool(m.slow) else minf(_slow_t, 0.15)):
 			_busy.remove_at(i)
+		m.slow = not near
+	if slow:
+		_slow_t = 0.0
 	stats["moving"] = _busy.size()
-	_tick_drops()
+	_tick_drops(delta)
 
 
 ## Alles sofort so, wie Uhr und Wetter es wollen.
@@ -272,6 +294,7 @@ func _pick_near() -> void:
 			m.holes.pop_front()
 			_set_holes(m)
 	_tell_roofs()
+	_tick_dry()
 
 
 ## Schickt eine Markise los. Fern steht sie gleich richtig; nah kurbelt jemand (`helfer`), wenn einer Zeit hat, sonst fährt sie von selbst.
@@ -453,6 +476,7 @@ func _free(m: Markise) -> void:
 	m.node.queue_free()
 	m.node = null
 	_silence(m)
+	_drop_dry(m)
 	if _cranks.has(m):
 		(_cranks[m] as Node).queue_free()
 		_cranks.erase(m)
@@ -560,6 +584,72 @@ func _tell_roofs() -> void:
 	Events.send("rain_roofs", {"roofs": out})
 
 
+## Auf nassem Pflaster bleibt unter dem Tuch ein heller, stumpfer Streifen. Ein Bild auf dem Boden, an seinen Shadern ändert das nichts. Er wird nass, wenn
+## das Tuch im Regen eingefahren ist, und verschwindet, wenn ringsum alles trocken ist.
+func _tick_dry() -> void:
+	var life: Variant = _sys.game.systems.get("life") if _sys.game.get("systems") != null else null       # beim Trocknen kommt kein Ereignis
+	var wet: float = life.model.wet if life != null and life.get("model") != null else _sys.wet
+	for m in _close:
+		var goal := 0.0
+		if wet > 0.15 and m.out > 0.5 and m.dist < B.AWN_ROOF_RANGE and _sys.allowed("schilder"):
+			goal = smoothstep(0.15, 0.6, wet)
+		var d: Decal = _dry.get(m)
+		if d == null:
+			if goal <= 0.0:
+				continue
+			d = Decal.new()
+			d.texture_albedo = _dry_tex()
+			d.texture_orm = _dull_tex()
+			d.modulate = Color(0.60, 0.585, 0.56)
+			d.albedo_mix = 0.0
+			d.upper_fade = 0.01
+			d.lower_fade = 0.01
+			d.normal_fade = 0.8                      # nur Boden, keine Wände und Beine
+			d.distance_fade_enabled = true
+			d.distance_fade_begin = 32.0
+			d.distance_fade_length = 10.0
+			var deep := Markise.ROLL.z + Markise.DIR.z * m.reach()
+			d.size = Vector3(m.b - m.a + 0.5, 0.16, deep + 0.5)
+			add_child(d)
+			d.global_transform = m.xf * Transform3D(Basis.IDENTITY, Vector3((m.a + m.b) * 0.5, 0.0, deep * 0.5 - 0.1))
+			_dry[m] = d
+		d.albedo_mix = move_toward(d.albedo_mix, goal * 0.62, 0.10 if goal > d.albedo_mix else 0.2)
+		if d.albedo_mix <= 0.0:
+			_drop_dry(m)
+
+
+func _drop_dry(m: Markise) -> void:
+	if _dry.has(m):
+		(_dry[m] as Node).queue_free()
+		_dry.erase(m)
+
+
+## In der Mitte deckend, zum Rand weich und etwas ausgefranst: Der Wind treibt Tropfen darunter.
+static var _dry_img: ImageTexture
+static func _dry_tex() -> Texture2D:
+	if _dry_img == null:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.045
+		var img := Image.create(128, 64, true, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 128:
+				var e := minf(minf(x, 127 - x) / 14.0, minf(y + 8.0, 63 - y) / 11.0)
+				var a := smoothstep(0.15, 1.0, e + noise.get_noise_2d(x * 1.4, y * 1.4) * 0.7)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		img.generate_mipmaps()
+		_dry_img = ImageTexture.create_from_image(img)
+	return _dry_img
+
+
+static var _dull_img: ImageTexture
+static func _dull_tex() -> Texture2D:
+	if _dull_img == null:
+		var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1.0, 0.92, 0.0, 1.0))
+		_dull_img = ImageTexture.create_from_image(img)
+	return _dull_img
+
+
 func _drop_nodes() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -581,8 +671,8 @@ func _drop_nodes() -> void:
 
 
 ## Tropfen von der Vorderkante der nächsten Tücher, neu verteilt, sobald sich etwas ändert (höchstens fünfmal je Sekunde).
-func _tick_drops() -> void:
-	_drop_t -= get_process_delta_time()
+func _tick_drops(delta: float) -> void:
+	_drop_t -= delta
 	if _drop_t > 0.0:
 		return
 	_drop_t = 0.2

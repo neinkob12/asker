@@ -94,6 +94,7 @@ func ask(task: String, shop: String, info := {}) -> bool:
 		return false
 	var ped: Pedestrian = Reserve.civilian(_sys.game, KIND, self, 69000 + _rng.randi() % 900, from[0])
 	ped.set_meta("keep_live", true)
+	_sys.trade(ped)
 	var hand := ped.skeleton.get_node_or_null("HelferHand") as HelferHand
 	if hand == null:
 		hand = HelferHand.attach(ped)
@@ -342,6 +343,10 @@ func _puff(at: Vector3) -> void:
 
 # --- Ablauf ---------------------------------------------------------------------------------------------------------------------------------------
 
+func pace() -> int:
+	return 1 if not crew.is_empty() or not heaps.is_empty() else 8
+
+
 func tick(delta: float) -> void:
 	_said = maxf(_said - delta, 0.0)
 	for i in range(crew.size() - 1, -1, -1):
@@ -368,6 +373,7 @@ func _run(c: Dictionary, delta: float) -> void:
 		_let_go(c, true)
 		return
 	var hand: HelferHand = c["hand"]
+	_thin(c, ped, delta)
 	stats["err"] = maxf(float(stats["err"]) * 0.999, hand.err)
 	var steps: Array = c["steps"]
 	if steps.is_empty():
@@ -427,6 +433,21 @@ func _run(c: Dictionary, delta: float) -> void:
 		if not steps.is_empty() and steps[0] == s:
 			steps.pop_front()
 		c["on"] = false
+
+
+## Etwas weiter weg reicht die halbe Bildrate für Haltung und Hände.
+## Wer dabei steht, wird auch nur in jedem zweiten Bild gerechnet, von hier aus mit der Zeit beider Bilder.
+static func _thin(c: Dictionary, ped: Pedestrian, delta: float) -> void:
+	if ped.cam_dist > 10.0:
+		ped.lod_every = maxi(ped.lod_every, 2 if ped.cam_dist < 24.0 else 3)
+	var slow := ped.cam_dist > 8.0 and ped.state == Pedestrian.State.STAND
+	ped.set_physics_process(not slow)
+	c["due"] = float(c.get("due", 0.0)) + delta if slow else 0.0
+	c["odd"] = not bool(c.get("odd", false))
+	if slow and c["odd"]:
+		ped.lod_every = 1                              # diese Bilder sind schon jedes zweite
+		ped._physics_process(minf(c["due"], 0.1))
+		c["due"] = 0.0
 
 
 ## Steht still und schaut dorthin, wo gearbeitet wird.
@@ -629,6 +650,8 @@ func _free(c: Dictionary) -> void:
 
 
 func _tidy(c: Dictionary) -> void:
+	if is_instance_valid(c["ped"]):
+		(c["ped"] as Node).set_physics_process(true)
 	for n: Variant in c["loose"]:
 		if is_instance_valid(n):
 			(n as Node).queue_free()
@@ -652,7 +675,7 @@ func _on_shot(d: Dictionary) -> void:
 # --- Von selbst -----------------------------------------------------------------------------------------------------------------------------------
 
 func _chore() -> void:
-	if crew.size() >= B.HELP_MAX - 1:                       # einer bleibt für Markisen und Auslagen
+	if crew.size() >= B.HELP_MAX - 2:                       # die anderen bleiben für Markisen, Auslagen und Tische; jede Figur kostet
 		return
 	var at := _sys.player_pos()
 	var list := []

@@ -30,6 +30,9 @@ var _now := 0.0
 var _scan: Array[Vector2i] = []
 var _fresh := true
 var _turn := 0
+var _ring: Array = []                    # alle Fenster, reihum gefragt
+var _busy: Array[Slot] = []              # hier bewegt sich gerade etwas
+var _night := -1.0
 var _again := 0.0
 
 
@@ -70,6 +73,8 @@ func clear() -> void:
 	for s: Slot in slots.values():
 		_hush(s)
 	slots.clear()
+	_busy.clear()
+	_ring.clear()
 	_at = Vector3(1e9, 0, 0)
 	_fresh = true
 	mm.visible_instance_count = 0
@@ -150,13 +155,21 @@ func _aim(s: Slot) -> void:
 			s.force.erase(k)
 		else:
 			s.want[k] = s.force[k][0]
+	if s.cur != s.want and not _busy.has(s):
+		_busy.append(s)
+
+
+func pace() -> int:
+	return 1 if not _busy.is_empty() or not _scan.is_empty() else 7
 
 
 func tick(delta: float) -> void:
 	if _teile == null or not _teile.ready_:
 		return
 	_now += delta
-	_mat.set_shader_parameter("night", _sys.night)
+	if absf(_sys.night - _night) > 0.004:
+		_night = _sys.night
+		_mat.set_shader_parameter("night", _night)
 	if _sys.jumped:
 		_fresh = true
 		_at = Vector3(1e9, 0, 0)
@@ -166,18 +179,24 @@ func tick(delta: float) -> void:
 		_again = 12.0                      # Spielzeit läuft: nach neun Spielminuten will vielleicht ein anderes Fenster etwas
 		_begin_scan(eye)
 	_look(eye)
-	var list := slots.values()
 	# reihum: Wer will jetzt etwas anderes?
-	for i in mini(6, list.size()):
-		_turn = (_turn + 1) % list.size()
-		_aim(list[_turn])
+	for i in 2:
+		_turn += 1
+		if _turn >= _ring.size():
+			_turn = 0
+			_ring = slots.values()
+		if not _ring.is_empty() and slots.get((_ring[_turn] as Slot).o) == _ring[_turn]:
+			_aim(_ring[_turn])
 	var changed := false
-	for s: Slot in list:
+	for i in range(_busy.size() - 1, -1, -1):
+		var s := _busy[i]
 		if s.cur != s.want:
 			changed = _move(s, delta, eye) or changed
-		elif s.loud != null:
+		else:
 			_hush(s)
-	if changed or list.size() != int(stats["seen"]):
+			_busy.remove_at(i)
+			changed = true
+	if changed or slots.size() != int(stats["seen"]):
 		_write(eye)
 
 
@@ -221,6 +240,8 @@ func _look(eye: Vector3) -> void:
 			if _fresh or at.distance_to(eye) > B.WIN_RANGE * 0.8 or not _seen(at):
 				s.cur = p.duplicate()              # war schon so, ehe man um die Ecke kam
 			slots[o] = s
+			if s.cur != s.want:
+				_busy.append(s)
 	if _scan.is_empty():
 		_fresh = false
 

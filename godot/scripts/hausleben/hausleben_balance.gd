@@ -7,6 +7,7 @@ const PARTS := {
 	"gitter": {"file": "res://scripts/hausleben/rollgitter.gd", "level": 3},
 	"helfer": {"file": "res://scripts/hausleben/helfer.gd", "level": 3},
 	"auslagen": {"file": "res://scripts/hausleben/auslagen.gd", "level": 3},
+	"tische": {"file": "res://scripts/hausleben/tische.gd", "level": 3},
 	"schilder": {"file": "res://scripts/hausleben/schilder.gd", "level": 2},
 	"teile": {"file": "res://scripts/hausleben/hausteile.gd", "level": 3},
 	"fenster": {"file": "res://scripts/hausleben/fenster.gd", "level": 3},
@@ -24,7 +25,7 @@ const AWN_NEAR := 58.0                   # m: ab hier das volle Modell mit Armen
 const AWN_FREE := 70.0
 const AWN_NEAR_MAX := 12                 # höchstens so viele volle Modelle
 const AWN_SEEN := 130.0                  # weiter weg stellt sich die Markise ohne Fahrt um
-const AWN_PER_FRAME := 3                  # so viele prüft ein Bild (alle nach rund 0,6 s)
+const AWN_PER_FRAME := 8                  # so viele prüft ein Aufruf, in Ruhe jedes achte Bild (alle nach rund 1,7 s)
 const AWN_TICK := 0.5                    # s: so oft wird entschieden, wer nah ist und was jede Markise will
 const AWN_MOTOR := 13.0                  # s für den ganzen Weg mit Motor
 const AWN_CRANK := 17.0                  # … und gekurbelt
@@ -66,7 +67,7 @@ const HELP_RESERVE := 2                  # so viele stehen fertig im Vorrat
 const HELP_RANGE := 55.0                 # m: weiter weg kommt niemand heraus
 const HELP_DOOR_FROM := 24.0             # m: ab hier darf jemand gleich an der Tür erscheinen, wenn der Raum dahinter nicht steht
 const HELP_CHORE_RANGE := 30.0
-const HELP_EVERY := Vector2(9.0, 22.0)   # s: so oft fällt jemandem etwas ein
+const HELP_EVERY := Vector2(10.0, 26.0)   # s: so oft fällt jemandem etwas ein
 const HELP_AGAIN := Vector2(1.5, 4.0)    # Spielstunden Ruhe je Laden
 ## Was sie von selbst tun: Gewicht, dazu bei welchem Regen und bis zu welcher Dunkelheit; `kinds`: nur diese Läden
 const CHORES := {
@@ -81,6 +82,12 @@ const CHORES := {
 
 const GOODS_SEEN := 50.0                 # m: weiter weg steht alles gleich da
 const GOODS_EARLY := 0.55                # Spielstunden vor Ladenschluss fängt der Erste an einzuräumen (45 Sekunden)
+const TABLE_KINDS := ["restaurant", "cafe", "kneipe", "bar", "pizzeria", "nudel", "imbiss", "doener", "baeckerei", "shisha", "eis", "club", "kiosk"]
+const TABLE_LATE := 0.35                 # Spielstunden nach Ladenschluss (je Lokal weniger) fangen sie an
+const TABLE_ROUND := 4                   # Stücke, bis neu geschaut wird
+const TABLE_ROUND_TIME := 100.0          # s: länger dauert keine Runde
+const PARASOL_SEEN := 60.0               # m: So nah steht nachts ein zugeklappter Schirm
+const PARASOL_FOLD := 2.4                # s
 const GOODS_WAIT := 25.0                 # s: so lange wartet die Ware auf jemanden, der sie trägt
 const GOODS_TURN := 0.9                  # s fürs Aufnehmen und Absetzen
 
@@ -139,9 +146,9 @@ const BEW_LINES := {
 
 # --- Haustüren --------------------------------------------------------------------------------------------------------------------------------
 
-const DOOR_EVERY := Vector2(9.0, 24.0)   # s zwischen zwei Haustüren, die aufgehen (nachts seltener)
+const DOOR_EVERY := Vector2(14.0, 34.0)   # s zwischen zwei Haustüren, die aufgehen (nachts seltener)
 const DOOR_RANGE := Vector2(9.0, 38.0)   # m vom Spieler
-const DOOR_MAX := 2                      # Leute zugleich unterwegs
+const DOOR_MAX := 1                      # Leute zugleich unterwegs
 const DOOR_HOME := 0.45                  # Anteil, der nach Hause kommt statt loszugehen
 
 # --- Technik ----------------------------------------------------------------------------------------------------------------------------------

@@ -49,6 +49,8 @@ func want(e: Dictionary, on: bool) -> bool:
 			_begin(s)
 		else:
 			stats["snapped"] += 1
+			if not _sys.jumped:
+				_tell(s)
 	return on and s["job"] == ""
 
 
@@ -139,6 +141,10 @@ static func _platz_mesh(pivot: Node3D, what: String, at: Transform3D) -> void:
 
 # --- Ablauf ----------------------------------------------------------------------------------------------------------------------------------
 
+func pace() -> int:
+	return 1 if not busy.is_empty() else 8
+
+
 func tick(delta: float) -> void:
 	for s in busy.duplicate():
 		if int(s["task"]) >= 0:
@@ -151,7 +157,7 @@ func tick(delta: float) -> void:
 		var open := (s["pieces"] as Array).filter(func(p: Dictionary) -> bool: return p["there"] != s["on"])
 		if open.is_empty():
 			stats["out" if s["on"] else "in"] += 1
-			Events.send("auslage_geraeumt", {"key": s["key"], "shop": s["shop"], "out": s["on"], "pos": s["e"]["pos"]})
+			_tell(s)
 			_finish(s)
 			continue
 		if s["hired"]:
@@ -163,6 +169,15 @@ func tick(delta: float) -> void:
 			s["tries"] += 1
 		elif float(s["wait"]) > B.GOODS_WAIT:
 			_finish(s)
+
+
+## `boxes`: jedes Stück als [Lage in der Welt, Größe], für alle, die darum herumgehen müssen (`WalkBlocks`).
+func _tell(s: Dictionary) -> void:
+	var it := _fronts(s["e"]).item(s["key"])
+	var xf := Transform3D(Basis(Vector3.UP, float(it["yaw"])), Vector3(float(it["x"]), 0.0, float(it["z"])))
+	var boxes: Array = (s["solid"] as Array).map(func(q: Array) -> Array:
+		return [xf * Transform3D(Basis(Vector3.UP, float(q[6])), Vector3(q[0], q[1], q[2])), Vector3(q[3], q[4], q[5])])
+	Events.send("auslage_geraeumt", {"key": s["key"], "shop": s["shop"], "out": s["on"], "pos": s["e"]["pos"], "boxes": boxes})
 
 
 func _finish(s: Dictionary) -> void:
@@ -198,8 +213,8 @@ func _steps(s: Dictionary) -> Array:
 	for p: Dictionary in pieces:
 		var home: Transform3D = p["home"]
 		var size: Vector3 = p["size"]
-		var n := home.basis.z
-		var along := home.basis.x
+		var n: Vector3 = p.get("side", home.basis.z)        # von hier wird es angefasst
+		var along := home.basis.x if not p.has("side") else Vector3.UP.cross(n)
 		var side := signf((home.origin - before).dot(along))
 		if side == 0.0:
 			side = 1.0
@@ -216,13 +231,15 @@ func _steps(s: Dictionary) -> Array:
 		p["rel"] = rel
 		var corner := before + along * (home.origin - before).dot(along) * 0.15
 		corner += n * ((at - corner).dot(n) if p["push"] else 0.0)
+		if p.has("side"):                                  # steht frei vor dem Lokal (`tische`): geradewegs hin
+			corner = before.lerp(at, 0.5)
 		if s["on"]:
 			steps += [["go", PackedVector3Array([before, inside]), 1.3], ["call", _pick_up.bind(p, true)],
 					["go", PackedVector3Array([gate, before, corner, at]), 0.95], ["face", atan2(face.x, face.z)],
 					["tick", _set_down.bind(s, p)]]
 		else:
 			var round_ := at + n * 0.6 if p["push"] else at
-			steps += [["go", PackedVector3Array([before + n * 0.5, round_ + n * 0.3, at]), 1.3], ["face", atan2(face.x, face.z)],
+			steps += [["go", PackedVector3Array([before + n * 0.5, round_ + n * 0.3, at]) if not p.has("side") else PackedVector3Array([before, at]), 1.3], ["face", atan2(face.x, face.z)],
 					["tick", _lift.bind(p)], ["go", PackedVector3Array([corner, before, gate, inside]), 0.95],
 					["call", func(c: Dictionary) -> void:
 						_gone(c, p)]]
