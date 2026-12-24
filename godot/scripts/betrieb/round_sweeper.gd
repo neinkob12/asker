@@ -8,6 +8,10 @@ const TRAIL := 46                        # Stücke nasser Straße
 const TRAIL_STEP := 1.3
 const TRAIL_TIME := 55.0                 # s, bis ein Stück trocken ist
 
+static var _wet_mat: ShaderMaterial
+static var _drop: QuadMesh
+static var _spray_mat: ParticleProcessMaterial
+
 var sweeping := true
 var brooms: Array[Node3D] = []
 var _beacon: Node3D
@@ -31,6 +35,18 @@ func begin() -> void:
 	_spray.amount = 40
 	_spray.lifetime = 0.55
 	_spray.visibility_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
+	_make_spray()
+	_spray.process_material = _spray_mat
+	_spray.draw_pass_1 = _drop
+	attach("spray", _spray, Transform3D(Basis.IDENTITY, Vector3(0, 0.3, -1.95)))
+	_build_trail()
+	v.lat_goal = 0.0
+	set_phase("roam")                                    # sie hat kein Ziel, sie kehrt ihren Weg entlang
+
+
+static func _make_spray() -> void:
+	if _drop != null:
+		return
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.75, 0.02, 0.05)
@@ -40,7 +56,7 @@ func begin() -> void:
 	pm.initial_velocity_max = 1.6
 	pm.gravity = Vector3(0, -5, 0)
 	pm.scale_min = 0.5
-	_spray.process_material = pm
+	_spray_mat = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.05, 0.05)
 	var m := StandardMaterial3D.new()
@@ -48,11 +64,7 @@ func begin() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	q.material = m
-	_spray.draw_pass_1 = q
-	attach("spray", _spray, Transform3D(Basis.IDENTITY, Vector3(0, 0.3, -1.95)))
-	_build_trail()
-	v.lat_goal = 0.0
-	set_phase("roam")                                    # sie hat kein Ziel, sie kehrt ihren Weg entlang
+	_drop = q
 
 
 func _build_trail() -> void:
@@ -61,7 +73,7 @@ func _build_trail() -> void:
 	_trail.use_custom_data = true
 	var p := PlaneMesh.new()
 	p.size = Vector2(1.75, TRAIL_STEP + 0.05)
-	p.material = load("res://scripts/betrieb/wet_trail.tres") if ResourceLoader.exists("res://scripts/betrieb/wet_trail.tres") else _wet()
+	p.material = _wet()
 	_trail.mesh = p
 	_trail.instance_count = TRAIL
 	_born.resize(TRAIL)
@@ -75,24 +87,12 @@ func _build_trail() -> void:
 	service.add_child(_trail_node)
 
 
+## Material und Tropfen gibt es einmal, sonst baut jede Kehrfahrt ihren Shader neu.
 static func _wet() -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back;
-varying flat float wet;
-void vertex() { wet = INSTANCE_CUSTOM.x; }
-void fragment() {
-	float edge = smoothstep(0.0, 0.14, UV.x) * smoothstep(1.0, 0.86, UV.x);
-	float streak = 0.75 + 0.25 * sin(UV.x * 61.0) * sin(UV.x * 23.0 + 1.3);
-	ALBEDO = vec3(0.012, 0.013, 0.015);
-	ROUGHNESS = 0.18;
-	SPECULAR = 0.6;
-	ALPHA = 0.42 * edge * streak * wet;
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = sh
-	return m
+	if _wet_mat == null:
+		_wet_mat = ShaderMaterial.new()
+		_wet_mat.shader = preload("res://shaders/betrieb_nass.gdshader")
+	return _wet_mat
 
 
 func find_target(from: Vector2) -> Dictionary:

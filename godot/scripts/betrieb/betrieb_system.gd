@@ -26,6 +26,9 @@ func setup(g: Node) -> void:
 	staff = StaffReserve.new()
 	staff.name = "Personal"
 	add_child(staff)
+	const KIT := preload("res://scripts/betrieb/betrieb_kit.gd")
+	KIT.has("")                              # Teile und Punkte beim Laden holen, nicht bei der ersten Fahrt
+	KIT.data("")
 	for key: String in BetriebBalance.PARTS:
 		var path := String(BetriebBalance.PARTS[key]["file"])
 		if (want != "all" and want != "1" and not want.split(",").has(key)) or not ResourceLoader.exists(path):

@@ -66,7 +66,7 @@ func _initialize() -> void:
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var only: PackedStringArray = String(opts.get("nur", "muell,paket,laden,kehren,bau,amt,schlepp,autos,bahn,licht,himmel,klang,woche")).split(",")
-	var extra := ",life" if Array(only).any(func(n: String) -> bool: return n in ["bahn", "licht", "himmel", "klang", "woche"]) else ""
+	var extra := ",life" if Array(only).any(func(n: String) -> bool: return n in ["bahn", "licht", "himmel", "klang", "woche", "spitzen"]) else ""
 	await start("traffic,finds,obstacles,feel,tram,betrieb" + extra, "8")
 	for n in only:
 		if has_method("_" + n):
@@ -655,3 +655,31 @@ func _woche() -> void:
 	ok(r._scarves.is_empty() and r._flags.is_empty(), "nach dem Fest ist alles weg")
 	_cost("rhythm")
 	_cost("cars")
+
+
+## Im echten Ablauf wird das Losschicken auf Bilder verteilt: Wie lange dauert das längste davon je Fahrt?
+func _spitzen() -> void:
+	var service: Node = sys.parts["service"]
+	service.auto = false
+	main.player.global_position = Vector3(float(opts.get("x", "134")), 0.6, float(opts.get("z", "150")))
+	await secs(4.0)
+	var all_worst := 0.0
+	for kind: String in ["garbage", "parcel", "cargo", "sweeper", "home", "away", "errand"]:
+		var need: Array = preload("res://scripts/betrieb/betrieb_balance.gd").ROUNDS[kind]["staff"]
+		for s: String in need:
+			await real(func() -> bool: return sys.staff.has_ready(s, need.count(s)), 40.0)
+		var txt := ""
+		var worst := 0.0
+		for i in 3:
+			service.clear()
+			service._pending = {"kind": kind, "step": 0}
+			for k in 12:
+				sys.peak["service"] = 0.0
+				await process_frame
+				worst = maxf(worst, sys.peak["service"])
+				if sys.peak["service"] > 1000.0:
+					txt += " Bild %d %.1f ms" % [k, sys.peak["service"] / 1000.0]
+		print("     %s: höchstens %.1f ms %s" % [kind, worst / 1000.0, txt])
+		all_worst = maxf(all_worst, worst)
+	service.clear()
+	ok(all_worst < 16000.0, "keine Fahrt hält ein Bild auf (%.1f ms)" % [all_worst / 1000.0])
