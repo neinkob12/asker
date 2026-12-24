@@ -989,9 +989,15 @@ func _after_hit(res: Dictionary, by: String) -> void:
 		else:
 			_sound("body_hit", p + Vector3(0, 0.8, 0), B.SOUND_BODY_DB)
 	_scare(p, ped)
-	if by == "player":
+	if by == "player" or by == "tram" and _player_drives_tram():
 		var sev := B.KILL_SEVERITY if killed else B.CRIME_SEEN_SEVERITY
 		Events.send("crime", {"kind": "kill" if killed else "run_over", "pos": p, "severity": sev})
+
+
+## Sitzt der Spieler am Steuer einer Bahn (Auftrag 67)? Dann ist es seine Tat.
+func _player_drives_tram() -> bool:
+	var ride: Variant = game.player.get("ride")
+	return ride != null and bool(ride.get("driving"))
 
 
 ## Umstehende erschrecken (rennen weg), mit kleiner Verzögerung nach Abstand.

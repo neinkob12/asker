@@ -11,6 +11,8 @@ const LOD_MID := 75.0                     # bis hierher die volle Karosserie, da
 const Transit := preload("res://scripts/life/transit/transit_vehicle.gd")
 const TransitRiders := preload("res://scripts/life/transit/transit_riders.gd")
 const TransitB := preload("res://scripts/life/transit/transit_balance.gd")
+const BusAlarm := preload("res://scripts/life/traffic/traffic_bus_alarm.gd")
+const TAKE_REACH := 1.7                    # so nah an der vorderen Tür nimmt man den Bus (m)
 const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
 const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7,
@@ -25,10 +27,12 @@ var veh: TrafficVeh
 var system: Node
 var speed := 0.0                          # m/s, für Prüfungen und Geräusche
 var lod := -1
+var _body_mi: MeshInstance3D              # Karosserie der nahen Stufe (ihr Glas zeigt die Leute, Auftrag 67)
 var _near: Node3D                         # Karosserie ohne Räder + Räder einzeln
 var _mid: MeshInstance3D                  # volle Stufe, Räder eingebacken
 var _far: MeshInstance3D
 var transit: Node3D                       # begehbarer Bus (transit_vehicle.gd, Auftrag 56), sonst null
+var alarm: Node                           # Gefahr an Bord (Auftrag 67), nur beim Bus
 var _door_t := 0.0
 var _door_target := 0.0
 var _wheels: Array = []                   # {node: CarWheel, steer}
@@ -164,6 +168,12 @@ func _build_bus() -> void:
 		transit.add_child(rd)
 		rd.setup(transit, veh.seed_value)
 		rd.fill(clampf(veh.pax_aboard / 24.0, 0.0, 0.6))
+	if veh.no_driver:
+		transit.driver_state["gone"] = true
+	if system != null:
+		alarm = BusAlarm.new()
+		add_child(alarm)
+		alarm.setup(self)
 
 
 ## Offenheit der Türen 0..1 (nur Bild); bewegt sich weich auf den Sollwert der Rechnung zu.
@@ -204,6 +214,7 @@ func _build_car() -> void:
 	body.mesh = info["body"]
 	_paint_car(body)
 	_near.add_child(body)
+	_body_mi = body
 	for w in info["wheels"]:
 		var wheel := CarWheel.new()
 		_near.add_child(wheel)
@@ -313,7 +324,8 @@ func _riders() -> Node:
 ## Ansprechbar mit E (Absprache `Player.find_interactable`): „Runterziehen“, solange jemand auf dem Rad sitzt.
 func interact_hint(player: Node) -> String:
 	if transit != null:
-		return transit.interact_hint(player)          # Bus: „Einsteigen“ vor der offenen Tür (Auftrag 56)
+		var take := _take_hint(player)
+		return take if take != "" else String(transit.interact_hint(player))          # Bus: „Einsteigen“ vor der offenen Tür (Auftrag 56)
 	if not has_rider():
 		return ""
 	var h := _riders()
@@ -322,9 +334,45 @@ func interact_hint(player: Node) -> String:
 	return String(h.call("hint_for", self, player))
 
 
+## Den Bus von draußen nehmen (Auftrag 67): an der vorderen Tür, wenn er steht. Ohne Fahrer immer; sitzt einer darin, nur mit der Waffe in
+## der Hand oder bei geschlossenen Türen (sonst ist E das gewöhnliche Einsteigen).
+func _take_hint(player: Node) -> String:
+	if system == null or veh.speed > 0.3 or not player is Node3D:
+		return ""
+	var lp: Vector3 = transit.to_lane((player as Node3D).global_position, transit.phys)
+	if absf(lp.z - float(transit.lay["doors"][0])) > TAKE_REACH or lp.x < 0.0 or lp.x > veh.hw + TAKE_REACH:
+		return ""
+	if not transit.has_driver():
+		return "E  Bus übernehmen"
+	return "E  Fahrer herausziehen" if transit.door < 0.5 or _armed() else ""
+
+
+## Hat der Spieler eine Waffe in der Hand?
+func _armed() -> bool:
+	var crime: Variant = system.game.systems.get("crime")
+	var arms: Variant = crime.get("armory") if crime != null else null
+	return arms != null and bool(arms.armed())
+
+
+## Vom Gang aus am Fahrerplatz (`transit_ride.gd`): übernehmen, oder erst den Fahrer hinauswerfen.
+func drive_hint() -> String:
+	return "E  Fahrer hinauswerfen" if transit.has_driver() else "E  Bus übernehmen"
+
+
+func take_wheel() -> void:
+	if transit.has_driver():
+		alarm.flee_driver()
+		alarm.alarm(system.game.player.global_position)
+	else:
+		system.take_bus(self)
+
+
 func interact(player: Node) -> void:
 	if transit != null:
-		transit.interact(player)
+		if _take_hint(player) != "":
+			system.take_bus(self)
+		else:
+			transit.interact(player)
 		return
 	var h := _riders()
 	if h != null and h.has_method("pull_rider"):

@@ -13,6 +13,8 @@ const NEAR := 70.0                        # nur Halte näher am Betrachter bekom
 const WAIT_MAX := 3                       # so viele warten höchstens an einer Haltestelle
 const ALIGHT_MAX := 3
 const MAX_FIGURES := 10                   # insgesamt höchstens so viele Figuren (Wartende, Ein- und Aussteigende)
+const MAX_FLED := 24                      # mit Leuten, die aus dem Bus rennen (Auftrag 67), höchstens so viele
+const FLED_AWAY := 45.0                   # so weit rennen sie weg (m)
 const APPROACH := 16.0                    # so weit vor dem Halt (Meter) stellen sich Wartende hin
 const KERB := 2.3                         # Abstand der Wartenden von der Bus-Seitenwand (m)
 const DOORS := [4.64, 0.10, -3.98]        # Türen (vorn, Mitte, hinten): so weit vor der Wagenmitte (negativ = dahinter)
@@ -33,7 +35,7 @@ const BUS_FRONT_DOOR := 1.5               # vordere Tür liegt so weit hinter de
 var system: Node
 var enabled := true
 var recs: Array = []
-var stats := {"waited": 0, "boarded": 0, "alighted": 0, "freed": 0, "late": 0}
+var stats := {"waited": 0, "boarded": 0, "alighted": 0, "freed": 0, "late": 0, "fled": 0}
 
 var force_wait := -1                      # Prüfungen: feste Zahl Wartender (-1 = gewürfelt)
 var force_near := false                   # Prüfungen: Figuren auch weit vom Betrachter
@@ -355,6 +357,21 @@ func _stepped_out(seed_value: int, _door: int, pos: Vector3, v: TrafficVeh) -> v
 	_send_off(_make(Vector3(pos.x, _ground_y(Vector2(pos.x, pos.z)), pos.z), TrafficNet.right_of(v.dir), seed_value), v, _rng_for(v, 3 + seed_value))
 
 
+## Aus dem Bus gerannt (Auftrag 67): steht jetzt draußen und flieht vor `from`. Dieselbe Person wie eben drinnen.
+func fled(seed_value: int, pos: Vector3, from: Vector3) -> Pedestrian:
+	if not is_inside_tree() or recs.size() >= MAX_FLED:
+		return null
+	var out := pos - from
+	var ped := _make(Vector3(pos.x, _ground_y(Vector2(pos.x, pos.z)), pos.z), Vector2(out.x, out.z), seed_value)
+	_add(ped, null, "fled")
+	ped.temper = "flee"
+	ped.flee_from = from
+	ped.flee_min = FLED_AWAY
+	ped.call("_begin_flee")
+	stats["fled"] += 1
+	return ped
+
+
 ## Ausgestiegen: vom Bus weg auf den Gehweg und als Passant weiter.
 func _send_off(ped: Pedestrian, v: TrafficVeh, r: RandomNumberGenerator) -> void:
 	var rec := _add(ped, v, "alight")
@@ -446,6 +463,8 @@ func _tick(rec: Dictionary, delta: float) -> void:
 	rec["life"] = float(rec["life"]) + delta
 	var st: int = me.state
 	var down: bool = me.dead or me.knocked_out or st in [Pedestrian.State.RAGDOLL, Pedestrian.State.GETUP, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.DEAD, Pedestrian.State.FLEE, Pedestrian.State.THREAT, Pedestrian.State.FIGHT, Pedestrian.State.AIM]
+	if rec["mode"] == "fled" and st == Pedestrian.State.FLEE and not me.dead:
+		return
 	if down:
 		recs.erase(rec)          # gehört jetzt den anderen Systemen (Panik, Treffer): nicht mehr unser Ablauf
 		return
@@ -495,12 +514,16 @@ func _tick(rec: Dictionary, delta: float) -> void:
 				rec["t"] = 0.0
 				me.state = Pedestrian.State.PAUSE
 				me.pause_time = 1.5
+		"fled":
+			rec["mode"] = "stray"                # ausgerannt: ab jetzt ein Passant, der verschwindet, wenn niemand hinsieht
+			rec["t"] = 0.0
+			rec["fled"] = true
 		"stray":
 			var cam := get_viewport().get_camera_3d()
 			var far: bool = cam == null or cam.global_position.distance_to(pos) > FREE_DIST or not cam.is_position_in_frustum(pos + Vector3(0, 1, 0))
 			if float(rec["t"]) > STRAY_MIN and far:
 				_remove(rec)
-	if float(rec["life"]) > LIFE_MAX and rec in recs:
+	if float(rec["life"]) > LIFE_MAX and rec in recs and not rec.has("fled"):
 		_remove(rec)
 
 

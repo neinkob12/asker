@@ -118,11 +118,15 @@ static func show_glass(v: Vehicle) -> void:
 
 ## Glaskrümel: Würfelchen rieseln aus der Scheibe `p`; fällt sie ganz heraus (`amount` 0), bleibt ein Häufchen auf der Straße liegen.
 static func crumbs(v: Vehicle, p: int, amount := 0, at := Vector3.INF) -> void:
-	if not v.is_inside_tree():
-		return
-	var e: Dictionary = v.car_damage.glass.layout["panes"][p]
+	if v.is_inside_tree():
+		crumbs_of(v, v.car_damage.glass, v.body_mi.global_transform, holder(v), v.linear_velocity, p, amount, at)
+
+
+## Dasselbe für jeden Wagenkörper, auch im Verkehr (Auftrag 67). `xf` = Lage der Karosserie, `under` = dort hängen Krümel und Häufchen.
+static func crumbs_of(body: CollisionObject3D, glass: CarGlass, xf: Transform3D, under: Node, vel: Vector3, p: int, amount := 0, at := Vector3.INF) -> void:
+	var e: Dictionary = glass.layout["panes"][p]
 	var mid: Vector3 = e["center"] if at == Vector3.INF else at
-	var basis := v.body_mi.global_transform.basis
+	var basis := xf.basis
 	var c := CPUParticles3D.new()
 	c.one_shot = true
 	c.explosiveness = 0.92
@@ -144,23 +148,23 @@ static func crumbs(v: Vehicle, p: int, amount := 0, at := Vector3.INF) -> void:
 	c.angular_velocity_max = 500.0
 	c.scale_amount_min = 0.7
 	c.scale_amount_max = 1.6
-	holder(v).add_child(c)
+	under.add_child(c)
 	var out_dir := (basis * (e["normal"] as Vector3)).normalized()
 	var side := Vector3.UP.cross(out_dir).normalized()
 	if side == Vector3.ZERO:
 		side = basis.x
-	c.global_transform = Transform3D(Basis(side, out_dir.cross(side), out_dir), v.body_mi.global_transform * mid)
+	c.global_transform = Transform3D(Basis(side, out_dir.cross(side), out_dir), xf * mid)
 	c.emitting = true
-	v.get_tree().create_timer(c.lifetime + 0.4).timeout.connect(c.queue_free)
+	body.get_tree().create_timer(c.lifetime + 0.4).timeout.connect(c.queue_free)
 	if amount == 0:
-		var foot := v.body_mi.global_transform * mid + out_dir * 0.35
-		_drop_pile(v, foot, v.linear_velocity * 0.25)
+		var foot := xf * mid + out_dir * 0.35
+		_drop_pile(body, under, foot, vel * 0.25)
 
 
-static func _drop_pile(v: Vehicle, from: Vector3, slip: Vector3) -> void:
+static func _drop_pile(body: CollisionObject3D, under: Node, from: Vector3, slip: Vector3) -> void:
 	var to := from + Vector3(slip.x, 0.0, slip.z)
-	var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.3, to + Vector3.DOWN * 4.0, 1, [v.get_rid()])
-	var hit := v.get_world_3d().direct_space_state.intersect_ray(q)
+	var q := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.3, to + Vector3.DOWN * 4.0, 1, [body.get_rid()])
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
 		return
 	_piles = _piles.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_inside_tree())
@@ -171,12 +175,12 @@ static func _drop_pile(v: Vehicle, from: Vector3, slip: Vector3) -> void:
 		m.mesh = pile_mesh()
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visibility_range_end = 35.0
-		holder(v).add_child(m)
+		under.add_child(m)
 		_piles.append(m)
 	else:
 		_pile_i = (_pile_i + 1) % _piles.size()
 		m = _piles[_pile_i]
-	m.global_transform = Transform3D(Basis(Vector3.UP, v._rng.randf() * TAU).scaled(Vector3.ONE * v._rng.randf_range(0.85, 1.25)), hit["position"])
+	m.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(0.85, 1.25)), hit["position"])
 
 
 static var _crumb: BoxMesh

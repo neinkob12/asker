@@ -32,6 +32,8 @@ const ACCEL := 2.2                        # Beschleunigung Auto (m/s²)
 const ACCEL_BUS := 1.3
 const ACCEL_BIKE := 1.0
 const BRAKE := 7.5                        # stärkste Verzögerung eines Pkw (Notbremsung, m/s²)
+const BUS_ALARM_WAIT := 25.0               # nach einem Schuss im Bus: so lange steht er mit offenen Türen, bis der Fahrer weiterfährt (Auftrag 67)
+const BUS_ROLL_OUT := 2.2                  # so bremst ein Bus, dessen Fahrer tot ist (m/s²)
 const BRAKE_BUS := 4.5                    # Notbremsung eines Busses (schwer, Fahrgäste stehen)
 const BRAKE_BIKE := 4.5
 const COMFORT := 2.6                      # bequemes Bremsen: daraus rechnet sich das Tempo vor Hindernissen
@@ -124,6 +126,11 @@ const STUCK_SPEED := 0.3                  # langsamer gilt als stehend
 const STUCK_REMOVE := 25.0                # so lange stehen, außer Sicht herausnehmen (Auftrag 56: vorher 40)
 const STUCK_REMOVE_NEAR := 120.0          # in Sicht erst viel später
 const VISIBLE_RADIUS := 45.0
+# Auftrag 67: Der Fahrer ist tot, niemand bremst. Das Auto rollt aus; auf Gleisen und in Kreuzungen schleppt es sich noch heraus.
+const LIMP_DECEL := 2.4
+const LIMP_CREEP := 2.2                    # m/s
+const LIMP_CREEP_TIME := 9.0               # höchstens so lange (s)
+const LIMP_KERB := 0.55                    # so weit kommt es dabei über den Rand seiner Spur (m)
 const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so langer Zeit, wenn der Spieler weg ist
 
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---

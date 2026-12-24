@@ -32,7 +32,7 @@ static func run(src: Node3D, pos: Vector3, box: AABB, k := 1.0) -> void:
 	var tree := src.get_tree()
 	var world := src.get_world_3d()
 	var skip := rids(src)
-	for n in tree.get_nodes_in_group("pedestrians"):
+	for n in tree.get_nodes_in_group(BodyHit.BODIES) + tree.get_nodes_in_group(BodyHit.SEATED):      # auch in Läden und Fahrzeugen (Auftrag 67)
 		var p := n as Node3D
 		if p == null or not p.is_inside_tree() or p.is_queued_for_deletion() or p.global_position.distance_to(pos) > B.FEAR_BOOM * k:
 			continue
@@ -68,8 +68,15 @@ static func _free_line(world: World3D, pos: Vector3, other: CollisionObject3D, s
 
 
 static func _person(src: Node3D, p: Node3D, pos: Vector3, s: float, k: float, world: World3D, skip: Array[RID]) -> void:
+	if p.is_in_group(BodyHit.SEATED):                     # sitzt in einem Fahrzeug, das Blech hält etwas ab
+		if s <= B.BLAST_THROW * k and p.has_method("take_punch") and not p.call("dead"):
+			var hurt := damage_at(s, 0.0 if p.call("host_is", src) else 0.6, k, B.BLAST_PERSON)
+			if hurt > 1.0:
+				p.call("take_punch", (p.global_position - pos).normalized(), minf(hurt, 400.0), pos)
+		return
+	var runs := p.has_method("panic") and p.is_in_group("pedestrians")      # Kunden und Verkäufer führt ihr Laden
 	if s > B.BLAST_THROW * k:
-		if p.has_method("panic"):
+		if runs:
 			p.call("panic", pos)
 		return
 	var cov := Blaze.cover(world, pos, p.global_position, skip)
@@ -79,7 +86,7 @@ static func _person(src: Node3D, p: Node3D, pos: Vector3, s: float, k: float, wo
 	dir = dir.normalized() if dir.length() > 0.05 else Vector3.FORWARD
 	var guarded: bool = p.has_method("is_protected") and p.call("is_protected")
 	if dmg <= 1.0 or guarded:
-		if p.has_method("panic"):
+		if runs:
 			p.call("panic", pos)
 		return
 	if dmg == INF and p.has_method("die"):

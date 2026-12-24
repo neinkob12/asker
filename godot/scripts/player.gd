@@ -389,10 +389,19 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 		PhysProps.kick(phit["collider"] as RigidBody3D, phit["position"], fwd)
 		Sfx.play("thud", -10.0)
 		hands.strike_landed(0.6)
+	var sat := Shot.seated_target(get_tree(), space, from, fwd, Balance.PUNCH_REACH, [get_rid()])      # sitzt in Bahn, Bus oder Auto (Auftrag 67)
+	if not sat.is_empty():
+		Sfx.play("punch", -4.0)
+		hands.strike_landed(1.0 + 0.5 * power)
+		var alive: bool = not (sat["collider"] as Node).dead()
+		var res: Dictionary = (sat["collider"] as Node).take_punch(fwd, Balance.PUNCH_DAMAGE * fist_mult * (1.0 + power), global_position)
+		if alive:
+			Events.send("crime", {"kind": "kill" if bool(res.get("killed", false)) else "assault", "pos": global_position, "severity": 100 if bool(res.get("killed", false)) else 20})
+		return
 	var q := PhysicsRayQueryParameters3D.create(from, to, 8 | 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
-	if hit.is_empty() or not (hit["collider"] as Node).is_in_group("pedestrians"):
+	if hit.is_empty() or not (hit["collider"] as Node).is_in_group(BodyHit.BODIES):
 		var low := Shot.lying_target(get_tree(), from, fwd, Balance.PUNCH_REACH)       # Tritt auf einen Liegenden (Auftrag 65)
 		if not low.is_empty():
 			(low["ped"] as Pedestrian).touch_point = low["pos"]
@@ -411,7 +420,7 @@ func _resolve_punch(kind := "hook", side := 1, power := 0.0) -> void:
 	Sfx.play("punch", -4.0)
 	hands.strike_landed(1.0 + 0.5 * power)
 	var c: Object = hit["collider"]
-	if c is Node3D and ((c as Node).is_in_group("pedestrians") or (c as Node).is_in_group("clerks")):
+	if c is Node3D and (c as Node).is_in_group(BodyHit.BODIES):
 		# Richtung des Stoßes gehört zum Schlag: gerade nach hinten, beim Haken zur Seite, beim Aufwärtshaken nach oben
 		var push: Vector3 = move["dir"]
 		var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()

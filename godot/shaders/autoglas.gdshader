@@ -2,6 +2,8 @@
 // (Strahl gegen ein paar Kästen: Sitze, Armaturenbrett, Lenkrad, Türen, Himmel, gegenüberliegende Fenster). So sieht man nie durch das Auto.
 //   UV  = Ort auf der Scheibe in Metern, UV2.x = Nummer der Scheibe
 //   hits[i]  = Ort (xy, m), Reichweite der Risse (z, m), Scheibe (w, +0,5 = Einschuss)
+//   cap_a/cap_b = Leute im Wagen als Kapseln (Auftrag 67, `car_occupant.gd`): Enden (xyz), cap_a.w Radius, cap_b.w Person * 8 + Sorte
+//   see = so weit sieht man durch heiles Glas hinein (nur nahe Autos des Verkehrs), spat[i] = Blut innen an der Scheibe
 //   panes[k] = x: 0 heil/gerissen, 1 krümelig (Einscheibenglas), 2 heraus, y: 1 = Verbundglas (Frontscheibe), z: Würfelzahl
 shader_type spatial;
 render_mode cull_back;
@@ -15,6 +17,23 @@ uniform vec3 cab_min = vec3(-0.75, 0.35, -1.0);
 uniform vec3 cab_max = vec3(0.75, 1.4, 1.6);
 uniform float belt = 0.95;
 uniform float bench = 1.0;
+uniform vec3 seat = vec3(0.32, 1.2, 0.1);        // Kopf eines Sitzenden vorn: Abstand von der Mitte, Höhe, Länge
+uniform vec2 rear = vec2(1.2, 1.1);              // dasselbe hinten: Höhe, Länge
+uniform float see = 0.0;
+uniform vec4 spat[8];
+uniform int spat_count = 0;
+uniform int people = 0;
+uniform vec4 ball[4];                            // Hüllkugel je Person
+uniform vec4 span[4];                            // Kapseln von x bis y
+uniform vec4 cap_a[60];
+uniform vec4 cap_b[60];
+uniform vec3 col_skin[4];                        // Farben linear
+uniform vec3 col_hair[4];
+uniform vec3 col_top[4];
+uniform vec3 col_legs[4];
+uniform vec4 face[4];                            // Blickrichtung, w = 1: Augen zu
+uniform vec4 wound[8];                           // Ort und Größe
+uniform int wound_count = 0;
 
 varying vec3 v_local;
 varying vec3 v_eye;
@@ -41,6 +60,81 @@ void kasten(vec3 ro, vec3 rd, vec3 a, vec3 b, vec3 col, inout float best, inout 
 		best = tn;
 		n = -sign(rd) * step(vec3(tn - 1e-5), lo);
 		c = col;
+	}
+}
+
+// Kapsel von außen: Abstand oder -1 (`rd` hat Länge 1)
+float kapsel(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float r) {
+	vec3 ba = pb - pa;
+	vec3 oa = ro - pa;
+	float baba = dot(ba, ba);
+	float bard = dot(ba, rd);
+	float baoa = dot(ba, oa);
+	float rdoa = dot(rd, oa);
+	float oaoa = dot(oa, oa);
+	float a = baba - bard * bard;
+	float b = baba * rdoa - baoa * bard;
+	float c = baba * oaoa - baoa * baoa - r * r * baba;
+	float h = b * b - a * c;
+	if (h < 0.0) {
+		return -1.0;
+	}
+	float t = (-b - sqrt(h)) / max(a, 1e-6);
+	float y = baoa + t * bard;
+	if (y > 0.0 && y < baba) {
+		return t;
+	}
+	vec3 oc = y <= 0.0 ? oa : ro - pb;
+	b = dot(rd, oc);
+	h = b * b - (dot(oc, oc) - r * r);
+	return h > 0.0 ? -b - sqrt(h) : -1.0;
+}
+
+// Die Leute im Wagen
+void leute(vec3 ro, vec3 rd, inout float best, inout vec3 n, inout vec3 c) {
+	for (int p = 0; p < people; p++) {
+		vec3 oc = ro - ball[p].xyz;
+		float b = dot(oc, rd);
+		float h = b * b - dot(oc, oc) + ball[p].w * ball[p].w;
+		if (h < 0.0 || -b - sqrt(h) > best) {
+			continue;
+		}
+		int hit = -1;
+		for (int i = int(span[p].x); i < int(span[p].y); i++) {
+			float t = kapsel(ro, rd, cap_a[i].xyz, cap_b[i].xyz, cap_a[i].w);
+			if (t > 0.0 && t < best) {
+				best = t;
+				hit = i;
+			}
+		}
+		if (hit < 0) {
+			continue;
+		}
+		vec3 at = ro + rd * best;
+		vec3 a = cap_a[hit].xyz;
+		vec3 ba = cap_b[hit].xyz - a;
+		n = normalize(at - a - ba * clamp(dot(at - a, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));
+		int sorte = int(cap_b[hit].w + 0.5) - p * 8;
+		c = sorte == 1 ? col_top[p] : (sorte == 2 ? col_legs[p] : col_skin[p]);
+		if (sorte == 3) {
+			vec3 vorn = face[p].xyz;
+			vec3 hoch = normalize(ba);
+			vec3 q = normalize(at - (a + ba * 0.5));
+			float z = dot(q, vorn);
+			float y = dot(q, hoch);
+			float x = abs(dot(q, cross(vorn, hoch)));
+			c = mix(c, col_hair[p], smoothstep(0.10, 0.16, y - z * 0.9));                       // Haar: oben und hinten
+			float auge = face[p].w > 0.5 ? 0.030 : 0.075;
+			float augen = step(0.0, z) * smoothstep(1.0, 0.7, length(vec2((x - 0.36) / 0.13, (y - 0.12) / auge)));
+			float brauen = step(0.0, z) * smoothstep(1.0, 0.8, length(vec2((x - 0.36) / 0.17, (y - 0.29) / 0.04)));
+			float mund = step(0.0, z) * smoothstep(1.0, 0.7, length(vec2(x / 0.22, (y + 0.52) / 0.05)));
+			c = mix(c, vec3(0.03), max(augen, brauen * 0.8));
+			c = mix(c, col_skin[p] * vec3(0.55, 0.25, 0.25), mund);
+		}
+		for (int k = 0; k < wound_count; k++) {
+			float d = length(at - wound[k].xyz) + (vnoise(at.xy * 60.0 + at.z * 37.0) - 0.5) * wound[k].w * 0.7;
+			c = mix(c, vec3(0.16, 0.004, 0.006), smoothstep(wound[k].w, wound[k].w * 0.75, d));
+		}
 	}
 }
 
@@ -71,18 +165,18 @@ vec3 innen(vec3 ro, vec3 rd, out vec3 n) {
 	kasten(ro, rd, vec3(-w, boden, z0 - 0.2), vec3(w, belt - 0.05, z0 + 0.62), vec3(0.055, 0.056, 0.06), best, n, c);          // Armaturenbrett
 	kasten(ro, rd, vec3(-0.12, boden, z0 + 0.5), vec3(0.12, belt - 0.32, z0 + 1.5), rand, best, n, c);                        // Mittelkonsole
 	for (int s = 0; s < 2; s++) {
-		float x = (s == 0 ? -0.5 : 0.5) * w;
+		float x = s == 0 ? -seat.x : seat.x;
 		float h = 0.33 * w;
-		kasten(ro, rd, vec3(x - h, boden + 0.12, z0 + 0.98), vec3(x + h, belt - 0.38, z0 + 1.52), stoff, best, n, c);
-		kasten(ro, rd, vec3(x - h, boden + 0.12, z0 + 1.46), vec3(x + h, belt + 0.10, z0 + 1.62), stoff, best, n, c);
-		kasten(ro, rd, vec3(x - 0.13, belt + 0.12, z0 + 1.50), vec3(x + 0.13, belt + 0.29, z0 + 1.60), rand, best, n, c);
+		kasten(ro, rd, vec3(x - h, boden + 0.12, seat.z - 0.34), vec3(x + h, seat.y - 0.74, seat.z + 0.2), stoff, best, n, c);
+		kasten(ro, rd, vec3(x - h, boden + 0.12, seat.z + 0.16), vec3(x + h, seat.y - 0.14, seat.z + 0.31), stoff, best, n, c);
+		kasten(ro, rd, vec3(x - 0.13, seat.y - 0.11, seat.z + 0.19), vec3(x + 0.13, seat.y + 0.06, seat.z + 0.29), rand, best, n, c);
 	}
 	if (bench > 0.5) {
-		kasten(ro, rd, vec3(-w, boden + 0.1, cab_max.z - 0.95), vec3(w, belt - 0.40, cab_max.z - 0.4), stoff, best, n, c);
-		kasten(ro, rd, vec3(-w, boden + 0.1, cab_max.z - 0.52), vec3(w, belt + 0.06, cab_max.z - 0.36), stoff, best, n, c);
+		kasten(ro, rd, vec3(-w, boden + 0.1, rear.y - 0.32), vec3(w, rear.x - 0.70, rear.y + 0.3), stoff, best, n, c);
+		kasten(ro, rd, vec3(-w, boden + 0.1, rear.y + 0.16), vec3(w, rear.x - 0.12, rear.y + 0.32), stoff, best, n, c);
 	}
 	// Lenkrad: Ring in einer schrägen Ebene vor dem Fahrer (links)
-	vec3 rc = vec3(-0.5 * w, belt - 0.08, z0 + 0.80);
+	vec3 rc = vec3(-seat.x, belt - 0.08, z0 + 0.80);
 	vec3 rn = normalize(vec3(0.0, 0.42, 1.0));
 	float tr = dot(rc - ro, rn) / dot(rd, rn);
 	if (tr > 0.0 && tr < best) {
@@ -94,6 +188,7 @@ vec3 innen(vec3 ro, vec3 rd, out vec3 n) {
 			n = rn * -sign(dot(rd, rn));
 		}
 	}
+	leute(ro, rd, best, n, c);
 	return c * mix(1.0, 0.55, clamp(best / 2.6, 0.0, 1.0));
 }
 
@@ -191,14 +286,39 @@ void fragment() {
 	ROUGHNESS = mix(0.07 + 0.1 * abs(ton), 0.65, weiss);
 	SPECULAR = 0.6;
 	NORMAL = normalize(NORMAL + (vec3(hash11(ton * 91.0), hash11(ton * 57.0 + 3.0), 0.5) - 0.5) * 0.10 * min(abs(ton) * 3.0, 1.0));
-	if (loch > 0.001) {
+	// Blut innen an der Scheibe: Spritzer mit Tropfen, die herunterlaufen
+	float blut = 0.0;
+	for (int i = 0; i < spat_count; i++) {
+		if (int(spat[i].w) != v_pane) {
+			continue;
+		}
+		vec2 q = UV - spat[i].xy;
+		float r = spat[i].z;
+		float ang = atan(q.y, q.x);
+		float zack = r * (0.35 + 0.65 * pow(vnoise(vec2(ang * 3.2 + 9.0, float(i) * 7.0 + r * 31.0)), 1.6));
+		blut = max(blut, smoothstep(zack, zack * 0.8, length(q)));
+		vec2 g = q * 46.0;
+		float tropfen = hash21(floor(g) + float(i) * 13.0);
+		blut = max(blut, step(1.0 - 0.34 * (1.0 - length(q) / (r * 1.7)), tropfen) * smoothstep(0.42 * tropfen, 0.25 * tropfen, length(fract(g) - 0.5)) * step(length(q), r * 1.7));
+		float bahn = floor(q.x * 38.0);
+		float lauf = r * 1.7 * hash21(vec2(bahn, float(i) + 3.0));
+		blut = max(blut, step(abs(q.x), r * 0.4) * step(0.62, hash21(vec2(bahn, float(i) + 40.0))) * step(-lauf, q.y) * step(q.y, 0.0) * smoothstep(0.30, 0.12, abs(fract(q.x * 38.0) - 0.5)));
+	}
+	float durch = see * (1.0 - smoothstep(15.0, 27.0, length(v_local - v_eye))) * (1.0 - weiss) * (0.35 + 0.65 * clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	if (loch > 0.001 || durch > 0.01) {
 		vec3 n;
 		vec3 rd = normalize(v_local - v_eye);
 		vec3 c = innen(v_local + rd * 0.01, rd, n);
+		// durch heiles Glas: abgedunkelt und getönt, die Spiegelung bleibt
+		ALBEDO = mix(ALBEDO, c * vec3(0.80, 0.88, 0.90) * (0.6 + 0.4 * abs(dot(n, rd))), durch);
+		METALLIC *= 1.0 - durch;
 		ALBEDO = mix(ALBEDO, c, loch);
 		METALLIC *= 1.0 - loch;
 		ROUGHNESS = mix(ROUGHNESS, 0.95, loch);
 		SPECULAR *= 1.0 - loch * 0.8;
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz, loch));
 	}
+	blut *= 1.0 - loch;
+	ALBEDO = mix(ALBEDO, vec3(0.095, 0.003, 0.004), blut * 0.94);
+	METALLIC *= 1.0 - blut;
 }

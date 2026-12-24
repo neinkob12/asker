@@ -1,6 +1,8 @@
 extends Node3D
 ## Hauptszene: baut Welt, Licht, Spieler, Autos, Passanten und das Spiel (Kunden, Hein, Streife, Menüs) zusammen.
 
+const BusVehicle := preload("res://scripts/bus_vehicle.gd")
+
 var world: WorldBuilder
 var player: Player
 var day_night: DayNight
@@ -414,7 +416,7 @@ func _process(delta: float) -> void:
 		hud.set_speed(riding.speed_text())
 		hint = "E  Absteigen"
 	else:
-		hud.set_speed("")
+		hud.set_speed(player.ride.speed_text() if player.ride != null else "")
 		if hint == "" and riding != null and player.ride == null:
 			hint = riding.hint
 	hud.set_hint(hint if not menus.is_open() else "")
@@ -811,6 +813,9 @@ func _on_request_enter(collider: Node) -> void:
 			return
 		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
 		HailBrand.apply_to(v, String(info.get("hail", "")))       # ein geklauter Fahrdienst bleibt einer (Auftrag 66)
+		if info.has("glass"):                                     # Einschüsse bleiben (Auftrag 67)
+			v.car_damage.glass.restore(info["glass"])
+			CarFx.show_glass(v)
 		source = "traffic"
 	else:
 		v = collider as Vehicle
@@ -825,10 +830,13 @@ func _on_request_enter(collider: Node) -> void:
 
 
 ## Auftrag 56: Das Auto entsteht in der Ruhelage seiner Federn auf dem gemessenen Boden (`Vehicle.place`), nicht mehr 25 cm darüber.
-func spawn_vehicle(model: String, paint: Color, xf: Transform3D, velocity := Vector3.ZERO, ignore: Array[RID] = []) -> Vehicle:
-	var v := Vehicle.new()
+## `cabin`: der begehbare Wagen, wenn ein Linienbus aus dem Verkehr übernommen wird (Auftrag 67); ohne ihn bekommt der Bus einen leeren.
+func spawn_vehicle(model: String, paint: Color, xf: Transform3D, velocity := Vector3.ZERO, ignore: Array[RID] = [], cabin: Node3D = null) -> Vehicle:
+	var v: Vehicle = BusVehicle.new() if model == "bus_solo" else Vehicle.new()
 	vehicles.add_child(v)
 	v.setup(model, paint)
+	if v is BusVehicle:
+		(v as BusVehicle).board(self, cabin)
 	v.place(xf, velocity, ignore)
 	v.set_night(day_night.night)
 	return v
@@ -856,7 +864,15 @@ func exit_vehicle() -> void:
 	var pos := v.global_transform * left
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0, 1, 0), pos + Vector3(0, 1, 0), 1)
-	if not space.intersect_ray(q).is_empty():
+	if v is BusVehicle:                              # neben der vorderen Tür, sonst wo Platz ist (Auftrag 67)
+		var spots: Array[Vector3] = (v as BusVehicle).exit_spots()
+		pos = spots[0]
+		for p in spots:
+			q.to = p + Vector3(0, 1, 0)
+			if space.intersect_ray(q).is_empty():
+				pos = p
+				break
+	elif not space.intersect_ray(q).is_empty():
 		pos = v.global_transform * right
 	pos += Vector3(0, 0.3, 0)
 	# Auftrag 63: gleich auf den Boden. Vorher fiel er einen halben Meter, und die Kamera sackte beim Aufkommen ein

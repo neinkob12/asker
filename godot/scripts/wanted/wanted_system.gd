@@ -264,7 +264,7 @@ func _patrol_rule() -> Dictionary:
 func find_witnesses(pos: Vector3) -> Array:
 	var out: Array = []
 	var seen := {}
-	for group in ["pedestrians", "clerks"]:
+	for group in ["pedestrians", "clerks", "shoppers"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var ped := n as Pedestrian
 			if ped == null or seen.has(ped) or not can_witness(ped, pos):
@@ -1505,7 +1505,7 @@ func _incident_of(node: Node) -> Dictionary:
 func _scan_downed() -> void:
 	if not B.EMS_ENABLED:
 		return
-	for group in ["pedestrians", "clerks"]:
+	for group in ["pedestrians", "clerks", "shoppers"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var ped := n as Pedestrian
 			if ped == null or ped.has_meta("ems_done") or ped.has_meta("crew"):

@@ -20,9 +20,10 @@ static func of(hit: Dictionary) -> String:
 	var n: Vector3 = hit["normal"]
 	if node == null:
 		return "stone"
-	if node.is_in_group("trams") or node.is_in_group("traffic_vehicles") or node.has_meta("parked_car") or node is Vehicle:
+	var cabin := Shot.cabin_of(node) != null
+	if cabin or node.is_in_group("trams") or node.is_in_group("traffic_vehicles") or node.has_meta("parked_car") or node is Vehicle:
 		var y := (node as Node3D).to_local(pos).y
-		var big := node.is_in_group("trams") or _big(node)
+		var big := cabin or node.is_in_group("trams") or _big(node)
 		return "glass" if (y > 1.25 and y < 2.5 if big else y > 0.98 and y < 1.42) and absf(n.y) < 0.8 else "metal"
 	if node.is_in_group("burn_wrecks") or node.is_in_group("twowheelers"):
 		return "metal"
@@ -45,7 +46,7 @@ static func of(hit: Dictionary) -> String:
 
 static func _big(node: Node) -> bool:
 	var veh: Variant = node.get("veh")
-	return veh != null and String(veh.get("kind")) == "bus"
+	return node.has_method("become_fire") or veh != null and String(veh.get("kind")) == "bus"
 
 
 static func _shape(hit: Dictionary, node: Node) -> Shape3D:
