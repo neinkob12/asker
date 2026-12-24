@@ -246,12 +246,16 @@ func _add_bounds() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Bounds"
 	for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(2, 60, area.size.y) if dir.x != 0 else Vector3(area.size.x, 60, 2)
-		cs.shape = box
-		cs.position = Vector3(mid.x, 25, mid.y) + dir * ((area.size.x if dir.x != 0 else area.size.y) * 0.5 + 1.0)
-		body.add_child(cs)
+		var along_x: bool = dir.x == 0.0
+		var centre: Vector3 = Vector3(mid.x, 25, mid.y) + dir * ((area.size.y if along_x else area.size.x) * 0.5 + 1.0)
+		var strip := Rect2(area.position.x, centre.z - 1.0, area.size.x, 2.0) if along_x else Rect2(area.position.y, centre.x - 1.0, area.size.y, 2.0)
+		for pc: Vector2 in WorldBounds.pieces_around_rooms(strip, along_x):      # Lücken, wo ein Laden bis über den Rand reicht
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(pc.y - pc.x, 60, 2) if along_x else Vector3(2, 60, pc.y - pc.x)
+			cs.shape = box
+			cs.position = Vector3((pc.x + pc.y) * 0.5, 25, centre.z) if along_x else Vector3(centre.x, 25, (pc.x + pc.y) * 0.5)
+			body.add_child(cs)
 	add_child(body)
 
 

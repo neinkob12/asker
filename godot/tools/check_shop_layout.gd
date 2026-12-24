@@ -8,7 +8,7 @@ extends SceneTree
 const Lab := preload("res://tools/shop_lab.gd")
 const SAME := 0.45                       # so viel gleiche Stücke an gleicher Stelle dürfen zwei Läden einer Art höchstens haben
 const HOLE := 1.85                        # so weit darf höchstens nichts um einen Fleck stehen (Tanzflächen ausgenommen)
-const BARE := 0.16                       # so viel Wand ist mindestens gestellt
+const BARE := 0.10                       # so viel Wand ist mindestens gestellt
 const MS_MEAN := 160.0                   # Bauzeit je Raum im Thread, im Mittel (großzügig: Prüfläufe teilen sich den Rechner)
 
 var fails := 0

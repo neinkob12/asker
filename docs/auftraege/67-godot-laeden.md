@@ -39,3 +39,33 @@ außen keine Tür. Leer stehende Läden gibt es auf der Karte zurzeit keine.
 
 **Je Laden** (von den Bildern, Blick von Tür, Theke und oben):
 
+
+Alle 378 Läden sind auf Bildern angesehen. Was dabei auffiel, traf fast immer mehrere Läden und ist deshalb im Baukasten oder in der Raumart behoben:
+
+| Wo | Mangel | Stand |
+| --- | --- | --- |
+| viele, z. B. fahrrad severinskirchplatz-12, optiker severinstr-48 | Lampe oder Leuchttafel vor dem Namen des Ladens | behoben, Lampen und Tafeln weichen der Sicht von der Tür zum Schild aus (`RoomLayout.veils`) |
+| bank karolingerring-11, severinswall-3 | Hängeschilder „Kasse“ und „Beratung“ vor dem Namen | behoben |
+| laden merowingerstr-71, schmuck alteburgerstr-30, kino severinstr-81 | Teppich halb unter der Theke oder auf der Fußmatte | behoben, Teppich nur auf freiem Boden (`RoomLayout.rug`) |
+| hoerakustik bonnerstr-2, schmuck chlodwigplatz-1, foto sachsenring-37 | Schrank mit Tellern und Geschirr | behoben, passt nur noch in Trödel und Pfandhaus |
+| doener merowingerstr-3, chlodwigplatz-15 | asiatische Papierlaternen | behoben |
+| nudel (fünf Läden) | Schild steckte in der Speisetafel | behoben |
+| cafe chlodwigplatz-2 | Theke ohne Kuchen und Kaffee | behoben |
+| eis severinstr-52 | keine Eistheke | behoben |
+| eis bonnerstr-40, merowingerstr-9 | winzig und kahl | Bank an der Wand |
+| metzger severinstr-11, wein | zu leer | behoben |
+| shisha chlodwigplatz-13 | Theke verdeckte die Sitznischen | behoben, Theke an der Seite |
+| restaurant severinstr-78, bar severinswall-35 | Mitarbeiter eingesperrt | behoben |
+| restaurant kartaeuserwall-12 | Lampenschiene durch die Wand | behoben |
+| club, alle | Tanzfläche unsichtbar (lag unter dem Boden) | behoben |
+| kneipe annostr-1 | Wandtisch zu groß für den Raum | behoben |
+
+Was bleibt, weil das Haus es nicht hergibt:
+
+- Theke von der Tür aus nicht zu sehen (steht im hinteren Teil): kosmetik metzerstr-19, club sachsenring-3, cafe merowingerstr-20.
+- Küche an anderer Stelle als hinter der Theke: doener chlodwigplatz-9, nudel severinstr-78 und ubierring-27, imbiss severinstr-28, sechs schmale Restaurants.
+- Kein Flaschenregal hinter der Theke (es steht an einer anderen Wand oder ist nur ein Bord): kneipe darmstaedterstr-6, severinstr-28, kartaeusergasse-30.
+- Eher sparsam eingerichtet: schluesseldienst chlodwigplatz-3 und darmstaedterstr-7, foto severinstr-39.
+- pizzeria chlodwigplatz-2: noch mit Taste E, bis die Tür in der Hausfront versetzt ist.
+
+Welche Möbel in welchem Laden keinen Platz fanden, sagt `python3 tools/plan_shops.py --pruefen`.

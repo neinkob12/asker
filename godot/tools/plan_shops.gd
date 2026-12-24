@@ -34,7 +34,9 @@ func _run() -> void:
 		if i % int(part[1]) != int(part[0]) - 1:
 			continue
 		var best := {}
-		for salt in tries:
+		for salt in tries * 5:
+			if salt >= tries and (best["bad"] as Array).is_empty():
+				break                       # nur wer noch einen Fehler hat, wird weiter gewürfelt
 			var r: Dictionary = Lab.build(s, plan, salt)
 			var info: Dictionary = r["info"]
 			var bad: Array[String] = Lab.faults(r, plan)

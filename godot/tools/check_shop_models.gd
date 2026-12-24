@@ -110,6 +110,13 @@ func _room(shop: Dictionary) -> void:
 	var boxes: Array[AABB] = []
 	for p: Array in puts:
 		boxes.append((p[1] as Transform3D) * ShopModels.size_of(p[0]))
+	_drawn.clear()
+	for tri: PackedVector3Array in r["drawn"]:
+		if tri.size() < 3:
+			continue
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(tri)
+		_drawn.append(tm)
 	var floating := {}
 	for i in puts.size():
 		var gap := _support(i, puts, boxes, poly, h)
@@ -163,7 +170,7 @@ static func wall_gap(poly: PackedVector2Array, p: Vector2) -> float:
 ## 0 = hat Halt, sonst 1. Halt: Boden, Decke, Wand oder die Oberfläche eines anderen Stücks dicht unter der Unterseite.
 func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array, h: float) -> float:
 	var b := boxes[i]
-	if b.position.y < RoomShell.FLOOR + SLACK or b.end.y > h - 0.03 or String(puts[i][0]) in ON_THREAD:
+	if b.position.y < RoomShell.FLOOR + SLACK or b.end.y > h - 0.03 or String(puts[i][0]) in ON_THREAD or String(puts[i][0]).begins_with("decke_"):   # Tischdecken liegen auf und hängen über
 		return 0.0
 	var o: Vector3 = (puts[i][1] as Transform3D).origin  # Wandstücke haben ihren Ursprung an der Wand
 	if wall_gap(poly, Vector2(o.x, o.z)) < 0.03:
@@ -188,6 +195,10 @@ func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array,
 				if q.z < bz + 0.004:
 					rear.append(xf * q)
 	var rstep := maxi(rear.size() / 24, 1)
+	for tm: TriangleMesh in _drawn:                        # Bretter und Podeste aus `RoomBatch`
+		for k in range(0, pts.size(), step):
+			if not tm.intersect_segment(pts[k] + Vector3(0, 0.03, 0), pts[k] - Vector3(0, SLACK, 0)).is_empty():
+				return 0.0
 	for j in puts.size():
 		if j == i or not boxes[j].grow(SLACK).intersects(b):
 			continue
@@ -205,6 +216,7 @@ func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array,
 
 
 var _cache := {}
+var _drawn: Array[TriangleMesh] = []
 
 
 func _mesh(key: String) -> Mesh:

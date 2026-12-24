@@ -64,7 +64,7 @@ static func find() -> Dictionary:
 					var x := c.x + side * (0.24 + half.x + i * 0.02)
 					var z := c.z - 0.24 + k * 0.04
 					var r := Rect2(Vector2(x, z) - half, half * 2.0)
-					var cost := absf(x - c.x) * 1.4 + absf(z - c.z + 0.09) * 0.8 + (0.35 if half.x < 0.1 else 0.0)
+					var cost := absf(x - c.x) * 1.4 + maxf(absf(x - c.x) - 0.5, 0.0) * 9.0 + absf(z - c.z + 0.09) * 0.8 + (0.35 if half.x < 0.1 else 0.0)
 					var on := false
 					for q in plates:
 						on = on or minf(q.size.x, q.size.y) > 0.2 and q.grow(-0.01).encloses(r)

@@ -395,7 +395,7 @@ func check_doors(doc: Dictionary) -> void:
 	for p in sys.all_shops():
 		if not _box_free(space, p.door_pos + Vector3(0.0, 0.95, 0.0), Vector3(0.6, 1.2, 0.6)):
 			blocked += 1
-			print("    verstellt: ", p.shop_id)
+			print("    verstellt: ", p.shop_id, " durch ", _box_hits(space, p.door_pos + Vector3(0.0, 0.95, 0.0), Vector3(0.6, 1.2, 0.6)))
 	ok(blocked == 0, "vor jeder betretbaren Tür ist Platz (%d Türen)" % sys.all_shops().size())
 	await physics_frame
 
@@ -423,13 +423,18 @@ func _bad_layers(n: Node) -> int:
 
 
 func _box_free(space: PhysicsDirectSpaceState3D, center: Vector3, size: Vector3) -> bool:
+	return _box_hits(space, center, size).is_empty()
+
+
+## Was in diesem Kasten steht (Pfade).
+func _box_hits(space: PhysicsDirectSpaceState3D, center: Vector3, size: Vector3) -> Array:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = size
 	q.shape = sh
 	q.transform = Transform3D(Basis(), center)
 	q.collision_mask = 1
-	return space.intersect_shape(q, 1).is_empty()
+	return space.intersect_shape(q, 4).map(func(h: Dictionary) -> String: return "%s %s" % [(h["collider"] as Node).get_path(), h["shape"]])
 
 
 func _ray_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:

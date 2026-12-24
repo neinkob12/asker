@@ -13,6 +13,8 @@ const BEVEL_LONG := 0.26       # dieser größten bekommen eine Fase (Möbel, ni
 
 static var _material: ShaderMaterial
 
+static var drawn: Array = []       # Prüfstand (tools/shop_lab.gd): gezeichnete Dreiecke der Kleinteile
+
 var _pos := PackedVector3Array()
 var _nor := PackedVector3Array()
 var _col := PackedColorArray()
@@ -412,6 +414,11 @@ func commit(parent: Node3D) -> MeshInstance3D:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		am.surface_set_material(0, material())
+		if ShopModels.protocol != null:                      # nur für den Prüfstand: Darauf liegen Sachen (check_shop_models)
+			var tri := PackedVector3Array()
+			for i in _idx:
+				tri.append(_pos[i])
+			drawn.append(tri)
 		mi = MeshInstance3D.new()
 		mi.name = "Kleinteile"
 		mi.mesh = am

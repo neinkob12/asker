@@ -204,16 +204,9 @@ func _make() -> void:
 
 
 func _mount_bodies() -> void:
-	var body := StaticBody3D.new()
+	var body := RoomKit.body_of(_made["solids"])
 	body.name = "Fest"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	for s: Array in _made["solids"]:
-		var cs := CollisionShape3D.new()
-		cs.shape = RoomBatch.shape_of(s[0])
-		cs.transform = s[1]
-		body.add_child(cs)
-	life.add_child(body)                  # erst mit allen Formen in die Welt: So baut die Physik den Körper nur einmal
+	life.add_child(body)
 
 
 ## Zurück zum bloßen Blick hinein: Leute, Regale und Körper gehen, Möbel und Licht bleiben.

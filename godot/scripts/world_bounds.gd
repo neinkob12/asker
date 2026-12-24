@@ -12,6 +12,7 @@ extends RefCounted
 const DECAL_BANDS := [Vector2(0.004, 0.06), Vector2(0.1625, 0.1675)]   # (von, bis) Höhe in Metern
 const MAX_EDGE := 8.0              # längste Kante eines Boden-Dreiecks in der Kollision (Meter); unter Jolt reichen 8 (vorher 4, doppelte Ladezeit)
 const SLIVER_WIDTH := 0.02          # schmaler als 2 cm gilt als Splitter
+const DOOR_ROOM := Vector2(1.2, 1.9)       # Platz vor einer Ladentür: halbe Breite, Tiefe (Meter)
 const EDGE_INSET := 3.0           # Abstand der Randfläche zum Ende des Bodens (Meter)
 
 
@@ -157,6 +158,89 @@ static func _water_cuts(water: Array) -> Array:
 	return out
 
 
+## Ladenräume, durch die ein Streifen am Kartenrand liefe: [von, bis] entlang des Streifens. Häuser stehen auch auf dem Rand, und in ihren Läden
+## darf keine unsichtbare Wand stehen (Auftrag 67); dicht ist es dort durch die Wände des Raums. `strip`: x = entlang, y = quer.
+static func room_cuts(strip: Rect2, along_x: bool) -> Array:
+	var out: Array = []
+	if not RoomPlan.on():
+		return out
+	var a := strip.position
+	var e := strip.end
+	var poly := PackedVector2Array([a, Vector2(e.x, a.y), e, Vector2(a.x, e.y)])
+	if not along_x:
+		for i in 4:
+			poly[i] = Vector2(poly[i].y, poly[i].x)
+	for id: String in RoomPlan.all():
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(poly, RoomPlan.outline(RoomPlan.of(id))):
+			var lo := INF
+			var hi := -INF
+			for p in q:
+				lo = minf(lo, p.x if along_x else p.y)
+				hi = maxf(hi, p.x if along_x else p.y)
+			out.append(Vector2(lo, hi))
+	return out
+
+
+## Ladentüren, deren Platz auf dem Gehweg an oder hinter der Randwand liegt: [von, bis] entlang der Seite. Dort weicht die Wand bis zum Ende des
+## Bodens zurück, sonst käme man an diese Türen von der Straße nicht heran.
+static func door_bays(side: int) -> Array:
+	var out: Array = []
+	var area := WorldArea.RECT.grow(-EDGE_INSET)
+	for id: String in RoomPlan.all():
+		var plan := RoomPlan.of(id)
+		var t := RoomPlan.xf(plan)
+		var x := float(plan["door_x"])
+		var z := float(plan["d"]) * 0.5 + RoomPlan.wall
+		var box := Rect2()
+		for p: Vector3 in [Vector3(x - DOOR_ROOM.x, 0, z), Vector3(x + DOOR_ROOM.x, 0, z), Vector3(x - DOOR_ROOM.x, 0, z + DOOR_ROOM.y), Vector3(x + DOOR_ROOM.x, 0, z + DOOR_ROOM.y)]:
+			var w := t * p
+			box = Rect2(w.x, w.z, 0, 0) if box == Rect2() else box.expand(Vector2(w.x, w.z))
+		var over: bool = [box.end.x > area.end.x, box.position.x < area.position.x, box.end.y > area.end.y, box.position.y < area.position.y][side]
+		if over:
+			out.append(Vector2(box.position.x, box.end.x) if side >= 2 else Vector2(box.position.y, box.end.y))
+	return out
+
+
+## Unsichtbare Wand über einem Streifen (x = entlang, y = quer), ohne Ladenräume und ohne `cuts`.
+static func _add_wall(body: StaticBody3D, strip: Rect2, along_x: bool, cuts: Array) -> void:
+	for pc: Vector2 in pieces_around_rooms(strip, along_x, cuts):
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var across := strip.get_center().y
+		box.size = Vector3(pc.y - pc.x, 12.0, strip.size.y) if along_x else Vector3(strip.size.y, 12.0, pc.y - pc.x)
+		cs.shape = box
+		cs.position = Vector3((pc.x + pc.y) * 0.5, 5.0, across) if along_x else Vector3(across, 5.0, (pc.x + pc.y) * 0.5)
+		body.add_child(cs)
+
+
+static func _add_fence(root: Node3D, mat: Material, strip: Rect2, along_x: bool) -> void:
+	for pc: Vector2 in pieces_around_rooms(strip, along_x):
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var across := strip.get_center().y
+		bm.size = Vector3(pc.y - pc.x, 2.6, strip.size.y) if along_x else Vector3(strip.size.y, 2.6, pc.y - pc.x)
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = Vector3((pc.x + pc.y) * 0.5, 1.3, across) if along_x else Vector3(across, 1.3, (pc.x + pc.y) * 0.5)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+
+
+## Der Streifen in Stücken, mit Lücken für die Ladenräume.
+static func pieces_around_rooms(strip: Rect2, along_x: bool, more: Array = []) -> Array:
+	var cuts := room_cuts(strip, along_x) + more
+	cuts.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var out: Array = []
+	var at := strip.position.x
+	for c: Vector2 in cuts:
+		if c.x > at:
+			out.append(Vector2(at, c.x))
+		at = maxf(at, c.y)
+	if at < strip.end.x:
+		out.append(Vector2(at, strip.end.x))
+	return out
+
+
 ## Glatter, durchgehender Rand: vier Wände ohne Nischen, `EDGE_INSET` Meter vor dem Ende des Bodens, dazu ein sichtbarer Bauzaun.
 ## Die alten unsichtbaren Kästen (`Bounds`) liegen dahinter; der Boden endet am Rand von `WorldArea.RECT`, zwischen Boden und Kästen klaffte
 ## eine Lücke, in die der Spieler fiel. Der **sichtbare** Zaun hat Lücken dort, wo Straßen und Gleise die Karte verlassen (`edge_gaps`),
@@ -183,14 +267,21 @@ static func build_edge(world: Node) -> Node3D:
 		var from_a := (area.position.x if along_x else area.position.y) - 0.3
 		var to_b := (area.end.x if along_x else area.end.y) + 0.3
 		var length := to_b - from_a + 0.6            # die Wände überlappen an den Ecken: keine Spalte, keine Nische
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(length, 12.0, 0.6) if along_x else Vector3(0.6, 12.0, length)
-		cs.shape = box
-		cs.position = dir * (line + 0.3) + tangent * ((from_a + to_b) * 0.5) + Vector3(0, 5.0, 0)
-		body.add_child(cs)
+		var mid := (from_a + to_b) * 0.5
+		var strip := Rect2(mid - length * 0.5, dir.dot(Vector3.ONE) * (line + 0.3) - 0.3, length, 0.6)      # entlang, quer
+		var bays := door_bays(side)
+		_add_wall(body, strip, along_x, bays)
 		# Sichtbarer Zaun: Abschnitte zwischen den Lücken
-		var cuts: Array = []
+		var cuts: Array = room_cuts(Rect2(strip.position.x, dir.dot(Vector3.ONE) * (line - 0.03) - 0.05, length, 0.1), along_x)
+		cuts.append_array(bays)
+		for bay: Vector2 in bays:                # Ausbuchtung: zwei kurze Wände nach außen und eine auf dem Rand der Karte, mit Zaun davor
+			var out_at := line + EDGE_INSET + 0.25
+			var a := minf(dir.dot(Vector3.ONE) * line, dir.dot(Vector3.ONE) * out_at)
+			_add_wall(body, Rect2(bay.x - 0.3, dir.dot(Vector3.ONE) * (out_at + 0.15) - 0.15, bay.y - bay.x + 0.6, 0.3), along_x, [])
+			_add_fence(root, mat, Rect2(bay.x, dir.dot(Vector3.ONE) * (out_at - 0.03) - 0.03, bay.y - bay.x, 0.06), along_x)
+			for end: Vector2 in [Vector2(bay.x - 0.3, bay.x - 0.06), Vector2(bay.y, bay.y)]:
+				_add_wall(body, Rect2(a, end.x, EDGE_INSET + 0.25, 0.3), not along_x, [])
+				_add_fence(root, mat, Rect2(a, end.y, EDGE_INSET + 0.25, 0.06), not along_x)
 		for g in gaps:
 			if int(g["side"]) != side:
 				continue
@@ -198,7 +289,9 @@ static func build_edge(world: Node) -> Node3D:
 			var base := dir * (line - 0.1) + tangent * float(g["at"])
 			for k in [-1.0, 1.0]:
 				for o in [0.0, 1.3, 2.6]:
-					cone_spots.append(base + tangent * (k * (float(g["width"]) * 0.5 + 0.4 + o)) - dir * 0.6)
+					var off: float = k * (float(g["width"]) * 0.5 + 0.4 + o)
+					if not bays.any(func(b: Vector2) -> bool: return float(g["at"]) + off > b.x - 0.4 and float(g["at"]) + off < b.y + 0.4):      # nicht vor eine Ladentür
+						cone_spots.append(base + tangent * off - dir * 0.6)
 		for w in wet:
 			if int(w["side"]) == side:
 				cuts.append(Vector2(float(w["from"]), float(w["to"])))

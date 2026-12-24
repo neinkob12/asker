@@ -85,6 +85,7 @@ func _rooms() -> void:
 			st.clear()
 			continue
 		tills += 1
+		root.get_camera_3d().global_position = (st.info["clerk"] as Vector3) + Vector3(0, 1.6, 0) + Vector3(0, 0, 4).rotated(Vector3.UP, float(st.info["clerk_yaw"]))      # nah genug, dass die Füße gerechnet werden (`FEET_RANGE`)
 		await _frames(0.6)                   # steht erst einmal ruhig an seinem Platz
 		var r := await _rob(st, "calm", 5)
 		worst = maxf(worst, r["miss"])

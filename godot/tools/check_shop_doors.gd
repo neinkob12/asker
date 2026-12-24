@@ -579,7 +579,7 @@ func part_all() -> void:
 		var front := Vector3(float(r.plan["door_x"]), 0.1, hz - 0.6)
 		var way: PackedVector3Array = r.grid.path(space, front, Vector3(counter.x, 0.1, counter.z) + Vector3(sin(r.info["counter_yaw"]), 0, cos(r.info["counter_yaw"])) * 0.8, pl.global_position.y)
 		if way.is_empty() or r.to_room(way[way.size() - 1]).distance_to(counter) > 1.9:
-			bad.append("kein Weg zur Theke")
+			bad.append("kein Weg zur Theke (%s, Ziel %s)" % ["leer" if way.is_empty() else str(r.to_room(way[way.size() - 1]).snappedf(0.1)), counter.snappedf(0.1)])
 		if OS.has_environment("RASTER"):
 			_print_grid(r)
 		for st: Dictionary in r.info.get("stations", []):

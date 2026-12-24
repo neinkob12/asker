@@ -20,13 +20,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var cloth := Color(k[8])
 	RoomRestaurant.shell(L, {"floor": k[0], "wall": k[1], "accent": k[2], "base": k[3], "base_c": k[4] if k[4] != "" else "#c8b89a", "base_h": [1.1, 1.3][v % 2], "ceil": Color(k[1]).lerp(Color("#efe6d2"), 0.5), "trim": "#" + front.darkened(0.35).to_html(false), "fat": 0.2})
 	var c := L.counter({"len": Vector2(2.6, 4.4), "back": 0.7 if minf(L.w, L.d) > 3.9 else 0.36, "face": k[6], "front": front, "top": k[7], "aisle": 0.85, "where": {"hinten": 2.0, "seite": 2.6, "schraeg": 1.0, "quer": 0.6},
-		"cases": [{"keys": ["eistheke"], "w": 1.2, "opt": {"tint": front}, "draw": func(R: RoomLayout, cx: float, _key: String) -> void:
-			R.m.put("streusel", Vector3(cx, 1.283, -0.2), 0.0, {"shadow": false})}]})
+		"cases": [{"keys": ["eistheke"], "w": 1.2, "opt": {"tint": front}}]})
 	if c != null and c.cases.is_empty():
 		L.problems.append("keine Eistheke")
 	if c != null:
 		c.items([RoomRestaurant.goods("waffelturm", 0, 0.1), RoomRestaurant.goods("eisbecher", 1, 0.15), RoomRestaurant.goods("cafe_tasse", 2, 0.18)])
-		c.items([{"key": "eisbecher_b", "z": 0.12}, {"key": "servietten", "z": 0.2}, {"key": "keksglas", "z": -0.05}], 2)
+		c.items([{"key": "eisbecher_b", "z": 0.12}, {"key": "servietten", "z": 0.2}, {"key": "keksglas", "z": -0.05}, {"key": "streusel", "z": 0.02}], 2)
 		var deep := c.back_depth > 0.6
 		c.back([L.mod(1.4, 0.7 if deep else 0.36, func(R: RoomLayout, _l: float) -> void:
 				var z := 0.35 if deep else 0.18

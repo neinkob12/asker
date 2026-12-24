@@ -27,6 +27,20 @@ static var lock := Mutex.new()             # immer nur einer baut einen Raum (ge
 static var solids: Array = []              # [Maße (RoomBatch.shape_of), Transform3D]
 
 
+## Die gesammelten Körper als ein fester Körper. Erst mit allen Formen in die Welt hängen: So baut die Physik ihn nur einmal.
+static func body_of(list: Array) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "Huelle"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for s: Array in list:
+		var cs := CollisionShape3D.new()
+		cs.shape = RoomBatch.shape_of(s[0])
+		cs.transform = s[1]
+		body.add_child(cs)
+	return body
+
+
 static func add_solid(dims: Variant, x: Transform3D) -> void:
 	solids.append([dims, x])
 

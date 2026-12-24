@@ -16,10 +16,11 @@ static func build(shop: Dictionary, plan: Dictionary, salt: int) -> Dictionary:
 	RoomKit.plan = plan
 	RoomKit.solids = []
 	ShopModels.protocol = []
+	RoomBatch.drawn = []
 	var t0 := Time.get_ticks_usec()
 	var info := Rooms.build(ShopKinds.interior(shop, kd), node, String(shop["name"]), rng, Color(String(kd["sign"]["bg"])))
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
-	var out := {"info": info, "puts": ShopModels.protocol, "node": node, "ms": ms, "solids": RoomKit.solids}
+	var out := {"info": info, "puts": ShopModels.protocol, "node": node, "ms": ms, "solids": RoomKit.solids, "drawn": RoomBatch.drawn}
 	ShopModels.protocol = null
 	RoomKit.solids = []
 	RoomKit.plan = {}
@@ -201,7 +202,7 @@ static func _solid(q: Array) -> Array:
 
 
 const CELL := 0.3
-const BODY := 0.5
+const BODY := 0.54                     # etwas dicker als `ShopBalance.GRID_BODY`: Knapp frei zählt nicht
 
 
 ## Begehbare Zellen von der Tür aus.
@@ -219,6 +220,13 @@ static func grid(hard: Array, plan: Dictionary) -> Dictionary:
 			for z in range(int(floor((box.position.y + d * 0.5) / CELL)), int(floor((box.end.y + d * 0.5) / CELL)) + 1):
 				var c := Vector2((x + 0.5) * CELL - w * 0.5, (z + 0.5) * CELL - d * 0.5)
 				if not shut.has(Vector2i(x, z)) and overlap(f, PackedVector2Array([c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h)])) > 0.0005:
+					shut[Vector2i(x, z)] = true
+	var pts: PackedVector2Array = plan["poly2"]                  # die Wände nehmen den Zellen am Rand den Platz
+	for x in range(0, int(ceil(w / CELL))):
+		for z in range(0, int(ceil(d / CELL))):
+			var c := Vector2((x + 0.5) * CELL - w * 0.5, (z + 0.5) * CELL - d * 0.5)
+			for i in pts.size():
+				if c.distance_to(Geometry2D.get_closest_point_to_segment(c, pts[i], pts[(i + 1) % pts.size()])) < h:
 					shut[Vector2i(x, z)] = true
 	var start := Vector2i(int(floor((float(plan["door_x"]) + w * 0.5) / CELL)), int(floor((d - 0.6) / CELL)))
 	var seen := {start: true}
