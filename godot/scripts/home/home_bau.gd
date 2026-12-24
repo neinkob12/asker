@@ -56,6 +56,7 @@ static func fill(m: ShopModels, home: Dictionary) -> void:
 		m.put("bau_briefkasten%d" % i, Vector3(20.75 - (i % 2) * 0.325, Y + 1.52 - floorf(i / 2.0) * 0.297, B.HALL_Z1), PI)
 	m.put("bau_schalter", Vector3(B.HALL_X1, Y + 1.10, B.FLAT_DOOR.x - 0.165), -PI * 0.5)
 	m.put("bau_fussmatte", Vector3(20.66, Y, f0), PI * 0.5)
+	m.put("bau_flurlampe_an", Vector3(19.55, HomeStairs.TOP, -1.35))      # im Treppenhaus brennt immer Licht
 	HomeStairs.models(m)
 
 

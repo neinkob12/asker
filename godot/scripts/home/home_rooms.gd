@@ -128,7 +128,7 @@ static func lamps(parent: Node3D) -> Dictionary:
 		"kitchen": [_lamp(parent, B.FLAT * at_kitchen(Vector3(26.7, 2.7, -2.2)), Color(1.0, 0.76, 0.42), 0.9, 4.6, true), _lamp(parent, B.FLAT * at_kitchen(Vector3(25.75, 1.62, -1.29)), Color(1.0, 0.95, 0.75), 0.4, 1.6, false),
 				_lamp(parent, B.FLAT * at_kitchen(Vector3(27.6, 2.78, -0.95)), Color(1.0, 0.68, 0.14), 0.7, 1.7, false)],
 		"bath": [_lamp(parent, B.FLAT * at_kitchen(Vector3(26.9, 2.35, -4.85)), Color(1.0, 0.98, 0.94), 0.8, 3.0, false)],
-		"hall": [_lamp(parent, Vector3(19.55, 3.6, -1.35), Color(1.0, 0.84, 0.58), 1.1, 5.6, true), _lamp(parent, Vector3(18.75, 5.6, -3.0), Color(1.0, 0.84, 0.58), 0.8, 4.5, false),
+		"hall": [_lamp(parent, Vector3(19.55, 3.9, -1.35), Color(1.0, 0.84, 0.58), 1.15, 5.8, true), _lamp(parent, Vector3(18.75, 5.6, -3.0), Color(1.0, 0.84, 0.58), 0.8, 4.5, false),
 				_lamp(parent, Vector3(18.5, 1.7, -1.7), Color(1.0, 0.86, 0.64), 0.35, 3.2, false)],
 	}
 

@@ -13,7 +13,7 @@ FLUR = "#928f7f"                # Türen und Rahmen im Treppenhaus
 WEISS = "#e6e3da"
 CREME = "#ead9b4"
 BRAUN = "#3a2a20"
-TOR = "#6f7f8a"
+TOR = "#5f717f"
 EISEN = "#33312e"
 SILBER = "#b9bcbf"
 MESSING = "#a88b4e"
@@ -25,7 +25,7 @@ def cells(s):
     d.rectangle((6, 6, 313, 263), outline="#23252a", width=5)
     fit_text(d, (24, 22, 296, 104), "Ausfahrt", "condensed", "#1e2024")
     fit_text(d, (24, 108, 296, 176), "Tag u. Nacht", "condensed", "#1e2024")
-    fit_text(d, (24, 184, 296, 250), "freihalten", "condensed", "#b3261e")
+    fit_text(d, (24, 184, 296, 250), "freihalten", "condensed", "#1e2024")
     # Kokosmatte: Borsten von oben, dunkler Streifen am Rand
     rng = seed("kokos")
     n = shopkit.tile_noise(512, 170, rng, 2)
@@ -477,12 +477,12 @@ def klingel():
     return p
 
 
-def flurlampe(an):
+def flurlampe():
     """Deckenlampe: Emaillering mit mattem Glas, y = 0 an der Decke."""
-    p = Shop("bau_flurlampe_" + ("an" if an else "aus"), ground=False, ao=0.0)
+    p = Shop("bau_flurlampe_an", ground=False, ao=0.0)
     p.lathe("emaille", [(0.060, 0), (0.150, -0.012), (0.165, -0.030), (0.165, -0.042), (0.150, -0.044)], "#dad6c8", seg=32)
-    p.glow = 0.55 if an else 0.0
-    p.lathe("licht" if an else "keramik", [(0.152, -0.040), (0.150, -0.062), (0.132, -0.088), (0.095, -0.108), (0.045, -0.118), (0, -0.120)], "#f6dfb4", seg=32)
+    p.glow = 0.55
+    p.lathe("licht", [(0.152, -0.040), (0.150, -0.062), (0.132, -0.088), (0.095, -0.108), (0.045, -0.118), (0, -0.120)], "#f6dfb4", seg=32)
     p.glow = 0.0
     p.lathe("messing", [(0.012, -0.117), (0.012, -0.126), (0.006, -0.133), (0, -0.134)], MESSING, seg=12)
     p.marks["licht"] = (0, -0.16, 0)
@@ -581,13 +581,19 @@ def tor(name, w, fuss):
             p.box("blech", (x, h / 2, z), (0.045, h, 0.030), d, bevel=0.003)
         for y in (0.030, h - 0.030):
             p.box("blech", (w / 2, y, z), (w - 0.10, 0.045, 0.028), d, bevel=0.003)
-        p.box("blech", (w / 2, 0.86, s * 0.009), (w - 0.10, 0.030, 0.012), d, bevel=0.003)
+        p.box("blech", (w / 2, 0.96, s * 0.009), (w - 0.10, 0.016, 0.012), d, bevel=0.003)
+        # aufgesetztes Trittblech, am breiten Flügel blank und an einer Stelle angerostet
+        p.box("stahl" if not fuss else "blech", (w / 2, 0.230, s * 0.0065), (w - 0.10, 0.355, 0.007), mix(TOR, "#7d8387", 0.65) if not fuss else mix(c, "#4b565e", 0.55), bevel=0.0015)
+        for x in np.linspace(0.075, w - 0.075, 7):
+            for y in (0.072, 0.392):
+                p.lathe("eisen", [(0.0055, 0), (0.0045, 0.0022), (0, 0.0030)], d, seg=6, axis="z", center=(x, y, 0.0098)) if s > 0 else None
     rng = seed(name)
-    for i in range(9 if fuss else 14):                       # Rost nur an der Unterkante
-        r = rng.uniform(0.006, 0.020)
-        x = rng.uniform(0.07, w - 0.07)
-        s = -1 if rng.random() < 0.6 else 1
-        p.box("matt", (x, 0.053 + r * 0.25, s * 0.0325), (r * 2.2, r * 0.7, 0.0012), mix("#7a4a30", c, rng.uniform(0, 0.35)), bevel=0)
+    if not fuss:                                             # Rostfleck auf dem Trittblech, sonst ist das Tor sauber
+        for i in range(16):
+            r = rng.uniform(0.006, 0.026)
+            q = disc(r, 9, (w * 0.42 + rng.normal(0, 0.055), 0.245 + rng.normal(0, 0.026)))
+            for s in (1, -1):
+                p.sheet("matt", q, s * (0.0104 + i * 0.00004), mix("#7c5238", "#7d6f66", rng.uniform(0.1, 0.8)), back=s < 0)
     for y in (0.30, 1.22, h - 0.30):
         p.lathe("eisen", [(0, -0.09), (0.016, -0.088), (0.019, -0.08), (0.019, -0.003), (0.015, -0.001), (0.015, 0.001), (0.019, 0.003), (0.019, 0.08), (0.016, 0.088), (0, 0.09)], "#565f66", seg=12, center=(0, y, 0))
         p.box("eisen", (0.055, y, 0.036), (0.10, 0.045, 0.006), "#565f66", bevel=0.002)
@@ -599,19 +605,21 @@ def tor(name, w, fuss):
         garnitur(p, w - 0.055, 1.08, 0.066, metall="alu", color="#b9b8b0")
         p.lathe("messing", [(0.012, 0.0), (0.012, 0.006), (0, 0.006)], MESSING, seg=14, axis="z", center=(w - 0.055, 0.92, 0.034))
     else:
-        # Dieser Flügel steht um 180° gedreht in der Angel: Straße = +z
-        x = w * 0.58
-        p.box("blech", (x, 1.72, 0.0125), (0.34, 0.285, 0.004), "#dcdad2", bevel=0.001)
+        # Das Schild hängt zur Straße (−z), innen sitzt der Bodenriegel
+        x = w * 0.60
+        p.place((x, 1.60, 0), rot(180, 0, -1.2))
+        p.box("blech", (0, 0, 0.0125), (0.34, 0.285, 0.004), "#dcdad2", bevel=0.001)
         for a in (-0.15, 0.15):
-            p.box("blech", (x + a, 1.72, 0.0075), (0.03, 0.24, 0.008), c, bevel=0)
-        p.label("bau_ausfahrt", (x, 1.72, 0.0150), (0.33, 0.278))
+            p.box("blech", (a, 0, 0.0070), (0.03, 0.24, 0.009), c, bevel=0)
+        p.label("bau_ausfahrt", (0, 0, 0.0150), (0.33, 0.278))
         for a in (-0.158, 0.158):
             for b in (-0.13, 0.13):
-                p.screw((x + a, 1.72 + b, 0.0146), 0.0035)
-        p.rod("eisen", (w - 0.030, 0.012, -0.046), (w - 0.030, 0.64, -0.046), 0.009, "#6d7276", sides=8)      # Bodenriegel
+                p.screw((a, b, 0.0146), 0.0035)
+        p.place()
+        p.rod("eisen", (w - 0.030, 0.012, 0.046), (w - 0.030, 0.64, 0.046), 0.009, "#6d7276", sides=8)
         for y in (0.10, 0.34, 0.56):
-            p.box("eisen", (w - 0.030, y, -0.044), (0.040, 0.030, 0.024), "#565f66", bevel=0.003)
-        p.tube("eisen", [(w - 0.030, 0.62, -0.050), (w - 0.034, 0.63, -0.075), (w - 0.06, 0.63, -0.085)], 0.007, "#6d7276", sides=8)
+            p.box("eisen", (w - 0.030, y, 0.044), (0.040, 0.030, 0.024), "#565f66", bevel=0.003)
+        p.tube("eisen", [(w - 0.030, 0.62, 0.050), (w - 0.034, 0.63, 0.075), (w - 0.06, 0.63, 0.085)], 0.007, "#6d7276", sides=8)
     return p
 
 
@@ -626,7 +634,7 @@ BUILD = [
     _f(zarge, "bau_zarge_nachbar", 0.90, 2.05, 0.06, FLUR, 0),
     _f(leiste, "bau_leiste", 0.12, 0.018, WEISS), _f(leiste, "bau_sockel", 0.14, 0.014, "#77715f", "terrazzo", True),
     fensterbank, olive, _f(schalter, "bau_schalter"), _f(schalter, "bau_dose", True),
-    treppe, gelaender, kammertuer, klingel, _f(flurlampe, True), _f(flurlampe, False), fussmatte, gummimatte,
+    treppe, gelaender, kammertuer, klingel, flurlampe, fussmatte, gummimatte,
     *[_f(briefkasten, k) for k in range(6)],
     _f(haustuer, "bau_haustuer", 0.90), _f(haustuer, "bau_haustuer_fest", 0.52, False), hausrahmen, _f(tor, "bau_tor_fuss", 1.31, True), _f(tor, "bau_tor_breit", 1.31, False),
 ]
