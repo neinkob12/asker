@@ -63,7 +63,6 @@ static func _desk(m: ShopModels, b: RoomBatch) -> void:
 static func _window(m: ShopModels) -> void:
 	m.push(Vector3(B.SLANT.x, 0, B.SLANT.y), PI * 0.25)
 	var mid := B.SLANT_LEN * 0.5
-	m.put("wz_vorhang", Vector3(mid, 3.1, 0), PI)
 	m.put("wz_heizkoerper", Vector3(mid, Y, 0), PI)
 	m.put("wz_fensterbank", Vector3(mid, 1.009, -0.06), PI)
 	m.pop()
@@ -72,3 +71,7 @@ static func _window(m: ShopModels) -> void:
 ## Leuchte des Raums; `on`: leuchtet selbst.
 static func lamp(m: ShopModels, _b: RoomBatch, on: bool) -> void:
 	m.put("wz_korblampe_an" if on else "wz_korblampe_aus", Vector3(22.75, B.FLAT_H, -0.2))
+	# Der Vorhang gehört zur Leuchte, weil deren Teile keine Schatten der Zimmerlampe werfen: Im flachen Licht gab er lauter Flecken an der Wand
+	m.push(Vector3(B.SLANT.x, 0, B.SLANT.y), PI * 0.25)
+	m.put("wz_vorhang", Vector3(B.SLANT_LEN * 0.5, 3.1, 0), PI)
+	m.pop()
