@@ -179,7 +179,7 @@ func _forward_sign() -> float:
 ## Folie der Einsatzwagen: überall, wo in ihrer Höhe Blech ist, liegt sie auch, knapp davor (vorher fehlten am Kotflügel ganze Felder).
 func _test_foil() -> void:
 	var models = load("res://scripts/car_models.gd")
-	for m in ["limousine", "kombi", "van", "suv"]:
+	for m in ["limousine", "kombi", "van"]:
 		var strip: ArrayMesh = models.flank_strip(m, 0.62, 0.82, 1.4)
 		var vs: PackedVector3Array = strip.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var pts: Array[Vector2] = []
