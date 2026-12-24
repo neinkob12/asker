@@ -68,7 +68,7 @@ func _find_sites(pl: Dictionary) -> void:
 
 
 func is_carnival() -> bool:
-	return party or GameState.day % D.CARNIVAL_EVERY == 0
+	return party or (GameState.day > 0 and GameState.day % D.CARNIVAL_EVERY == 0)
 
 
 func tick(delta: float) -> void:
@@ -323,16 +323,16 @@ func _start_queue(step: float) -> void:
 		var hrs: Array = D.QUEUE_HOURS.get(d["kind"], [6.0, 24.0])
 		if h < float(hrs[0]) or h > float(hrs[1]) or float(d.get("rest", 0.0)) > Time.get_ticks_msec() * 0.001:
 			continue
-		var side := (d["face"] as Vector3).cross(Vector3.UP)
-		for sg in [1.0, -1.0]:                                   # an der Wand entlang, auf der Seite, wo Platz ist
-			var dir: Vector3 = side * sg
+		for deg: float in [90.0, -90.0, 65.0, -65.0, 40.0, -40.0, 15.0]:      # an der Wand entlang, sonst schräg hinaus, wo Platz ist
+			var dir := (d["face"] as Vector3).rotated(Vector3.UP, deg_to_rad(deg))
 			var from := Vector3(p.x, pp.y, p.z)
 			var y := sys.ground(from)
 			if is_nan(y):
 				break
 			from.y = y
-			var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 0.6, 0) + dir * 0.3, from + dir * 3.8 + Vector3(0, 0.6, 0), 1 | 4 | 16 | 32)
-			if sys.game.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 0.6, 0) + dir * 0.3, from + dir * 3.2 + Vector3(0, 0.6, 0), 1 | 4 | 16 | 32)
+			var hh: Dictionary = sys.game.get_world_3d().direct_space_state.intersect_ray(q)
+			if hh.is_empty():
 				queue = {"pos": from, "dir": dir, "face": d["face"], "kind": d["kind"], "peds": [], "t": 8.0, "door": d, "served": 0, "life": 0.0}
 				return
 

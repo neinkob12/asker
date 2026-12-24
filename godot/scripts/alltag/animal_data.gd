@@ -16,3 +16,15 @@ const COATS := {
 	"ratte": [[Color("#5a4c40"), Color("#8f8272"), Color("#3a3029"), 0.0, 0.0], [Color("#3a3533"), Color("#6a625c"), Color("#262322"), 0.0, 0.0]],
 }
 const LOOK := {}
+
+## Hunde an der Leine: Art, Gewicht, Stimme, Tonhöhe
+const DOGS := [["labrador", 4.0, "mittel", 0.95], ["schaefer", 2.5, "gross", 1.0], ["terrier", 4.0, "klein", 1.1], ["dackel", 3.0, "klein", 0.92]]
+const NAMES := ["Bella", "Rocky", "Frieda", "Pucki", "Socke", "Emma", "Bärchen", "Lotte", "Rudi", "Knut"]
+const OWNER_SNIFF := ["Komm, weiter jetzt.", "%s! Pfui, lass das liegen.", "Ja, fein gemacht, %s.", "%s, bei Fuß. Bei! Fuß!"]
+const OWNER_PET := ["Der mag dich! Das macht %s sonst nie.", "%s beißt nicht. Meistens.", "Na, %s, hast du einen Freund gefunden?"]
+const OWNER_BARK := ["%s! Aus! Entschuldigung, der ist sonst ganz lieb.", "Ruhig, %s. Der tut nichts."]
+const MAX := {"dogs": {1: 3, 2: 2, 3: 1}, "cats": {1: 2, 2: 2, 3: 1}, "rats": {1: 3, 2: 2, 3: 0}, "sparrows": {1: 11, 2: 8, 3: 0}, "gulls": {1: 7, 2: 5, 3: 3}}
+const RAT_HOURS := [21.5, 5.5]
+const FOX_HOURS := [23.0, 5.0]
+const SNIFF_AT := ["lantern", "bollard", "sign_square", "sign_round", "sign_triangle", "hydrant", "column", "mailbox", "planterbox", "litter", "cabinet"]
+const RAT_AT := ["bin240", "glasscont", "litter"]

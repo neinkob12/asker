@@ -297,7 +297,7 @@ def quadruped(name, s):
             W.append(np.tile([1.0, 0, 0, 0], (len(v), 1)))
         few = want < 1500
         for sx in (1, -1):
-            part(he + np.array([sx * 0.37 * hd, 0.20 * hd, 0.60 * hd]), np.full(3, 0.135 * hd if s["ear"] != "rund" else 0.12 * hd), "head", 1.0, 6 if few else 12, 4 if few else 8)
+            part(he + np.array([sx * 0.37 * hd, 0.20 * hd, 0.60 * hd]), np.full(3, 0.120 * hd if s["ear"] != "rund" else 0.12 * hd), "head", 1.0, 6 if few else 12, 4 if few else 8)
         nr = 0.15 * hd if s["ear"] not in ("rund",) and name != "katze" else 0.085 * hd
         part(tip + np.array([0, 0.10 * hd, 0.05 * hd if s["ear"] != "rund" else -0.08 * hd]), np.array([nr * 1.15, nr * 0.85, nr]), "head", 0.33 if name not in ("katze", "ratte") else 0.66, 6 if few else 12, 4 if few else 8)
         if not few and s["ear"] != "rund":

@@ -13,11 +13,15 @@ var game: Node
 var parts := {}
 var cost := {}                           # Kurzname -> geglättete Zeit je Bild in µs
 var peak := {}
+var last := {}                            # µs im letzten Bild
 var stats := {}                          # Zähler für Prüfungen und Testmenü
 var rng := RandomNumberGenerator.new()
 var audio: AlltagAudio
 var _ticks: Array = []
 var _talk := 0.0
+var ready_now := false                   # Modelle, Tiere und Klänge sind geladen (im Hintergrund, sonst stockte das Bild 0,3 s)
+var _task := -1
+var _keep: Array = []
 var _posers := {}                        # Kennung der Figur -> AlltagPose (ihr Takt läuft hier)
 
 
@@ -46,12 +50,27 @@ func setup(g: Node) -> void:
 		parts[key].call("setup", self)
 		if parts[key].has_method("tick"):
 			_ticks.append([key, parts[key]])
+	_task = PoolWait.add(_warm, "Alltag")
 	Events.on("cheats_collect", _on_cheats)
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
 
 
 func _exit_tree() -> void:
 	Events.off("cheats_collect", _on_cheats)
+	if _task >= 0:
+		PoolWait.done(_task)
+		_task = -1
+
+
+func _warm() -> void:
+	ShopModels.warm()
+	AlltagModels.warm_all()
+	for f in ResourceLoader.list_directory(AlltagAudio.DIR):
+		_keep.append(load(AlltagAudio.DIR + f))
+	_keep.append(load("res://assets/characters/people/rescue.res"))      # Knien beim Schuhebinden
+	if parts.has("animals"):
+		for k: String in AnimalData.COATS:
+			AlltagAnimal.load_kind(k)
 
 
 static func level() -> int:
@@ -71,6 +90,12 @@ func count(what: String, by := 1) -> void:
 
 
 func _process(delta: float) -> void:
+	if not ready_now:
+		if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+			return
+		PoolWait.done(_task)
+		_task = -1
+		ready_now = true
 	if not bool(game.get("game_ready")):
 		return
 	_talk = maxf(_talk - delta, 0.0)
@@ -88,6 +113,7 @@ func _process(delta: float) -> void:
 		(t[1] as Node).call("tick", delta)
 		var us := float(Time.get_ticks_usec() - t0)
 		cost[t[0]] = lerpf(float(cost[t[0]]), us, 0.02)
+		last[t[0]] = us
 		peak[t[0]] = maxf(float(peak[t[0]]), us)
 
 
@@ -241,6 +267,8 @@ func sound(key: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
 # ------------------------------------------------------------------------------------------------ Testmenü, Spielstand
 
 func _on_cheats(d: Dictionary) -> void:
+	if not ready_now:
+		return
 	for key: String in parts:
 		if parts[key].has_method("cheats"):
 			parts[key].call("cheats", d["add"], d["place"])

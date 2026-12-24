@@ -30,6 +30,20 @@ static func warm() -> void:
 	scene.free()
 
 
+## Alles auf einmal, im Hintergrund (`AlltagSystem._warm`)
+static func warm_all() -> void:
+	warm()
+	for k in _own:
+		material(k)
+		break
+	var seen := {}
+	for k in ShopModels.names():
+		var src := String(ShopModels._lib[k]["source"])
+		if not seen.has(src):
+			seen[src] = true
+			material(k)
+
+
 static func has(key: String) -> bool:
 	warm()
 	return _own.has(key) or ShopModels.has(key)
