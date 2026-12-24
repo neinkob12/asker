@@ -1026,7 +1026,7 @@ func _cruise(v: TrafficVeh) -> float:
 		"scooter":
 			return B.SCOOTER_SPEED * v.pace * speed_scale
 		"police", "ambulance", "fire":
-			return minf(net.speed[v.lane] * B.EM_SPEED_FACTOR, B.EM_SPEED_MAX)
+			return minf(net.speed[v.lane] * B.EM_SPEED_FACTOR, B.EM_SPEED_MAX) * minf(v.pace, 1.0)      # unter 1 nur mit plattem Reifen (Auftrag 67)
 		_:
 			return minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale
 

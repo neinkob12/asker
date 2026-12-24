@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode cull_back;
 
 #include "common.gdshaderinc"
+#include "nassglas.gdshaderinc"
 
 uniform vec4 hits[16];
 uniform int hit_count = 0;
@@ -35,7 +36,13 @@ uniform vec4 face[4];                            // Blickrichtung, w = 1: Augen 
 uniform vec4 wound[8];                           // Ort und Größe
 uniform int wound_count = 0;
 
+instance uniform float blatt : instance_index(2) = 0.0;     // 1 = Scheibe einer offenen Tür: dahinter sitzt niemand
+
 varying vec3 v_local;
+varying vec3 v_normal;
+varying flat float v_schmutz;
+varying flat float v_an;
+varying flat float v_blatt;
 varying vec3 v_eye;
 varying flat int v_pane;
 
@@ -43,6 +50,10 @@ const vec3 MILCH = vec3(0.62, 0.70, 0.70);
 
 void vertex() {
 	v_local = VERTEX;
+	v_normal = NORMAL;
+	v_schmutz = schmutz;
+	v_an = wischen;
+	v_blatt = blatt;
 	v_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	v_pane = int(UV2.x + 0.5);
 }
@@ -281,11 +292,16 @@ void fragment() {
 	}
 	// Glas wie die heile Scheibe, Scherben kippen leicht (heller, dunkler), Kanten milchig
 	float weiss = clamp(max(riss * 0.85, milch), 0.0, 1.0);
-	ALBEDO = mix(vec3(0.045, 0.06, 0.075) * (1.0 + clamp(ton, -0.6, 1.2)), MILCH, weiss);
+	float film;
+	float nass;
+	float schleier;
+	vec3 kipp;
+	nasse_scheibe(v_local, normalize(v_normal), -VERTEX.z, v_schmutz, v_an, TIME, film, nass, schleier, kipp);
+	ALBEDO = mix(mix(w_farbe * COLOR.rgb * (1.0 + clamp(ton, -0.6, 1.2)), MILCH, weiss), vec3(0.30, 0.28, 0.25), film);
 	METALLIC = 0.2 * (1.0 - weiss);
-	ROUGHNESS = mix(0.07 + 0.1 * abs(ton), 0.65, weiss);
-	SPECULAR = 0.6;
-	NORMAL = normalize(NORMAL + (vec3(hash11(ton * 91.0), hash11(ton * 57.0 + 3.0), 0.5) - 0.5) * 0.10 * min(abs(ton) * 3.0, 1.0));
+	ROUGHNESS = clamp(mix(0.06 + 0.1 * abs(ton), 0.65, weiss) + film * 0.6 + schleier * 1.2, 0.0, 1.0);
+	SPECULAR = mix(0.9, 0.6, weiss) * (1.0 - film);
+	NORMAL = normalize(NORMAL + (vec3(hash11(ton * 91.0), hash11(ton * 57.0 + 3.0), 0.5) - 0.5) * 0.10 * min(abs(ton) * 3.0, 1.0) + (VIEW_MATRIX * MODEL_MATRIX * vec4(kipp, 0.0)).xyz);
 	// Blut innen an der Scheibe: Spritzer mit Tropfen, die herunterlaufen
 	float blut = 0.0;
 	for (int i = 0; i < spat_count; i++) {
@@ -304,7 +320,7 @@ void fragment() {
 		float lauf = r * 1.7 * hash21(vec2(bahn, float(i) + 3.0));
 		blut = max(blut, step(abs(q.x), r * 0.4) * step(0.62, hash21(vec2(bahn, float(i) + 40.0))) * step(-lauf, q.y) * step(q.y, 0.0) * smoothstep(0.30, 0.12, abs(fract(q.x * 38.0) - 0.5)));
 	}
-	float durch = see * (1.0 - smoothstep(15.0, 27.0, length(v_local - v_eye))) * (1.0 - weiss) * (0.35 + 0.65 * clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	float durch = (1.0 - v_blatt) * (1.0 - film) * see * (1.0 - smoothstep(15.0, 27.0, length(v_local - v_eye))) * (1.0 - weiss) * (0.35 + 0.65 * clamp(dot(NORMAL, VIEW), 0.0, 1.0));
 	if (loch > 0.001 || durch > 0.01) {
 		vec3 n;
 		vec3 rd = normalize(v_local - v_eye);
@@ -318,6 +334,7 @@ void fragment() {
 		SPECULAR *= 1.0 - loch * 0.8;
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz, loch));
 	}
+	ALBEDO += vec3(nass) * vec3(0.75, 0.82, 0.88) * (1.0 - loch);              // Tropfen liegen außen, vor den Leuten
 	blut *= 1.0 - loch;
 	ALBEDO = mix(ALBEDO, vec3(0.095, 0.003, 0.004), blut * 0.94);
 	METALLIC *= 1.0 - blut;

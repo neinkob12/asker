@@ -36,6 +36,14 @@ var glass := CarGlass.new()                   # Zustand jeder Scheibe (Auftrag 6
 var _charred := false
 var shell: ArrayMesh                           # ausgebranntes Gerippe (Auftrag 66, `CarWreck`): Beulen ändern daran nichts mehr
 var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
+var cut: PanelCut                              # Fugen des Modells (Auftrag 67), null = keine
+var open_parts := {}                           # Teile, die lose am Scharnier hängen (`PanelRig`): nicht mehr im Netz der Karosserie
+var panel_meshes := {}:                        # ... sondern hier, mit denselben Beulen; wie `mesh` erst gebaut, wenn jemand liest
+	get:
+		if _stale and shell == null:
+			_stale = false
+			_build()
+		return panel_meshes
 var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
@@ -118,7 +126,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 				_surfaces.append({"arrays": a2, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m2, "name": name})
 			continue
 		var m: Material = mat
-		if m is ShaderMaterial:
+		if CarModels.is_paint(m):
 			m = (m as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
 			_paints.append(m)
@@ -156,8 +164,13 @@ static var _waiting: Array = []        # [CarDamage, MeshInstance3D]: Autos, der
 
 
 ## Zeigt den neuen Stand am Auto: noch vor dem nächsten Bild. Beschädigt ein Knall viele Autos zugleich, kommt das erste sofort dran und
-## die übrigen in den nächsten Bildern, sonst stünde das Spiel kurz.
-func show_on(mi: MeshInstance3D) -> void:
+## die übrigen in den nächsten Bildern, sonst stünde das Spiel kurz. Lose Türen und Hauben (`PanelRig`) ziehen im selben Schritt mit.
+## `now`: sofort, für ein Teil, das gerade auf- oder zugeht (sonst fehlte es ein Bild lang).
+func show_on(mi: MeshInstance3D, now := false) -> void:
+	if now:
+		_waiting = _waiting.filter(func(w: Array) -> bool: return w[0] != self)
+		_show(self, mi)
+		return
 	for w: Array in _waiting:
 		if w[0] == self:
 			return
@@ -172,11 +185,18 @@ static func _show_waiting() -> void:
 	while not _waiting.is_empty():
 		var w: Array = _waiting.pop_front()
 		if is_instance_valid(w[1]):
-			(w[1] as MeshInstance3D).mesh = (w[0] as CarDamage).mesh
+			_show(w[0], w[1])
 			if Time.get_ticks_usec() - t0 > SHOW_BUDGET_US:
 				break
 	if _waiting.is_empty():
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_show_waiting)
+
+
+static func _show(damage: CarDamage, mi: MeshInstance3D) -> void:
+	mi.mesh = damage.mesh
+	var rig := mi.get_node_or_null("Klappen")
+	if rig != null:
+		rig.call("take_meshes")
 
 
 func _build() -> void:
@@ -191,6 +211,12 @@ func _build() -> void:
 		rear_lim = minf(trunk_front_z, size.z * 0.5 - 0.42)
 	var any_lost := not _lost.is_empty()
 	var shards: Array = []
+	var off := {}
+	if cut != null and not (open_parts.is_empty() and _lost.is_empty()):
+		off = open_parts.duplicate()
+		off.merge(_lost)
+	var pieces := {}
+	panel_meshes.clear()
 	for sf in _surfaces:
 		var arrays: Array = sf["arrays"]
 		var cur: PackedVector3Array = sf["cur"]
@@ -218,11 +244,29 @@ func _build() -> void:
 			arrays[Mesh.ARRAY_TEX_UV] = glass.layout["uv"]
 			arrays[Mesh.ARRAY_TEX_UV2] = glass.layout["uv2"]
 			shards = glass.shard_arrays(shaped)
+		if not off.is_empty():
+			for kind: String in open_parts:
+				var part := cut.panel_arrays(sf["name"], arrays, kind)
+				if sf["name"] == "glass" and glass.damaged():
+					part = glass.without_open(part)
+				if part.is_empty():
+					continue
+				if not pieces.has(kind):
+					pieces[kind] = []
+					panel_meshes[kind] = ArrayMesh.new()
+				(pieces[kind] as Array).append(part)
+				PanelCut._add(panel_meshes[kind], part, sf["name"], mat)
+			arrays = arrays.duplicate()
+			arrays[Mesh.ARRAY_INDEX] = cut.body_index(sf["name"], arrays[Mesh.ARRAY_INDEX], cur.size(), off)
+			if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+				continue
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var s := out.get_surface_count() - 1
 		out.surface_set_name(s, sf["name"])
 		if mat != null:
 			out.surface_set_material(s, mat)
+	for kind: String in pieces:
+		PanelCut.add_liner(panel_meshes[kind], pieces[kind], PanelCut.liner_tint(kind, _paint_color))
 	if not shards.is_empty():
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shards)
 		out.surface_set_name(out.get_surface_count() - 1, "splitter")
@@ -391,6 +435,7 @@ func reset() -> void:
 	_bend_front = 0.0
 	_bend_rear = 0.0
 	_lost.clear()
+	open_parts.clear()
 	for m in _paints:
 		(m as ShaderMaterial).set_shader_parameter("tint", _paint_color)
 	rebuild()
@@ -463,6 +508,8 @@ func _gaps(v: Vector3) -> Vector3:
 		p.z = fz + 0.34
 	if _lost.has("bumper_r") and p.z > rz - 0.34 and p.y < low:
 		p.z = rz - 0.34
+	if cut != null:
+		return p                              # Türen fehlen wirklich (Auftrag 67), dahinter liegt der Innenraum
 	var door_lo := hood_back_z + 0.35
 	var door_hi := trunk_front_z - 0.35
 	if p.z > door_lo and p.z < door_hi and p.y > base_y + 0.3 and p.y < base_y + size.y * 0.62:

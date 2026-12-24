@@ -83,7 +83,7 @@ static func _of(model: String) -> Dictionary:
 	var n_all := 0
 	for s in body.get_surface_count():
 		var part := body.surface_get_name(s)
-		var is_paint := body.surface_get_material(s) is ShaderMaterial and part != "glass"
+		var is_paint := CarModels.is_paint(body.surface_get_material(s)) and part != "glass"
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var n := 0

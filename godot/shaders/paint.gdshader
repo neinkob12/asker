@@ -11,19 +11,26 @@ uniform vec3 tint : source_color = vec3(0.5, 0.5, 0.5);
 uniform sampler2D folie : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 folie_feld = vec4(0.0);
 uniform vec3 folie_haube = vec3(0.0);
+// Schmutz (0 frisch gewaschen bis 1): fahrende Autos je Instanz (`scripts/details/car_weather.gd`), geparkte fest aus ihrem Ort (Auftrag 67)
+instance uniform float schmutz : instance_index(0) = 0.35;
+varying flat float v_schmutz;
 varying vec3 v_tint;
 varying vec3 v_world;
 varying vec3 v_teil;
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "tropfen.gdshaderinc"
 
 void vertex() {
 	v_tint = tint;
 	v_teil = VERTEX;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_schmutz = schmutz;
 	if (dot(INSTANCE_CUSTOM.rgb, INSTANCE_CUSTOM.rgb) > 0.0001) {
 		v_tint = INSTANCE_CUSTOM.rgb;
+		float z = hash21(floor(MODEL_MATRIX[3].xz * 4.0));
+		v_schmutz = 0.12 + 0.75 * z * z;
 	}
 }
 
@@ -37,6 +44,11 @@ void fragment() {
 	float facing = dot(n, VIEW);
 	if (facing < 0.02) {                     // weiche Normale am Umriss, die schon wegzeigt: bis zur Kante zurückdrehen
 		n = normalize(n + VIEW * (0.02 - facing));
+	}
+	vec3 netz = vec3(0.0);
+	if (wetter_nass > 0.02) {
+		netz = nasses_blech(v_teil, normalize((inverse(VIEW_MATRIX * MODEL_MATRIX) * vec4(n, 0.0)).xyz), -VERTEX.z, TIME);
+		n = normalize(n + (VIEW_MATRIX * MODEL_MATRIX * vec4(netz, 0.0)).xyz);
 	}
 	NORMAL = n;
 	vec3 lack = v_tint;
@@ -63,10 +75,14 @@ void fragment() {
 		vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
 		float f = schlick(0.06, dot(NORMAL, VIEW));
 		EMISSION = stadt_spiegel(r) * f * 0.9 * probe * COLOR.r;
-		float staub = (1.0 - smoothstep(0.2, 0.75, v_world.y)) * (0.35 + 0.5 * vnoise(v_world.xz * 3.0 + v_world.y * 5.0));
-		ALBEDO = mix(ALBEDO, vec3(0.16, 0.145, 0.125), staub * 0.55 * probe);
+		float fleck = 0.35 + 0.5 * vnoise(v_world.xz * 3.0 + v_world.y * 5.0);
+		float staub = (1.0 - smoothstep(0.2, 0.62 + 0.4 * v_schmutz, v_world.y)) * fleck * clamp(v_schmutz * 2.86, 0.0, 1.7);
+		// stark verschmutzt: ein Schleier überall und Spritzer an den Flanken, Regen macht ihn dunkler und dünner
+		float spritzer = smoothstep(0.62, 0.72, vnoise(v_teil.zy * vec2(26.0, 34.0))) * (1.0 - smoothstep(0.35, 1.15, v_world.y));
+		staub = clamp(staub + max(v_schmutz - 0.4, 0.0) * (0.55 * fleck + 0.9 * spritzer), 0.0, 1.0) * (1.0 - 0.45 * wetter_nass);
+		ALBEDO = mix(ALBEDO, vec3(0.16, 0.145, 0.125) * (1.0 - 0.4 * wetter_nass), staub * 0.55 * probe);
 		METALLIC = mix(0.25, 0.4 * (1.0 - staub), probe);
-		ROUGHNESS = mix(0.3, mix(0.28, 0.75, staub), probe);
+		ROUGHNESS = mix(0.3, mix(mix(0.28, 0.16, wetter_nass), 0.75, staub * (1.0 - 0.7 * wetter_nass)), probe);
 		CLEARCOAT = mix(0.4, 0.8 * (1.0 - staub), probe);
 	}
 }
