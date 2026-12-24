@@ -6,15 +6,15 @@ ein Teil davon und lässt sich einzeln abschalten (`-- --details=…`). Beschrei
 | Punkt | Stand | Anmerkung |
 |---|---|---|
 | Schaufenster und Hausfenster zerbrechen | fertig | Schuss, Wurf, Auto, Explosion; Alarm, Straftat, am nächsten Morgen repariert |
-| Schwarze Bremsspuren, Qualm, Quietschen | in Arbeit (Teil 1) | Zweig `wt-cars` |
-| Reifen zerschießen | in Arbeit (Teil 1) | Zweig `wt-cars` |
-| Türen, Haube, Kofferraum; Tür des Streifenwagens | in Arbeit (Teil 1) | Zweig `wt-cars` |
-| Zweiräder brennen | in Arbeit (Teil 1) | Zweig `wt-cars` |
-| Rhein: fallen, schwimmen, versinken, treiben; Pfützen | in Arbeit (Teil 1) | Zweig `wt-water` |
+| Schwarze Bremsspuren, Qualm, Quietschen | fertig | |
+| Reifen zerschießen | fertig | |
+| Türen, Haube, Kofferraum; Tür des Streifenwagens | fertig | |
+| Zweiräder brennen | fertig | |
+| Rhein: fallen, schwimmen, versinken, treiben; Pfützen | fertig | kein Ertrinken, kein Tauchen, das andere Ufer erreicht man nicht |
 | Hydrant, Laternen, Funken, Stromausfall | fertig | Schaltkasten schließt kurz, Laternen gehen nacheinander aus |
-| Fahnen und Decken im Wind | fertig | Laub und Papier hinter Autos gehören dazu |
+| Fahnen, Decken und Wäsche im Wind | fertig | Laub und Papier hinter Autos gehören dazu |
 | Markisen und Schilder schaukeln | offen | Fronten sind ein gemeinsames Netz; dafür müsste der Bau die Stoffkanten markieren |
-| Regen auf der Scheibe, Wischer, Schmutz, Waschen | fertig für Autos | Busse und Bahnen haben noch feste Wischer; Schmutz steht nicht im Spielstand |
+| Regen auf der Scheibe, Wischer, Schmutz, Waschen | fertig für Autos | Busse und Bahnen haben noch feste Wischer; Schmutz steht im Spielstand |
 | Wolken, Sonne, Mond, Sterne | fertig | |
 | Licht in Wohnungen, Zimmer dahinter | gab es schon | abends nach und nach an und aus, Fernseher flackert |
 | Nebel am Rhein | fertig | morgens und bei Nebelwetter |

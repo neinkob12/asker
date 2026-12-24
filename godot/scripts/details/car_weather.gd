@@ -56,10 +56,15 @@ func _set_dirt(car: Node, value: float) -> void:
 	_write(car, "schmutz", snappedf(dirt_of(car), 0.01))
 
 
+## Nur, was es noch gibt: Zwischen zwei Suchläufen kann ein Auto verschwinden, und schon das Zuweisen an eine getippte Variable wäre ein Fehler.
+func _alive() -> Array:
+	return _near.filter(func(c: Variant) -> bool: return is_instance_valid(c))
+
+
 func _on_douse(d: Dictionary) -> void:
 	if String(d.get("kind", "")) != "water":
 		return
-	for car: Node3D in _near:
+	for car: Node3D in _alive():
 		if is_instance_valid(car) and car.global_position.distance_to(d["pos"]) < float(d.get("radius", 1.0)) + 1.6:
 			wash(car, FOUNTAIN_WASH * float(d.get("amount", 1.0)))
 
@@ -103,9 +108,7 @@ func tick(delta: float) -> void:
 
 func _switch() -> void:
 	var n := 0
-	for car: Node in _near:
-		if not is_instance_valid(car):
-			continue
+	for car: Node in _alive():
 		var on := _rain > RAIN_FROM and _runs(car)
 		_write(car, "wischen", 1.0 if on else 0.0)
 		n += int(on)
@@ -150,7 +153,6 @@ func clear() -> void:
 
 
 func _all_near(value: float) -> String:
-	for car: Node in _near:
-		if is_instance_valid(car):
-			_set_dirt(car, value)
+	for car: Node in _alive():
+		_set_dirt(car, value)
 	return "%d Autos in der Nähe" % _near.size()

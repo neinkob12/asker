@@ -358,11 +358,14 @@ func _air(sys: Node) -> void:
 			who = p
 	main.player.global_position = who.global_position + Vector3(3, 0.3, 0)
 	await frames(240)
-	for v: Node3D in sys.cars():
-		if air._runs(v):
-			main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
+	for i in 12:                             # die Autos fahren weiter: hinterher, bis eines nah ist
+		for v: Node3D in sys.cars():
+			if v.get("veh") != null and v.veh.model in load("res://scripts/car_models.gd").NAMES:
+				main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
+				break
+		await frames(40)
+		if i > 1 and sys.parts["beams"].stats["beams"] > 0:
 			break
-	await frames(120)
 	ok(sys.parts["beams"].stats["beams"] > 0 and sys.parts["beams"].stats["beams"] <= 32, "Scheinwerfer ziehen Lichtkegel (%d)" % sys.parts["beams"].stats["beams"])
 	ok(air.stats["gully"] > 5, "nachts dampft der Gully (%d)" % air.stats["gully"])
 	ok(air.stats["breath"] > 0, "und die Leute hauchen (%d)" % air.stats["breath"])
