@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CENTER, REACH = np.array([-3.0, 18.0]), 82.0
 GRID = 0.5
 ART = 2048
+CELL = 40.0
 FLOOR = 0.14
 
 
@@ -292,7 +293,7 @@ def main():
         w["blick"] = seen(w, tris)
         w["wert"] = 10 + float((w["blick"] * w["mask"]).sum()) * GRID * GRID / (15 + w["d"])
     todo.sort(key=lambda w: -w["wert"])
-    nets, spots, painted = {}, [], 0
+    nets, tiles, spots, painted = {}, {}, [], 0
     for i, w in enumerate(todo):
         rng = random.Random(w["nr"])
         net, art, green = bm.Net(), bm.Net(), bm.Net()
@@ -397,13 +398,19 @@ def main():
             art.card(at(u, v - 1.15, 0.009), 0.9, 1.5, cells["fahne"], yaw, lay=1, cut=0.0)
             take(u, v, 1.0)
             what.append("Klima")
-        mid = w["p"] + w["a"] * w["w"] / 2 + np.array([0, w["h"] / 2, 0])
+        mid = w["p"] + w["a"] * w["w"] / 2
+        cell = (int(mid[0] // CELL), int(mid[2] // CELL))
         for kind, x in (("rohr", net), ("bild", art), ("efeu", green)):
             if x.count:
-                p = x.parts()
-                nets[f"{kind}_{i}"] = (p[0] - mid.astype(np.float32), *p[1:])
-                nets[f"{kind}_{i}@"] = mid
+                tiles.setdefault((kind, *cell), []).append(x.parts())
         print(f"{w['nr']:5d} {w['p'].round(1)} {w['w']:.1f} x {w['h']:.1f} m, frei {w['frei']:.0f} m², Wert {w['wert']:.2f}: {', '.join(what)}")
+    for (kind, i, j), parts in tiles.items():                    # eine Kachel ist ein Netz: sonst kostet jede Wand drei eigene Aufrufe
+        shift = np.cumsum([0] + [len(p[0]) for p in parts[:-1]])
+        name, mid = f"{kind}_{i}_{j}", np.array([(i + 0.5) * CELL, 8.0, (j + 0.5) * CELL], np.float32)
+        nets[name] = [np.concatenate([p[k] + (shift[q] if k == 5 else 0) for q, p in enumerate(parts)]) for k in range(len(parts[0]))]
+        nets[name][0] = nets[name][0] - mid
+        nets[name + "@"] = mid
+        print(name, len(nets[name][5]), "Dreiecke")
     bm.write(nets, str(ROOT / "data/platz_waende.bin"), side_table=True)
     (ROOT / "data/platz_waende.json").write_text(json.dumps(spots, separators=(",", ":")))
     print(len(spots), "Geräte,", painted, "Werbungen")

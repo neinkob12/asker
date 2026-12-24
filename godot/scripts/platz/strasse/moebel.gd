@@ -7,6 +7,7 @@ extends Node3D
 const DATA := "res://data/platz_moebel.bin"
 const CENTER := Vector3(-3.0, 0.0, 18.0)
 const REACH := 90.0                       # m um die Platzmitte
+const CHAIR_FAR := 20.0                   # m: ab hier der einfache Stuhl (der Schatten kommt immer von ihm)
 const SEE := 62.0                         # m Sichtweite (Obst und Kleinteile), Tische und Stühle weiter
 const FRUITS := {"apfel": 0x3024CE, "orange": 0x228AE8, "zitrone": 0x3EC4DE, "limette": 0x38A67A, "granat": 0x603470, "avocado": 0x3A7C4A}      # 0xBBGGRR
 
@@ -32,9 +33,22 @@ func setup(g: Node) -> void:
 func apply(on: bool) -> void:
 	_on = on
 	if on and _task == -1 and meshes.is_empty():
-		_task = PoolWait.add(PlatzFronten._build.bind(DATA, _fresh), "Platz: Möbel")
+		_task = PoolWait.add(_read.bind(_fresh), "Platz: Möbel")
 	if not on:
 		_undress()
+
+
+## Im Hintergrund: Datei lesen und gröbere Stufen rechnen. Ohne sie kosten allein die Obstkisten so viel wie ein ganzes Haus.
+static func _read(list: Array, file := DATA) -> void:
+	PlatzFronten._build(file, list)
+	for d: Array in list:
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, d[2])
+		im.generate_lods(60.0, 60.0, [])
+		var lods := {}
+		for i in im.get_surface_lod_count(0):
+			lods[im.get_surface_lod_size(0, i)] = im.get_surface_lod_indices(0, i)
+		d.append(lods)
 
 
 func finish() -> void:
@@ -96,6 +110,8 @@ func _link() -> void:
 
 func _mesh_node(what: String, at: Transform3D, parent: Node, see := SEE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
+	if what.begins_with("kiste_"):          # Obst steht auf den Körben, deren Schatten reicht
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.mesh = meshes[what]
 	mi.material_override = material()
 	mi.transform = at
@@ -183,7 +199,7 @@ func _look(p: Dictionary) -> String:
 	return "stuhl" if p["kind"] == "chair" else _table(p)
 
 
-const CHAIR := Transform3D(Basis(Vector3(0.88, 0, 0), Vector3(0, 0.98, 0), Vector3(0, 0, 0.88)), Vector3(0, 0, -0.03))
+const CHAIR := Transform3D(Basis(Vector3(0.95, 0, 0), Vector3(0, 1.14, 0), Vector3(0, 0, 0.92)), Vector3(0, 0, -0.09))      # Sitz auf 44 cm wie der alte, sonst schweben die Gäste
 
 
 func _place_of(p: Dictionary) -> Transform3D:
@@ -191,27 +207,43 @@ func _place_of(p: Dictionary) -> Transform3D:
 
 
 func _furnish() -> void:
-	var lists := {}
+	var lists := {}                          # je Lokal ein Paket: So nimmt jedes die Stufe, die zu seiner Entfernung passt
 	for p: Dictionary in shops.pieces:
-		if _flat((p["xf"] as Transform3D).origin) < REACH:
-			(lists.get_or_add(_look(p), []) as Array).append(p)
-	for what: String in lists:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = meshes[what]
-		mm.instance_count = (lists[what] as Array).size()
-		var node := MultiMeshInstance3D.new()
-		node.name = what.capitalize()
-		node.multimesh = mm
-		node.material_override = material()
-		add_child(node)
-		_multi.append(node)
-		for i in mm.instance_count:
-			var p: Dictionary = lists[what][i]
-			mm.set_instance_color(i, Color.WHITE)
-			_pieces.append({"piece": p, "mm": mm, "nr": i, "shown": null})
-			shops.replace_piece(p, true)
+		var at := (p["xf"] as Transform3D).origin
+		if _flat(at) < REACH:
+			(lists.get_or_add([_look(p), floori(at.x / 12.0), floori(at.z / 12.0)], []) as Array).append(p)
+	for key: Array in lists:
+		var list: Array = lists[key]
+		var center := Vector3.ZERO
+		for p: Dictionary in list:
+			center += (p["xf"] as Transform3D).origin / list.size()
+		var packs: Array[MultiMesh] = []
+		if key[0] == "stuhl":
+			packs.append(_pack("stuhl", list.size(), center, 0.0, CHAIR_FAR, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+			packs.append(_pack("stuhl_fern", list.size(), center, 0.0, CHAIR_FAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
+			packs.append(_pack("stuhl_fern", list.size(), center, CHAIR_FAR, 0.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+		else:
+			packs.append(_pack(key[0], list.size(), center, 0.0, 0.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+		for i in list.size():
+			_pieces.append({"piece": list[i], "mm": packs, "nr": i, "shown": null, "center": center})
+			shops.replace_piece(list[i], true)
+
+
+func _pack(what: String, count: int, center: Vector3, from: float, to: float, shadow: GeometryInstance3D.ShadowCastingSetting) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = meshes[what]
+	mm.instance_count = count
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = material()
+	node.position = center
+	node.cast_shadow = shadow
+	node.visibility_range_begin = from
+	node.visibility_range_end = to
+	add_child(node)
+	_multi.append(node)
+	return mm
 
 
 func _dress_piece(id: int) -> void:
@@ -268,7 +300,9 @@ func _follow() -> void:
 		if e["shown"] != stands:
 			e["shown"] = stands
 			var xf := (p["xf"] as Transform3D) * _place_of(p)
-			(e["mm"] as MultiMesh).set_instance_transform(e["nr"], xf if stands else Transform3D(Basis.from_scale(Vector3.ZERO), xf.origin))
+			xf.origin -= e["center"]
+			for mm: MultiMesh in e["mm"]:
+				mm.set_instance_transform(e["nr"], xf if stands else Transform3D(Basis.from_scale(Vector3.ZERO), xf.origin))
 
 
 func _undress() -> void:

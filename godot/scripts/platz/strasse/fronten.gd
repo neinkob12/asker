@@ -91,7 +91,7 @@ static func step(list: Array, ms := 3.0) -> bool:
 			if Time.get_ticks_usec() > until:
 				return false
 			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d[2])
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d[2], [], d[4] if d.size() > 4 else {})
 			d[2] = mesh
 	return true
 

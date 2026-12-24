@@ -5,7 +5,7 @@ extends Node3D
 
 const DATA := "res://data/platz_waende"
 const ART := "res://assets/platz/strasse/"
-const SEE := {"rohr": 75.0, "bild": 170.0, "efeu": 150.0}       # m Sichtweite je Art
+const SEE := {"rohr": 80.0, "bild": 170.0, "efeu": 110.0}       # m Sichtweite je Art
 
 var _task := -1
 var _fresh: Array = []
@@ -19,7 +19,7 @@ func setup(_g: Node) -> void:
 func apply(on: bool) -> void:
 	visible = on
 	if on and not _built and _task == -1:
-		_task = PoolWait.add(PlatzFronten._build.bind(DATA + ".bin", _fresh), "Platz: Wände")
+		_task = PoolWait.add(PlatzMoebel._read.bind(_fresh, DATA + ".bin"), "Platz: Wände")
 
 
 func finish() -> void:
@@ -49,7 +49,7 @@ func _place() -> void:
 		mi.mesh = d[2]
 		mi.position = d[1]
 		mi.material_override = mats[kind]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "bild" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "efeu" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # Rohre und Kabel sind zu dünn, um den Preis wert zu sein
 		mi.visibility_range_end = SEE[kind]
 		add_child(mi)
 	_fresh.clear()
@@ -79,7 +79,7 @@ func check() -> Array[String]:
 	finish()
 	tick(0.0)
 	var out: Array[String] = []
-	if get_child_count() < 60:
+	if get_child_count() < 40:
 		out.append("Wände: nur %d Stücke" % get_child_count())
 	return out
 

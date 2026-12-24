@@ -731,7 +731,7 @@ def crate_base(kind):
     """Unterbau der Obstauslage: umgedrehte grüne Kisten (`crates`) oder ein Holzgestell (`fruit`)."""
     n = Net()
     if kind == "crates":
-        c = ph("plastic_crate_02", 620)
+        c = ph("plastic_crate_02", 380)
         sz = size_of(c)
         for k in range(3):
             for r in range(2):
@@ -884,10 +884,29 @@ def main():
     nets["unter_crates"], nets["unter_fruit"] = crate_base("crates"), crate_base("fruit")
     for kind in ("holz", "hell", "dunkel"):
         nets[f"tisch_{kind}"] = table(kind)
-    nets["stuhl"] = Net().put(ph("outdoor_table_chair_set_01", 1500, "outdoor_table_chair_set_01_chair_01"))
+    nets["stuhl"], nets["stuhl_fern"] = chair()
     walls(nets)
     write(nets, os.path.join(GODOT, "data", "platz_moebel.bin"))
     sheets(own)
+
+
+def chair():
+    """Klappstuhl, Lehne bei -z wie der alte (front_models.gd); die Vorlage steht schräg im Raum. Dazu eine einfache Form für Ferne und Schatten."""
+    a = ph("outdoor_table_chair_set_01", 1500, "outdoor_table_chair_set_01_chair_01")
+    turned = Net().put(a, yaw=math.radians(159.9)).parts()[0]
+    mid = (turned.min(0) + turned.max(0)) / 2
+    near = Net().put(a, at=(-mid[0], 0, -mid[2]), yaw=math.radians(159.9))
+    far, wood, iron = Net(), (192, 128, 78), (46, 46, 48)
+
+    def block(c, size, col, tilt=0.0):
+        far.box(c, size, col, bevel=0.0, tilt=tilt)
+    for x in (-0.195, 0.195):
+        far.tube((x, 0, 0.26), (x, 0.86, -0.27), 0.013, iron, 4)
+        far.tube((x, 0, -0.17), (x, 0.38, 0.26), 0.013, iron, 4)
+    block((0, 0.385, 0.1), (0.38, 0.018, 0.34), wood)
+    for y in (0.58, 0.68, 0.81):
+        block((0, y, 0.26 - 0.616 * y), (0.39, 0.07, 0.014), wood, tilt=-0.55)
+    return near, far
 
 
 def walls(nets):
