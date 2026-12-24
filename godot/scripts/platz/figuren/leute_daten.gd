@@ -7,14 +7,14 @@ const DIR := "res://assets/platz/leute/"
 
 ## Mensch -> Haut, Augen (Kachel), Haar, Bart. `age` 0 jung, 1 mittel, 2 alt; `shade` 0 hell, 1 mittel, 2 dunkel (wie in `PersonLook`)
 const BODIES := {
-	"m1": {"sex": "m", "age": 1, "shade": 0, "skin": "m_mittel", "tone": Vector3(0.93, 0.88, 0.85), "eye": 4, "hair": Color(0.115, 0.075, 0.05), "stubble": 0.55},
-	"m2": {"sex": "m", "age": 0, "shade": 2, "skin": "m_dunkel", "tone": Vector3(1.0, 0.96, 0.92), "eye": 0, "hair": Color(0.02, 0.016, 0.014), "stubble": 0.35},
-	"m3": {"sex": "m", "age": 2, "shade": 0, "skin": "m_alt", "tone": Vector3(0.95, 0.90, 0.87), "eye": 1, "hair": Color(0.40, 0.385, 0.365), "stubble": 0.5, "grey": 0.4},
-	"m4": {"sex": "m", "age": 0, "shade": 1, "skin": "m_olive", "tone": Vector3(0.80, 0.70, 0.60), "eye": 0, "hair": Color(0.045, 0.033, 0.026), "stubble": 1.0},
-	"f1": {"sex": "f", "braue": 0.62, "age": 0, "shade": 0, "skin": "f_hell", "tone": Vector3(0.96, 0.89, 0.85), "eye": 3, "hair": Color(0.20, 0.13, 0.08), "stubble": 0.0},
-	"f2": {"sex": "f", "braue": 0.62, "age": 1, "shade": 2, "skin": "f_dunkel", "tone": Vector3(1.0, 0.96, 0.92), "eye": 0, "hair": Color(0.025, 0.018, 0.015), "stubble": 0.0},
-	"f3": {"sex": "f", "braue": 0.62, "age": 2, "shade": 0, "skin": "f_alt", "tone": Vector3(0.95, 0.90, 0.87), "eye": 2, "hair": Color(0.48, 0.45, 0.41), "stubble": 0.0, "grey": 0.6},
-	"f4": {"sex": "f", "braue": 0.62, "age": 0, "shade": 1, "skin": "f_asia", "tone": Vector3(0.95, 0.89, 0.82), "eye": 0, "hair": Color(0.035, 0.028, 0.026), "stubble": 0.0},
+	"m1": {"sex": "m", "age": 1, "shade": 0, "skin": "m_mittel", "tone": Vector3(0.78, 0.72, 0.68), "eye": 4, "hair": Color(0.115, 0.075, 0.05), "stubble": 0.55},
+	"m2": {"sex": "m", "age": 0, "shade": 2, "skin": "m_dunkel", "tone": Vector3(0.84, 0.79, 0.74), "eye": 0, "hair": Color(0.02, 0.016, 0.014), "stubble": 0.35},
+	"m3": {"sex": "m", "age": 2, "shade": 0, "skin": "m_alt", "tone": Vector3(0.80, 0.74, 0.70), "eye": 1, "hair": Color(0.40, 0.385, 0.365), "stubble": 0.5, "grey": 0.4},
+	"m4": {"sex": "m", "age": 0, "shade": 1, "skin": "m_olive", "tone": Vector3(0.67, 0.57, 0.48), "eye": 0, "hair": Color(0.045, 0.033, 0.026), "stubble": 1.0},
+	"f1": {"sex": "f", "braue": 0.62, "age": 0, "shade": 0, "skin": "f_hell", "tone": Vector3(0.81, 0.73, 0.68), "eye": 3, "hair": Color(0.20, 0.13, 0.08), "stubble": 0.0},
+	"f2": {"sex": "f", "braue": 0.62, "age": 1, "shade": 2, "skin": "f_dunkel", "tone": Vector3(0.84, 0.79, 0.74), "eye": 0, "hair": Color(0.025, 0.018, 0.015), "stubble": 0.0},
+	"f3": {"sex": "f", "braue": 0.62, "age": 2, "shade": 0, "skin": "f_alt", "tone": Vector3(0.80, 0.74, 0.70), "eye": 2, "hair": Color(0.48, 0.45, 0.41), "stubble": 0.0, "grey": 0.6},
+	"f4": {"sex": "f", "braue": 0.62, "age": 0, "shade": 1, "skin": "f_asia", "tone": Vector3(0.80, 0.73, 0.66), "eye": 0, "hair": Color(0.035, 0.028, 0.026), "stubble": 0.0},
 }
 
 ## Stoffe: Bild -> Werte für leute_stoff.gdshader (`mitte` = Helligkeit des Bilds, druckt der Bau aus)

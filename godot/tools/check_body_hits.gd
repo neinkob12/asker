@@ -2,7 +2,7 @@ extends SceneTree
 ## Prüfung der Trefferflächen (Auftrag 65): Ein Raster von Strahlen gegen das echte, gezeichnete Netz und gegen `BodyHit`, in jeder Haltung
 ## und Statur; daneben die alte Kapsel. Zahlen: „daneben“ = Treffer ohne Haut dahinter, „durch“ = Haut ohne Treffer (je in % der Fläche des
 ## Körpers), „Rand“ = so weit neben der Haut trifft es höchstens noch (cm), „Teil“ = Strahlen, deren Körperteil stimmt.
-##   godot --headless --path godot --script tools/check_body_hits.gd [-- --bild=<Ordner>]     (Bild nur mit xvfb-run, siehe film_koerper)
+##   godot --headless --path godot --script tools/check_body_hits.gd [-- --leute] [-- --bild=<Ordner>]     (Bild nur mit xvfb-run, siehe film_koerper)
 
 const Lab = preload("res://tools/koerper_lab.gd")
 const STEP := 0.035
@@ -22,16 +22,25 @@ func ok(cond: bool, what: String) -> void:
 
 func _initialize() -> void:
 	await process_frame
+	LeuteModell.active = OS.get_cmdline_user_args().has("--leute")        # Auftrag 68: dasselbe mit den realistischen Leuten
 	lab = Lab.new()
 	await lab.setup(self, false)
 	await _poses()
 	print("Mittel: neu daneben %.1f %%, durch %.1f %% | alt daneben %.1f %%, durch %.1f %%" % [sums.neu_d / sums.n, sums.neu_l / sums.n, sums.alt_d / sums.n, sums.alt_l / sums.n])
 	ok(sums.neu_d / sums.n < 15.0 and worst.daneben < 20.0, "Schüsse daneben treffen kaum (schlechteste Haltung %.1f %%)" % worst.daneben)
-	ok(worst.rand <= 7.0, "ein Treffer liegt höchstens 7 cm neben der Haut (%.1f cm)" % worst.rand)
+	var most := 8.5 if LeuteModell.active else 7.0            # offene Mäntel und Kapuzen haben Mulden, die eine Hülle nicht kennt
+	ok(worst.rand <= most, "ein Treffer liegt höchstens so weit neben der Haut (%.1f cm)" % worst.rand)
 	ok(sums.neu_l / sums.n < 1.0 and worst.durch < 3.0, "auf sichtbare Haut trifft es immer (schlechteste Haltung %.1f %% durch)" % worst.durch)
 	ok(worst.teil > 85.0, "das Körperteil stimmt (schlechteste Haltung %.0f %%)" % worst.teil)
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+## Welcher realistische Mensch an diesem Skelett hängt.
+func _who(sk: Node) -> String:
+	while sk != null and not sk.has_meta("leute"):
+		sk = sk.get_parent()
+	return "" if sk == null else String(sk.get_meta("leute"))
 
 
 func _wait(n: int) -> void:
@@ -81,7 +90,7 @@ func _poses() -> void:
 ## Alle Dreiecke so, wie sie gerade gezeichnet werden (mit allen Aufsätzen), dazu die Gruppe jedes Dreiecks.
 func _skin(sk: Skeleton3D) -> Dictionary:
 	var mi := sk.find_child("Body", false, false) as MeshInstance3D
-	var arr := mi.mesh.surface_get_arrays(0)
+	var arr := mi.mesh.surface_get_arrays(0) if not mi.has_meta(LeuteModell.OLD) else LeuteModell.joined(_who(sk))
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 	var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]

@@ -21,6 +21,7 @@ func apply(on: bool) -> void:
 ## Holt alle Netze und Bilder einmal (im Ladebild bzw. im Pausenmenü), damit unterwegs nichts nachlädt.
 func _load_all() -> void:
 	_loaded = true
+	PoolWait.quiet()          # sonst wartet der Hauptfaden auf einen Laden, der gerade Netze anlegt, und der auf ihn: das Bild blieb stehen
 	for id: String in LeuteDaten.PEOPLE:
 		for lv in 3:
 			var m := LeuteModell.mesh(id, lv)

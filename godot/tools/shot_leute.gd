@@ -15,6 +15,8 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 	"oben": [Vector3(0.35, 1.55, 2.0), Vector3(0, 1.25, 0), 30.0],
 	"hand": [Vector3(0.75, 1.0, 0.9), Vector3(0.28, 0.85, 0.02), 24.0],
 	"fuss": [Vector3(0.5, 0.6, 1.5), Vector3(0, 0.12, 0.05), 28.0],
+	"handy": [Vector3(-0.75, 1.65, 0.55), Vector3(0.0, 1.22, 0.22), 40.0],
+	"handyvorn": [Vector3(0.15, 1.45, 1.5), Vector3(0.0, 1.3, 0.0), 32.0],
 	"gang": [Vector3(2.6, 1.35, 3.6), Vector3(0, 0.93, 0), 28.0],
 	"weit": [Vector3(0, 1.7, 14.0), Vector3(0, 0.95, 0), 12.0],
 	"fern": [Vector3(0, 1.7, 30.0), Vector3(0, 0.95, 0), 6.0],
@@ -23,7 +25,7 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 
 func _initialize() -> void:
 	var out := "/tmp"
-	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "roh": "1"}
+	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "roh": "1"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			o[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
@@ -65,6 +67,18 @@ func _initialize() -> void:
 							m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(q), [], {}, mi.mesh.surface_get_format(q))
 							m.surface_set_material(m.get_surface_count() - 1, mi.get_surface_override_material(q))
 					mi.mesh = m
+		if o["handy"] != "0":                    # schaut aufs Handy, wie `Pedestrian` es anbringt
+			var sk := p.find_child("Skeleton3D", true, false) as Skeleton3D
+			var pose := PhonePose.new()
+			pose.amount = 1.0
+			sk.add_child(pose)
+			var prop := BoneAttachment3D.new()
+			prop.bone_name = "DEF-hand.R"
+			prop.name = "HandyHand"
+			sk.add_child(prop)
+			var view := ItemLook.passer_phone()
+			view.position = Vector3(0, 0.05, 0.06)
+			prop.add_child(view)
 		people.append(p)
 	var cam := Camera3D.new()
 	cam.current = true
@@ -89,7 +103,7 @@ func _initialize() -> void:
 			(people[i].find_child("Skeleton3D", true, false) as Skeleton3D).advance(0.0)
 		for v in String(o["blick"]).split(","):
 			var c: Array = VIEWS[v]
-			var single: bool = v in ["gesicht", "nah", "dreiviertel", "seite", "hinten", "hand", "oben", "fuss", "gang"]
+			var single: bool = v in ["gesicht", "nah", "dreiviertel", "seite", "hinten", "hand", "oben", "fuss", "gang", "handy", "handyvorn"]
 			for i in (people.size() if single else 1):
 				var x := Vector3(people[i].position.x if single else 0.0, 0, 0)
 				var k := people[i].scale.y if single else 1.0

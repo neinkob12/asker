@@ -327,6 +327,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	# Handy in der rechten Hand (nur sichtbar, wenn die Figur darauf schaut)
 	phone_prop = BoneAttachment3D.new()
 	phone_prop.bone_name = "DEF-hand.R"
+	phone_prop.name = "HandyHand"
 	skeleton.add_child(phone_prop)
 	phone_prop.add_child(_phone_view())
 	phone_prop.visible = false

@@ -24,6 +24,8 @@ void fragment() {
 	float hell = mix(0.55, 1.30, t.r) * mix(0.88, 1.12, zahl);
 	vec3 c = mix(haar, spitze, smoothstep(0.25, 1.0, UV.y) * 0.8);
 	float g = step(1.0 - grau, hash21(vec2(floor(UV.x * 260.0), floor(zahl * 97.0))));
+	// aus der Ferne ist ein Haar kleiner als ein Bildpunkt: dann der Mittelwert, sonst rauscht graues Haar
+	g = mix(g, grau, smoothstep(0.25, 0.9, fwidth(UV.x) * 260.0));
 	c = mix(c, vec3(0.42, 0.41, 0.39), g * 0.85);
 	// Wurzeln liegen tief im Haar und sind dunkler
 	float tief = mix(0.55, 1.0, smoothstep(0.0, 0.35, UV.y)) * mix(0.6, 1.0, t.g);

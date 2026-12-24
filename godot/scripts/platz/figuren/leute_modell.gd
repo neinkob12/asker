@@ -69,7 +69,7 @@ static func bone_names() -> Array:
 	return names
 
 
-## Alle Flächen des nahen Netzes in einem Feld (für die Trefferhüllen).
+## Alle Flächen des nahen Netzes in einem Feld (für die Trefferhüllen). Ohne Haar: Durch abstehende Strähnen geht eine Kugel durch.
 static func joined(id: String) -> Array:
 	var m := mesh(id, 0)
 	var out := []
@@ -79,6 +79,8 @@ static func joined(id: String) -> Array:
 	out[Mesh.ARRAY_BONES] = PackedInt32Array()
 	out[Mesh.ARRAY_INDEX] = PackedInt32Array()
 	for i in m.get_surface_count():
+		if m.surface_get_name(i) == "hair":
+			continue
 		var a := m.surface_get_arrays(i)
 		var base: int = out[Mesh.ARRAY_VERTEX].size()
 		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_BONES]:
@@ -247,6 +249,7 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 		mi.visibility_range_begin = [0.0, NEAR, MID][lv]
 		mi.visibility_range_end = [NEAR, MID, 0.0][lv]
 	model.set_meta("leute", id)
+	sk.set_meta(&"leute", id)
 	model.set_meta("leute_mats", mats.values())
 	for m: ShaderMaterial in mats.values():
 		PersonModel.follow(m)
@@ -271,5 +274,7 @@ static func undress(model: Node) -> void:
 		mi.visibility_range_begin_margin = a[5]
 		mi.visibility_range_end_margin = a[6]
 		mi.remove_meta(OLD)
+	LeuteHandy.release(sk)
+	sk.remove_meta(&"leute")
 	model.remove_meta("leute")
 	model.remove_meta("leute_mats")
