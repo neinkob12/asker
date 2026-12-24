@@ -124,6 +124,8 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
   Dazu alle Auslagen (Tafeln, Kleider, Blumen, Obst, Zeitungen, Grabbelkisten), Müllsäcke und Kartons, die bisher feste Mauern waren. `check_contacts` meldet jetzt jedes Ding vor einem Laden ohne Körper und ohne Grund.
 - *Tische als Mauer:* Kam ein Wagen sehr plötzlich oder war das Körper-Budget voll, blieb der erste Tisch fest (`check_terrace` war deshalb auch auf dem alten Stand rot). Behoben.
 - *Einfrieren beim Warten auf Threads* (beim Prüfen gefunden): Der Hauptthread konnte beim Beenden oder Neuladen ewig warten. Die Haupt-Session hat es gleichzeitig behoben (`PoolWait`), deren Fassung gilt.
+- *Leute und Hindernisse* (zweiter Nachtrag): Wer um ein Rad oder einen Kasten herumgeht, wählt nicht mehr die Seite, auf der eine Hauswand steht. Vorher lief er in die Ecke und dann durch das Rad. Die übrigen roten Fälle in
+  `check_obstacles` lagen an den Messorten (Kübel schon verrückt, Nachbarrad näher, Leute von angehaltenen Geisterwagen überfahren, Gasse wirklich zu) und sind dort behoben, ohne eine Grenze zu ändern.
 - Kontaktregeln als eine Tabelle, `check_contacts` wird bei neuen Dingen ohne Regel rot. Beschreibung: `godot/docs/kontakt.md`.
 
 **Offen**
