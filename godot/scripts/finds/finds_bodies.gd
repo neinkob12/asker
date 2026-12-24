@@ -380,7 +380,7 @@ func _draft(at: Vector3, speed: Vector3, foot: bool) -> void:
 					best = d
 					src = v.global_position
 					dir = sp
-	draft.emitting = src != Vector3.INF and wet < 0.4
+	draft.emitting = src != Vector3.INF and wet < 0.4 and get_tree().get_first_node_in_group("loose_papers") == null      # Auftrag 69: dann fliegen echte Bögen
 	if src != Vector3.INF:
 		var d := dir.normalized()
 		draft.global_position = Vector3(src.x - d.x * 2.4, src.y + 0.12, src.z - d.z * 2.4)
