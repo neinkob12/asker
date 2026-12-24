@@ -19,6 +19,10 @@ Himmel, Klang und den Unterschied zwischen Dienstag und Sonntag. Abschalten mit 
 | `sound` | `city_sound.gd` | Hall in Durchfahrten, Bass vor Kneipen, ferne Klänge, Stimmen und Klavier aus Fenstern | `SOUNDS` |
 | `rhythm` | `rhythm.gd` | Wochentag und Uhrzeit für Verkehr und Leute, Feste, Sonntagsgeläut | `DAYS`, `FESTIVALS` |
 
+**Kosten** (`check_betrieb -- --nur=kosten`, allein laufen lassen): zusammen rund 0,25 bis 0,36 ms je Bild. Was eine Fahrt zum ersten Mal braucht, kommt auf der Ladeseite
+(`service._warm`, `static func warm()` einer Fahrt, `StaffReserve.fill_all`). **Nie `world.parked` oder alle Haustüren durchgehen**, sondern `ParkedRows.near` und
+`service.doors_near`: Die ganze Liste kostet bis 9 ms. Wer im Dienst ist, zählt beim Vorrat mit und wird nicht nachgebaut. Vögel rechnet der Shader (`schwarm`).
+
 Ein Teil darf fehlen und kann `setup(sys)`, `tick(delta)`, `clear()`, `cheats(add, place)`, `save()` und `load_state(d)` haben. `cost` und `peak` messen in µs.
 
 ## Eine Fahrt
