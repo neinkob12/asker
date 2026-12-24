@@ -29,6 +29,7 @@ void fragment() {
 	c = mix(c, vec3(0.42, 0.41, 0.39), g * 0.85);
 	// Wurzeln liegen tief im Haar und sind dunkler
 	float tief = mix(0.55, 1.0, smoothstep(0.0, 0.35, UV.y)) * mix(0.6, 1.0, t.g);
+	c *= min(1.0, 0.34 / max(max(c.r, max(c.g, c.b)), 0.001));      // helles Blond wurde im Dämmerlicht weiß
 	ALBEDO = c * hell * (1.0 - 0.35 * wet);
 	ALPHA = clamp(a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
