@@ -7,6 +7,7 @@ Aus und Stufe „niedrig“ zeigen die alten Figuren; `check_platz` vergleicht N
 | | |
 | --- | --- |
 | Am Platz, oben alt, unten neu | ![Platz](bilder/leute_platz.jpg) |
+| Neu, mit dem Licht aus `claude/f68-licht` | ![Licht](bilder/leute_neues_licht.jpg) |
 | Abend und Regen, oben alt, unten neu | ![Regen](bilder/leute_regen.jpg) |
 | Gesichter alt | ![alt](bilder/gesichter_alt.jpg) |
 | Gesichter neu (andere Personen) | ![neu](bilder/gesichter_neu.jpg) |

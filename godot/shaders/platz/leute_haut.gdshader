@@ -27,7 +27,7 @@ void fragment() {
 	float ao = clamp(COLOR.r, 0.02, 1.0);             // am Rand der Dreiecke rechnet MSAA darüber hinaus
 	// Schatten in der Haut wird rot, nicht grau
 	c *= pow(vec3(ao), vec3(0.55, 0.85, 0.95));
-	ALBEDO = c * (1.0 - 0.18 * wet);
+	ALBEDO = min(c, vec3(0.75)) * (1.0 - 0.18 * wet);
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.55;
 	float glanz = 0.47 + 0.10 * korn - 0.06 * smoothstep(0.30, 0.55, grey(t.rgb));

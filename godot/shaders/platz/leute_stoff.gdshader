@@ -27,7 +27,7 @@ void fragment() {
 	c *= 1.0 + 0.16 * f;
 	float ao = clamp(COLOR.r, 0.02, 1.0);             // am Rand der Dreiecke rechnet MSAA darüber hinaus
 	c *= mix(0.42, 1.0, ao);
-	ALBEDO = c * (1.0 - 0.42 * wet);
+	ALBEDO = min(c, vec3(0.72)) * (1.0 - 0.42 * wet);      // kein Stoff wirft mehr zurück
 	vec3 n = texture(relief, UV).rgb;
 	n.xy += vec2(cos(UV.x * faden * 6.2832), cos(UV.y * faden * 6.2832)) * 0.07 * nah * gewebe;
 	NORMAL_MAP = n;
