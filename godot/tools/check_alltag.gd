@@ -279,11 +279,30 @@ func _voegel() -> void:
 	birds.clear()
 
 
+## Drei freie Leute ein paar Schritte neben die Tür, wo der Weg frei ist: Geprüft wird die Schlange, nicht, ob zufällig jemand vorbeikommt
+func _crowd(at: Vector3, face: Vector3) -> void:
+	var pl: Node = sys.part("places")
+	var spots: Array = []
+	for r: float in [4.0, 5.0, 6.0, 7.0, 8.0]:
+		for side: float in [r, -r]:
+			var p: Vector3 = load("res://scripts/nav_points.gd").closest(sys.map(), at + face * 0.8 + face.cross(Vector3.UP) * side)
+			if pl._way_open(p, at):
+				spots.append(p)
+	for p in get_nodes_in_group("pedestrians"):
+		if not spots.is_empty() and sys.is_free(p) and not p.walk_call:
+			p.global_position = spots.pop_front() + Vector3(0, 0.05, 0)
+			pl._gave_up.erase(p.get_instance_id())
+			if spots.size() <= 2:
+				return
+
+
 func _orte() -> void:
 	_quiet()
 	var pl: Node = sys.part("places")
 	ok(pl.sites.size() > 8, "%d mögliche Orte" % pl.sites.size())
 	pl._t = 1.0e9
+	print("    von selbst schon offen: ", pl.live.map(func(l: Dictionary) -> String: return l["key"]))
+	pl.clear()                                                  # sonst zählt unten eine Szene mit, die das Spiel schon selbst geöffnet hat (etwa ein Lager)
 	var opened := {}
 	for s: Dictionary in pl.sites:
 		if opened.has(s["key"]):
@@ -294,7 +313,7 @@ func _orte() -> void:
 		if free_map:
 			opened[s["key"]] = s
 			await frames(400)
-			ok(pl.live.size() == 1 and pl.live[0]["peds"].all(func(p: Variant) -> bool: return is_instance_valid(p) and p.state == 10), "%s: alle sitzen" % s["key"])
+			ok(pl.live.size() == 1 and pl.live[0]["peds"].all(func(p: Variant) -> bool: return is_instance_valid(p) and p.state == 10), "%s: alle sitzen (%s)" % [s["key"], pl.live.map(func(l: Dictionary) -> Array: return [l["key"], l["peds"].map(func(p: Variant) -> int: return p.state if is_instance_valid(p) else -1)])])
 			var had: float = gs.clean + gs.dirty
 			pl.use(pl.live[0])
 			ok(s["key"] == "schach" or gs.clean + gs.dirty < had, "%s: E wirkt" % s["key"])
@@ -308,14 +327,42 @@ func _orte() -> void:
 			tried += 1
 			main.player.global_position = Vector3(q["pos"].x, 0.5, q["pos"].z) + q["face"] * 4.0
 			await frames(240)
+			_crowd(Vector3(q["pos"].x, 0.14, q["pos"].z), q["face"])
+			await frames(10)
 			pl._next_queue = 0.0
 			pl._start_queue(1.0)
 			d = q
 	ok(not pl.queue.is_empty(), "vor einem Laden (%s) bildet sich eine Schlange" % d["kind"])
 	ok(await until(func() -> bool: return int(sys.stats.get("served", 0)) > 0, 90.0), "jemand kommt dran und geht mit der Ware")
+	# Wer nicht hinkommt, hält niemanden auf: Der Erste wird immer wieder zurückgesetzt, als stünde eine Wand davor
+	if pl.queue.is_empty():
+		pl.queue = {"pos": Vector3(d["pos"].x, sys.ground(Vector3(d["pos"].x, 0.5, d["pos"].z)), d["pos"].z), "dir": d["face"].cross(Vector3.UP), "face": d["face"], "kind": d["kind"], "peds": [], "t": 8.0, "door": d, "served": 0, "life": 0.0}
+	pl.queue["life"] = 0.0
+	while pl.queue["peds"].size() < 2:                          # zwei Freie von irgendwo, ein paar Schritte neben die Tür gestellt
+		await until(func() -> bool: return not sys.near(sys.player_pos(), 400.0).filter(func(e: Array) -> bool: return sys.is_free(e[1])).is_empty(), 60.0)
+		var who: Node = await _someone(0.0, 400.0)
+		if who == null:
+			break
+		who.global_position = load("res://scripts/nav_points.gd").closest(sys.map(), pl.queue["pos"] + pl.queue["face"] * 0.8 + pl.queue["dir"] * (4.0 + pl.queue["peds"].size())) + Vector3(0, 0.05, 0)
+		pl.join(who)
+	var two: bool = pl.queue["peds"].size() >= 2
+	ok(two, "zwei stehen an")
+	if two:
+		var stuck: Node = pl.queue["peds"][0]
+		var far: Vector3 = stuck.global_position + (pl.queue["face"] as Vector3) * 5.0
+		var had := int(sys.stats.get("served", 0))
+		var hold := func() -> void:
+			if is_instance_valid(stuck) and String(stuck.get_meta("alltag", "")) == "schlange":
+				stuck.global_position = Vector3(far.x, stuck.global_position.y, far.z)
+		process_frame.connect(hold)
+		ok(await until(func() -> bool: return not is_instance_valid(stuck) or String(stuck.get_meta("alltag", "")) != "schlange", 25.0), "wer nicht hinkommt, gibt auf")
+		ok(await until(func() -> bool: return int(sys.stats.get("served", 0)) > had, 60.0), "und die anderen kommen trotzdem dran")
+		process_frame.disconnect(hold)
 	if int(sys.stats.get("served", 0)) == 0:
 		print("    Schlange: ", pl.queue.get("peds", []).map(func(p: Variant) -> Array: return [p.state, p.act, p.global_position.distance_to(pl.queue["pos"])]), " frei in 17 m: ", sys.near(pl.queue.get("pos", Vector3.ZERO), 17.0).map(func(e: Array) -> Array: return [snappedf(e[0], 0.1), e[1].state, sys.is_free(e[1])]))
 	pl.clear()
+	var foreign := get_nodes_in_group("pedestrians").filter(func(p: Node) -> bool: return p.has_meta("reserve") or String(p.name).begins_with("Busgast"))
+	ok(foreign.size() > 0 and not foreign.any(func(p: Node) -> bool: return sys.is_free(p)), "Busgäste und andere aus dem Vorrat gehören ihrem System (%d)" % foreign.size())
 	pl.party = true
 	pl._t = 0.0
 	await frames(240)
