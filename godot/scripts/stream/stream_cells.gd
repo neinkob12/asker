@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 	var jumped := _have_view and p.distance_to(_prev_frame_view) > StreamBalance.TELEPORT_DIST
 	_prev_frame_view = p
 	_tick -= delta
-	if _tick <= 0.0 or jumped or not _have_view:
+	if _tick <= 0.0 or jumped or not _have_view or p.distance_squared_to(viewpoint) > StreamBalance.REPLAN_DIST * StreamBalance.REPLAN_DIST:
 		_tick = StreamBalance.TICK
 		viewpoint = p
 		_plan(p)

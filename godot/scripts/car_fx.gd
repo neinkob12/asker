@@ -113,7 +113,7 @@ static func glass_thrown(v: Vehicle, pos: Vector3) -> void:
 static func show_glass(v: Vehicle) -> void:
 	v.glass_level = maxi(v.glass_level, v.car_damage.glass.level())
 	v.car_damage.rebuild()
-	v.body_mi.mesh = v.car_damage.mesh
+	v.car_damage.show_on(v.body_mi)
 
 
 ## Glaskrümel: Würfelchen rieseln aus der Scheibe `p`; fällt sie ganz heraus (`amount` 0), bleibt ein Häufchen auf der Straße liegen.
@@ -242,7 +242,7 @@ static func parts_crash(v: Vehicle, impact: float, local_pt: Vector3) -> void:
 static func drop_part(v: Vehicle, kind: String, impact: float) -> RigidBody3D:
 	v.lost_parts[kind] = true
 	v.car_damage.lose_part(kind)
-	v.body_mi.mesh = v.car_damage.mesh
+	v.car_damage.show_on(v.body_mi)
 	var sz := v.size
 	var local_pos := Vector3.ZERO
 	var dims := Vector3.ONE
@@ -691,7 +691,7 @@ static func char_car(v: Vehicle) -> void:
 	v.glass_level = 2
 	v.car_damage.set_glass_state(2)
 	v.car_damage.char_all(char_material(), hole_material())
-	v.body_mi.mesh = v.car_damage.mesh
+	v.car_damage.show_on(v.body_mi)
 	for mi in v.find_children("*", "MeshInstance3D", true, false):      # Lack, Glas, Lampen, Kennzeichen: alles verkohlt
 		if (mi as MeshInstance3D).mesh != null and mi != v.body_mi and not (v.fire != null and is_instance_valid(v.fire) and v.fire.is_ancestor_of(mi)):
 			(mi as MeshInstance3D).material_override = char_material()

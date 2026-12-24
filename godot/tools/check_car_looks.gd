@@ -225,7 +225,7 @@ func _plate_torn(v) -> float:
 ## Alles am Auto deckend? Liefert die Namen der durchsichtigen Flächen.
 func _see_through(v) -> Array:
 	var out: Array = []
-	var mesh: ArrayMesh = v.body_mi.mesh
+	var mesh: ArrayMesh = v.car_damage.mesh
 	for s in mesh.get_surface_count():
 		var m: Material = mesh.surface_get_material(s)
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
@@ -236,8 +236,8 @@ func _see_through(v) -> Array:
 
 
 func _has_surface(v, name: String) -> bool:
-	for s in v.body_mi.mesh.get_surface_count():
-		if v.body_mi.mesh.surface_get_name(s) == name:
+	for s in v.car_damage.mesh.get_surface_count():
+		if v.car_damage.mesh.surface_get_name(s) == name:
 			return true
 	return false
 
@@ -271,6 +271,9 @@ func _test_glass() -> void:
 		for k in 4:
 			FxC.glass_shot(v, v.global_transform * (sc + out_dir * 2.0), v.global_transform.basis * -out_dir)
 		ok(g.state[side] == 2 and _has_surface(v, "splitter"), "%-16s Seitenscheibe nach Schüssen heraus, Splitter im Rahmen" % model)
+		await process_frame
+		await process_frame
+		ok(v.body_mi.mesh == v.car_damage.mesh, "%-16s das Auto zeigt den neuen Stand im nächsten Bild" % model)
 		ok(_see_through(v).is_empty(), "%-16s nichts durchsichtig nach Schüssen %s" % [model, _see_through(v)])
 		v.take_hit(24.0, v.global_transform * Vector3(0.1, 0.8, -v.size.z * 0.5))
 		ok(v.glass_level == 2 and _see_through(v).is_empty(), "%-16s schwerer Unfall: Stufe %d, alles deckend" % [model, v.glass_level])

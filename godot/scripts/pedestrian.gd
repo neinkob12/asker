@@ -141,6 +141,7 @@ var gawk_left := 0.0
 var flee_left := 0.0
 ## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
 var flee_min := 0.0
+var _flee_try := {}              # Fluchtziel in Arbeit: offene Richtungen, bestes Ziel bisher
 var cross := {}                          # Auftrag 56: unterwegs über einen Übergang (`Crossings.near`, dazu "phase": go, wait, over), sonst leer
 var _cross_last := -1
 var _road_to := Vector3.INF              # mit Ziel über die Fahrbahn: bis hierher gehört ihm die Strecke
@@ -696,32 +697,52 @@ func _watch_flee(delta: float) -> void:
 
 ## Fluchtziel für Fahrer: mehrere Richtungen um „weg vom Auslöser“ probieren, auf das Netz legen und das Ziel nehmen, dessen Weg
 ## am geradesten von `flee_from` wegführt (kein Umweg um den Block, keine Sackgasse).
+## Je Physikschritt eine Richtung (`_tick_flee_goal`): Alle sieben Wege in einem Bild kosteten 20 bis 28 ms, das war als Ruck zu sehen (Auftrag 67).
+## Bis das Ergebnis da ist, läuft er schon geradewegs los.
 func _flee_goal(map: RID, dist: float) -> Vector3:
 	var away := global_position - flee_from
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
-	var best := Vector3.ZERO
-	var best_score := -INF
-	var base_gap := _flat_dist(global_position, flee_from)
+	var points := PackedVector3Array()
 	for i in FLEE_CANDIDATES:
 		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
-		var want := global_position + away.rotated(Vector3.UP, ang) * dist
-		var p := NavPoints.closest(map, want)
+		points.append(global_position + away.rotated(Vector3.UP, ang) * dist)
+	_flee_try = {"points": points, "best": Vector3.ZERO, "score": -INF}
+	return NavPoints.closest(map, global_position + away * dist)
+
+
+static var _flee_step := -1               # Physikschritt der letzten Wegsuche: je Schritt sucht nur ein Fliehender, sonst rennt eine ganze Gruppe zugleich los
+
+
+func _tick_flee_goal() -> void:
+	var now := Engine.get_physics_frames()
+	if now == _flee_step:
+		return
+	_flee_step = now
+	var points: PackedVector3Array = _flee_try["points"]
+	if not points.is_empty():
+		var map := get_world_3d().navigation_map
+		var base_gap := _flat_dist(global_position, flee_from)
+		var p := NavPoints.closest(map, points[points.size() - 1])
+		points.remove_at(points.size() - 1)
+		_flee_try["points"] = points
 		var path := NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL)
 		if path.size() < 2:
-			continue
+			return
 		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
 		var length := 0.0
 		for k in range(1, path.size()):
 			length += _flat_dist(path[k - 1], path[k])
 		var gain := _flat_dist(p, flee_from) - base_gap
 		var score := gain - 0.6 * maxf(length - gain, 0.0)
-		if score > best_score:
-			best_score = score
-			best = p
-	if best == Vector3.ZERO:
-		best = NavPoints.closest(map, global_position + away * dist)
-	return best
+		if score > float(_flee_try["score"]):
+			_flee_try["score"] = score
+			_flee_try["best"] = p
+		return
+	var best: Vector3 = _flee_try["best"]
+	_flee_try = {}
+	if best != Vector3.ZERO:
+		agent.target_position = best
 
 
 ## Endet der Spaziergang zu nah am Gleis (Ecke einer Insel im Gehwegnetz, dahinter geht es nur über die Straße), streifte ihn dort die
@@ -925,6 +946,8 @@ func _do_move(delta: float, speed: float) -> void:
 	_repick_cd -= delta
 	if state == State.FLEE:
 		flee_left -= delta
+		if not _flee_try.is_empty() and flee_min > 0.0:
+			_tick_flee_goal()
 	if state == State.FLEE and flee_min > 0.0 and (agent.is_navigation_finished() or flee_left <= 0.0) and _flat_dist(global_position, flee_from) < flee_min:
 		# Noch zu nah am Auslöser: weiter weglaufen, nie am Bordstein oder nach Ablauf der Zeit stehen bleiben
 		flee_left = Balance.FLEE_TIME

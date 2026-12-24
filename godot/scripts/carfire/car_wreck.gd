@@ -26,7 +26,7 @@ func _init(v: Vehicle) -> void:
 		var a: Array = sf["arrays"]
 		list.append([String(sf["name"]), a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_INDEX], sf["orig"]])
 	_in = {"list": list, "size": d.size, "base": d.base_y, "hood_z": d.hood_back_z, "hood_y": d.hood_y, "trunk_z": d.trunk_front_z, "lost": v.lost_parts.keys()}
-	_task = WorkerThreadPool.add_task(_cut)
+	_task = PoolWait.add(_cut, "Wrack")
 
 
 func _notification(what: int) -> void:
