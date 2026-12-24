@@ -290,8 +290,8 @@ class Builder:
         f.vor = vor
         self.chains(edges, vor)
         base = dict(seed=f.seed, eave=f.top, gh=f.gh, fh=f.fh, rows=f.floors - 1, hw=f.hw, y0=f.y0, y1=f.y1, tief=f.tief, teilung=f.teilung,
-                    sturz=f.sturz, kind=f.kind, mat=f.mat if hasattr(f, "mat") else int(f.seed * 97) % 3, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb,
-                    flags=(1 if f.bossen else 0) + (2 if f.bands else 0) + (4 if f.ecke else 0), rollladen=f.laden if f.rollladen else 0.0)
+                    sturz=f.sturz, kind=f.kind, mat=f.mat, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb,
+                    flags=(1 if f.bossen else 0) + (2 if f.bands else 0) + (4 if f.ecke else 0) + (8 if f.ziegel else 0), rollladen=f.laden if f.rollladen else 0.0)
         self.zwerch_done = False
         self.pipe_done = False
         for e in edges:
@@ -379,7 +379,7 @@ class Builder:
                             "masken": loggia + balk * 256 + ((1 << getattr(f, "balk_rows", 0)) - 1) * 65536 * (balk > 0)})
         r = self.out.row(**table)
         low = f.unten if f.unten is not None and e.typ == STREET else None      # Erdgeschoss (und erstes Obergeschoss) verputzt, in eigener Farbe
-        r_low = self.out.row(**{**table, "kind": AB}) if low is not None and f.kind == BS else r
+        r_low = self.out.row(**{**table, "kind": AB if f.kind == BS else f.kind, "flags": table["flags"] % 8}) if low is not None and (f.kind == BS or f.ziegel) else r
         if vor > 0:
             wall_open(wand, p, q, n, e.sign, (0, f.gh), ln, r_low, rgb if low is None else low[0])
             p2 = (p[0] + e.m0[0] * vor, p[1] + e.m0[1] * vor)
@@ -872,13 +872,13 @@ class Builder:
         n_w = 2 if w > 3.4 else 1
         hw = min(f.hw, w / n_w / 2 - 0.35)
         r = self.out.row(seed=f.seed, eave=peak + 1.0, gh=y0, fh=hz, bay=w / n_w, nb=n_w, off=0.0, rows=1, hw=hw, y0=0.55, y1=min(2.15, hz - 0.2), tief=0.18,
-                         teilung=f.teilung if f.teilung != 5 else 1, sturz=f.sturz, typ=STREET, kind=f.kind, mat=int(f.seed * 97) % 3, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb)
+                         teilung=f.teilung if f.teilung != 5 else 1, sturz=f.sturz, typ=STREET, kind=f.kind, mat=f.mat, flags=8 if f.ziegel else 0, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb)
         wall(wand, P(a, o), P(m, o), e.n, e.sign, (y0, 0), (0, w / 2), r, f.wall, (y1, peak))
         wall(wand, P(m, o), P(b, o), e.n, e.sign, (y0, 0), (w / 2, w), r, f.wall, (peak, y1))
         for k in range(n_w):
             self.put(f.teil_oben, e, a + (k + 0.5) * w / n_w, y0 + 0.55, o, sx=hw / kit.HW, sy=(min(2.15, hz - 0.2) - 0.55) / kit.WH, rgb=f.schmuck)
         blank = self.out.row(seed=f.seed, eave=peak + 1.0, gh=y0, fh=hz, bay=2.0, nb=0, off=0.0, hw=hw, y0=0.5, y1=2.0, tief=0.1, teilung=0, sturz=0, typ=YARD, kind=f.kind,
-                             mat=int(f.seed * 97) % 3, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb)
+                             mat=f.mat, flags=8 if f.ziegel else 0, schmuck=f.schmuck, rahmen=f.rahmen, tuer_rgb=f.tuer_rgb)
         g3 = lambda p_, y: (p_[0], y, -p_[1])  # noqa: E731
         for s, side in ((a, -1), (b, 1)):
             nn = (e.u[0] * side, e.u[1] * side)

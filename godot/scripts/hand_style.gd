@@ -25,9 +25,15 @@ const STYLES := {
 	"kante": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 14,
 		"flat": true, "toon": 0.0, "gloss": 0.0, "nails": 1.0, "crease": 1.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true, "file": "hand_kante", "tailored": true, "dist_max": 38.0,
 		"thumb_fist": [35.0, -5.0, -5.0, -23.0, -7.0, -1.5, 45.0]},
+	# Echte Hand (zweiter Anlauf, 23.12.2026: „sehen nicht aus wie Hände“): Form aus einer von Hand geformten Hand (Blender Studio, CC0), eigene Gelenke in
+	# echten Maßen, Haut mit Falten, Adern und Nägeln als Textur (`tools/build_hands_real.py`). Die Griffe sind für die alte, breitere Hand abgestimmt;
+	# `HandsBalance.real_palm` rechnet ihre Punkte um.
+	"echt": {"thick": 1.0, "flen": 1.0, "palm_w": 1.0, "palm_t": 1.0, "arm": 1.0, "n": 2.3, "fsegs": 8, "psegs": 16, "asegs": 28,
+		"flat": false, "toon": 0.0, "gloss": 1.0, "nails": 0.0, "crease": 0.0, "view": 1.18, "lift": 0.03, "tip": 0.78, "asset": true, "file": "hand_echt", "tailored": true, "real": true, "dist_max": 62.0,
+		"thumb_fist": [30.0, 20.0, 35.0, -10.0, -10.0, 0.0, 30.0]},
 }
 
-static var id := "modell"
+static var id := "echt"
 
 
 static func use(style_id: String) -> void:
