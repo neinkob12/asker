@@ -56,11 +56,15 @@ Neu bauen: `tools/build_loses_atlas.py`, `build_loses_things.py`, `build_loses_a
 
 ## Papier und Luft
 
+- Eine Kiste mit Kartons oder Säcke sind die Kartonhaufen des Spiels (`hindernisse.md`); reißen sie auf, fliegt Papier heraus.
 - Verteilt fest je Tag und Feld von 9 m, höchstens 170 Bögen (niedrig 70), höchstens 26 fliegen zugleich, ein Zeichenaufruf.
 - Es hebt ab, wenn Wind, Bö oder Fahrtsog am Boden stärker sind als sein Gewicht; Bus und Bahn ziehen stärker als ein Auto, ein Läufer schwach.
 - Es bleibt an Wand und Zaun hängen, fährt auf Autos mit, wird im Regen schwer und klebt.
 - E hebt ein Blatt auf (genau hinsehen). Geldscheine gehen in die Tasche.
 - Die alten Papier-Partikel aus `life` und `finds` ruhen, solange es einen Knoten der Gruppe `loose_papers` gibt.
+
+Vor den Läden steht nach Tag und Ladenart etwas davon (`LOTS`): Eier, Tomaten, Brötchen und Milch in flachen Kisten an der Hauswand, Töpfe,
+Farbdosen, Flaschen und Bälle daneben. Fährt der Spieler hindurch, ist die Kiste weg und der Inhalt kullert davon.
 
 ## Treten, Haufen, Flyer, Plakate, Geld
 
@@ -70,7 +74,7 @@ Neu bauen: `tools/build_loses_atlas.py`, `build_loses_things.py`, `build_loses_a
 - **Flyerverteilung:** 9:30 bis 20 Uhr am Platz, jeden Tag an einer von vier Stellen, bei Regen nicht. Knapp die Hälfte nimmt einen, davon werfen ihn
   zwei Drittel nach ein paar Metern weg. Erschreckt, umgerannt oder getroffen: Der Stapel fliegt in die Luft.
 - **Tauben** fliegen auf, wenn neben ihnen etwas aufschlägt. Ein hingeworfenes Brötchen lockt sie an, bis nur Krümel bleiben.
-- **Plakate** des Kleinlebens (an Kästen, Masten, Wänden): E reißt sie ab, Kleisterreste bleiben. Die Aushänge neben Ladentüren sind fest.
+- **Plakate** des Kleinlebens (an Kästen, Masten, Wänden): E reißt sie ab, Streifen des Bogens und Kleister bleiben (`loses_rest.gdshader`). Die Aushänge neben Ladentüren sind fest.
 - **Geldregen:** Auswahlrad (Tab) › Werfen › „Geld werfen“, 50 €. Bis zu sechs Leute sammeln ein, der Spieler darf mitmachen.
 
 ## Ereignisse
@@ -87,7 +91,10 @@ Gehört: `street_swept {pos, radius}` (Kehrmaschine, Straßenreinigung: räumt P
 ## Prüfen und Ansehen
 
 - `tools/check_loses.gd` (`-- --nur=papier,liste,wurf,rollen,flyer,plakat,haufen,geld`), dazu `check_actions`, `check_actions_edge`, `check_carry`, `check_finds`.
-- `tools/film_loses.gd` (Papier als Bildfolge), `shot_loses.gd` (Dinge in der Hand, am Boden, Flecken), beide ohne Stadt; `shot_loses_live.gd` im Spiel.
+- `tools/film_loses.gd` (Papier als Bildfolge), `shot_loses.gd` (Dinge in der Hand, am Boden, Flecken), beide ohne Stadt; `shot_loses_live.gd` im Spiel
+  (langsam: mehrere Minuten je Szene). `tools/measure_loses.gd` misst die Kosten je Teil.
+- Gemessen (24.12.2026, ohne Bild): 0,17 bis 0,27 ms je Bild im Mittel, höchste Spitze 0,5 ms. `perf_stress.gd` schwankt um rund 1 ms je Lauf, mit
+  `loses` lagen die Mittel 0,4 bis 1,2 ms höher.
 
 ## Offen
 

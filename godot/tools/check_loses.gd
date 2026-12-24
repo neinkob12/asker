@@ -505,6 +505,9 @@ func _rollen() -> void:
 	var box: Node3D = lots.crates.get(which)
 	ok(box != null, "Essen liegt in einer Kiste (nach %d weiteren Läden: %s)" % [tries, which])
 	if box != null:
+		var to_wall := PhysicsRayQueryParameters3D.create(box.global_position + Vector3(0, 0.4, 0), box.global_position + Vector3(0, 0.4, 0) + box.global_basis.z.normalized() * 1.0, 1)
+		var wall: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(to_wall)
+		ok(not wall.is_empty() and (wall["position"] as Vector3).distance_to(box.global_position + Vector3(0, 0.4, 0)) < 0.32, "sie steht an der Hauswand")
 		var inside := 0
 		for id in lots.live:
 			var off: Vector3 = box.global_position - lots.live[id].global_position

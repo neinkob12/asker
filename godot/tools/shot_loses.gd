@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bilder der Wurfdinge ohne die Stadt (Auftrag 69, docs/loses.md):
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
-##     --resolution 480x360 --fixed-fps 60 --script tools/shot_loses.gd -- --out=<Ordner> [--was=hand,boden,flecken,leute] [--dinge=egg,ball]
+##     --resolution 480x360 --fixed-fps 60 --script tools/shot_loses.gd -- --out=<Ordner> [--was=hand,boden,flecken,leute,kiste] [--dinge=egg,ball]
 ## `hand`: jedes Ding in der Hand des Spielers (eine Tafel), `boden`: alle Dinge nebeneinander, `flecken`: was sie hinterlassen, am Boden und an der Wand,
 ## `leute`: Flyerverteilung und jemand, der gerade einen Flyer bekommen hat.
 
@@ -105,6 +105,30 @@ func _boden() -> void:
 	cam.look_at(Vector3(0, 0.03, 0.05))
 	await _grab("boden")
 	group.queue_free()
+
+
+## Kisten vor den Läden mit ihrer Ware (`LooseLots`)
+func _kiste() -> void:
+	var Lots: GDScript = load("res://scripts/loses/lots.gd")
+	var Thing: GDScript = load("res://scripts/actions/throwable.gd")
+	ShopModels.warm()
+	var kinds := ["egg", "tomato", "bread", "onion", "banana", "yogurt", "milk", "pickles"]
+	for i in kinds.size():
+		var at := Vector3((i % 4 - 1.5) * 0.75, 0.0, 0.5 * floorf(i / 4.0))
+		var mi := MeshInstance3D.new()
+		mi.mesh = ShopModels.dressed("klappkiste")
+		mi.scale = Lots.get("CRATE_SCALE")
+		mi.position = at
+		stage.add_child(mi)
+		for k in 5 if i < 5 else 3:
+			var slot: Vector2 = (Lots.get("CRATE_SLOTS") as Array)[k]
+			var t: Node3D = Thing.call("create", kinds[i], k)
+			t.set("freeze", true)
+			stage.add_child(t)
+			t.global_position = at + Vector3(slot.x, float(Lots.get("CRATE_FLOOR")) + 0.04, slot.y)
+	cam.fov = 50.0
+	cam.look_at_from_position(Vector3(0.6, 1.5, 2.3), Vector3(0, 0.05, 0.25))
+	await _grab("kiste")
 
 
 func _leute() -> void:
