@@ -38,6 +38,8 @@ const GROUPS := [
 			"src": "https://www.bezreg-koeln.nrw.de/geobasis-nrw", "lic": DL_ZERO, "must": false},
 		{"what": "Straßenfotos", "by": "die Mitwirkenden von Panoramax", "use": "nur angesehen: Vorlage für Häuser und Straßen, kein Bild steckt im Spiel",
 			"src": "https://panoramax.fr", "lic": CC_BY_SA, "must": true},
+		{"what": "360°-Straßenfotos", "by": "die Mitwirkenden von Mapillary", "use": "nur angesehen: Farbe, Fenster und Aufbau der Häuser, kein Bild steckt im Spiel",
+			"src": "https://www.mapillary.com", "lic": CC_BY_SA, "must": true},
 		{"what": "Hausfotos aus Köln-Neustadt-Süd (Wikimedia Commons)", "by": "GeorgDerReisende", "use": "nur angesehen: Farbe, Material und Aufbau einzelner Häuser, kein Bild steckt im Spiel",
 			"src": "https://commons.wikimedia.org/wiki/User:GeorgDerReisende", "lic": CC_BY_SA, "must": true},
 		{"what": "Listen der Baudenkmäler in Köln-Altstadt-Süd und Köln-Neustadt-Süd", "by": "die Mitwirkenden der Wikipedia", "use": "welche Häuser Denkmäler sind und wann sie gebaut wurden",
