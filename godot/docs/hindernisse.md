@@ -67,7 +67,8 @@ Prüfung `tools/check_run_over.gd` (18 Arten, 10 bis 120 km/h, mittig und in der
 ## Leute gehen außen herum
 
 `WalkBlocks` ist ein Raster aus runden Hüllen, `Pedestrian` fragt vor jedem Schritt `steer`. Das Wegenetz bleibt unverändert. Kommt jemand 0,5 s nicht voran
-(Hauswand auf dieser Seite), geht er 3 s lang andersherum. Dinge direkt am Ziel zählen nicht (sich auf die Bank setzen, die Tonne durchsuchen). Im Kampf gilt es nicht.
+(Hauswand auf dieser Seite), geht er 3 s lang andersherum. Hauswände und parkende Autos stehen nicht im Raster: Wählt jemand die Seite, rechnet `_walled` den Bogen um
+das Hindernis aus und fragt mit höchstens vier Strahlen, ob dort Platz für Körper und Schulter ist. Ist nur eine Seite offen, nimmt er die (vorher lief er zwischen Rad und Wand in die Ecke). Dinge direkt am Ziel zählen nicht (sich auf die Bank setzen, die Tonne durchsuchen). Im Kampf gilt es nicht.
 
 ## Poller vor dem Severinstor
 
@@ -79,9 +80,13 @@ In den Weltdaten fehlte die Reihe. `WorldBuilder.GATE_ROW` stellt sie beim Laden
 godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -- --teil=auto --von=1/3      # Auto gegen jede Art, 18 und 61 km/h
 … --teil=leute        ein Passant geht geradewegs auf jede Art zu
 … --teil=klauen       jede Art klauen, fahren, absteigen; drei Fahrer im Verkehr herunterholen
-… --art=lantern,moped --spur=1     einzelne Arten mit Verlauf
+… --art=lantern,moped --spur=1     einzelne Arten mit Verlauf, bei Leuten dazu ein Lageplan (H = Wand, o = `WalkBlocks`, X = beides, * = Ziel)
+… --orte=8            acht Standorte je Art statt einem, findet enge Stellen
 xvfb-run -a godot --path godot --rendering-driver vulkan --resolution 640x360 --script tools/shot_obstacles.gd -- --out=<Ordner> --was=laterne
 ```
+
+Die Prüfung sucht sich ihre Orte selbst. Ein Ort zählt nur, wenn das Ding dort noch steht (ein früherer Lauf kann den Kübel daneben mitgenommen haben), beim Klauen kein anderes Zweirad näher ist
+und beim Vorbeigehen überhaupt eine Figur durchpasst (`way_past` fragt nur die Physik). Zu enge Orte meldet sie mit `?`. Der angehaltene Verkehr hat Tempo 0, sonst überfährt er Leute als Geist.
 
 ## Durch Laternen fahren (Nacharbeit, 23.12.2026)
 
