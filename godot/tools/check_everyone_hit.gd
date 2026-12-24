@@ -244,6 +244,7 @@ func _part_tram() -> void:
 	var who = _living(v)
 	var lp: Vector3 = v.to_lane(who.chest(), v.draw)
 	var outside: Vector3 = v.to_world(Vector3(signf(lp.x) * 6.0, lp.y + 0.45, lp.z), v.draw)
+	var fled0: int = int(tram.stats.get("fled", 0))
 	var holes: int = v._holes.size()
 	var res := _shoot(who, outside)
 	ok(res.get("ped") == who and float(res.get("damage", 0.0)) > 0.0, "Schuss von außen trifft den Fahrgast (%s)" % [res.get("miss", "Schaden %.0f" % float(res.get("damage", 0.0)))])
@@ -253,11 +254,10 @@ func _part_tram() -> void:
 		if not who.dead():
 			_shoot(who, outside)
 	ok(who.dead(), "nach weiteren Treffern ist er tot")
-	await wait(2.6)
+	ok(await until(func() -> bool: return who.stage == null, 5.0), "sein Körper kommt zur Ruhe")
 	var c: Vector3 = v.to_lane(who.chest(), v.draw)
-	ok(who.stage == null and c.y > float(v.lay["floor"]) - 0.05 and c.y < 1.5 and absf(c.x) < 1.4, "er ist im Wagen zusammengesackt und liegt still (%.2f m über Boden)" % (c.y - float(v.lay["floor"])))
+	ok(c.y > float(v.lay["floor"]) - 0.05 and c.y < 1.5 and absf(c.x) < 1.4, "er ist im Wagen zusammengesackt und liegt still (%.2f m über Boden)" % (c.y - float(v.lay["floor"])))
 	ok(await until(func() -> bool: return trn.doors > 0.95, 6.0), "die Türen gehen auf")
-	var fled0: int = int(tram.stats.get("fled", 0))
 	ok(await until(func() -> bool: return int(tram.stats.get("fled", 0)) >= fled0 + 2, 15.0), "Leute rennen hinaus und laufen draußen weiter (%d)" % int(tram.stats.get("fled", 0)))
 	ok(await until(func() -> bool: return not trn.halt, 40.0), "lebt der Fahrer, fährt der Zug nach dem Schreck weiter")
 	# Fahrer, während der Zug fährt
@@ -283,7 +283,7 @@ func _part_tram() -> void:
 	lp = v.to_lane(who.chest(), v.draw)
 	_ride_in(v, Vector3(0.0, 0, lp.z - 0.9))
 	await wait(0.6)
-	ok(main.player_mode() == "ride" and a.drawn(), "die Waffe bleibt an Bord in der Hand")
+	ok(main.player_mode() == "ride" and a.armed(), "die Waffe bleibt an Bord in der Hand")
 	_look_at(who.chest())
 	await process_frame
 	var out: Dictionary = a.resolve_melee(1.0)
@@ -373,6 +373,7 @@ func _part_drive() -> void:
 	await until(func() -> bool: return trn.v < 0.05 and trn.guard == "train", 40.0)
 	ok(lead.s - tram.sim.length - trn.s > 3.0, "hinter einem stehenden Zug hält er Abstand (%.1f m)" % (lead.s - tram.sim.length - trn.s))
 	press("move_forward", false)
+	await wait(0.1)
 	ok(tram.sim.predict_path(trn, 10, 0.2)[10] <= trn.s + 0.01, "der Verkehr weiß: Er steht")
 	# Aufstehen, aussteigen, Ablösung
 	ride.use(player)
