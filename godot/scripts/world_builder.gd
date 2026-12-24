@@ -89,6 +89,9 @@ func _add_ground() -> void:
 	var stones := CurbStones.new()         # einzelne Bordsteine in der Nähe (Auftrag 66)
 	stones.name = "Bordsteine"
 	add_child(stones)
+	var blades := Halme.new()              # Gras in der Nähe (Auftrag 67)
+	blades.name = "Halme"
+	add_child(blades)
 
 
 func _add_buildings() -> void:
