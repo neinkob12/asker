@@ -3,6 +3,7 @@
 // (und im Schatten) die ganze Rechnung macht: Der Boden füllt das halbe Bild und wurde so doppelt gerechnet.
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "platz.gdshaderinc"
 
 // 0 Asphalt, 1 Gehweg, 2 Bordstein, 3 Wiese, 4 Gleiskörper, 5 Schiene, 6 Markierung, 7 Platz, 8 Rinne, 9 Schienenrille,
 // 10 Großpflaster, 11 Schotter, 12 Kleinpflaster in Bögen, 13 dunkle Betonplatten (Auftrag 56)
@@ -17,6 +18,8 @@ varying vec3 v_world;
 uniform vec2 near_at = vec2(0.0);           // Auftrag 66: so weit um den Betrachter liegen einzelne Steine statt dieser Flächen
 uniform float near_r = 0.0;
 #endif
+
+#include "platz/boden.gdshaderinc"          // Auftrag 68: nur im Kreis um den Platz, sonst unverändert
 
 // ---- Grafikprobe (Auftrag 57) ----
 
@@ -310,6 +313,19 @@ void fragment() {
 		vec2 nrm;
 		float sealed;
 		boden_probe(p, px, n1, n2, a2, r2, m2, nrm, sealed);
+		float neu = ng.y < 0.7 ? 0.0 : platz_maske(v_world);
+		if (neu > 0.002) {
+			vec3 a3 = a2;
+			float r3 = r2;
+			float m3 = m2;
+			vec2 n3b = nrm;
+			float hohl = 0.0;
+			platz_boden(p, px, normalize(v_world - CAMERA_POSITION_WORLD), n2, a3, r3, m3, n3b, hohl);
+			a2 = mix(a2, a3, neu);
+			r2 = mix(r2, r3, neu);
+			m2 = mix(m2, m3, neu);
+			nrm = mix(nrm, n3b, neu);
+		}
 		// Nässe: Wasser füllt die Poren (dunkler, glatter), Pfützen decken das Korn zu und stehen zuerst in den Fugen
 		float porig = kind == 5 || kind == 3 ? 0.0 : 1.0;
 		float film = smoothstep(0.0, 0.75, wetness) * porig * (0.8 + 0.2 * n1);
