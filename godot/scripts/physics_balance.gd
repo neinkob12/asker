@@ -122,6 +122,13 @@ const GLASS_REACH_PER_MS := 0.14       # ... und je m/s darüber weiter
 const GLASS_SHOTS_OPEN := 3            # so viele Einschüsse hält eine Seiten- oder Heckscheibe höchstens aus
 const GLASS_SHARDS := 70               # Krümel in der Luft je Scheibe, höchstens
 
+# Radierende Reifen (Auftrag 67, `Vehicle._rub`): je von … bis (0 … 1)
+const RUB_SLIP := Vector2(0.20, 0.50)      # Schräglauf der Achse (rad)
+const RUB_DECEL := Vector2(4.4, 7.6)       # Verzögerung beim Bremsen (m/s²)
+const RUB_PUSH := Vector2(2.6, 5.0)        # Schub der Antriebsräder (N je kg)
+const RUB_LAUNCH := Vector2(2.0, 6.5)      # ... nur beim Anfahren: ab hier greift der Reifen wieder (m/s)
+const RUB_SPIN_RATE := 34.0                # so viel schneller dreht ein durchdrehendes Rad (rad/s)
+
 const TIRE_BURST_ENABLED := true
 const TIRE_BURST_IMPACT := 14.0        # ab hier kann ein Reifen platzen (Seite des Aufpralls)
 const TIRE_BURST_CHANCE := 0.55        # Wahrscheinlichkeit (fest gewürfelt aus Auto und Wurf)

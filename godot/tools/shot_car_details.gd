@@ -1,0 +1,172 @@
+extends SceneTree
+## Bilder zu den Autodetails (Auftrag 67, docs/details-autos.md), ohne die Stadt. Jeder Modus speichert einen Bogen `<modus>_<modell>.png`:
+##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
+##     --resolution 640x360 --fixed-fps 60 --script tools/shot_car_details.gd -- --out=<Ordner> --mode=marks [--modell=coupe,van] [--nacht=1]
+## Modi: `marks` (Vollbremsung, Anfahren, Drift, Gras), `flat` (platte Reifen), `doors` (Türen, Haube, Klappe), `police` (Türen der
+## Streife), `bike` (brennende Zweiräder).
+
+const PAINT := {"klein": Color(0.72, 0.12, 0.1), "kompakt": Color(0.06, 0.24, 0.58), "coupe": Color(0.75, 0.32, 0.03), "kombi": Color(0.14, 0.26, 0.42),
+	"limousine": Color(0.54, 0.56, 0.59), "suv": Color(0.18, 0.29, 0.23), "van": Color(0.85, 0.85, 0.83), "taxi": Color(0.93, 0.78, 0.18)}
+var opts := {}
+var cam: Camera3D
+var shots: Array[Image] = []
+var marks: Node3D
+var night := false
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := String(a).trim_prefix("--").split("=", true, 1)
+		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	night = opts.has("nacht")
+	var gs: Node = root.get_node("GameState")
+	gs.save_path = "user://shot_details.json"
+	gs.autosave_enabled = false
+	await process_frame
+	_scene()
+	RenderingServer.render_loop_enabled = false
+	for model: String in String(opts.get("modell", "coupe")).split(","):
+		shots.clear()
+		await call("_mode_" + String(opts.get("mode", "marks")), model)
+		_sheet("%s_%s%s" % [opts.get("mode", "marks"), model, "_nacht" if night else ""])
+	quit()
+
+
+func _scene() -> void:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	var sky := Sky.new()
+	var psm := ProceduralSkyMaterial.new()
+	psm.sky_top_color = Color(0.03, 0.04, 0.09) if night else Color(0.28, 0.42, 0.62)
+	psm.sky_horizon_color = Color(0.10, 0.10, 0.16) if night else Color(0.72, 0.74, 0.76)
+	psm.ground_bottom_color = Color(0.1, 0.1, 0.1)
+	psm.ground_horizon_color = psm.sky_horizon_color
+	sky.sky_material = psm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled = true
+	env.glow_enabled = true
+	we.environment = env
+	root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-42), deg_to_rad(-150), 0)
+	sun.light_energy = 0.12 if night else 1.35
+	sun.light_color = Color(1.0, 0.94, 0.85)
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400, 2, 800)
+	cs.shape = box
+	cs.position.y = -1.0
+	ground.add_child(cs)
+	var fm := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(400, 800)
+	fm.mesh = plane
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.25, 0.25, 0.26)
+	fmat.roughness = 0.9
+	fm.material_override = fmat
+	ground.add_child(fm)
+	root.add_child(ground)
+	cam = Camera3D.new()
+	cam.near = 0.05
+	cam.fov = 50.0
+	root.add_child(cam)
+	cam.make_current()
+	root.msaa_3d = Viewport.MSAA_4X
+	load("res://scripts/mats.gd").set_night(1.0 if night else 0.0)
+
+
+func _car(model: String, at := Vector3.ZERO, yaw := 0.0, speed := 0.0) -> Node3D:
+	var v = load("res://scripts/vehicle.gd").new()
+	v.setup(model, PAINT.get(model, Color(0.5, 0.5, 0.5)))
+	root.add_child(v)
+	var b := Basis(Vector3.UP, yaw)
+	v.place(Transform3D(b, at), b * Vector3(0, 0, -speed))
+	return v
+
+
+func _look(from: Vector3, to: Vector3) -> void:
+	cam.make_current()
+	cam.global_position = from
+	cam.look_at(to)
+
+
+func _snap() -> void:
+	RenderingServer.render_loop_enabled = true
+	await process_frame
+	await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	shots.append(img)
+	RenderingServer.render_loop_enabled = false          # dazwischen nur rechnen
+
+
+func _sheet(file: String) -> void:
+	if shots.is_empty():
+		return
+	var w := shots[0].get_width()
+	var h := shots[0].get_height()
+	var cols := 2 if shots.size() <= 4 else 3
+	var out := Image.create(w * cols, h * ceili(float(shots.size()) / cols), false, Image.FORMAT_RGB8)
+	for i in shots.size():
+		out.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, floori(float(i) / cols) * h))
+	out.save_png("%s/%s.png" % [opts.get("out", "/tmp"), file])
+	print("Bogen ", file)
+
+
+func _drive(v: Node3D, frames: int, gas := 0.0, steer := 0.0, brake := 0.0, hand := false) -> void:
+	v.test_input = Vector2(gas, steer)
+	v.test_brake = brake
+	v.test_hand = hand
+	for i in frames:
+		await physics_frame
+		if marks != null:
+			marks.step(1.0 / 60.0, v.global_position, [v], null)
+
+
+func _behind(v: Node3D, side := 3.0, back := 7.0, high := 2.6, ahead := 2.0) -> void:
+	var b := v.global_transform.basis
+	_look(v.global_position + b.x * side + b.z * back + Vector3(0, high, 0), v.global_position - b.z * ahead + Vector3(0, 0.3, 0))
+
+
+func _mode_marks(model: String) -> void:
+	if marks == null:
+		marks = load("res://scripts/details/car_marks.gd").new()
+		root.add_child(marks)
+		marks.build()
+	# 1 Anfahren mit Vollgas
+	var v := _car(model, Vector3(0, 0, 100))
+	v.set_driver(true)
+	await _drive(v, 30)
+	await _drive(v, 45, 1.0)
+	_behind(v, 3.2, 6.0, 1.8, 0.0)
+	await _snap()
+	print("Anfahren: Tempo %.1f, Schlupf %s, Spur %.1f m" % [v.forward_speed(), str(v.wheel_slip), marks.length])
+	await _drive(v, 150, 1.0)
+	# 2 Vollbremsung
+	print("Tempo vor der Bremsung %.1f" % v.forward_speed())
+	await _drive(v, 60, 0.0, 0.0, 1.0)
+	print("Bremsen: Schlupf %s, Verzögerung %.1f" % [str(v.wheel_slip), v._decel])
+	_behind(v, -4.0, 9.0, 2.4, 0.0)
+	await _snap()
+	# 3 Handbremse in die Kurve
+	await _drive(v, 200, 1.0)
+	await _drive(v, 24, 0.2, 0.9, 0.0, true)
+	await _drive(v, 20, 1.0, 0.5, 0.0, true)
+	print("Drift: Winkel %.2f, Schlupf %s" % [v.slip_angle, str(v.wheel_slip)])
+	_behind(v, 4.0, 7.0, 3.4, -1.0)
+	await _snap()
+	await _drive(v, 60, 0.6, -0.4)
+	await _drive(v, 90, 0.0, 0.0, 1.0)
+	_look(v.global_position + Vector3(0, 26, 18), v.global_position + Vector3(0, 0, 6))
+	await _snap()
+	print("Spur %.0f m, %d Vierecke" % [marks.length, marks.used])
+	v.queue_free()
+	await process_frame
