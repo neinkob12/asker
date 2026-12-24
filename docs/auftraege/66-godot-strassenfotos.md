@@ -31,7 +31,7 @@ Fehlerfrei: `check_facades --alle` (jetzt auch: Dachteile liegen auf der Dachfl�
 - `check_traffic` liegt auf diesem Rechner über der Grenze von 1,5 ms je Bild, wie vorher.
 - Leute klemmen am Bahnsteig manchmal kurz am Wartehäuschen und an den Automaten (nicht an den Laternen); das Spiel befreit sie selbst.
 
-Leistung ohne Bild gemessen (`census.gd`, `perf_stress.gd` je dreimal alt und neu): Rechenzeit je Bild gleich (Menge 18,1 zu 19,0 ms, Fahrt 13,4 zu 13,1 ms), Dreiecke im Bild gleich, geschätzte Zeichenaufrufe rund 12 % mehr
+Leistung ohne Bild gemessen (`census.gd` je einmal, `perf_stress.gd` je dreimal alt und neu, zwei der neuen Läufe schon mit `main`): Rechenzeit je Bild gleich im Rahmen der Schwankung (Mittel Menge 19,2 zu 19,6 ms, Fahrt 13,8 zu 13,6 ms), Dreiecke im Bild gleich, geschätzte Zeichenaufrufe rund 12 % mehr
 (Bonner Straße 767 zu 862) durch die Dachteile und Laternen. Keine Bildrate gemessen, nur Standbilder angesehen.
 
 ## Ergebnis der Prüfungen, ganze Karte (23.12.2026)
