@@ -811,6 +811,9 @@ func _on_request_enter(collider: Node) -> void:
 			return
 		v = spawn_vehicle(info["model"], info["paint"], info["transform"], info.get("velocity", Vector3.ZERO), gone)
 		HailBrand.apply_to(v, String(info.get("hail", "")))       # ein geklauter Fahrdienst bleibt einer (Auftrag 66)
+		if info.has("glass"):                                     # Einschüsse bleiben (Auftrag 67)
+			v.car_damage.glass.restore(info["glass"])
+			CarFx.show_glass(v)
 		source = "traffic"
 	else:
 		v = collider as Vehicle

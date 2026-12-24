@@ -1056,6 +1056,9 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		v.wreck_age += dt
 		v.hail_stop = -1.0
 		return
+	if v.limp and v.turn_t < 0.0:            # niemand lenkt mehr (Auftrag 67)
+		_roll_out(v, dt)
+		return
 	if v.halt > 0.0:                         # jemanden angefahren: voll bremsen, dann stehen bleiben (Auftrag 66)
 		v.braking = true
 		v.speed = move_toward(v.speed, 0.0, v.halt * dt)
@@ -1458,6 +1461,8 @@ func _lat_aim(v: TrafficVeh) -> float:
 		return v.lat_goal                                     # der Seitenplan (`TrafficPursuit`)
 	if v.arrived:
 		return v.lat
+	if v.limp:
+		return v.lat_goal
 	var arc := net.is_arc[v.lane]
 	var g := home_lat(v)
 	if v.hail_stop >= 0.0 and v.hail_stop - v.front() < B.HAIL_PULL and not arc:
@@ -1954,6 +1959,38 @@ func _cleanup() -> void:
 		if v.stuck > limit:
 			stats["removed_stuck"] += 1
 			remove_vehicle(v, "stuck")
+
+
+## Der Fahrer ist tot (Auftrag 67). `side` < 0: das Auto zieht nach links, > 0 nach rechts.
+func let_roll(v: TrafficVeh, side: float) -> void:
+	if v.limp:
+		return
+	v.limp = true
+	v.limp_t = 0.0
+	v.halt = 0.0
+	v.rev_left = 0.0
+	v.passing = false
+	v.siren = false
+	v.hail_stop = -1.0
+	var room := pursuit.lat_range(v, v.lane, B.LIMP_KERB if side > 0.0 else 0.0, false)
+	v.lat_goal = v.lat if net.is_arc[v.lane] else (room.y if side > 0.0 else room.x)
+
+
+## Ausrollen: Fuß vom Gas, niemand bremst. Danach bleibt es liegen wie nach einem Unfall.
+func _roll_out(v: TrafficVeh, dt: float) -> void:
+	v.limp_t += dt
+	v.braking = false
+	if v.state == "drive":
+		var least := B.LIMP_CREEP if (v.in_zone or net.is_arc[v.lane]) and v.limp_t < B.LIMP_CREEP_TIME else 0.0
+		v.speed = maxf(v.speed - B.LIMP_DECEL * dt, minf(least, v.speed + B.LIMP_DECEL * dt))
+		var was := v.speed
+		if was > 0.05:
+			_move(v, dt)
+			if v.speed > 0.05:
+				return
+			if was > 2.0:
+				events.append({"type": "bump", "veh": v, "speed": was})
+	wreck(v)
 
 
 ## Das Fahrzeug bleibt liegen (Unfall): Warnblinker, steht und blockiert.

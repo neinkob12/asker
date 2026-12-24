@@ -111,6 +111,11 @@ func _strike(hit: Dictionary) -> void:
 	if ped != null or hit.has("zone"):
 		_strike_body(hit, ped, def, dir, pos, point)
 		return
+	if point and col != null and col.has_method("glass_hit"):
+		var seated := _through_glass(hit, dir)
+		if not seated.is_empty():
+			_strike_body(seated, null, def, dir, seated["position"], point)
+			return
 	surface = "tyre" if is_tyre(col, pos) else ShotSurface.of(hit)
 	Shot.apply_world(hit, dir, def, armory.gore, 1.0, false)
 	if armory.audio != null:
@@ -125,6 +130,18 @@ func _strike(hit: Dictionary) -> void:
 	var n: Vector3 = hit["normal"]
 	global_position = pos + n * 0.06
 	_drop(_vel.bounce(n) * 0.22 + n * 0.8 + Vector3(0, 0.9, 0))
+
+
+## Mit der Spitze voran durch die Scheibe eines Wagens: der Mensch, der dahinter in der Flugbahn sitzt (mit `entry`, damit die Scheibe ihr
+## Loch bekommt), oder leer. Blech hält das Messer auf.
+func _through_glass(hit: Dictionary, dir: Vector3) -> Dictionary:
+	var skin := hit["collider"] as Node
+	if not (bool(skin.call("glass_at", hit["position"], dir)) if skin.has_method("glass_at") else ShotSurface.of(hit) == "glass"):
+		return {}
+	var from := (hit["position"] as Vector3) - dir * 0.2
+	var skip: Array = [armory.player.get_rid()] if is_instance_valid(armory.player) else []
+	var deep := Shot.cast(get_world_3d().direct_space_state, from, dir, KnifeBalance.THROUGH_GLASS, skip)
+	return deep if deep.has("zone") and deep.has("entry") else {}
 
 
 func _strike_body(hit: Dictionary, ped: Pedestrian, def: Dictionary, dir: Vector3, pos: Vector3, point: bool) -> void:
