@@ -65,6 +65,11 @@ Haustüren gehen nach innen auf, im Flur springt das Licht an. Leute kommen hera
 nach Hause. An jede Haustür kann man klopfen (E). Lüfter in Klimageräten drehen sich und brummen; an einem Teil der Lokale hängt abends ein Ausleger mit
 Leuchtbuchstaben (nur Gattungen wie „BAR“), der beim Einschalten zuckt, summt und manchmal einen toten Buchstaben hat.
 
+## Grenzen
+
+Tische, Stühle und Sonnenschirme vor Lokalen stehen fest im Netz der Fronten und bleiben nachts draußen. Loggien und Erker haben keine Bewohner.
+Ohne Mitarbeiter in Sicht (zu weit, Uhr gesprungen) wechselt alles still in den richtigen Stand.
+
 ## Ereignisse
 
 | Ereignis | Richtung | Inhalt |

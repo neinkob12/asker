@@ -541,22 +541,26 @@ func _on_horn(d: Dictionary) -> void:
 
 
 func _on_glass(d: Dictionary) -> void:
+	_broken.call_deferred(d)                                 # erst wissen, ob es wirklich eine Scheibe war (`claimed` setzt das System details)
+
+
+func _broken(d: Dictionary) -> void:
 	var at: Vector3 = d.get("pos", Vector3.INF)
-	if at == Vector3.INF or not bool(d.get("player", false)) or _calm > 0.0:
+	if at == Vector3.INF or not bool(d.get("claimed", false)) or not _teile.ready_ or _calm > 0.0 or String(d.get("source", "")) in ["shot", "pellet"]:
 		return
 	summon(at, 7.0, "sill_scold", {"say": _line("glass"), "delay": 1.4, "sec": 6.0})
 
 
 func _on_used(d: Dictionary) -> void:
-	if String(d.get("what", "")) == "klingel" and _rng.randf() < 0.75:
-		answer_door("bell")
+	if String(d.get("what", "")) == "klingel" and _rng.randf() < 0.45:      # erst antwortet die Sprechanlage (feel), dann schaut manchmal noch jemand nach
+		answer_door("bell", 4.0)
 
 
 ## Es hat geklingelt oder geklopft: Oben geht ein Fenster auf.
-func answer_door(why: String) -> bool:
+func answer_door(why: String, later := 0.0) -> bool:
 	var night := _sys.hour() >= 22.0 or _sys.hour() < 6.5
 	var key := "bell_night" if night else why
-	return summon(_sys.player_pos(), 9.0, "sill_scold" if night else "sill", {"say": _line(key), "delay": _rng.randf_range(1.5, 3.0), "sec": 6.0})
+	return summon(_sys.player_pos(), 9.0, "sill_scold" if night else "sill", {"say": _line(key), "delay": later + _rng.randf_range(1.5, 3.0), "sec": 6.0})
 
 
 func _on_struck(hit: Dictionary, p: Dictionary) -> void:

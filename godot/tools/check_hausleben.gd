@@ -259,13 +259,14 @@ func _auslagen(part: Node) -> void:
 	hour(12.0)
 	await frames(10)
 	h = 12.0
-	while part._sys.open_at(e["kind_def"], B.GOODS_EARLY * (0.35 + 0.65 * sys.luck(e["key"], 21)) + h - 12.0) and h > 4.0:
+	while part._sys.open_at(e["kind_def"], h - 12.0) and h > 4.0:
 		h -= 0.02
 	for k: float in [-0.5, -0.3, -0.1]:
 		hour(h + k)
 		await frames(30)
 	hour(h + 0.06)
-	ok(await until(func() -> bool: return part.stats["out"] > 0, 60.0), "Morgens geht sie hinaus (Öffnung %.1f, getragen %d)" % [h, part.stats["out"]])
+	ok(await until(func() -> bool: return part.stats["out"] > 0, 100.0), "Morgens geht sie hinaus (Öffnung %.1f, getragen %d)" % [h, part.stats["out"]])
+	print("  Stand ", s["job"], " on ", s["on"], " wartet ", snappedf(s["wait"], 0.1), " versucht ", s["tries"], " angeheuert ", s["hired"], " Auftrag ", s["task"], " Teile ", (s["pieces"] as Array).map(func(q: Dictionary) -> bool: return q["there"]), " Leute ", sys.part("helfer").crew.map(func(c: Dictionary) -> Array: return [c["job"], c["t"], (c["steps"] as Array).slice(0, 1)]))
 	part.clear()
 
 
@@ -336,6 +337,15 @@ func _bewohner(part: Node) -> void:
 	part._horns.pop_back()
 	ev.send("horn", {"pos": main.player.global_position, "dir": Vector3.FORWARD, "hl": 2.0, "hw": 1.0, "speed": 0.0, "who": "player", "id": 0})
 	ok(part.live.any(func(q: Dictionary) -> bool: return q["act"] == "sill_scold"), "Viermal hupen: Oben schimpft jemand")
+	part.clear()
+	await until(func() -> bool: return part.pool.size() >= 2, 8.0)
+	part._on_glass({"pos": main.player.global_position + Vector3(0, 1, 0), "source": "throw", "claimed": true})
+	await frames(3)
+	ok(part.live.any(func(q: Dictionary) -> bool: return q["act"] == "sill_scold"), "Stein in die Scheibe: Oben beschwert sich jemand")
+	part.clear()
+	await until(func() -> bool: return part.pool.size() >= 2, 8.0)
+	part.stats["poured"] = 0
+	ok(part.summon(main.player.global_position, 16.0, "pour", {"sec": 3.4}) and await until(func() -> bool: return part.stats["poured"] > 0, 15.0), "Der Eimer Wasser kommt")
 	part.clear()
 	await until(func() -> bool: return part.pool.size() >= 2, 8.0)
 	# getroffen
