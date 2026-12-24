@@ -29,6 +29,8 @@ var _day := -1
 var _t := 0.0
 var _out := 0.0                          # so lange ist der Arm noch ausgestreckt
 var _stack: Node3D = null
+var _one: Node3D = null                  # der Flyer in der ausgestreckten Hand
+var _taken := 0.0                        # ab hier (Restzeit) ist die Hand wieder leer
 var _said := 0.0
 var _met := {}                           # Kennung → Zeit
 var _carry: Array = []                   # {id, node, left, keep}
@@ -69,6 +71,8 @@ func step(delta: float) -> void:
 		_out -= delta
 		if _out <= 0.0:
 			ped.layers.set_arm("main", "")
+		if _one != null and is_instance_valid(_one):
+			_one.visible = _out > _taken
 	_t += delta
 	if _t < 0.25:
 		return
@@ -89,6 +93,7 @@ func step(delta: float) -> void:
 	if ped.state != Pedestrian.State.STAND:
 		return
 	ped.stand_timer = 1.0e9
+	ped.layers.set_arm("off", "flyer_stack")            # der Stapel bleibt vor dem Bauch, auch nach einem Weg oder einer anderen Regung
 	_offer(me)
 
 
@@ -129,13 +134,17 @@ func appear() -> void:
 	ped.begin_act("idle")
 	ped.act_time = 1.0e9
 	ped.stand_timer = 1.0e9
-	ped.layers.set_arm("off", "coffee_hold")
+	ped.layers.set_arm("off", "flyer_stack")
 	_stack = _hand(ped, false)
-	for i in 5:
-		var leaf := LosesModels.sheet("flyer", _day % 6)
-		_stack.add_child(leaf)
+	fill_stack(_stack, _day % 6)
+
+
+static func fill_stack(at: Node3D, cell: int) -> void:
+	for i in 6:
+		var leaf := LosesModels.sheet("flyer", posmod(cell, 6))
+		at.add_child(leaf)
 		leaf.position = Vector3(0.0, 0.004 * i, 0.0)
-		leaf.rotation.y = 0.05 * (i % 3 - 1)
+		leaf.rotation.y = 0.07 * (i % 3 - 1)
 
 
 ## Halter an einer Hand der Figur; darin liegt Papier flach in der Handfläche.
@@ -185,17 +194,23 @@ func _offer(me: Vector3) -> void:
 func _reach(to: Vector3) -> void:
 	ped.look_yaw = ped.yaw_to(to)
 	ped.stand_yaw = ped.look_yaw
-	ped.layers.set_arm("main", "grab")
+	ped.layers.set_arm("main", "flyer_offer")
+	if _one == null or not is_instance_valid(_one):
+		_one = _hand(ped, true)
+		_one.add_child(LosesModels.sheet("flyer", posmod(_day, 6)))
+	_one.visible = true
 	_out = 1.3
+	_taken = 0.0
 
 
 func hand_to(p: Pedestrian) -> void:
 	if p.skeleton == null or _carry.size() >= 8:
 		return
 	given += 1
+	_taken = 1.25
 	var at := _hand(p, true)
 	at.add_child(LosesModels.sheet("flyer", _day % 6))
-	p.layers.set_arm("main", "watch")                    # ansehen, dann erst überlegen
+	p.layers.set_arm("main", "coffee_hold")              # ansehen, dann erst überlegen
 	(_sys.get("audio") as LosesAudio).play_at("paper", p.global_position + Vector3(0, 1.1, 0))
 	_carry.append({"id": p.get_instance_id(), "node": at, "left": _rng.randf_range(B.FLYER_KEEP.x, B.FLYER_KEEP.y), "keep": _rng.randf() > B.FLYER_DROP})
 
@@ -231,6 +246,7 @@ func give_player() -> void:
 		return
 	given += 1
 	_reach(_sys.call("player_pos"))
+	_taken = 1.1
 	(_sys.get("audio") as LosesAudio).play_at("paper", ped.global_position + Vector3(0, 1.1, 0))
 	(th.get("carried") as Array).append("paper")
 	(th.call("_look_stack", "paper") as Array).append(0)
@@ -258,7 +274,9 @@ func burst() -> void:
 
 func _release() -> void:
 	_drop_hand(_stack)
+	_drop_hand(_one)
 	_stack = null
+	_one = null
 	if ped != null and is_instance_valid(ped):
 		for m in ["feel", "keep_live", "interactable"]:
 			if ped.has_meta(m):

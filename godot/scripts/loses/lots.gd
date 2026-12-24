@@ -4,11 +4,16 @@ extends Node3D
 ## Farbdosen beim Haushaltswarenladen. Fest aus Tag und Laden gewürfelt; als Körper nur in der Nähe des Spielers, was genommen oder zerbrochen
 ## ist, fehlt bis zum nächsten Tag. Dazu fällt hier heraus, was Kisten, Kästen und Säcke verlieren.
 
+## Essen liegt nie auf dem Pflaster, sondern in einer flachen Klappkiste (halb hoch): Plätze darin (quer, vor), Boden der Kiste
+const IN_CRATE := ["egg", "tomato", "onion", "apple", "orange", "banana", "bread", "yogurt", "milk", "pickles", "tennis"]
+const CRATE_SLOTS := [Vector2(-0.16, 0.05), Vector2(0.0, 0.05), Vector2(0.16, 0.05), Vector2(-0.16, -0.08), Vector2(0.0, -0.08), Vector2(0.16, -0.08)]
+const CRATE_SCALE := Vector3(1.0, 0.5, 1.0)
 const B := preload("res://scripts/loses/loses_balance.gd")
 
 var spots: Array = []                    # {id, kind, pos, yaw, look}
 var live := {}                           # id → Throwable
 var taken := {}                          # id → Tag
+var crates := {}                         # Gruppe → MeshInstance3D
 var spilled := 0
 var _sys: Node
 var _t := 0.0
@@ -29,6 +34,7 @@ func setup(sys: Node) -> void:
 
 static func _warm_models() -> void:
 	ShopModels.warm()
+	ShopModels.dressed("klappkiste")
 	for kind: String in ThrowList.ITEMS:
 		var view := String(ThrowList.ITEMS[kind]["view"])
 		if view.begins_with("laden:") and ShopModels.has(view.get_slice(":", 1)):
@@ -36,6 +42,7 @@ static func _warm_models() -> void:
 
 
 func _exit_tree() -> void:
+	_drop_crates(Vector3.ZERO, true)
 	if _warm >= 0:
 		PoolWait.done(_warm)
 		_warm = -1
@@ -78,9 +85,11 @@ func _plan(count := 0) -> void:
 		for row: Array in rows:
 			if r.randf() > float(row[2]):
 				continue
-			var base := side * (1.15 + 0.5 * n + r.randf() * 0.2)
-			for i in int(row[1]):
-				spots.append({"id": "%s:%s%d" % [id, row[0], i], "kind": row[0], "door": door, "face": face, "side": base + i * 0.17 * side, "out": 0.32 + r.randf() * 0.18, "yaw": r.randf() * TAU, "look": r.randi() % 5})
+			var base := side * (1.25 + 0.62 * n + r.randf() * 0.2)
+			var crate := String(row[0]) in IN_CRATE
+			var out := 0.3 + r.randf() * 0.05
+			for i in mini(int(row[1]), CRATE_SLOTS.size()):
+				spots.append({"id": "%s:%s%d" % [id, row[0], i], "kind": row[0], "door": door, "face": face, "side": base + (0.0 if crate else i * 0.17 * side), "out": out if crate else 0.32 + r.randf() * 0.18, "crate": "%s:%s" % [id, row[0]] if crate else "", "slot": i, "yaw": r.randf() * TAU, "look": r.randi() % 5})
 			n += 1
 			side = -side
 
@@ -112,6 +121,7 @@ func step(delta: float) -> void:
 		elif (t as Node3D).global_position.distance_squared_to(me) > B.LOT_DROP * B.LOT_DROP:
 			(t as Node).queue_free()
 			live.erase(id)
+	_drop_crates(me)
 	if live.size() >= B.LOT_MAX:
 		return
 	for k in 40:
@@ -143,17 +153,44 @@ func _set_out(s: Dictionary) -> bool:
 	var th: Node = _sys.call("throwing")
 	if th == null:
 		return false
+	var at := (hit["position"] as Vector3) + Vector3(0, 0.012, 0)
+	if s["crate"] != "":
+		_crate(s["crate"], Transform3D(Basis(across, Vector3.UP, -face), hit["position"]))
+		var slot: Vector2 = CRATE_SLOTS[s["slot"]]
+		at += across * slot.x + face * slot.y + Vector3(0, 0.015, 0)
 	var t := Throwable.create(s["kind"], s["look"])
 	t.stays = true
 	t.set_meta("lot", s["id"])
 	(th.get("container") as Node).add_child(t)
 	t.add_collision_exception_with(th.get("sys").get("player"))
-	t.global_transform = Transform3D(Basis(Vector3.UP, s["yaw"]), (hit["position"] as Vector3) + Vector3(0, 0.012, 0))
+	t.global_transform = Transform3D(Basis(Vector3.UP, s["yaw"]), at)
 	live[s["id"]] = t
 	return true
 
 
+func _crate(id: String, at: Transform3D) -> void:
+	if crates.has(id):
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = ShopModels.dressed("klappkiste")
+	mi.visibility_range_end = B.LOT_DROP + 6.0
+	add_child(mi)
+	mi.global_transform = Transform3D(at.basis.orthonormalized().scaled_local(CRATE_SCALE), at.origin)
+	crates[id] = mi
+	WalkBlocks.put("loses:" + id, [WalkBlocks.from_box(mi.global_transform, mi.mesh.get_aabb())])
+
+
+func _drop_crates(me: Vector3, all := false) -> void:
+	for id: String in crates.keys():
+		var mi := crates[id] as Node3D
+		if all or mi.global_position.distance_squared_to(me) > B.LOT_DROP * B.LOT_DROP:
+			WalkBlocks.drop("loses:" + id)
+			mi.queue_free()
+			crates.erase(id)
+
+
 func _drop_all() -> void:
+	_drop_crates(Vector3.ZERO, true)
 	for id: String in live:
 		if is_instance_valid(live[id]):
 			(live[id] as Node).queue_free()

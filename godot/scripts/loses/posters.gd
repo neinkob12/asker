@@ -4,10 +4,13 @@ extends Node3D
 ## bleiben kleben. Die Plakate selbst gehören dem Kleinleben (`FindsChunks`, Liste `pasted`), abgerissen fehlen sie für den Rest des Tages.
 
 const B := preload("res://scripts/loses/loses_balance.gd")
-const REST := {"color": Color(0.8, 0.78, 0.72, 0.85), "core": Color(0.62, 0.58, 0.5), "cell": [7], "size": 0.55, "gloss": 0.12, "run": 0.0, "time": 900.0}
+const REST_SHADER := preload("res://shaders/loses_rest.gdshader")
+const REST_MAX := 24                     # so viele abgerissene Stellen zeigen noch Reste
 
 var torn := 0
 var _sys: Node
+var _rests: Array = []
+var _material: ShaderMaterial
 var _aim := {}                           # {cell, item, pos, normal}
 
 
@@ -76,12 +79,31 @@ func tear(a: Dictionary) -> void:
 	var n: Vector3 = a["normal"]
 	(_sys.get("audio") as LosesAudio).play_at("rip", pos)
 	_sys.call("scatter", "fetzen", pos + n * 0.18, n * 1.5 + Vector3(0, 0.5, 0), 3, 0.9)
-	if Splats.current != null:
-		var row := REST.duplicate()
-		row["size"] = 0.62 * float(a["scale"]) + 0.12
-		Splats.current.put("kleister", pos + n * 0.004, n, row["color"], row["core"], null, row)
+	_leave_rest(a["item"])
 	get_node("/root/Events").call("send", "poster_torn", {"pos": pos, "count": torn})
 
 
+## An der Wand bleiben Streifen des Plakats und Kleister (bis zum nächsten Tag oder bis es zu viele sind).
+func _leave_rest(item: Dictionary) -> void:
+	if _material == null:
+		_material = ShaderMaterial.new()
+		_material.shader = REST_SHADER
+		_material.set_shader_parameter("atlas", FindsModels.solid().get_shader_parameter("atlas"))
+	var mi := MeshInstance3D.new()
+	mi.mesh = FindsModels.mesh_of(item["key"])
+	mi.material_override = _material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 45.0
+	add_child(mi)
+	mi.global_transform = item["xf"]
+	mi.set_instance_shader_parameter("samen", float(torn % 40) * 1.7)
+	_rests.append(mi)
+	if _rests.size() > REST_MAX:
+		(_rests.pop_front() as Node).queue_free()
+
+
 func clear() -> void:
+	for r: Node in _rests:
+		r.queue_free()
+	_rests.clear()
 	_aim = {}

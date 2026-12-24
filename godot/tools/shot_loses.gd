@@ -1,8 +1,9 @@
 extends SceneTree
 ## Bilder der Wurfdinge ohne die Stadt (Auftrag 69, docs/loses.md):
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
-##     --resolution 480x360 --fixed-fps 60 --script tools/shot_loses.gd -- --out=<Ordner> [--was=hand,boden,flecken] [--dinge=egg,ball]
-## `hand`: jedes Ding in der Hand des Spielers (eine Tafel), `boden`: alle Dinge nebeneinander, `flecken`: was sie hinterlassen, am Boden und an der Wand.
+##     --resolution 480x360 --fixed-fps 60 --script tools/shot_loses.gd -- --out=<Ordner> [--was=hand,boden,flecken,leute] [--dinge=egg,ball]
+## `hand`: jedes Ding in der Hand des Spielers (eine Tafel), `boden`: alle Dinge nebeneinander, `flecken`: was sie hinterlassen, am Boden und an der Wand,
+## `leute`: Flyerverteilung und jemand, der gerade einen Flyer bekommen hat.
 
 var opts := {}
 var cam: Camera3D
@@ -104,6 +105,44 @@ func _boden() -> void:
 	cam.look_at(Vector3(0, 0.03, 0.05))
 	await _grab("boden")
 	group.queue_free()
+
+
+func _leute() -> void:
+	var PedC: GDScript = load("res://scripts/pedestrian.gd")
+	var Fly: GDScript = load("res://scripts/loses/flyer_man.gd")
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(20, 1, 20)
+	shape.shape = box
+	shape.position.y = -0.5
+	ground.add_child(shape)
+	stage.add_child(ground)
+	var peds: Array = []
+	for i in 3:
+		var p: Node3D = PedC.new()
+		stage.add_child(p)
+		p.call("setup", [6941, 6943, 211][i], {}, "civil")
+		p.global_position = Vector3((i - 1) * 1.1, 0.05, 0)
+		p.set("look_yaw", deg_to_rad(25.0))
+		p.set("stand_yaw", deg_to_rad(25.0))
+		p.call("begin_act", "idle")
+		p.set("act_time", 1.0e9)
+		p.set("stand_timer", 1.0e9)
+		peds.append(p)
+	for i in 2:
+		peds[i].layers.set_arm("off", "flyer_stack")
+		Fly.call("fill_stack", Fly.call("_hand", peds[i], false), 1)
+	peds[1].layers.set_arm("main", "flyer_offer")
+	(Fly.call("_hand", peds[1], true) as Node3D).add_child(LosesModels.sheet("flyer", 1))
+	peds[2].layers.set_arm("main", "coffee_hold")
+	(Fly.call("_hand", peds[2], true) as Node3D).add_child(LosesModels.sheet("flyer", 1))
+	cam.fov = 40.0
+	for k in 2:
+		cam.look_at_from_position(Vector3([0.0, 1.6][k], 1.5, [3.4, 2.4][k]), Vector3(0, 1.05, 0))
+		for i in 50:
+			await physics_frame
+		await _grab("leute_%d" % k)
 
 
 func _flecken() -> void:

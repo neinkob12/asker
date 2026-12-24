@@ -60,6 +60,7 @@ func _initialize() -> void:
 	main.add_child(cam)
 	for s: String in String(opts["szene"]).split(","):
 		now = s
+		print("Szene ", s, " nach ", Time.get_ticks_msec() / 1000, " s")
 		await call("_" + s)
 	print("fertig")
 	# Beim ordentlichen Beenden baut der Software-Renderer noch minutenlang Shader fertig: Die Bilder liegen schon auf der Platte
@@ -106,7 +107,7 @@ func _laden() -> void:
 	var n := 0
 	var done := {}
 	for s in lots.spots:
-		if done.has(s["door"]) or not (s["kind"] in ["egg", "pot", "paint"]) or done.has(s["kind"]):
+		if done.has(s["door"]) or not (s["kind"] in ["egg", "tomato", "bread"]) or done.has(s["kind"]):
 			continue
 		_stand((s["door"] as Vector3) + (s["face"] as Vector3) * 2.5 + Vector3(0, 0.1, 0))
 		tries += 1
@@ -167,6 +168,7 @@ func _plakat() -> void:
 	for p in main.world.placement["props"].filter(func(x: Dictionary) -> bool: return x["model"] in ["cabinet", "lantern"]).slice(0, 14):
 		_stand(Vector3(float(p["x"]) + 1.5, 0.3, -float(p["y"])))
 		await _go(30)
+		print("  Halt nach ", Time.get_ticks_msec() / 1000, " s, Zellen ", ch.cells.size())
 		for c in ch.cells:
 			for m in ch.cells[c]["pasted"]:
 				var xf: Transform3D = m["xf"]
@@ -175,7 +177,7 @@ func _plakat() -> void:
 				if m["gone"] or po.reach_hint(xf.origin + n * 1.2, -n) == "":
 					continue
 				_stand(xf.origin + n * 1.8 - Vector3(0, xf.origin.y - 0.2, 0))
-				await _go(120)
+				await _go(45)
 				var side := n.cross(Vector3.UP) * 0.5
 				await _snap(xf.origin + n * 1.6 + side, xf.origin)
 				po.reach_hint(xf.origin + n * 1.2, -n)
