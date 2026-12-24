@@ -19,12 +19,16 @@ varying vec3 v_world;
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
 #include "bruch.gdshaderinc"
+#include "platz/front_weg.gdshaderinc"
 
 void vertex() {
 	face_col = vec4(pow(CUSTOM0.rgb, vec3(2.2)), CUSTOM0.a);
 	face_glow = CUSTOM1.a;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(CUSTOM1.rgb * 2.0 - 1.0039);
+	if (platz_weg(v_world)) {
+		VERTEX = vec3(0.0, -60.0, 0.0);     // Auftrag 68: hier steht die neue Front
+	}
 }
 
 void fragment() {

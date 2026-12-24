@@ -85,6 +85,18 @@ probe_horizont={
 "type": "vec3",
 "value": Vector3(0.34, 0.48, 0.69)
 }
+platz_mat_farbe={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/mat_farbe.webp"
+}
+platz_mat_flaeche={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/mat_flaeche.webp"
+}
+platz_spuren={
+"type": "sampler2D",
+"value": "res://assets/platz/strasse/spuren.webp"
+}
 probe_farbe={
 "type": "sampler2DArray",
 "value": "res://assets/materials/farbe.jpg"
