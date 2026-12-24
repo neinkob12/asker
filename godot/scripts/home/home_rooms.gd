@@ -40,8 +40,7 @@ const BOTTLE_MODELS := ["bottle_brown_stand", "bottle_pet", "bottle_pet", "bottl
 
 const ROOM_LITTER := [
 		["can2_stand", Vector3(21.5, Y + 0.76, 1.52), 1.0, 1.0], ["glass_stand", Vector3(20.2, Y + 0.76, 1.6), 0.0, 1.0], ["cigpack", Vector3(20.4, Y + 0.76, 1.46), 0.6, 1.0],
-		["news_ball", Vector3(21.9, Y, 0.85), 0.4, 1.0], ["receipt", Vector3(23.6, Y + 0.008, 0.9), 0.8, 1.0], ["pizza_shut", Vector3(20.3, Y, 0.92), 0.2, 1.0],
-		["pizza_shut", Vector3(20.32, Y + 0.045, 0.9), 0.5, 1.0], ["bag_white", Vector3(21.75, Y, -0.25), 1.4, 1.0]]
+		["receipt", Vector3(23.6, Y + 0.008, 0.9), 0.8, 1.0]]
 const KITCHEN_LITTER := [["can0_stand", Vector3(27.29, Y + 0.76, -0.81), 0.0, 1.0], ["can2_stand", Vector3(26.86, Y + 0.76, -0.28), 1.0, 1.0], ["bottle_brown_stand", Vector3(27.16, Y + 0.76, -0.11), 0.0, 1.0],
 			["bottle_brown_stand", Vector3(26.94, Y + 0.76, 0.09), 0.0, 1.0], ["bottle_green_stand", Vector3(27.36, Y + 0.76, 0.01), 0.0, 1.0], ["glass_stand", Vector3(26.94, Y + 0.76, -0.68), 0.0, 1.0],
 			["glass_stand", Vector3(27.40, Y + 0.76, -0.43), 0.0, 1.0], ["cup_stand", Vector3(27.38, Y + 0.76, -0.21), 0.0, 1.0], ["napkin", Vector3(27.12, Y + 0.77, -0.53), 0.5, 1.0],
@@ -126,6 +125,21 @@ static func reflect(node: Node3D, amount: float) -> void:
 			g.set_instance_shader_parameter("umgebung", amount)
 
 
+## Gelbe Lichtbögen der kleinen Lampe auf dem Kühlschrank an Wand und Decke (shaders/home_surface.gdshader)
+static func bows(shell: GeometryInstance3D, on: bool) -> void:
+	shell.set_instance_shader_parameter("boegen", 0.75 if on else 0.0)
+
+
+## Orte für den Shader der Wände: Dusche (kleine Fliesen), Küche und Lampe
+static func places(m: ShaderMaterial) -> void:
+	var box := func(key: String, a: Vector3, b: Vector3) -> void:
+		m.set_shader_parameter(key + "_von", a.min(b))
+		m.set_shader_parameter(key + "_bis", a.max(b))
+	box.call("dusche", B.FLAT * at_kitchen(Vector3(KX0 - 0.1, 0.0, TZ1 + 0.1)), B.FLAT * at_kitchen(Vector3(KX0 + 0.80, 2.95, TZ0 - 0.1)))
+	box.call("kueche", B.FLAT * Vector3(B.KITCHEN_X0 - 0.06, 1.4, B.KITCHEN_Z0 - 0.05), B.FLAT * Vector3(B.KITCHEN_X1 + 0.06, B.FLAT_H + 0.05, B.KITCHEN_Z1 + 0.05))
+	m.set_shader_parameter("bogen_lampe", B.FLAT * at_kitchen(Vector3(27.62, 2.12, -0.95)))
+
+
 static func reflection(on: bool, night: float) -> float:
 	return maxf(lerpf(0.5, 0.05, night), 0.75 if on else 0.0)
 
@@ -180,8 +194,10 @@ static func extras(root: Node3D) -> Array[Callable]:
 static func preview(node: Node3D, home: Dictionary, night: float, lights := "") -> void:
 	var sh := HomeShell.new()
 	HomeBuilder.shell(sh, home)
-	cast_home(sh.commit(node, "Huelle"))
+	var walls := sh.commit(node, "Huelle")
+	cast_home(walls)
 	var lit := lights.is_empty() or lights == "an"
+	bows(walls, lit)
 	for k: String in ["room", "kitchen", "bath", "bau", "lamp_room_", "lamp_kitchen_", "lamp_bath_"]:
 		var lamp := k.begins_with("lamp_")
 		var part := add(make(k + (("on" if lit else "off") if lamp else ""), home), node, not lamp)

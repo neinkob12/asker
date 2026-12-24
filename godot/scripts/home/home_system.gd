@@ -29,6 +29,7 @@ var seen_t := 99.0                        # Sekunden seit der letzten Sichtung d
 var level := 0                            # Fahndungsstufe
 
 # Spielstand
+var _walls: MeshInstance3D = null
 var lights_on := {"room": true, "kitchen": true, "bath": true}
 var outfit := "bomber"
 var bloody := false
@@ -269,7 +270,9 @@ func _plan_steps() -> void:
 	rooms.name = "Raeume"
 	root.add_child(rooms)
 	_steps = [
-		func() -> void: HomeRooms.cast_home((_made["shell"] as HomeShell).commit(rooms, "Huelle")),
+		func() -> void:
+			_walls = (_made["shell"] as HomeShell).commit(rooms, "Huelle")
+			HomeRooms.cast_home(_walls),
 		func() -> void: _parts["room"] = HomeRooms.add(_made["room"], rooms),
 		func() -> void: _parts["kitchen"] = HomeRooms.add(_made["kitchen"], rooms),
 		func() -> void: _parts["bath"] = HomeRooms.add(_made["bath"], rooms),
@@ -364,6 +367,8 @@ func _tick_lights(d: float) -> void:
 		if _shades.has(key):
 			(_shades[key][0] as Node3D).visible = bool(lights_on.get(key, true))
 			(_shades[key][1] as Node3D).visible = not bool(lights_on.get(key, true))
+	if is_instance_valid(_walls):
+		HomeRooms.bows(_walls, near and bool(lights_on.get("kitchen", true)))
 	for key: String in _parts:
 		var shine := HomeRooms.reflection(near and bool(lights_on.get(key, true)), night)
 		if absf(shine - float(_shine.get(key, -1.0))) > 0.02:

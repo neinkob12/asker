@@ -26,6 +26,7 @@ static func material() -> ShaderMaterial:
 		_mat.set_shader_parameter("relief", load(ShopModels.DIR + "oberflaechen_relief.jpg"))
 		_mat.set_shader_parameter("putz", load("res://assets/materials/farbe.jpg"))
 		_mat.set_shader_parameter("putz_relief", load("res://assets/materials/flaeche.jpg"))
+		HomeRooms.places(_mat)
 	return _mat
 
 

@@ -325,7 +325,7 @@ static func shell(sh: HomeShell, home: Dictionary) -> void:
 	var white := Color(0.93, 0.92, 0.89)
 	var s0 := B.SLANT
 	var s1 := Vector2(B.SPLIT_X, B.SLANT.y - (B.SPLIT_X - B.SLANT.x))
-	for e: Array in [[0.02, Y, P.PARQUET, Color(0.55, 0.33, 0.23)], [B.FLAT_H, B.FLAT_H + 0.15, P.PLASTER, white]]:
+	for e: Array in [[0.02, Y, P.PARQUET, Color(0.47, 0.36, 0.26)], [B.FLAT_H, B.FLAT_H + 0.15, P.PLASTER, white]]:
 		sh.box(Vector3(B.ROOM_X0 - 0.1, e[0], B.ROOM_Z0 - 0.1), Vector3(s0.x, e[1], B.ROOM_Z1 + 0.2), e[2], e[3])
 		sh.box(Vector3(s0.x, e[0], B.ROOM_Z0 - 0.1), Vector3(25.18, e[1], s1.y), e[2], e[3])
 		sh.wedge(s0, s1, Vector2(s0.x, s1.y), e[0], e[1], e[2], e[3])

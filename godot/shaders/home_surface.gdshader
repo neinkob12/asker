@@ -1,6 +1,6 @@
 // Wände, Böden und Decken der eigenen Wohnung und des Treppenhauses (HomeShell), in lokalen Metern des Hauses: Das Haus steht schräg zu den
 // Weltachsen, darum wird mit der Lage der Ecke gerechnet. Ein Netz für alles: UV.x trägt das Muster, COLOR die Hauptfarbe, UV2.y die Höhe der Fliesen.
-// Muster: 0 Putz, 1 Schachbrett (Kunststoffplatten, übereck), 2 Fischgrätparkett, 3 Wandfliesen bis UV2.y, darüber Putz, 4 Kunststein (Terrazzo),
+// Muster: 0 Putz, 1 Schachbrett (Kunststoffplatten, übereck), 2 Schiffsboden, 3 Wandfliesen bis UV2.y, darüber Putz, 4 Kunststein (Terrazzo),
 // 5 Putz mit Sockel aus Ölfarbe bis UV2.y (an der Treppe läuft er schräg mit).
 // UV2.x = Spuren (0 bis 1): abgelaufen, Kratzer, Wischer. Benutzt, aber geputzt.
 shader_type spatial;
@@ -12,6 +12,12 @@ uniform sampler2DArray oberflaechen : source_color, filter_linear_mipmap_anisotr
 uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray putz : source_color, filter_linear_mipmap_anisotropic, repeat_enable;             // assets/materials/farbe.jpg, Mittel 0,35
 uniform sampler2DArray putz_relief : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 dusche_von = vec3(0.0);       // in der Dusche kleine Fliesen, sonst große quer
+uniform vec3 dusche_bis = vec3(0.0);
+uniform vec3 kueche_von = vec3(0.0);       // gelbe Lichtbögen der kleinen Lampe auf dem Kühlschrank: nur in der Küche
+uniform vec3 kueche_bis = vec3(0.0);
+uniform vec3 bogen_lampe = vec3(0.0);
+instance uniform float boegen = 0.0;
 
 varying vec3 v_pos;
 varying vec3 v_n;
@@ -26,7 +32,7 @@ float wurf(vec2 c) {
 }
 
 // Fuge: 1 auf der Platte, 0 in der Fuge. `n` bekommt die Fase und eine kaum sichtbare Schieflage jeder Platte.
-float platte(vec2 p, float m, float breit, float px, float nah, inout vec2 n, out vec2 z) {
+float platte(vec2 p, vec2 m, float breit, float px, float nah, inout vec2 n, out vec2 z) {
 	vec2 q = p / m;
 	z = floor(q);
 	vec2 fr = fract(q);
@@ -36,7 +42,7 @@ float platte(vec2 p, float m, float breit, float px, float nah, inout vec2 n, ou
 	n += (d2.x < d2.y ? vec2(fr.x < 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, fr.y < 0.5 ? -1.0 : 1.0)) * fase * 0.5;
 	n += (vec2(wurf(z + 1.7), wurf(z + 3.1)) - 0.5) * 0.022;
 	float auf = smoothstep(breit * 0.7, breit * 1.3 + px, d);
-	return mix(auf, 1.0 - 4.0 * breit / m, clamp(px / (m * 0.25), 0.0, 1.0));
+	return mix(auf, 1.0 - 4.0 * breit / m.y, clamp(px / (m.y * 0.25), 0.0, 1.0));
 }
 
 void fragment() {
@@ -69,7 +75,7 @@ void fragment() {
 		vec2 q = vec2(p.x + p.y, p.y - p.x) * 0.70711;
 		vec2 z;
 		vec2 nn = vec2(0.0);
-		float auf = platte(q, 0.24, 0.0009, px, nah, nn, z);
+		float auf = platte(q, vec2(0.24), 0.0009, px, nah, nn, z);
 		float dunkel = mod(z.x + z.y, 2.0);
 		float w = wurf(z + 2.0);
 		// jede Platte zeigt ein anderes Stück der Marmorierung
@@ -81,40 +87,39 @@ void fragment() {
 		r = mix(0.9, 0.30 + 0.06 * w, auf);
 		c *= mix(1.0, 0.90, viel * smoothstep(0.45, 0.0, gross));
 	} else if (muster == 2 && liegt) {
-		// Fischgrätparkett, rotbraun gebeizt: Stäbe 7 x 42 cm. In Einheiten der Stabbreite liegt jeder Stab waagerecht oder senkrecht,
-		// das Muster läuft als Treppe über das Raster; gedreht um 45°, damit die Spitzen durch den Raum zeigen.
+		// Schiffsboden, warmes Braun: Stäbe 7 cm breit und rund 46 cm lang laufen längs, jede Reihe anders versetzt, drei Reihen sind eine Diele
 		const float STAB = 0.070;
-		const float LANG = 6.0;
-		vec2 q = vec2(p.x + p.y, p.y - p.x) * 0.70711 / STAB;
-		vec2 f = floor(q);
-		float lage = mod(f.x - f.y, 2.0 * LANG);
-		bool quer = lage < LANG;                                             // Stab läuft in q.x
-		vec2 innen = quer ? vec2(lage + fract(q.x), fract(q.y)) : vec2(2.0 * LANG - 1.0 - lage + fract(q.y), fract(q.x));
-		vec2 stab = quer ? vec2(f.x - lage, f.y) : vec2(f.x, f.y - (2.0 * LANG - 1.0 - lage)) + 0.37;
+		const float LANG = 0.46;
+		vec2 q = p.yx;
+		float reihe = floor(q.y / STAB);
+		float u = q.x / LANG + wurf(vec2(reihe, 3.0)) * 7.0;
+		vec2 stab = vec2(floor(u), reihe);
+		vec2 innen = vec2(fract(u) * LANG, fract(q.y / STAB) * STAB);
 		float w = wurf(stab);
-		vec2 d2 = min(innen, vec2(LANG, 1.0) - innen) * STAB;
+		vec2 d2 = min(innen, vec2(LANG, STAB) - innen);
 		float d = min(d2.x, d2.y);
-		vec2 uv = vec2(innen.x * STAB * 0.9 + w * 3.7, innen.y * STAB * 0.9 + wurf(stab + 4.0) * 9.1);
-		vec2 gx = dFdx(p) * 0.9;
-		vec2 gy = dFdy(p) * 0.9;
+		vec2 uv = vec2(innen.x * 0.9 + w * 3.7, innen.y * 0.9 + wurf(stab + 4.0) * 9.1);
+		vec2 gx = dFdx(q) * 0.9;
+		vec2 gy = dFdy(q) * 0.9;
 		vec3 t = textureGrad(oberflaechen, vec3(uv, 1.0), gx, gy).rgb / MITTEL;
 		vec3 re = textureGrad(relief, vec3(uv, 1.0), gx, gy).rgb;
-		c = farbe * mix(vec3(1.0), t, 0.7) * (0.74 + 0.46 * w) * mix(vec3(1.0), vec3(1.06, 0.97, 0.90), wurf(stab + 7.0));
-		float spalt = 1.0 - smoothstep(0.0004, 0.0013 + px, d) * (1.0 - clamp(px * 14.0, 0.0, 0.45));
-		c *= 1.0 - 0.62 * spalt;
-		vec2 fase = (d2.x < d2.y ? vec2(innen.x < LANG * 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, innen.y < 0.5 ? -1.0 : 1.0)) * (1.0 - smoothstep(0.0008, 0.0035, d)) * 0.28;
-		vec2 m = ((re.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.35 + fase) * nah + (vec2(w, wurf(stab + 2.0)) - 0.5) * 0.02;
-		m = quer ? m : m.yx;
-		n += vec2(m.x - m.y, m.x + m.y) * 0.70711;
-		r = mix(0.40 + 0.16 * (re.b - 0.5), 0.92, spalt);
+		c = farbe * mix(vec3(1.0), t, 0.75) * (0.80 + 0.36 * w) * mix(vec3(1.0), vec3(1.05, 0.97, 0.90), wurf(stab + 7.0));
+		float diele = min(mod(reihe, 3.0) * STAB + innen.y, 3.0 * STAB - mod(reihe, 3.0) * STAB - innen.y);
+		float spalt = (1.0 - smoothstep(0.0003, 0.0009 + px, d)) * 0.35 + (1.0 - smoothstep(0.0003, 0.0010 + px, diele)) * 0.3;
+		spalt *= 1.0 - clamp(px * 60.0, 0.0, 0.7);
+		c *= 1.0 - 0.6 * spalt;
+		vec2 m = (re.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.30 * nah + (vec2(w, wurf(stab + 2.0)) - 0.5) * 0.012;
+		n += m.yx;
+		r = mix(0.42 + 0.16 * (re.b - 0.5), 0.8, spalt);
 		float gelaufen = smoothstep(0.35, 0.9, gross) * viel;
 		c = mix(c, c * 1.15 + vec3(0.014, 0.010, 0.007), gelaufen * 0.6);
 		r = mix(r, 0.60, gelaufen * 0.6);
 	} else if (muster == 3) {
 		vec2 z;
-		float auf = platte(p, liegt ? 0.2 : 0.15, 0.0013, px, nah, n, z);
+		bool klein = all(greaterThan(v_pos, dusche_von)) && all(lessThan(v_pos, dusche_bis));
+		float auf = platte(p, klein ? vec2(0.15) : (liegt ? vec2(0.2) : vec2(0.33, 0.25)), 0.0016, px, nah, n, z);
 		c = farbe * (0.95 + 0.07 * wurf(z)) * mix(vec3(1.0), texture(oberflaechen, vec3(p * 1.1, 0.0)).rgb / MITTEL, 0.6);
-		c = mix(vec3(0.36, 0.35, 0.33), c, auf);
+		c = mix(vec3(0.24, 0.23, 0.215), c, auf);
 		r = mix(0.92, liegt ? 0.34 : 0.14, auf);
 	} else if (muster == 4) {
 		c = farbe * texture(oberflaechen, vec3(p * 1.9, 5.0)).rgb / MITTEL;
@@ -154,6 +159,15 @@ void fragment() {
 	float blank = 1.0 - smoothstep(0.05, 0.65, r);
 	ALBEDO = c;
 	EMISSION = raum_spiegel(normalize(sp)) * umgebung * blank * (0.02 + 0.30 * f);
+	if (boegen > 0.0 && all(greaterThan(v_pos, kueche_von)) && all(lessThan(v_pos, kueche_bis))) {
+		vec3 weg = v_pos - bogen_lampe;
+		float weit = length(weg);
+		vec3 ri = weg / weit;
+		float rand = 0.62 - 0.20 * abs(sin(atan(ri.z, ri.x) * 2.5 + 0.4));            // Rand in Bögen, die Spitzen zeigen nach oben
+		float drin = smoothstep(rand, rand + 0.05, ri.y) * step(0.0, -dot(v_n, ri) + 0.02);
+		vec3 ton = mix(vec3(1.0, 0.52, 0.03), vec3(1.0, 0.32, 0.05), smoothstep(rand + 0.05, 1.0, ri.y));
+		EMISSION += c * ton * drin * boegen * smoothstep(3.2, 0.4, weit);
+	}
 	ROUGHNESS = max(r, 0.12);
 	SPECULAR = mix(0.25, 0.55, blank);
 }
