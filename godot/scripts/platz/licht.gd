@@ -5,7 +5,7 @@ extends Node
 
 ## Stimmung nach Höhe der Sonne (Grad). sun = Stärke, col = Farbe der Sonne, exp = Belichtung, fog = Dunst, vol = Dunst im Raum.
 static var MOODS := [
-	{"at": 30.0, "sun": 4.8, "col": Color(1.0, 0.925, 0.80), "exp": 0.78, "fog": 0.0011, "vol": 0.0016, "sat": 1.06, "glow": 0.35},
+	{"at": 30.0, "sun": 4.8, "col": Color(1.0, 0.925, 0.80), "exp": 0.74, "fog": 0.0011, "vol": 0.0016, "sat": 1.06, "glow": 0.35},
 	{"at": 14.0, "sun": 4.4, "col": Color(1.0, 0.84, 0.64), "exp": 0.86, "fog": 0.0014, "vol": 0.0022, "sat": 1.06, "glow": 0.4},
 	{"at": 5.0, "sun": 3.0, "col": Color(1.0, 0.64, 0.36), "exp": 1.10, "fog": 0.0015, "vol": 0.0024, "sat": 1.05, "glow": 0.5},
 	{"at": 0.0, "sun": 0.7, "col": Color(1.0, 0.47, 0.22), "exp": 1.7, "fog": 0.0019, "vol": 0.0030, "sat": 1.04, "glow": 0.6},
@@ -19,7 +19,8 @@ const Laeden := preload("res://scripts/platz/licht/laeden.gd")
 const MOON := 0.05
 const LAMP := Color(1.0, 0.85, 0.67)      # Laternen: warmweißes LED statt Natrium-Orange
 const LAMP_BUDGET := 32                  # so viele Laternen brennen wirklich (ohne Schatten, die Grafikkarte sortiert sie nach Feldern)
-const LAMP_GAIN := 4.0
+const LAMP_SHINE := 0.4                   # weniger Glanz, sonst steht unter jeder Laterne ein weißer Fleck
+const LAMP_GAIN := 3.4
 const WHITE := 8.0                       # AgX: ab hier ist es weiß
 const CONTRAST := 1.45
 
@@ -59,6 +60,10 @@ func setup(s: Node) -> void:
 	laeden = Laeden.new()
 	add_child(laeden)
 	laeden.setup(s.game.systems.get("shops"))
+	# Kontaktschatten sind im Projekt an (geht nur beim Start), aber nur die Sonne des neuen Bildes darf sie werfen: „Aus“ bleibt das alte Bild
+	get_tree().node_added.connect(_no_contact)
+	for l: Node in get_tree().root.find_children("*", "Light3D", true, false):
+		_no_contact(l)
 	_old_sky = env.sky
 	for k: String in ["tonemap_mode", "tonemap_agx_white", "tonemap_agx_contrast", "glow_bloom", "glow_hdr_scale", "glow_blend_mode", "glow_normalized", "glow_strength", "fog_sky_affect", "fog_aerial_perspective",
 			"fog_sun_scatter", "ssao_intensity", "ssao_radius", "ssao_power", "ssao_light_affect", "ssil_radius", "ssil_intensity", "sdfgi_enabled", "volumetric_fog_length", "volumetric_fog_ambient_inject",
@@ -66,8 +71,14 @@ func setup(s: Node) -> void:
 		_old[k] = env.get(k)
 
 
+func _no_contact(n: Node) -> void:
+	if n is Light3D:
+		(n as Light3D).shadow_contact_shadows_allow = false
+
+
 func apply(on: bool) -> void:
 	active = on
+	dn.sun.shadow_contact_shadows_allow = on
 	dn.look = self if on else null
 	GraphicsLevel.look = self if on else null
 	if on:
@@ -96,13 +107,20 @@ func apply(on: bool) -> void:
 	if not on:
 		laeden.off()
 		rueck.apply(false, false)
+		var vp := get_viewport()
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.use_taa = false
+		RenderingServer.environment_set_ssr_half_size(true)
+		RenderingServer.gi_set_use_half_resolution(false)
 	for l: Light3D in _game().world.lights:
 		if on:
 			if not _lamp_old.has(l):
-				_lamp_old[l] = l.light_color
+				_lamp_old[l] = [l.light_color, l.light_specular]
 			l.light_color = LAMP
+			l.light_specular = LAMP_SHINE
 		elif _lamp_old.has(l):
-			l.light_color = _lamp_old[l]
+			l.light_color = _lamp_old[l][0]
+			l.light_specular = _lamp_old[l][1]
 	_game().world.lamp_budget.gain = LAMP_GAIN if on else 1.0
 	if GraphicsLevel.current != null:
 		GraphicsLevel.current.apply(GraphicsLevel.current.step)
@@ -135,6 +153,7 @@ func level(l: Dictionary, vp: Viewport) -> void:
 	var gi := String(_opts.get("gi", "voxel"))
 	if high and env.ssr_enabled:
 		env.ssr_max_steps = 96
+	RenderingServer.environment_set_ssr_half_size(not high)
 	rueck.apply(true, high and gi == "voxel")
 	RenderingServer.gi_set_use_half_resolution(true)
 	env.sdfgi_enabled = gi == "sdfgi" and high
@@ -153,6 +172,7 @@ func level(l: Dictionary, vp: Viewport) -> void:
 ## Kanten: `msaa` wie im Bestand, `taa`, oder `fsr` (FSR 2 in voller Auflösung).
 func edges(how: String, vp: Viewport) -> void:
 	vp.use_taa = how == "taa"
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if how == "msaa" else Viewport.SCREEN_SPACE_AA_DISABLED
 	if how != "msaa":
 		vp.msaa_3d = Viewport.MSAA_DISABLED
 	if how == "fsr":
@@ -162,7 +182,10 @@ func edges(how: String, vp: Viewport) -> void:
 static func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var r := {}
 	for n: String in a:
-		r[n] = (a[n] as Color).lerp(b[n], k) if a[n] is Color else lerpf(a[n], b[n], k)
+		if a[n] is Color:
+			r[n] = (a[n] as Color).lerp(b[n], k)
+		else:
+			r[n] = lerpf(a[n], b[n], k)
 	return r
 
 
@@ -205,8 +228,27 @@ func check() -> Array[String]:
 	apply(true)
 	if env.sky != sky or env.tonemap_mode != Environment.TONE_MAPPER_AGX:
 		bad.append("an: Himmel oder Farbkurve fehlen")
+	if dn.sun.shadow_contact_shadows_allow != true or rueck.get_child_count() < 5:
+		bad.append("an: Kontaktschatten, Rückwurf oder Sonden fehlen")
 	apply(false)
-	if env.sky != _old_sky or env.sdfgi_enabled:
+	var before := _state()
+	if env.sky != _old_sky or env.sdfgi_enabled or dn.sun.shadow_contact_shadows_allow or get_viewport().screen_space_aa != 0:
 		bad.append("aus: der alte Himmel ist nicht zurück")
+	apply(true)
+	apply(false)
+	var after := _state()
+	for k: String in before:
+		if before[k] != after[k]:
+			bad.append("aus: %s ist %s statt %s" % [k, after[k], before[k]])
 	apply(was)
 	return bad
+
+
+## Alles, was das Licht verstellen könnte (für `check`).
+func _state() -> Dictionary:
+	var r := {}
+	for o: Array in [["Umgebung", env], ["Sonne", dn.sun], ["Mond", dn.moon], ["Laterne", _game().world.lights[0]]]:
+		for p: Dictionary in (o[1] as Object).get_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_STORAGE:
+				r["%s %s" % [o[0], p["name"]]] = (o[1] as Object).get(p["name"])
+	return r

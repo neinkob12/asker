@@ -37,6 +37,9 @@ renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/contact_shadow/shadow_length=0.35
+lights_and_shadows/contact_shadow/surface_thickness=0.03
 environment/defaults/default_clear_color=Color(0.05, 0.06, 0.08, 1)
 
 [shader_globals]

@@ -25,7 +25,7 @@ func setup(s: Node) -> void:
 		l.omni_range = 11.0
 		l.omni_attenuation = 1.3
 		l.light_size = 0.0
-		l.light_specular = 1.2
+		l.light_specular = 0.5
 		l.light_volumetric_fog_energy = 0.35
 		l.shadow_enabled = false
 		l.visible = false

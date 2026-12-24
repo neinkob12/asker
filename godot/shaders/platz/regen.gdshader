@@ -16,7 +16,7 @@ uniform vec4 room_a[6];
 uniform vec4 room_b[6];
 uniform float licht = 1.0;                             // Helligkeit des Himmels (scripts/platz/licht.gd)
 uniform vec3 himmel : source_color = vec3(0.82, 0.88, 0.95);
-uniform float deckung = 0.30;
+uniform float deckung = 0.24;
 
 varying flat vec4 v_col;
 
@@ -68,7 +68,7 @@ void vertex() {
 			float vorn = max(dot(blick, l / max(ld, 0.05)), 0.0);
 			glanz += lamps[i].w * k * k * (0.25 + 2.2 * vorn * vorn * vorn * vorn);
 		}
-		v_col = vec4(himmel * licht * 1.25 + lamp_tint * glanz * 1.2, im_raum(p) ? 0.0 : min(a * (1.0 + glanz * 0.8), 0.8));
+		v_col = vec4(himmel * licht * 0.95 + lamp_tint * glanz * 1.2, im_raum(p) ? 0.0 : min(a * (1.0 + glanz * 0.8), 0.8));
 		VERTEX = p;
 	}
 }

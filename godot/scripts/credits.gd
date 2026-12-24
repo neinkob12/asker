@@ -62,6 +62,7 @@ const GROUPS := [
 	]],
 	["Oberflächen, Modelle und Töne", [
 		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Erde und Parkwege, Leder, Möbel und Theken in den Läden", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Himmel", "by": "Poly Haven", "use": "Wolken, Abend und Nacht am Vorzeige-Platz (HDR)", "src": "https://polyhaven.com", "lic": CC0, "must": false},
 		{"what": "Texturen", "by": "ambientCG", "use": "Gras, Halme, Blätter und Laub der Wiesen, Kunststoff und Metall in den Läden", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 		{"what": "Human Base Meshes", "by": "Blender Studio", "use": "Form der Hände und Unterarme aus der Ich-Sicht, umgeformt und neu bemalt", "src": "https://www.blender.org/download/demo-files/", "lic": CC0, "must": false},
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},

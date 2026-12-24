@@ -9,7 +9,7 @@ const STATES := [
 	[-5.0, "blau", 0.17, 12.0],
 	[-13.0, "nacht", 0.05, 18.0],
 ]
-const TON := {"gold": Vector3(1.03, 1.02, 0.84)}      # nimmt dem Abend den rosa Schleier
+const TON := {"gold": Vector3(1.03, 1.02, 0.84), "blau": Vector3(0.86, 1.0, 1.22)}      # nimmt dem Abend den rosa Schleier
 const GRAY := 0.62                       # Helligkeit der geschlossenen Decke am Tag (Teil von „tag“)
 const STEP := 0.035                      # so weit darf sich der Himmel ändern, bevor die Spiegelung neu gerechnet wird
 

@@ -38,6 +38,7 @@
 | `shops/handel.*` | Möbel, Tafeln, Bücher, Packungen und Ausstattung der Läden (Handel und Dienste), alle Bilder darin | selbst gemacht (`tools/build_shop_retail.py`, `shopretail_*.py`, `shop_art.py`). Marken, Titel, Autoren und Gesichter erfunden. Schriften in den Bildern: Abril Fatface, Alfa Slab One, Anton, Bebas Neue, Cabin Sketch, Caveat Brush, Crimson Text SemiBold, DM Serif Display, Gloria Hallelujah, Lobster Two, Monoton, Pacifico, Patrick Hand, Poiret One, Righteous (**SIL OFL 1.1**, `../tools/shop_fonts/LIZENZ.txt`) |
 | `fonts/Barlow*.ttf` | Schrift der Anzeigen: Barlow Condensed und Barlow Semi Condensed | **The Barlow Project Authors** (Jeremy Tribby, `github.com/jpt/barlow`), **SIL Open Font License 1.1**, unverändert. Lizenztext: `fonts/OFL.txt`. |
 | `ui/hud_icons.png` | Symbole der Anzeigen (55 Formen: Stern, Geld, Läden, Hände …) | Selbst gezeichnet mit `tools/build_hud_icons.py` (Vielecke in Python), keine fremden Vorlagen. Eigene Arbeit des Projekts. |
+| `platz/licht/himmel_*.res` | Himmel am Vorzeige-Platz (fünf HDR-Halbkugeln) | **Poly Haven** (polyhaven.com), **CC0 1.0**: `kloofendal_48d_partly_cloudy_puresky`, `kloppenheim_06_puresky`, `qwantani_dusk_1_puresky`, `kloppenheim_07_puresky`, `overcast_soil_puresky`. Gepackt mit `tools/build_himmel.py`. `platz/licht/voxel_*.res` sind aus der eigenen Stadt gerechnet (`tools/build_licht.gd`). |
 
 Alles Fremde steht auch im Spiel unter „Mitwirkende“ (`../scripts/credits.gd`); neue Einträge gehören an beide Stellen.
 

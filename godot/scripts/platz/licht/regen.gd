@@ -3,6 +3,7 @@ extends Node3D
 ## Boden zerspringen. Die Flecken liegen in einem Raster um die Kamera; ein Strahl je Fleck findet den Boden, höchstens `RAYS` je Bild.
 
 const GRID := 22                         # Flecken je Seite
+const HALF := 11
 const CELL := 0.8                        # Abstand (m)
 const RAYS := 24
 const DROPS := 9000                      # Tropfen im Netz (das alte hat 2200 Striche)
@@ -95,9 +96,9 @@ func tick(_delta: float) -> void:
 		if rays >= RAYS:
 			break
 		_next = (_next + 1) % (GRID * GRID)
-		var slot := Vector2i(_next % GRID, _next / GRID)
+		var slot := Vector2i(_next % GRID, floori(float(_next) / GRID))
 		# Feld, das auf diesem Platz des umlaufenden Rasters gerade dran ist
-		var cell := Vector2i(base.x + posmod(slot.x - base.x + GRID / 2, GRID) - GRID / 2, base.y + posmod(slot.y - base.y + GRID / 2, GRID) - GRID / 2)
+		var cell := Vector2i(base.x + posmod(slot.x - base.x + HALF, GRID) - HALF, base.y + posmod(slot.y - base.y + HALF, GRID) - HALF)
 		if _cells[_next] == cell:
 			continue
 		_cells[_next] = cell
