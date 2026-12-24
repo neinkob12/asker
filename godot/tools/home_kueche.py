@@ -214,7 +214,7 @@ def plate(p, r, at=(0, 0, 0), color=WEISS, turn=None, rand=None, seg=28):
 
 
 def blade(p, base, tip, width, color, bend_=0.0, fold=0.14, rows=4, wide=0.4):
-    """Blatt mit Mittelrippe, beidseitig, unten dunkler; `wide` = Stelle der größten Breite."""
+    """Blatt mit Mittelrippe, beidseitig, unten dunkler (die Unterseite bekommt eine Spur Licht, als schiene es durch); `wide` = Stelle der größten Breite."""
     base, tip = np.asarray(base, float), np.asarray(tip, float)
     d = tip - base
     s = np.cross(d, (0, 1.0, 0))
@@ -236,7 +236,9 @@ def blade(p, base, tip, width, color, bend_=0.0, fold=0.14, rows=4, wide=0.4):
             a = r * 3 + k
             tri += [(a, a + 1, a + 4), (a, a + 4, a + 3)]
     for sg in (1, -1):
+        p.glow = 0.0 if sg > 0 else 0.036
         p.add("blatt", np.array(pos) + up * sg * 0.0005, [up * sg + (0, 0.35, 0)] * len(pos), tri, np.array(col) * (1 if sg > 0 else 0.85))
+    p.glow = 0.0
 
 
 def pot(p, r, h, color, mat="keramik", at=(0, 0, 0), saucer=False):
@@ -263,7 +265,7 @@ def cushion(p, mat, c, size, color, e=3.6, dome=0.012, turn=None, n=32, tile=0.1
 
 def pic(p, cell, c, size, turn=None, mat="bild", flip=False):
     """Bild, das die Verdeckung nicht als Ganzes abdunkelt (kaum merkliches Eigenleuchten nimmt es heraus)."""
-    old, p.glow = p.glow, max(p.glow, 0.05)
+    old, p.glow = p.glow, max(p.glow, 0.018)
     p.label(cell, c, size, turn=turn, mat=mat, flip=flip)
     p.glow = old
 
@@ -1507,30 +1509,16 @@ def pendel():
     p.lathe("messing", [(0.0135, -0.645), (0.0135, -0.628)], "#a08a50", seg=16)
     p.alpha = 0.22
     p.lathe("glas", [(0, -0.800), (0.020, -0.797), (0.040, -0.783), (0.047, -0.760), (0.044, -0.735), (0.030, -0.700), (0.018, -0.668), (0.0145, -0.640)], "#efe6d2", seg=24, crease=80)
-    p.alpha = 0.18
-    p.lathe("keramik", [(0, -0.690), (0.004, -0.688), (0.006, -0.640)], "#d9d4c4", seg=8)
+    p.alpha = 0.7
+    p.lathe("glas", [(0, -0.690), (0.004, -0.688), (0.006, -0.640)], "#d9d4c4", seg=8)
     for k in range(6):
         a, b = k * math.pi / 3, (k + 1) * math.pi / 3
-        p.tube("messing", [(0.012 * math.sin(a), -0.700 - 0.055 * (k % 2), 0.012 * math.cos(a)), (0.012 * math.sin(b), -0.755 + 0.055 * (k % 2), 0.012 * math.cos(b))], 0.0008, "#b08a4a", sides=4)
-    p.tube("messing", [(0, -0.688, 0), (0.0, -0.700, 0.012)], 0.0008, "#b08a4a", sides=4)
-    return p
-
-
-def lichtkante():
-    """Der wellige Rand des gelben Lichts über dem Kühlschrank: hauchdünner heller Schein an der Wand, zwei Bögen. Ursprung an der Wand, an der Decke."""
-    p = S("wk_lichtkante_an", ground=False, wear=0.0, ao=0.0)
-    n = 49
-    x = np.linspace(-1, 1, n)
-    low = -0.30 - 0.42 * np.abs(np.sin(np.pi * (x * 1.0))) ** 0.7 * (1 - 0.35 * np.abs(x))
-    p.glow = 1.2
-    for a0, a1, al in ((0.0, 0.62, 0.05), (0.62, 0.84, 0.09), (0.84, 0.95, 0.15), (0.95, 1.0, 0.09)):
-        p.alpha = al
-        skin(p, "glas", [[(q * 0.62, l * t, 0.004) for q, l in zip(x, low)] for t in (a0, a1)], "#ffc81e")
-    p.glow, p.alpha = 0.0, 0.18
+        p.tube("glas", [(0.012 * math.sin(a), -0.700 - 0.055 * (k % 2), 0.012 * math.cos(a)), (0.012 * math.sin(b), -0.755 + 0.055 * (k % 2), 0.012 * math.cos(b))], 0.0008, "#b08a4a", sides=4)
+    p.tube("glas", [(0, -0.688, 0), (0.0, -0.700, 0.012)], 0.0008, "#b08a4a", sides=4)
     return p
 
 
 BUILD = [unterschraenke, arbeitsplatte, herd, kochfeld, spuele, spuelteller, spuelkram, topfstapel, oberschrank, helm, haube, partial(haubenlicht, True), partial(haubenlicht, False),
          mikrowelle, zweige, fritteuse, wasserkocher, steckdosen, partial(gewuerzleiste, 0), partial(gewuerzleiste, 1), kuechenrolle, tueten, teller_broetchen, eckkram, lappen_weiss, eierkarton,
          dose_gruen, packung_hoch, becher, partial(tafel, 0), partial(tafel, 1), brettkram, topflappen, geschirrtuch, tisch, tischkram, buerostuhl, bistrostuhl, fensterbank, fensterheizung,
-         wandkabel, wandstecker, bild_strand, kuehlschrank, kuehlpflanzen, kuehldose, kuehlkartons, beutel, wandleuchte, partial(leuchtmittel, True), partial(leuchtmittel, False), schalter, pendel, lichtkante]
+         wandkabel, wandstecker, bild_strand, kuehlschrank, kuehlpflanzen, kuehldose, kuehlkartons, beutel, wandleuchte, partial(leuchtmittel, True), partial(leuchtmittel, False), schalter, pendel]

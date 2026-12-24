@@ -22,14 +22,14 @@ def cells(s):
     m = np.clip((np.sin(n * 13 + 0.6) - 0.05) * 5, 0, 1)[..., None]
     s.put("b_tuch", image(np.array(srgb("#b01648")) * (1 - m) + np.array(srgb("#e9e2de")) * m).filter(ImageFilter.SMOOTH))
     # Spiegel: verschwommen helle Kacheln, links ein dunkler Türspalt; niemand darin
-    im = Image.new("RGB", (156, 204), "#a9acaa")
+    im = Image.new("RGB", (156, 204), "#c6c9c7")
     d = ImageDraw.Draw(im)
     for y in range(0, 204, 38):
-        d.line((0, y, 156, y + 6), fill="#8d908e", width=2)
+        d.line((0, y, 156, y + 6), fill="#a2a5a3", width=2)
     for x in range(70, 156, 42):
-        d.line((x, 0, x + 3, 204), fill="#979a98", width=2)
+        d.line((x, 0, x + 3, 204), fill="#aaadab", width=2)
     d.rectangle((0, 0, 44, 204), fill="#7b7c7b")
-    d.rectangle((44, 0, 58, 204), fill="#c4c2ba")
+    d.rectangle((44, 0, 58, 204), fill="#d8d6ce")
     s.put("b_spiegel", im.filter(ImageFilter.GaussianBlur(5)))
     # Etikett der Seife und Tube: nur Streifen
     im, d = s.cell("b_etikett", 90, 50, "#e2e0d8")

@@ -104,5 +104,3 @@ static func lamp(m: ShopModels, _b: RoomBatch, on: bool) -> void:
 	m.put("wk_haubenlicht_" + state, Vector3(STOVE, 1.609, WALL + 0.2))
 	m.pop()
 	m.put("wk_wandlicht_" + state, LAMP, PI)
-	if on:
-		m.put("wk_lichtkante_an", Vector3(KX1, CEILING, -1.18), -PI * 0.5, {"shadow": false})
