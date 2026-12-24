@@ -8,8 +8,10 @@ varying vec3 v_world;
 
 // Kleine Wellen für den Blick knapp über dem Wasser (Auftrag 67): Höhe an einer Stelle, sie laufen quer zur Strömung.
 float ripple(vec2 q, float t) {
-	return vnoise(q * vec2(2.1, 1.5) + vec2(t * 0.55, t * 0.2)) * 0.62 + vnoise(q.yx * vec2(4.9, 3.7) - vec2(t * 0.8, t * 0.5)) * 0.26
-			+ vnoise(q * 11.0 + vec2(-t, t * 1.3)) * 0.1;
+	vec2 a = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * q;               // gedreht, sonst sieht man das Raster des Rauschens
+	vec2 b = mat2(vec2(0.34, -0.94), vec2(0.94, 0.34)) * q;
+	return vnoise(q * vec2(2.1, 1.5) + vec2(t * 0.55, t * 0.2)) * 0.62 + vnoise(a * vec2(4.9, 3.7) - vec2(t * 0.8, t * 0.5)) * 0.24
+			+ vnoise(b * vec2(9.0, 7.0) + vec2(-t, t * 1.3)) * 0.07;
 }
 
 void vertex() {
@@ -33,12 +35,12 @@ void fragment() {
 		float hz = ripple(q + vec2(0.0, 0.06), TIME);
 		float soft = mix(0.55, 1.0, smoothstep(0.5, 4.0, dist));
 		n = normalize(n + vec3(h - hx, 0.0, h - hz) * 3.1 * near * soft);
-		crest = smoothstep(0.6, 0.82, h) * near;
+		crest = smoothstep(0.35, 0.95, h) * near;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float streak = smoothstep(0.55, 1.15, vnoise(p * vec2(0.05, 0.012)) + 0.25 * a);
 	ALBEDO = mix(vec3(0.035, 0.055, 0.05), vec3(0.055, 0.075, 0.065), streak);
-	ALBEDO += vec3(0.02, 0.028, 0.024) * crest;
+	ALBEDO += vec3(0.012, 0.018, 0.015) * crest;
 	// Treibgut im Wasser: helle Blasen und Flöckchen, nur ganz nah
 	if (dist < 14.0) {
 		vec2 g = (v_world.xz - flow * 0.92) * 1.6;

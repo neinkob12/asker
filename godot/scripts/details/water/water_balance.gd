@@ -33,10 +33,9 @@ const FIX_FROM := 6.0
 
 ## Wo man aus dem Wasser kommt. `reach` so nah muss man sein, `time` so lange klettert man, `text` der Hinweis.
 const EXITS := {
-	"stairs": {"reach": 1.9, "time": 0.9, "text": "E  An Land gehen"},
+	"stairs": {"reach": 1.9, "time": 1.2, "text": "E  An Land gehen"},
 	"ladder": {"reach": 1.7, "time": 3.0, "text": "E  Leiter hochklettern"},
 	"tyre": {"reach": 1.5, "time": 2.7, "text": "E  An der Kaimauer hochziehen"},
-
 }
 
 # --- Schwimmen ---

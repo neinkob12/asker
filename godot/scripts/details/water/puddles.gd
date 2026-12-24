@@ -176,10 +176,11 @@ func _wheel(key: int, at: Vector3, out: Vector3, vel: Vector3, width: float, fro
 		w["wet"] = 1.0
 		w["track"] = at
 		if speed >= B.PUDDLE_MIN and float(w["go"]) <= 0.0:
-			w["go"] = clampf(speed * 0.085, 0.45, 1.5) * (1.0 if front else 1.8)
+			var gap := clampf(speed * 0.06, 0.4, 0.95) * (1.0 if front else 1.8)
+			w["go"] = gap
 			stats["wheels"] += 1
 			var k := (1.0 if width > 0.1 else 0.55) * (1.0 if front else 0.7)
-			SplashFx.side(at + out * width * 0.5, out, speed * k, vel)
+			SplashFx.side(at + out * width * 0.5, out, speed * k, vel, gap)
 			if front:
 				SplashFx.sound(&"drive", at, clampf(-17.0 + speed * 1.1 * k, -16.0, 1.0))
 				if speed * k >= B.WET_SPEED:

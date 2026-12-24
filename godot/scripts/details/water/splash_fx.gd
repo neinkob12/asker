@@ -12,7 +12,10 @@ const SOUNDS := {
 	&"rail": ["../wreck/clang_0", "../wreck/clang_1", "../wreck/snap_0"],
 }
 ## Vorräte: Zahl der Quellen, Tropfen je Quelle, Größe eines Tropfens
-const POOLS := {"small": [8, 14, 0.035], "mid": [5, 40, 0.06], "big": [3, 90, 0.11], "mist": [6, 10, 0.9], "side": [14, 16, 0.045]}
+const POOLS := {"small": [8, 14, 0.035], "mid": [5, 40, 0.06], "big": [4, 130, 0.19], "mist": [8, 12, 0.9], "side": [14, 38, 0.028], "haze": [5, 5, 0.5]}
+
+const FANS := 28                       # Wasserfächer der Reifen zugleich
+const FAN_LIFE := 0.55                 # s, wie `LIFE` in water_fan.gdshader
 
 static var current: SplashFx
 static var _streams := {}
@@ -21,6 +24,8 @@ var _pool := {}
 var _next := {}
 var _rings: MultiMesh
 var _ring_data: Array[Dictionary] = []
+var _fans: MultiMesh
+var _fan_data: Array[Dictionary] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _voice := 0
 var _rng := RandomNumberGenerator.new()
@@ -43,16 +48,24 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	var drop := StandardMaterial3D.new()
-	drop.albedo_color = Color(0.66, 0.73, 0.74)
+	drop.albedo_color = Color(0.82, 0.88, 0.9)
 	drop.roughness = 0.25
 	drop.metallic_specular = 0.7
+	drop.rim_enabled = true
+	drop.rim = 0.6
+	var dim := drop.duplicate() as StandardMaterial3D      # Straßenwasser: dunkler
+	dim.albedo_color = Color(0.5, 0.58, 0.64, 0.62)
+	dim.rim_enabled = false
+	dim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mist := StandardMaterial3D.new()
-	mist.albedo_color = Color(0.72, 0.78, 0.79)
+	mist.albedo_color = Color(0.88, 0.93, 0.96)
 	mist.albedo_texture = _puff()
 	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mist.vertex_color_use_as_albedo = true
 	mist.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mist.roughness = 1.0
+	var haze := mist.duplicate() as StandardMaterial3D
+	haze.albedo_color = Color(0.4, 0.47, 0.53, 0.28)
 	for key: String in POOLS:
 		var list: Array[CPUParticles3D] = []
 		for i in int(POOLS[key][0]):
@@ -64,10 +77,10 @@ func _ready() -> void:
 			p.local_coords = false
 			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var s := float(POOLS[key][2])
-			if key == "mist":
+			if key in ["mist", "haze"]:
 				var q := QuadMesh.new()
 				q.size = Vector2(s, s)
-				q.material = mist
+				q.material = mist if key == "mist" else haze
 				p.mesh = q
 				p.color_ramp = _fade()
 			else:
@@ -76,7 +89,7 @@ func _ready() -> void:
 				m.height = s * 1.5
 				m.radial_segments = 4
 				m.rings = 2
-				m.material = drop
+				m.material = drop if key != "side" else dim
 				p.mesh = m
 				p.scale_amount_curve = _shrink()
 			add_child(p)
@@ -101,6 +114,22 @@ func _ready() -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-900, -10, -900), Vector3(1800, 20, 1800))
 	add_child(mmi)
+	_fans = MultiMesh.new()
+	_fans.transform_format = MultiMesh.TRANSFORM_3D
+	_fans.use_custom_data = true
+	var fan := _fan_mesh()
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/water_fan.gdshader")
+	fan.surface_set_material(0, skin)
+	_fans.mesh = fan
+	_fans.instance_count = FANS
+	_fans.visible_instance_count = 0
+	var fmi := MultiMeshInstance3D.new()
+	fmi.name = "Faecher"
+	fmi.multimesh = _fans
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fmi.custom_aabb = AABB(Vector3(-900, -10, -900), Vector3(1800, 20, 1800))
+	add_child(fmi)
 	for i in 8:
 		var a := AudioStreamPlayer3D.new()
 		a.bus = &"Effects" if AudioServer.get_bus_index("Effects") >= 0 else &"Master"
@@ -159,12 +188,12 @@ func _burst(key: String, at: Vector3, dir: Vector3, spread: float, v0: float, v1
 	p.initial_velocity_min = v0
 	p.initial_velocity_max = v1
 	p.lifetime = life
-	p.gravity = Vector3(0, -9.8, 0) if key != "mist" else Vector3(0, -2.2, 0)
+	p.gravity = Vector3(0, -9.8, 0) if key not in ["mist", "haze"] else Vector3(0, -2.2, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX if box != Vector3.ZERO else CPUParticles3D.EMISSION_SHAPE_POINT
 	p.emission_box_extents = box
 	p.scale_amount_min = 0.55 * scale
 	p.scale_amount_max = 1.25 * scale
-	if key == "mist":
+	if key in ["mist", "haze"]:
 		p.scale_amount_min = 0.7 * scale
 		p.scale_amount_max = 1.6 * scale
 	p.restart()
@@ -195,24 +224,73 @@ func _splash(at: Vector3, speed: float, mass: float, size: float) -> void:
 	if not low:
 		_burst("mist", top + Vector3(0, 0.2, 0), Vector3.UP, 40.0, 0.6, 1.4 + 2.4 * k, 0.9, box, 0.6 + 0.5 * k)
 	if mass > 300.0:
-		_burst("big", top, Vector3.UP, 30.0, 2.5, 5.0 + 5.5 * k, 1.8, box * 1.4)
-		_burst("mid", top, Vector3.UP, 72.0, 3.0, 5.0 + 4.0 * k, 1.3, box * 1.8, 1.4)
+		# Ein Wagen: erst die Wand nach außen, darüber die Fontäne, und Gischt, die stehen bleibt
+		_burst("big", top, Vector3.UP, 24.0, 3.0, 5.5 + 5.5 * k, 1.9, box * 1.3)
+		_burst("big", top, Vector3.UP, 66.0, 3.5, 5.5 + 4.0 * k, 1.5, box * 2.0, 0.8)
+		foam(top, size * 3.0 + 3.0 * k, 1.0, 6.0)
 		if not low:
-			_burst("mist", top + Vector3(0, 0.5, 0), Vector3.UP, 28.0, 2.0, 3.0 + 4.0 * k, 1.5, box * 1.3, 2.2)
+			_burst("mist", top + Vector3(0, 0.5, 0), Vector3.UP, 26.0, 2.0, 4.0 + 4.5 * k, 1.6, box * 1.3, 3.0)
+			_burst("mist", top + Vector3(0, 0.2, 0), Vector3.UP, 70.0, 2.0, 3.5 + 3.0 * k, 1.3, box * 2.0, 2.4)
+
+## Wasser, das zur Seite wegspritzt (Reifen in der Pfütze): ein flacher Fächer, der oben in Tropfen zerfällt. `out` zeigt nach außen, `carry` ist
+## das Fahrtempo, `length` der Weg, den das Rad bis zum nächsten Fächer zurücklegt.
+static func side(at: Vector3, out: Vector3, speed: float, carry: Vector3, length := 0.8) -> void:
+	if current != null:
+		current._side(at, out, speed, carry, length)
 
 
-## Wasser, das zur Seite wegspritzt (Reifen in der Pfütze). `out` zeigt nach außen, `carry` ist der Teil des Fahrtempos, den es mitnimmt.
-static func side(at: Vector3, out: Vector3, speed: float, carry: Vector3) -> void:
-	if current == null:
+func _side(at: Vector3, out: Vector3, speed: float, carry: Vector3, length: float) -> void:
+	count["side"] += 1
+	if not _seen(at):
 		return
-	current.count["side"] += 1
-	if not current._seen(at):
+	var k := clampf(speed / 13.0, 0.15, 1.2)
+	var x := Vector3(carry.x, 0, carry.z).normalized()
+	if x == Vector3.ZERO:
+		x = Vector3.UP.cross(out)
+	var z := (Vector3(out.x, 0, out.z) - x * out.dot(x)).normalized()
+	if z == Vector3.ZERO:
 		return
-	var k := clampf(speed / 14.0, 0.15, 1.2)
-	var dir := (out * (1.6 + 1.6 * k) + carry * 0.16 + Vector3(0, 0.9 + 0.9 * k, 0)).normalized()
-	current._burst("side", at + Vector3(0, 0.05, 0), dir, 17.0, 1.2 + 1.2 * k, 2.4 + 3.6 * k, 0.62, Vector3(0.12, 0.01, 0.12), 0.7 + 0.6 * k)
-	if k > 0.45 and DetailsSystem.level() < 3:
-		current._burst("mist", at + Vector3(0, 0.12, 0), dir, 20.0, 1.0, 1.5 + 2.4 * k, 0.5, Vector3(0.1, 0, 0.1), 0.35 + 0.4 * k)
+	if _fan_data.size() >= FANS:
+		_fan_data.pop_front()
+	var over := length * 1.7                                   # überlappt, sonst sieht man die Stücke
+	_fan_data.append({"xf": Transform3D(Basis(x * over, Vector3.UP, z), at - x * length * 0.5), "t": 0.0, "k": k, "r": _rng.randf(),
+		"lag": minf(over / maxf(Vector2(carry.x, carry.z).length(), 1.0), 0.16)})
+	var dir := (z * (1.3 + 3.0 * k) + x * 0.4 + Vector3(0, 1.0 + 2.3 * k, 0)).normalized()
+	_burst("side", at + z * 0.12 + Vector3(0, 0.06, 0), dir, 13.0, 1.4 + 1.6 * k, 2.2 + 3.4 * k, 0.6, Vector3(0.3, 0.01, 0.3), 0.6 + 0.5 * k)
+	if k > 0.8 and DetailsSystem.level() < 3 and _rng.randf() < 0.4:
+		_burst("haze", at + z * 0.3 + Vector3(0, 0.15, 0), dir, 16.0, 0.8, 2.4, 0.4, Vector3(0.2, 0, 0.2), 1.0)
+
+
+func _step_fans(delta: float) -> void:
+	var i := 0
+	while i < _fan_data.size():
+		var d := _fan_data[i]
+		d["t"] = float(d["t"]) + delta
+		if float(d["t"]) > FAN_LIFE + float(d["lag"]):
+			_fan_data.remove_at(i)
+			continue
+		_fans.set_instance_transform(i, d["xf"])
+		_fans.set_instance_custom_data(i, Color(float(d["t"]), float(d["k"]), float(d["r"]), float(d["lag"])))
+		i += 1
+	if _fans.visible_instance_count != i:
+		_fans.visible_instance_count = i
+
+
+## Gitter für den Fächer: x −0,5 .. 0,5 längs, UV.y von unten nach oben; die Form macht der Shader.
+static func _fan_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in 7:
+		for u in 13:
+			st.set_uv(Vector2(u / 12.0, v / 6.0))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(u / 12.0 - 0.5, 0, v / 6.0))
+	for v in 6:
+		for u in 12:
+			var i := v * 13 + u
+			for n: int in [i, i + 1, i + 14, i, i + 14, i + 13]:
+				st.add_index(n)
+	return st.commit()
 
 
 static func drops(at: Vector3, power: float) -> void:
@@ -265,6 +343,8 @@ func _sound(what: StringName, at: Vector3, db: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _fan_data.is_empty() or _fans.visible_instance_count > 0:
+		_step_fans(delta)
 	if _ring_data.is_empty():
 		if _rings.visible_instance_count != 0:
 			_rings.visible_instance_count = 0
@@ -293,3 +373,4 @@ func _process(delta: float) -> void:
 
 func clear() -> void:
 	_ring_data.clear()
+	_fan_data.clear()

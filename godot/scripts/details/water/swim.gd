@@ -8,7 +8,7 @@ extends RefCounted
 const B := preload("res://scripts/details/water/water_balance.gd")
 const EYE := 1.68
 ## Hinausklettern: Zeit 0..1, Abstand vom Ufer (m, + = Land), Höhe der Füße, wie weit er sich duckt
-const CLIMB := [[0.0, -0.5, -9.0, 0.0], [0.14, -0.46, -3.35, 0.0], [0.62, -0.42, -0.62, 0.05], [0.78, -0.16, 0.42, 0.34], [0.89, 0.42, 0.74, 0.5], [1.0, 1.05, 0.14, 0.12]]
+const CLIMB := [[0.0, -0.74, -9.0, 0.0], [0.14, -0.72, -3.35, 0.0], [0.62, -0.56, -0.62, 0.05], [0.78, -0.16, 0.42, 0.34], [0.89, 0.42, 0.74, 0.5], [1.0, 1.05, 0.14, 0.12]]
 const RUNGS := 0.3                          # Abstand der Leitersprossen (tools/riverside.py)
 
 var mode := "swim"                          # `main.player_mode()`
@@ -190,6 +190,8 @@ func _climb(delta: float) -> void:
 	if kind == "stairs":
 		to = _from.lerp(Vector3(at.x, 0, at.z) + land * B.STAIR_V + Vector3(0, B.LEVEL + 0.26, 0), smoothstep(0.0, 1.0, u))
 		to.y = lerpf(_from.y, B.LEVEL + 0.27, smoothstep(0.0, 0.85, u))
+		var up: Vector3 = -(climbing["along"] as Vector3)                     # Blick die Stufen hinauf
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-up.x, -up.z), 1.0 - exp(-delta * 5.0))
 	else:
 		var k := _key(u)
 		var way := Vector3(at.x, 0, at.z) + land * k.x
@@ -239,7 +241,7 @@ func _climb_hands(kind: String, at: Vector3, land: Vector3) -> void:
 			press = smoothstep(0.62, 0.78, u)
 		else:
 			var step := RUNGS * 2.0
-			var over := eye + 0.12 - (step * 0.5 if i == 1 else 0.0)
+			var over := eye + 0.3 - (step * 0.5 if i == 1 else 0.0)
 			goal = at - land * 0.1 + right * sx * (0.14 if kind == "ladder" else 0.2)
 			goal.y = clampf(floorf((over - B.LEVEL) / step) * step + B.LEVEL + (step * 0.5 if i == 1 else 0.0), B.LEVEL + 0.1, B.QUAY_TOP + 0.04)
 			if kind == "tyre" and goal.y > B.LEVEL + 1.3:

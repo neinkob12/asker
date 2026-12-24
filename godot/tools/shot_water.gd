@@ -104,6 +104,7 @@ func _look(from: Vector3, to: Vector3) -> void:
 
 ## Schwimmen aus den Augen: Blick aufs offene Wasser, zum Ufer, ein Zug, unter Wasser, Leiter
 func _schwimmen() -> void:
+	pl.camera.make_current()
 	var f := WaterArea.frame(300.0)
 	var land: Vector3 = f["land"]
 	var along: Vector3 = f["along"]
@@ -129,6 +130,7 @@ func _schwimmen() -> void:
 
 ## Leiter hinauf, aus den Augen und von außen
 func _raus() -> void:
+	pl.camera.make_current()
 	for kind: String in ["ladder", "tyre", "stairs"]:
 		var e := WaterArea.exit_near(_at(280, 0), [kind])
 		var land: Vector3 = e["land"]
@@ -160,12 +162,13 @@ func _auto() -> void:
 		await _go(n)
 		_look(cam.global_position, (v.global_position * Vector3(1, 0, 1) + Vector3(0, -1.0, 0)) if is_instance_valid(v) else cam.global_position - land)
 		await _snap()
-	for n: int in [60, 200, 160, 60, 60, 60]:
+	for n: int in [60, 330, 240, 80, 60, 60]:
 		await _go(n)
 		if is_instance_valid(v):
 			_look(v.global_position * Vector3(1, 0, 1) + along * 5.5 + land * 4.5 + Vector3(0, -0.9, 0), v.global_position * Vector3(1, 0, 1) + Vector3(0, -2.3, 0))
 		await _snap()
-	pl.camera.make_current()
+	if main.current_vehicle == null:
+		pl.camera.make_current()
 	await _go(60)
 	await _snap()
 
@@ -231,39 +234,71 @@ func _dinge() -> void:
 
 func _pfuetze() -> void:
 	var life: Node = main.systems.get("life")
-	if life != null:
-		life.set_weather("rain")
-	main.day_night.apply()
+	life.set_weather(String(opts.get("wetter", "rain")))
+	life.model.puddle = float(opts.get("stand", "0.9"))
 	await _go(30)
 	var amount := maxf(Mats._puddles_set.x, 0.0)
-	print("Pfützen ", amount)
 	var P: GDScript = load("res://scripts/details/water/puddles.gd")
 	var sfx: Node = root.get_node("Sfx")
+	_put(Vector3(0, 1, 60), 0.0)
+	await _go(60)
+	# freie gerade Strecke auf Asphalt, die in der Mitte durch eine Pfütze führt
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.2, 1.0, 24.0)
+	q.shape = box
+	q.collision_mask = 1 | 4 | 32 | 128
 	var best := Vector3.INF
-	var most := -1.0
-	for x in range(-60, 60, 2):
-		for z in range(30, 110, 2):
-			if sfx.surface_at(Vector3(x, 0, z)) != "asphalt" or sfx.surface_at(Vector3(x + 9, 0, z)) != "asphalt" or sfx.surface_at(Vector3(x - 9, 0, z)) != "asphalt":
+	var fwd := Vector3.FORWARD
+	var most := 1.5
+	for x in range(-120, 121, 3):
+		for z in range(-80, 141, 3):
+			if sfx.surface_at(Vector3(x, 0, z)) != "asphalt":
 				continue
-			var sum := 0.0
-			for k in 7:
-				sum += P.depth_at(x - 1.5 + k * 0.5, z, amount) + P.depth_at(x - 1.5 + k * 0.5, z + 1.5, amount)
-			if sum > most:
-				most = sum
-				best = Vector3(x, 0, z)
-	print("Pfütze ", best, " ", most)
-	_put(best + Vector3(-9, 0.5, 6), 0.0)
-	await _go(40)
-	var ped = _ped(best + Vector3(0.6, 0.3, 3.1), 6705)
+			for a in 8:
+				var d := Vector3.FORWARD.rotated(Vector3.UP, a * PI / 8.0)
+				var right := d.cross(Vector3.UP)
+				var sum := 0.0
+				for k in 7:
+					var w := Vector3(x, 0, z) + right * 0.75 + d * (k * 0.5 - 1.5)
+					sum += P.depth_at(w.x, w.z, amount)
+				if sum <= most or sfx.surface_at(Vector3(x, 0, z) - d * 11.0) != "asphalt" or sfx.surface_at(Vector3(x, 0, z) + d * 9.0) != "asphalt":
+					continue
+				q.transform = Transform3D(Basis.looking_at(d), Vector3(x, 0.85, z))
+				if space.intersect_shape(q, 1).is_empty():
+					most = sum
+					best = Vector3(x, 0, z)
+					fwd = d
+	print("Pfützen ", amount, " Stelle ", best, " ", most)
+	if best == Vector3.INF:
+		return
+	var right := fwd.cross(Vector3.UP)
+	_put(best + right * 9.0 - fwd * 3.0 + Vector3(0, 0.5, 0), 0.0)
+	await _go(50)
+	var ped = _ped(best + right * 2.7 + fwd * 0.6 + Vector3(0, 0.3, 0), 6705)
 	await _go(5)
 	ped.stand_still()
-	ped.face(PI)
-	var v = main.spawn_vehicle("kombi", Color(0.5, 0.09, 0.08), Transform3D(Basis.looking_at(Vector3(1, 0, 0)), best + Vector3(-9, 0.4, 0.75)), Vector3.ZERO)
+	ped.face(atan2(-right.x, -right.z))
+	var v = main.spawn_vehicle("kombi", Color(0.5, 0.09, 0.08), Transform3D(Basis.looking_at(fwd), best - fwd * 11.0 + Vector3(0, 0.4, 0)), Vector3.ZERO)
 	await _go(30)
 	main.enter_vehicle(v)
-	v.linear_velocity = Vector3(12, 0, 0)
-	_look(best + Vector3(5.5, 1.3, 5.2), best + Vector3(-0.5, 0.5, 0.8))
-	for n: int in [30, 5, 5, 5, 5, 5, 8, 12, 40]:
+	v.linear_velocity = fwd * 12.0
+	_look(best + fwd * 6.0 + right * 5.0 + Vector3(0, 1.5, 0), best + right * 1.4 + Vector3(0, 0.5, 0))
+	for n: int in [30, 12, 4, 4, 4, 4, 5, 8, 20]:
 		await _go(n)
 		await _snap()
+	_look(best + fwd * 3.0 + right * 0.8 + Vector3(0, 1.7, 0), best + fwd * 9.0 + right * 0.6)
+	await _go(3)
+	await _snap()
+	_look(ped.global_position + right * 0.2 - fwd * 1.6 + Vector3(0, 1.4, 0) , ped.global_position + Vector3(0, 1.0, 0))
+	await _go(3)
+	await _snap()
+	main.exit_vehicle()
+	pl.camera.make_current()
+	_put(best + right * 0.75 - fwd * 1.6, _yaw_to(fwd), -0.7)
+	Input.action_press("move_forward")
+	await _go(40)
+	await _snap()
+	Input.action_release("move_forward")
 	print("Räder ", main.systems["details"].parts["puddles"].stats)
