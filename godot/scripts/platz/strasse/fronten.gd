@@ -18,7 +18,7 @@ var ready_to_show := false
 var wall_mat: ShaderMaterial
 var glass_mat: ShaderMaterial
 var _task := -1
-var _meshes: Array = []                   # im Hintergrund gebaut: [Name, Lage, Netz, ist Glas]
+var _meshes: Array = []                   # im Hintergrund gelesen: [Name, Lage, Listen bzw. Netz, ist Glas]
 var _on := false
 var _t := 0.0
 var _map: Texture2D
@@ -55,7 +55,8 @@ func _load() -> void:
 	_task = PoolWait.add(_build.bind(DATA + ".bin", _meshes), "Platz: Fronten")
 
 
-## Im Hintergrund: Datei auspacken und Netze anlegen.
+## Im Hintergrund: Datei auspacken. Netze legt erst `step` im Hauptfaden an: Ein Auftrag, der dafür auf den Hauptfaden wartet, kann das Spiel
+## beim Start für immer anhalten, wenn der gerade selbst auf Shader wartet (gefunden mit vier Kernen).
 static func _build(path: String, out: Array) -> void:
 	var data := FileAccess.get_file_as_bytes(path)
 	var length := data.decode_u32(0)
@@ -78,10 +79,21 @@ static func _build(path: String, out: Array) -> void:
 				colors[i] = Color8(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3])
 			arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_INDEX] = raw.slice(at + n * 44, at + n * 44 + int(d["i"]) * 4).to_int32_array()
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var p: Array = d["at"]
-		out.append([String(d["name"]), Vector3(p[0], p[1], p[2]), mesh, bool(d["glas"])])
+		out.append([String(d["name"]), Vector3(p[0], p[1], p[2]), arrays, bool(d["glas"])])
+
+
+## Macht aus den Listen Netze, höchstens `ms` je Aufruf. true, wenn alle fertig sind.
+static func step(list: Array, ms := 3.0) -> bool:
+	var until := Time.get_ticks_usec() + int(minf(ms, 1e6) * 1000.0)
+	for d: Array in list:
+		if d[2] is Array:
+			if Time.get_ticks_usec() > until:
+				return false
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d[2])
+			d[2] = mesh
+	return true
 
 
 func _place() -> void:
@@ -132,12 +144,13 @@ func finish() -> void:
 	if _task != -1:
 		PoolWait.done(_task)
 		_task = -1
+		step(_meshes, INF)
 		_place()
 
 
 func tick(delta: float) -> void:
 	if _task != -1:
-		if WorkerThreadPool.is_task_completed(_task):
+		if WorkerThreadPool.is_task_completed(_task) and step(_meshes):
 			finish()
 		return
 	if not visible:

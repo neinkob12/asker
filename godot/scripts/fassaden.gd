@@ -24,6 +24,7 @@ static var on := true
 static var current: Fassaden
 static var _mats := {}
 static var _tex: ImageTexture
+static var _ecken: ImageTexture          # Auftrag 68: Hausecken je Wand (data/platz_kanten.bin)
 
 var world: WorldBuilder
 var info := {}
@@ -33,6 +34,7 @@ var _roots := {}                         # true: neu, false: alt -> Node3D
 var _waiting := {true: [], false: []}    # Bauaufträge der gerade ausgeschalteten Fassung
 var _tiles := {true: [], false: []}
 var _tick := 0.0
+var _kanten := {}                        # Auftrag 68: Netzname -> [Bytes, Beginn, Zahl der Ecken], nur beim Bauen
 
 
 static func wanted() -> bool:
@@ -59,8 +61,10 @@ static func build(w: WorldBuilder) -> Fassaden:
 	f._old_parts()
 	f._old_kit()
 	if not f.info.is_empty():
+		f._read_edges()
 		f._new_houses()
 		f._new_parts()
+		f._kanten.clear()
 	return f
 
 
@@ -123,6 +127,73 @@ static func material(key: String) -> ShaderMaterial:
 	return _mats[key]
 
 
+## Auftrag 68: Wo Kanten sind (tools/platz/build_kanten.py). Ohne die Datei bleibt alles scharf wie bisher.
+func _read_edges() -> void:
+	var path := "res://data/platz_kanten.bin"
+	var n := 1
+	var px := PackedByteArray()
+	if FileAccess.file_exists(path):
+		var data := FileAccess.get_file_as_bytes(path)
+		var length := data.decode_u32(0)
+		var head: Dictionary = JSON.parse_string(data.slice(4, 4 + length).get_string_from_utf8())
+		var raw := data.slice(4 + length).decompress(int(head["roh"]), FileAccess.COMPRESSION_BROTLI)
+		if int(head["waende"]) == FileAccess.get_file_as_bytes("res://data/fassaden.bin").decode_u32(0):
+			n = int(head["waende"])
+			px = raw.slice(0, n * 8)
+			for d: Dictionary in head["netze"]:
+				_kanten[String(d["name"])] = [raw, int(d["von"]), int(d["n"])]
+		else:
+			push_warning("data/platz_kanten.bin gehört zu anderen Häusern: python3 tools/platz/build_kanten.py")
+	var rows := ceili(n / 256.0)
+	var all := PackedFloat32Array()
+	all.resize(rows * 512)
+	for i in rows * 256:
+		all[i * 2] = -999.0
+		all[i * 2 + 1] = 999.0
+	var bytes := all.to_byte_array()
+	if not px.is_empty():
+		bytes = px + bytes.slice(px.size())
+	_ecken = ImageTexture.create_from_image(Image.create_from_data(256, rows, false, Image.FORMAT_RGF, bytes))
+	material("fassade").set_shader_parameter("ecken", _ecken)
+
+
+## Dieselben Dreiecke, jedes mit eigenen Ecken und dem Abstand zu seinen Kanten; null, wenn die Datei das Netz nicht kennt.
+func _edge_arrays(key: String) -> Array:
+	if not _kanten.has(key):
+		return []
+	var k: Array = _kanten[key]
+	var raw: PackedByteArray = k[0]
+	var at: int = k[1]
+	var n: int = k[2]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = raw.slice(at, at + n * 12).to_vector3_array()
+	var colors := PackedColorArray()
+	colors.resize(n)
+	for i in n:
+		colors[i] = Color.hex(raw.decode_u8(at + n * 12 + i * 4) << 24 | raw.decode_u8(at + n * 12 + i * 4 + 1) << 16 | raw.decode_u8(at + n * 12 + i * 4 + 2) << 8 | raw.decode_u8(at + n * 12 + i * 4 + 3))
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_CUSTOM0] = raw.slice(at + n * 16, at + n * 24)
+	return arrays
+
+
+const EDGE_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+
+
+func _with_edges(mesh: ArrayMesh, key: String, surface: int) -> ArrayMesh:
+	var fine := _edge_arrays(key)
+	if fine.is_empty():
+		return mesh
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		if s == surface:
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fine, [], {}, EDGE_FORMAT)
+		else:
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(s))
+		out.surface_set_material(s, mesh.surface_get_material(s))
+	return out
+
+
 func _new_houses() -> void:
 	var raw := FileAccess.get_file_as_bytes("res://data/fassaden.bin")
 	var n := raw.decode_u32(0)
@@ -146,6 +217,8 @@ func _new_houses() -> void:
 			var use: Material = material(key) if key in ["fassade", "zier"] else Mats.world_material("roof" if key == "dach" else key)
 			if use:
 				mesh.surface_set_material(s, use)
+			if key == "zier":
+				mi.mesh = _with_edges(mesh, String(mi.name), s)
 		scene.remove_child(mi)
 		mi.owner = null
 		mi.visible = on
@@ -196,6 +269,7 @@ static func read_parts() -> Array:
 func _new_parts() -> void:
 	var scene := (load("res://assets/world/fassade_kit.glb") as PackedScene).instantiate() as Node3D
 	var meshes := {}
+	var fine := {}                        # Auftrag 68: dieselben Netze mit bekannten Kanten (nur für die Nähe)
 	for c in scene.get_children():
 		var mi := c as MeshInstance3D
 		if mi == null:
@@ -203,6 +277,7 @@ func _new_parts() -> void:
 		for s in mi.mesh.get_surface_count():
 			mi.mesh.surface_set_material(s, material("teil"))
 		meshes[String(mi.name)] = mi.mesh
+		fine[String(mi.name)] = _with_edges(mi.mesh, "teil:" + String(mi.name), 0)
 	scene.free()
 	var cells := {}
 	var merged := {}                      # "klein|i|j" und "fern|i|j": viele verschiedene kleine Teile, zusammen ein Netz (ein Zeichenaufruf)
@@ -228,7 +303,7 @@ func _new_parts() -> void:
 		var far_end := range_of(part)
 		var simple: Mesh = meshes.get(part + "_m")
 		_later(true, at, func() -> void:
-			var a := _multi(part, meshes[part], list, at)
+			var a := _multi(part, fine[part], list, at)
 			_range(a, 0.0, NEAR if simple != null or far_end == RANGE_MID else far_end)
 			if simple != null and far_end != RANGE_MID:
 				_range(_multi(part + "_m", simple, list, at), NEAR, far_end))

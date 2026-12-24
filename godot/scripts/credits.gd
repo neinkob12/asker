@@ -68,7 +68,7 @@ const GROUPS := [
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
 		{"what": "MakeHuman Grundkörper", "by": "MakeHuman Team", "use": "Vorlage für neue Arme und Hände", "src": "http://www.makehumancommunity.org", "lic": CC0, "must": false},
 		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
-		{"what": "Texturen und Modelle", "by": "Poly Haven", "use": "Stein, Asphalt, Pflaster und Putz am Vorzeige-Platz, Pflanzen, Möbel und Waren in den Schaufenstern", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Texturen und Modelle", "by": "Poly Haven", "use": "Stein, Asphalt, Pflaster und Putz am Vorzeige-Platz, Pflanzen, Möbel und Waren in den Schaufenstern und davor, Klimageräte", "src": "https://polyhaven.com", "lic": CC0, "must": false},
 		{"what": "Blätter und Halme", "by": "ambientCG", "use": "Laub und Unkraut am Vorzeige-Platz", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 	]],
 	["Technik", [

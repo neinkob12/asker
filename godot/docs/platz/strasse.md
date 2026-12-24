@@ -16,6 +16,9 @@ Bilder unter `assets/platz/strasse/`, Bauskripte unter `tools/platz/`.
 | Torburg | `stone.gdshader` | Bruchstein mit Tiefe, Regenläufe, Moos |
 | Rollgitter, Auslagen | `shop_front.gdshader` (`platz_teil`) | Alte Netze, neue Oberfläche: Blechlamellen, Griffspuren, Dreck unten |
 | Straßenmöbel | `prop.gdshader` | Regenläufe, abgeplatzter Lack mit Rost, Kratzer; alles gerechnet, keine neuen Netze |
+| Hauskanten | `kante.gdshaderinc`, `build_kanten.py`, `fassaden.gd` | Ecken, Gesimse, Laibungen und Bauteile haben am Platz eine gerundete Normale, hellen Abrieb und Schmutz an der Kante. Jede Ecke trägt den Abstand zu ihren Kanten (`CUSTOM0`), Hausecken stehen je Wand in der Karte `ecken`; die Form selbst bleibt |
+| Brandwände | `wand.gdshaderinc` (`platz_brandwand`), `waende.gd`, `wandbild.gdshader`, `build_waende.py` | Abdruck des alten Nachbarhauses, abgeplatzter Putz mit Ziegeln, Flicken, Wasserläufe, Algen; dazu Fallrohre, Kabel, Lüfter, Klimageräte, Efeu und vier verblasste, erfundene Wandwerbungen dort, wo man sie vom Gehweg sieht |
+| Möbel, Auslagen | `moebel.gd`, `moebel.gdshader`, `build_moebel.py` | Tafeln, Wühltische, Socken- und Kleiderständer, Zeitungen, Obstkisten, Blumen, Tische und Stühle mit neuer Form; Lage, Kollision und Umfallen bleiben die alten |
 | Kleinkram | `kleinkram.gd`, `build_kleinkram.py` | Laub unter Bäumen und an Kanten, Unkraut an Wänden, Kippen, Papier, Aufkleber an Masten, Pappplakate an Laternen, Schmierereien am Sockel, Drahtseile über schmalen Straßen. Ohne Kollision, nicht im Wegenetz |
 
 ## Regeln
@@ -24,7 +27,15 @@ Bilder unter `assets/platz/strasse/`, Bauskripte unter `tools/platz/`.
   in den echten Raum über (`NEAR_ROOM`, `FADE_TIME`). Die Auslage dicht am Glas bleibt.
 - **Die alten Fronten verschwinden im Shader** (`front_weg.gdshaderinc`): Eine Karte (`fronten_nr.png`) sagt, zu welcher Front ein Punkt gehört. Auslagen auf
   dem Gehweg, Schirme, Rollgitter, Tische und die Kollision bleiben die alten. Wer Fronten ändert, baut `build_fronten.py` neu.
-- **Reihenfolge nach einem Neubau der Welt:** `build_fronten.py`, `build_spuren.py`, `build_kleinkram.py`, danach `--import`.
+- **Reihenfolge nach einem Neubau der Welt:** `build_fronten.py`, `build_spuren.py`, `build_kleinkram.py`, `build_kanten.py`, `build_waende.py`, danach
+  `--import`. Nach `build_facades.py` genügen `build_kanten.py` und `build_waende.py`.
+- **Netze legt der Hauptfaden an** (`PlatzFronten.step`, höchstens 3 ms je Bild und Stück), der Auftrag im Hintergrund liest nur die Datei. Vorher
+  konnte das Spiel beim Start mit vier Kernen für immer stehen bleiben: Der Auftrag wartete auf den Hauptfaden, der gerade selbst auf Shader wartete.
+- **Eine Ecke, die ein Shader ausblendet, bekommt keine Zahl (NaN) statt einer Lage weit weg.** Bleibt eine Ecke des Dreiecks stehen, spannt es
+  sich sonst als schwarze Bahn quer durchs Bild (war bei elf Markisen so).
+- `build_moebel.py` und `build_waende.py` brauchen `bpy` und einen Ordner mit den Poly-Haven-Modellen (`--cache=`).
+- Pflasterfugen kommen aus dem vierten Kanal von `mat_flaeche` (`stones()` in `build_materialien.py`): Fugenmaske und Ton je Stein, damit sie auch in den
+  kleinen Mipmaps dunkel bleiben.
 - Eine neue Raumart: Szene in `build_auslagen.py`, Eintrag in `ROOMS` und `ROOM_OF` (`build_fronten.py`), Reihenfolge gleich halten.
 - Materialfelder heißen `P_*` in `strasse_mat.gdshaderinc` und stehen in derselben Reihenfolge in `build_materialien.py`.
 - `build_auslagen.py` braucht das Python-Paket `bpy` und rund vier Minuten je Raum; `--nur=<art>` rechnet einen, `--packen` baut nur die Bilder.
@@ -59,8 +70,9 @@ Neue Dateien: rund 52 MB, die größte 24 MB. Zusammen mit dem Licht aus Teil A 
 
 ## Was noch nach Spiel aussieht
 
-- Hohe, glatte Hauswände wirken aus der Ferne eintönig, Hauskanten sind weiter messerscharf (nicht gemacht).
-- Auslagen auf dem Gehweg, Tische und Straßenmöbel haben nur eine neue Oberfläche, die groben Formen sind die alten.
+- Die Umrisse der Häuser sind weiter gerade Linien: Die weichen Kanten sind nur Licht und Farbe, keine echte Fase.
+- Poller, Bänke und Bügel haben nur eine neue Oberfläche, die Formen sind die alten. Der Efeu besteht aus Karten, von der Seite sieht man das.
+- Sockel und glatte Straßenfassaden ohne Fenster bleiben schlicht; die neuen Spuren gibt es nur an Hof- und Brandwänden.
 - Die Ware in den Schaufenstern ist aus einfachen Modellen gerechnet; bei Mode und Schuhen sieht man das von nah.
 - In breiten Scheiben am Platz spiegeln die alten Bäume als grüne Flächen. Das Rundbild zeigt auch sonst den Stand ohne Teil A bis C und
   sollte nach dem Zusammenführen einmal neu aufgenommen werden (`build_rundum.py`).
