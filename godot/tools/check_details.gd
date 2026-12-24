@@ -331,6 +331,12 @@ func _air(sys: Node) -> void:
 	ok(cloth.stats["blanket"] == 0, "nachmittags sind die Decken drin")
 	var air: Node = sys.parts["air"]
 	ok(air.is_cold(23.0, 0.0) and air.is_cold(6.0, 0.0) and not air.is_cold(14.0, 0.0), "kalt ist es nachts und morgens")
+	var river: Node = sys.parts["river"]
+	ok(river.stats["ships"] == 3 and river.is_visible_in_tree(), "drei Schiffe sind auf dem Rhein")
+	var a0: Vector3 = river._ships[0]["node"].global_position
+	await frames(60)
+	ok(river._ships[0]["node"].global_position.distance_to(a0) > 1.0 and absf(a0.y + 2.4) < 0.01, "und sie fahren (%.1f m in einer Sekunde)" % river._ships[0]["node"].global_position.distance_to(a0))
+	ok(river.mist_at(6.5, 0.0) > 0.4 and river.mist_at(14.0, 0.0) == 0.0 and river.mist_at(14.0, 0.9) > 0.5, "Nebel am Morgen und bei Nebelwetter, nicht am Mittag")
 	air.clear()
 	var was: int = air.stats["breath"] + air.stats["exhaust"]
 	_hour(14.0)
@@ -350,6 +356,7 @@ func _air(sys: Node) -> void:
 			main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
 			break
 	await frames(120)
+	ok(sys.parts["beams"].stats["beams"] > 0 and sys.parts["beams"].stats["beams"] <= 32, "Scheinwerfer ziehen Lichtkegel (%d)" % sys.parts["beams"].stats["beams"])
 	ok(air.stats["gully"] > 5, "nachts dampft der Gully (%d)" % air.stats["gully"])
 	ok(air.stats["breath"] > 0, "und die Leute hauchen (%d)" % air.stats["breath"])
 	ok(air.stats["exhaust"] > 0, "Auspuff raucht (%d)" % air.stats["exhaust"])

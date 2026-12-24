@@ -1,7 +1,7 @@
 // Atem, Auspuff und Dampf aus Gullys (Auftrag 67, scripts/details/air.gd). Jedes Wölkchen rechnet seinen Weg selbst; das Spiel schreibt nur beim
 // Entstehen: Lage = Ort, Spalte x = Tempo (Welt), y.x = Größe am Ende, z.x = Zufall. Je Instanz: r = Beginn, g = Dauer, b = Dichte, a = Größe am Anfang.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, shadows_disabled, cull_disabled, specular_disabled;
+render_mode skip_vertex_transform, blend_mix, depth_draw_never, shadows_disabled, cull_disabled, specular_disabled;
 
 #include "common.gdshaderinc"
 
@@ -33,7 +33,6 @@ void vertex() {
 	vec2 e = mat2(vec2(cos(w), sin(w)), vec2(-sin(w), cos(w))) * VERTEX.xy * gr;
 	vec4 p = VIEW_MATRIX * vec4(ort, 1.0);
 	p.xy += e;
-	POSITION = PROJECTION_MATRIX * p;
 	VERTEX = p.xyz;
 }
 

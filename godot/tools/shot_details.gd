@@ -18,6 +18,7 @@ func _go(n: int) -> void:
 
 
 func _snap(from: Vector3, to: Vector3, fov := 65.0) -> void:
+	main.player.hands.visible = false
 	cam.fov = fov
 	cam.look_at_from_position(from, to)
 	cam.make_current()
@@ -29,7 +30,7 @@ func _snap(from: Vector3, to: Vector3, fov := 65.0) -> void:
 	img.convert(Image.FORMAT_RGB8)
 	shots.append(img)
 	img.save_png(String(opts["aus"]) + "/details_%s_%s_%d.png" % [opts["szene"], opts["stunde"], shots.size()])
-	print("Bild ", shots.size())
+	print("Bild ", shots.size(), " nach ", Time.get_ticks_msec() / 1000, " s")
 
 
 func _initialize() -> void:
@@ -257,8 +258,20 @@ func _autos() -> void:
 		if v.get("veh") != null and v.veh.kind == "car" and (best == null or v.global_position.length() < best.global_position.length()):
 			best = v
 	for i in 3:
-		var f := -best.global_basis.z * -sys.parts["air"]._back_sign(best) * -1.0
-		_stand(best.global_position + f * 6.0 + best.global_basis.x * 3.0)
+		var f: Vector3 = best.global_basis.z.normalized() * -sys.parts["air"]._back_sign(best)
+		_stand(best.global_position + f * 3.0 + best.global_basis.x * 6.0)
 		await _go(90)
 		f = best.global_basis.z.normalized() * -sys.parts["air"]._back_sign(best)
 		await _snap(best.global_position + f * (4.2 - i * 0.6) + best.global_basis.x * (1.6 - i * 0.4) + Vector3(0, 1.75, 0), best.global_position + f * 0.8 + Vector3(0, 1.0, 0))
+
+
+## Der Rhein von der Promenade: Schiffe, Kielwasser, Nebel (morgens um sechs am dichtesten).
+func _rhein() -> void:
+	var r: Node = main.systems["details"].parts["river"]
+	var near: Vector3 = Vector3(604.0, 1.7, -100.0)
+	_stand(near)
+	for s: Dictionary in r._ships:
+		s["s"] = float(s["len"]) * (0.5 if s["speed"] < 3.0 else 0.38)
+	await _go(120)
+	for t: Vector3 in [Vector3(700, 0.0, -170), Vector3(690, 0, -30), Vector3(640, -2.0, -110)]:
+		await _snap(near + Vector3(0, 1.0, 0), t, 60.0)

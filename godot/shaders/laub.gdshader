@@ -1,6 +1,6 @@
 // Laub und Papier, das hinter Autos aufwirbelt (Auftrag 67, scripts/details/air.gd). Aufbau der Daten wie in dampf.gdshader; a = Farbe.
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, shadows_disabled;
+render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, shadows_disabled;
 
 #include "common.gdshaderinc"
 
@@ -31,7 +31,6 @@ void vertex() {
 	float gr = INSTANCE_CUSTOM.b * smoothstep(1.0, 0.9, k) * step(0.0, k) * step(k, 1.0);
 	vec3 p = dreh * neig * (vec3(VERTEX.x, 0.12 * abs(VERTEX.x), VERTEX.y) * gr);
 	vec3 n = dreh * neig * vec3(0.0, 1.0, 0.0);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(ort + p, 1.0);
 	VERTEX = (VIEW_MATRIX * vec4(ort + p, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 }
