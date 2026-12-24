@@ -4,7 +4,8 @@ extends RefCounted
 ##  - `merged(name)`: Karosserie und Räder in einem Mesh (für geparkte Autos als MultiMesh)
 ##  - `parts(name)`: Karosserie-Mesh, Räder (Mesh + Lage + Radius) und Maße (für fahrbare Autos)
 
-const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen", "minivan"]
+const BusModel := preload("res://scripts/bus_model.gd")
+const NAMES := ["klein", "kombi", "limousine", "suv", "van", "taxi", "firetruck", "kompakt", "coupe", "mannschaftswagen", "minivan", "rettungswagen"]
 ## Radradius, Radstand etc. stehen im Modell (`tools/build_cars.py`); hier nur, was die Physik zusätzlich braucht (Auftrag 56: jedes
 ## Modell fährt anders): `power` Zugkraft (6500 = mittel), `top` Höchsttempo (m/s), `lat_g` Kurventempo und `steer` Lenkgeschwindigkeit
 ## (Faktoren), `stiff` Federhärte (Faktor), `tilt` Nicken und Wanken im Bild (Faktor).
@@ -19,7 +20,9 @@ const SPECS := {
 	"coupe": {"mass": 1400.0, "power": 13800.0, "radius": 0.35, "top": 50.0, "lat_g": 1.24, "steer": 1.25, "stiff": 1.4, "tilt": 0.55},       # Sportcoupé
 	"firetruck": {"mass": 7500.0, "power": 5400.0, "radius": 0.5, "top": 34.0, "lat_g": 0.62, "steer": 0.62, "stiff": 0.95, "tilt": 1.3},   # Löschfahrzeug: schwer, kräftig, aber träge (tools/build_firetruck.py)
 	"minivan": {"mass": 1900.0, "power": 8200.0, "radius": 0.35, "top": 41.0, "lat_g": 0.88, "steer": 0.88, "stiff": 0.95, "tilt": 1.25},      # Familienbus mit Schiebetüren
+	"rettungswagen": {"mass": 3600.0, "power": 8600.0, "radius": 0.37, "top": 39.0, "lat_g": 0.72, "steer": 0.74, "stiff": 0.98, "tilt": 1.3},   # Rettungswagen (tools/build_ambulance.py, Auftrag 66)
 	"mannschaftswagen": {"mass": 3100.0, "power": 8200.0, "radius": 0.37, "top": 40.0, "lat_g": 0.74, "steer": 0.76, "stiff": 0.95, "tilt": 1.35},   # Mannschaftswagen der Polizei (tools/build_teamvan.py)
+	"bus_solo": {"mass": 11000.0, "power": 2700.0, "brake": 0.66, "radius": 0.48, "top": 24.0, "lat_g": 0.4, "steer": 0.55, "stiff": 1.0, "tilt": 0.9, "parts": false, "kind": "bus"},      # Linienbus (`bus_vehicle.gd`, Auftrag 67): nichts fällt ab
 }
 
 static var _merged: Dictionary = {}
@@ -37,8 +40,10 @@ static func scene(name: String) -> Node3D:
 static func _fix_material(m: Material, lights_on_list: Array) -> Material:
 	if m == null:
 		return null
-	if m.resource_name == "paint":
-		return Mats.paint()
+	if m.resource_name in ["paint", "door", "hatch"]:
+		var lack := Mats.paint()
+		lack.resource_name = m.resource_name      # `hatch`: Klappe, die `RescueCar` öffnen kann (Auftrag 66)
+		return lack
 	var sm := m as StandardMaterial3D
 	if sm:
 		if m.resource_name == "light_front":
@@ -115,6 +120,9 @@ static func merged(name: String, lod := "") -> ArrayMesh:
 static func parts(name: String) -> Dictionary:
 	if _parts.has(name):
 		return _parts[name]
+	if name == BusModel.NAME:
+		_parts[name] = BusModel.parts()
+		return _parts[name]
 	var root := scene(name)
 	var info := {"body": null, "wheels": [], "size": Vector3.ONE}
 	var dummy: Array = []
@@ -123,6 +131,7 @@ static func parts(name: String) -> Dictionary:
 	_replace_materials(body_mesh, dummy)
 	if name in NAMES:
 		body_mesh = CarScreen.dress(body_mesh, name, true)
+	CarGlass.map_panes(body_mesh)              # Auftrag 67: vor der ersten Benutzung
 	info["body"] = body_mesh
 	info["size"] = body_mesh.get_aabb().size
 	info["aabb"] = body_mesh.get_aabb()
@@ -217,7 +226,17 @@ static func nose(name: String, points: Array[Vector2]) -> PackedFloat32Array:
 	return _reach(name, points, 1)
 
 
+## Gemerkt je Modell und Punkten (Auftrag 67): Jeder Streifenwagen maß Grill und Tür neu aus, rund 10 ms je Messung mitten in der Verfolgung.
+## Die Vorlagen beim Laden (`TrafficSystem._build_templates`) füllen den Speicher.
+static var _reached: Dictionary = {}
 static func _reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
+	var key := [name, way, PackedVector2Array(points)]
+	if not _reached.has(key):
+		_reached[key] = _measure_reach(name, points, way)
+	return (_reached[key] as PackedFloat32Array).duplicate()
+
+
+static func _measure_reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(points.size())
 	if points.is_empty():

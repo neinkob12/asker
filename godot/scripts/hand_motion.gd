@@ -438,6 +438,7 @@ func swing_done() -> void:
 
 func swing_start(kind: String) -> void:
 	path = HandSwing.next_path(kind, path, since_swing, bounced)
+	HandTool.pick += 1
 
 
 ## Die freie Linke bei Waffen in einer Hand: atmet und wippt mit, geht beim Hieb als Gegengewicht zurück.

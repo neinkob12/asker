@@ -172,3 +172,30 @@ Rot, aber auf dem alten Stand genauso: `check_obstacles` (Leihrad steht 0,62 m d
 **Offen:** Schaufenster und Hausfenster halten der Druckwelle stand, Autos des fahrenden Verkehrs bekommen keine kaputten Scheiben. Zweiräder brennen nicht. Echte Fotos brennender Autos konnte ich nicht ansehen (Bildseiten gesperrt), das Aussehen kommt aus der Simulation.
 
 **Für andere Sessions:** Löschen nur über `fire_douse` (Beschreibung in `godot/docs/autobrand.md`), weitere Druckwellen eines Autos heißen `vehicle_blast`. Kinder von `main.vehicles` sind nicht nur `Vehicle`.
+
+### Session E „Rettungsdienst und Feuerwehr“ (Zweig `claude/f66-rettung`, 24.12.2026)
+
+**Gebaut** (Beschreibung: `godot/docs/rettung.md`)
+- **Rettungsdienst:** Hecktüren auf, Rucksack und Defibrillator holen, hinknien, untersuchen, verbinden. Schwer Verletzte kommen zu zweit auf die Trage, werden zugedeckt und eingeladen; wer sonst stürbe, wird wiederbelebt. Tote werden
+  untersucht, mit einem Tuch zugedeckt und von einem zweiten Wagen abgeholt.
+- **Feuerwehr:** Rollläden auf, Schlauch vom Wagen ziehen, zu zweit löschen, Kegel stellen, Schlauch einrollen, alles zu, abfahren. Kleine Brände mit dem Feuerlöscher. Kommt noch ein Knall, bleibt die Mannschaft so lange im Wagen.
+- Sieben Aufgaben, alle als Daten: Aufgabe, Phasen, Schritte je Rolle, Griffe, Plätze. Neuer Rettungswagen mit echtem Innenraum; Geräteräume am Löschfahrzeug. Bewegungen aus freien Aufnahmen (AndyData, 100STYLE, CC BY 4.0, genannt).
+  Für Druckmassage und Türgriff gab es keine freie Aufnahme, dort rechnet die Haltung selbst.
+- Abbruch bei Angriff, geklautem Wagen, weggelaufenem Verletzten oder fehlendem Weg: Alle sind sofort frei.
+
+**Dabei behoben:** Sanitäter blieben an Bordsteinen und zwischen Terrassenstühlen hängen; angefangene Gesten (kratzen, telefonieren) liefen im Einsatz weiter; der Tritt am Rettungswagen stand über die Flanke hinaus und warf Roller um. Der Wagen zum Abholen eines Toten verlor seinen
+Fall, sobald der erste Wagen aus dem Bild fuhr. Während einer Fahndung kam ein zweiter Rettungswagen und nahm der Polizei den Platz für Ersatz weg. Füße rutschen beim Gehen jetzt höchstens 12 % des Wegs (vorher bis 16 %), auch bei 45 Bildern:
+Die Schrittlänge richtet sich nach der Körpergröße, und `PedFeet` misst selbst, welcher Fuß trägt.
+
+**Prüfungen auf dem Stand mit eingemischtem `main`, ohne Fehler:** neu `check_rescue` (alle Teile, auch in der Stadt, `ablauf` auch mit 45 Bildern), `check_wanted` (dazu `ems`, `ems2`), `check_wanted_stages`, `check_carfire`, `check_fire`, `check_steps`,
+`check_contacts`, `check_traffic`, `check_systems`, `check_together`, `load_all`. In `check_wanted` wartet `ems2` jetzt erst die Abfahrt ab und misst dann das Abräumen.
+**Rot:** `check_emergency` mit „Sirene an und zu hören“ (auf `main` in zwei von drei Läufen auch) und „sie stehen in einer Linie“. Letzteres kommt hier jedes Mal, auf `main` in einem von drei Läufen: An einer Stelle am Platz (Spieler bei 46, 72) bleiben Beamte vor ihrem
+Platz stehen, auch auf `main`; der neue Rettungswagen setzt den Spieler in der Prüfung nur immer dort ab. In einem von sieben Läufen fuhr dazu ein Mannschaftswagen nicht hinterher. Beides ist Sache der Polizei und hier nicht behoben.
+
+**Offen**
+- Auf einem Bahnsteig, hinter Zäunen oder weit weg vom Spieler läuft nur der kurze alte Ablauf.
+- Der Wagen hält manchmal weit weg (gemessen: 65 m am Platz), dann laufen die Sanitäter die ganze Strecke. Den Halteplatz wählt der Verkehr.
+- Ein ganzer Transport dauert rund zwei Minuten. Ob das im Spiel zu lang wirkt, muss der Spieler sagen.
+
+**Gesehen:** Bildfolgen ohne die Stadt, dazu am Platz der Transport und der Löscheinsatz (dort verdeckte eine Hausecke den Strahl). **Nur gemessen:** Griffe (Hand am Griff unter 3 cm), Füße, Abbrüche, enge Straße, mehrere Opfer. **Nicht geprüft:** Klang, Bildrate, Gefühl im laufenden Spiel.
+**Rechenzeit** je laufendem Einsatz, ohne Grafik: im Mittel 45 bis 65 µs je Schritt, einzelne Spitzen 2 bis 3 ms.

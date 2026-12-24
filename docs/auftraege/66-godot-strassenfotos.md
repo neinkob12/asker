@@ -13,10 +13,31 @@ Karte gebaut wird, anhand von Street View und Google Maps und so gebaut wird.“
 
 Für die Bonner Straße gibt es keine freien Fotos auf unserer Karte: Dort stimmen Höhen, Dächer und Geschosse, Farben kennen wir nur von den Fotos des Spielers (Nr. 1 bis 12).
 
-## Wie es weitergeht
+## Zweiter Teil (24.12.2026)
 
-Rund 1250 Straßenhäuser haben noch erfundene Farben und Fassaden. Dafür fehlen Fotos: Ein kostenloser Mapillary-Schlüssel (als Netzwerk-Geheimnis der Umgebung) oder eigene Videos des Spielers aus den Straßen helfen am meisten.
+Mit dem Mapillary-Schlüssel des Spielers kamen 904 Adressen dazu, danach auf seinen Wunsch alle übrigen Fronten: 181 aus schrägen, fernen und gewöhnlichen Fotos, 326 ohne Foto geschätzt nach den Nachbarn.
+Dazu Dachfarben aus dem Luftbild der Stadt, gemessene Dachformen auch in den Höfen, Aufbauten auf den Dächern, Kelchlaternen, Noppen- und Rillenplatten an allen Haltestellen (nach seinen Bahnfotos, Maße geschätzt).
+Offen: Bäume und Beläge in den Höfen, runde Erker, geschwungene Giebel, Terrassen auf Staffelgeschossen, Fliesen- und Metallfassaden.
 Google Street View bleibt außen vor, auch „aus dem Gedächtnis“. Mehr dazu in `godot/docs/strassenfotos.md`.
+
+## Ergebnis der Prüfungen, zweiter Teil (24.12.2026)
+
+Fehlerfrei: `check_facades --alle` (jetzt auch: Dachteile liegen auf der Dachfläche), `check_fronts`, `check_world`, `check_stops`, `check_poles`, `check_crossing`, `check_systems`, `check_together`, `check_curbs`,
+`check_home`, `check_finds`, `check_shop_doors` (Standard und `--nur=alle`), `check_front_things`, `check_contacts`, `check_obstacles` (Teile `klauen` und `poller`).
+
+- `check_tram`: Der Punkt „wer zu spät kommt“ setzte voraus, dass der nächste Wartende erst zur Tür gehen muss. Stand er schon davor, stieg er im selben Bild ein und die Prüfung fiel durch. Sie nimmt dann den nächsten Zug (bis zu vier), geprüft wird dasselbe.
+- `check_stream` meldete in einem von drei Läufen „nach dem Durchqueren: Zelle des Spielers und Nachbarn sind an“, danach zweimal fehlerfrei. Ursache nicht gefunden.
+- `check_obstacles` meldet vier Fehler (`planter2` bei 61 km/h, Leute kommen an `mailbox`, `cabinet` und `barrier` nicht vorbei), der Stand vor diesem Teil genau dieselben.
+- `check_traffic` liegt auf diesem Rechner über der Grenze von 1,5 ms je Bild, wie vorher.
+- Leute klemmen am Bahnsteig manchmal kurz am Wartehäuschen und an den Automaten (nicht an den Laternen); das Spiel befreit sie selbst.
+
+Nachtrag (nach dem Einmischen der Wiesen, Welt noch einmal neu gebaut): Durchgang von 0,9 m neben jedem Ding (acht Dinge entfernt, `check_streets.py` fehlerfrei) und zwei Läden eines Hauses
+haben ihre Türen nie mehr an derselben Ecke (`_turn_doors` in `shop_walls.py`, betrifft die Pizzeria Chlodwigplatz 2). Danach fehlerfrei: `check_facades --alle`, `check_world`, `check_wiesen`, `check_systems`,
+`check_together`, `check_curbs`, `check_finds`, `check_home`, `check_shop_doors` (alle), `check_front_things`, `check_contacts`, `check_stream`, `check_tram`, `check_fronts`. `check_crossing` in drei von vier Läufen:
+Einmal erfasste die Bahn zwei Leute am Bahnsteigende bei (32, 80). Ursache nicht gefunden.
+
+Leistung ohne Bild gemessen (`census.gd` je einmal, `perf_stress.gd` je dreimal alt und neu, zwei der neuen Läufe schon mit `main`): Rechenzeit je Bild gleich im Rahmen der Schwankung (Mittel Menge 19,2 zu 19,6 ms, Fahrt 13,8 zu 13,6 ms), Dreiecke im Bild gleich, geschätzte Zeichenaufrufe rund 12 % mehr
+(Bonner Straße 767 zu 862) durch die Dachteile und Laternen. Keine Bildrate gemessen, nur Standbilder angesehen.
 
 ## Ergebnis der Prüfungen, ganze Karte (23.12.2026)
 

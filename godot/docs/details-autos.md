@@ -25,6 +25,7 @@ Verkehr fährt langsamer weiter (`PACE`). Die nackte Felge sprüht Funken.
 - Flächen erkennt der Code an ihrem Namen (`paint`, `glass`, …), nie an der Art des Materials; UV2 bleibt stehen. Werte am Karosserie-Netz
   (`schmutz`, `wischen`) bekommen die Teile mit (`PanelRig.SHARED`, neue Werte dort eintragen).
 - `Vehicle.show_body()` ist nach jeder Änderung an `car_damage` zu rufen, nie `body_mi.mesh = …` von Hand: Sonst behalten lose Teile ihr altes Netz.
+  Innen läuft das über `CarDamage.show_on` (verteilt mehrere kaputte Autos auf Bilder); `show_body(true)` zeigt es sofort, für Türen, die gerade auf- oder zugehen.
 
 ## Türen beim Ein- und Aussteigen
 Ereignis `car_door {node, kinds, hold}`: `node` ist ein fahrbares Auto oder ein Körper des Verkehrs, `kinds` sind `door_l`, `door_r`, `door_rl`,

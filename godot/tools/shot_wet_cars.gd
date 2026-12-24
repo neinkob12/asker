@@ -56,7 +56,7 @@ func _initialize() -> void:
 			mi.set_instance_shader_parameter("schmutz", 0.95 if c == 3 else 0.35)
 			for m: Dictionary in CarScreen.all_materials():
 				for k: String in ["glass", "plastic"]:
-					(m[k] as ShaderMaterial).set_shader_parameter("w_uhr", [0.0, 0.22, 0.5, 0.0][c])
+					RenderingServer.global_shader_parameter_set("wischer_uhr", [0.0, 0.22, 0.5, 0.0][c])
 			cam.position = mid + (Vector3(-0.5, 0.35, -1.25) if c < 3 else Vector3(-2.6, 0.2, -2.2))
 			cam.look_at(mid + (Vector3(0, -0.12, 0) if c < 3 else Vector3(0, -0.5, 0.6)))
 			for i in 4:

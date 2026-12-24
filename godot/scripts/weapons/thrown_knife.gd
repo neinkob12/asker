@@ -91,6 +91,15 @@ func _fly(delta: float) -> void:
 	var skip: Array = [armory.player.get_rid()] if is_instance_valid(armory.player) else []
 	# von der Mitte der Klinge aus, mit der halben Klinge voraus: So steckt es im Bild des Treffers und nicht eins später
 	var hit := Shot.cast(get_world_3d().direct_space_state, from, step.normalized(), step.length() + KnifeBalance.TIP * 0.6, skip)
+	var cabin := Shot.cabin_at(get_tree(), from)              # an Bord: Wand, Boden und Decke des Wagens (Auftrag 67)
+	if cabin != null:
+		var wall: Dictionary = cabin.inside_hit(from, from + step * 1.02 + step.normalized() * KnifeBalance.TIP * 0.6)
+		if not wall.is_empty() and (hit.is_empty() or from.distance_to(wall["position"]) < from.distance_to(hit["position"])):
+			surface = "metal"
+			if armory.audio != null:
+				armory.audio.impact("metal", wall["position"])
+			_stick(wall["node"], wall["position"], step.normalized(), 0.004)
+			return
 	if not hit.is_empty():
 		_strike(hit)
 		return
@@ -112,6 +121,11 @@ func _strike(hit: Dictionary) -> void:
 	if ped != null or hit.has("zone"):
 		_strike_body(hit, ped, def, dir, pos, point)
 		return
+	if point and col != null and col.has_method("glass_hit"):
+		var seated := _through_glass(hit, dir)
+		if not seated.is_empty():
+			_strike_body(seated, null, def, dir, seated["position"], point)
+			return
 	surface = "tyre" if is_tyre(col, pos) else ShotSurface.of(hit)
 	Shot.apply_world(hit, dir, def, armory.gore, 1.0, false)
 	if armory.audio != null:
@@ -126,6 +140,18 @@ func _strike(hit: Dictionary) -> void:
 	var n: Vector3 = hit["normal"]
 	global_position = pos + n * 0.06
 	_drop(_vel.bounce(n) * 0.22 + n * 0.8 + Vector3(0, 0.9, 0))
+
+
+## Mit der Spitze voran durch die Scheibe eines Wagens: der Mensch, der dahinter in der Flugbahn sitzt (mit `entry`, damit die Scheibe ihr
+## Loch bekommt), oder leer. Blech hält das Messer auf.
+func _through_glass(hit: Dictionary, dir: Vector3) -> Dictionary:
+	var skin := hit["collider"] as Node
+	if not (bool(skin.call("glass_at", hit["position"], dir)) if skin.has_method("glass_at") else ShotSurface.of(hit) == "glass"):
+		return {}
+	var from := (hit["position"] as Vector3) - dir * 0.2
+	var skip: Array = [armory.player.get_rid()] if is_instance_valid(armory.player) else []
+	var deep := Shot.cast(get_world_3d().direct_space_state, from, dir, KnifeBalance.THROUGH_GLASS, skip)
+	return deep if deep.has("zone") and deep.has("entry") else {}
 
 
 func _strike_body(hit: Dictionary, ped: Pedestrian, def: Dictionary, dir: Vector3, pos: Vector3, point: bool) -> void:
@@ -152,16 +178,22 @@ func _strike_body(hit: Dictionary, ped: Pedestrian, def: Dictionary, dir: Vector
 			else:
 				armory._scare_witnesses(ped, ped.global_position, float(def["melee"]["witness_radius"]))
 		armory.swung.emit({"kind": "ped", "pos": pos, "ped": r["ped"], "zone": r["zone"], "killed": r["killed"], "damage": r["damage"], "power": 1.0, "weapon": WeaponDefs.KNIFE, "stunned": false, "bleeding": point, "thrown": true})
-	if point and ped != null and ped.skeleton != null and hit.has("bone"):
+	var sk: Variant = ped.skeleton if ped != null else col_skeleton(hit)
+	if point and sk is Skeleton3D and hit.has("bone"):
 		var h := BoneAttachment3D.new()
 		h.name = "Messer"
 		h.bone_name = hit["bone"]
-		ped.skeleton.add_child(h)
+		(sk as Skeleton3D).add_child(h)
 		_fall_at = age + lerpf(KnifeBalance.FALL_OUT.x, KnifeBalance.FALL_OUT.y, fposmod(pos.x * 3.7 + pos.z * 1.9, 1.0))
 		_stick(h, pos, dir, float(KnifeBalance.STICK["body"]))
 		return
 	global_position = pos - dir * 0.1
 	_drop(-dir * 1.2 + Vector3(0, 0.6, 0))
+
+
+## Skelett von jemandem, der in einem Fahrzeug sitzt, sonst null.
+static func col_skeleton(hit: Dictionary) -> Variant:
+	return (hit["collider"] as Node).get("skeleton")
 
 
 ## Steckt mit der Spitze `deep` Meter tief an `pos`, an `host` festgemacht.
@@ -192,7 +224,7 @@ func _follow() -> void:
 			_free_hook()
 			_drop(Vector3(0, 0.3, 0))
 			return
-	elif not host is Vehicle and not host.is_in_group("traffic_vehicles"):
+	elif host is StaticBody3D and not host is AnimatableBody3D and not host.is_in_group("traffic_vehicles"):
 		return                                   # Welt: bewegt sich nicht
 	global_transform = host.global_transform * _in_hook
 

@@ -99,9 +99,7 @@ func tick(delta: float) -> void:
 		return
 	var before := _clock
 	_clock = fposmod(_clock + delta / lerpf(WIPE.x, WIPE.y, _rain), 1000.0)
-	for m: Dictionary in CarScreen.all_materials():
-		(m["glass"] as ShaderMaterial).set_shader_parameter("w_uhr", _clock)
-		(m["plastic"] as ShaderMaterial).set_shader_parameter("w_uhr", _clock)
+	RenderingServer.global_shader_parameter_set("wischer_uhr", _clock)      # eine Uhr für heile und beschossene Scheiben und die Blätter
 	if floorf(before) != floorf(_clock):                 # nur in der Ruhelage an- und ausschalten, sonst springen die Blätter
 		_switch()
 

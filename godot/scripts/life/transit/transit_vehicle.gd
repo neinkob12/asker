@@ -50,8 +50,12 @@ var _lamp_state := -1                   # zuletzt gesetzte Lampen (Stufe und Bre
 var _spin := 0.0
 var _light: OmniLight3D
 var _driver: Node3D
+var driver_state := {}                  # Fahrpersonal: {health, dead, pose, gone, lp} (Auftrag 67), überlebt die Ferne
+var driver_body: SeatedPerson
+signal driver_struck(info: Dictionary)
 var _seed := 0
 var _params := {}
+var _holes: Array = []                  # Einschusslöcher in den Scheiben
 
 
 func build(k: String, seed_value := 0) -> void:
@@ -140,18 +144,61 @@ func _set_fine(i: int, on: bool) -> void:
 		return
 	if nd["fine"] == null:
 		nd["fine"] = _mi(nd["holder"], Models.inside(nd["model"]), false)
-		nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
+		if nd["plain"] == null:
+			nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
 		(nd["plain"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_param(nd["fine"], "door", 1.0 if _blink_shown else 0.0)
 	(nd["fine"] as Node3D).visible = on
 	(nd["plain"] as Node3D).visible = on
-	(nd["solid"] as MeshInstance3D).mesh = Models.part(nd["model"], "Body")["solid"] if on else Models.whole(nd["model"])
+	if nd.has("own"):
+		_show_middle(nd)
+	else:
+		(nd["solid"] as MeshInstance3D).mesh = Models.part(nd["model"], "Body")["solid"] if on else Models.whole(nd["model"])
 	for j in _bellows.size():                 # am Gelenk neben einem genauen Teil auch der Balg
 		var want := level == 0 and (_is_fine(j) or _is_fine(j + 1))
 		if want and _folds[j] == null:
 			_folds[j] = _mi(_bellows[j], Models.inside("transit_bellows"), false)
 		if _folds[j] != null:
 			(_folds[j] as Node3D).visible = want
+
+
+## Eigene Karosserie samt Glas statt der gemeinsamen (Bus des Spielers, `bus_vehicle.gd`): So sieht man Beulen und zerschossene Scheiben.
+## Der einfache Innenraum steht dann als eigenes Netz darin, solange der genaue fern ist.
+func set_body(mesh: Mesh) -> void:
+	var nd: Dictionary = _nodes[0]
+	nd["own"] = true
+	(nd["solid"] as MeshInstance3D).mesh = mesh
+	(nd["glass"] as MeshInstance3D).mesh = null
+	if nd["plain"] == null:
+		nd["plain"] = _mi(nd["holder"], Models.part(nd["model"], "Mitte")["solid"])
+	_show_middle(nd)
+
+
+func _show_middle(nd: Dictionary) -> void:
+	var fine: bool = nd["fine"] != null and (nd["fine"] as Node3D).visible
+	var plain: MeshInstance3D = nd["plain"]
+	plain.visible = level != 1
+	plain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fine else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Die Räder zeichnet ab jetzt der Besitzer (gefederte Räder des fahrbaren Busses).
+func drop_wheels() -> void:
+	for w in _wheels:
+		(w["holder"] as Node).queue_free()
+	_wheels.clear()
+
+
+func body_seed() -> int:
+	return _seed
+
+
+## Nummer der Tür, die `d` am nächsten liegt.
+func nearest_door(d: float) -> int:
+	var best := 0
+	for i in lay["doors"].size():
+		if absf(float(lay["doors"][i]) - d) < absf(float(lay["doors"][best]) - d):
+			best = i
+	return best
 
 
 func _is_fine(i: int) -> bool:
@@ -347,6 +394,8 @@ func set_level(l: int) -> void:
 		(n["solid"] as Node3D).visible = l == 0
 		(n["glass"] as Node3D).visible = l == 0
 		(n["far"] as Node3D).visible = l == 1
+		if n.has("own"):
+			_show_middle(n)
 		for sd in [-1, 1]:
 			for mi in n["shut"][sd]:
 				mi.visible = l == 0
@@ -358,8 +407,7 @@ func set_level(l: int) -> void:
 		(w["holder"] as Node3D).visible = l == 0
 	_door_shown = false
 	if l != 0 and _driver != null:
-		_driver.queue_free()
-		_driver = null
+		drop_driver()
 	if l != 0 and _light != null:
 		_light.visible = false
 
@@ -404,7 +452,7 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 			_light.light_energy = 0.9 * night
 			var lp := to_lane(cam, draw)
 			_light.global_position = to_world(Vector3(0.0, 2.4, clampf(lp.z, 4.0, float(lay["len"]) - 4.0)), draw)
-	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit:
+	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit and not bool(driver_state.get("gone", false)):
 		_add_driver()
 	if riders != null:
 		riders.tick(delta, dist)
@@ -418,12 +466,201 @@ func _param(mi: MeshInstance3D, pname: String, v: float) -> void:
 		mi.set_instance_shader_parameter(pname, v)
 
 
-## Eine Person am Steuer (nur vorn und nur nah).
+## Eine Person am Steuer (nur vorn und nur nah). Tot liegt sie, wo sie hingefallen ist oder hingezogen wurde (`driver_state`).
 func _add_driver() -> void:
-	_driver = sitting_figure(70000 + _seed)
+	_driver = sitting_figure(driver_seed())
 	_nodes[0]["root"].add_child(_driver)
-	_driver.position = Vector3(float(lay["driver"][0]), float(lay["floor"]), float(lay["driver"][1]) - _c[0])
+	var lp: Vector3 = driver_state.get("lp", driver_seat())
+	seat_figure(_driver, lp)
 	_driver.rotation.y = PI
+	driver_body = SeatedPerson.attach(_driver, self, driver_state)
+	driver_body.struck.connect(func(info: Dictionary) -> void: driver_struck.emit(info))
+
+
+func seat_figure(fig: Node3D, lp: Vector3) -> void:
+	fig.position = Vector3(lp.x, lp.y, lp.z - _c[0])
+
+
+## Der Fahrer ist ausgestiegen (geflohen oder herausgeholt), der Platz bleibt leer.
+func leave_driver() -> void:
+	drop_driver()
+	driver_state["gone"] = true
+
+
+## Samen seines Aussehens: Draußen ist es derselbe Mensch.
+func driver_seed() -> int:
+	return 70000 + _seed + int(driver_state.get("shift", 0)) * 131
+
+
+## Wo die Füße des Fahrers stehen (Gang).
+func driver_seat() -> Vector3:
+	return Vector3(float(lay["driver"][0]), float(lay["floor"]), float(lay["driver"][1]))
+
+
+func drop_driver() -> void:
+	if _driver != null and is_instance_valid(_driver):
+		_driver.queue_free()
+	_driver = null
+	driver_body = null
+
+
+## Lebt noch jemand am Steuer?
+func has_driver() -> bool:
+	return not bool(driver_state.get("dead", false)) and not bool(driver_state.get("gone", false))
+
+
+## Eine neue Person übernimmt (Ablösung), der oder die alte ist weg.
+func new_driver() -> void:
+	drop_driver()
+	driver_state = {"shift": int(driver_state.get("shift", 0)) + 1}
+
+
+# ------------------------------------------------------------------------------------------------ Treffer im Wagen (Auftrag 67)
+
+## Gehört dieser Körper der Physik zum Kasten dieses Wagens?
+func is_shell(node: Node) -> bool:
+	return node == owner_node or node != null and node.has_meta("interactable") and node.get_meta("interactable") == self
+
+
+## Liegt `p` im Innenraum?
+func contains(p: Vector3) -> bool:
+	if draw.is_empty() or (draw[int(draw.size() / 2.0)] as Transform3D).origin.distance_squared_to(p) > 900.0:
+		return false
+	var q := to_lane(p, draw)
+	return absf(q.x) < float(lay["hw"]) and q.y > 0.0 and q.y < float(lay["ceil"]) + 0.3 and q.z > 0.0 and q.z < float(lay["len"])
+
+
+## Wo die Strecke von `from` nach `to` im Wagen auf Boden, Decke, Wand oder Stirnseite trifft: {position, normal, node, collider} oder leer.
+func inside_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var a := to_lane(from, draw)
+	var fr := frame_at(a.z, draw)
+	var d := fr.basis.inverse() * (to - from)
+	var best := 1.0
+	var n := Vector3.ZERO
+	var w: float = lay["inner"]
+	for plane: Array in [[Vector3.RIGHT, w - a.x, d.x], [Vector3.LEFT, w + a.x, -d.x], [Vector3.UP, float(lay["ceil"]) - a.y, d.y],
+			[Vector3.DOWN, a.y - float(lay["floor"]), -d.y], [Vector3.BACK, float(lay["len"]) - 0.1 - a.z, d.z], [Vector3.FORWARD, a.z - 0.1, -d.z]]:
+		if float(plane[2]) > 0.0001 and float(plane[1]) / float(plane[2]) < best:
+			best = maxf(0.0, float(plane[1]) / float(plane[2]))
+			n = -(plane[0] as Vector3)
+	if n == Vector3.ZERO:
+		return {}
+	return {"position": from + (to - from) * best, "normal": fr.basis * n, "node": _nodes[part_of(clampf(a.z + d.z * best, 0.0, float(lay["len"])))]["root"], "collider": self}
+
+
+## Eine Kugel (oder ein Ding) trifft bei `pos` auf die Außenhaut: Ist dort Glas, bleibt ein Loch mit Rissen. Höchstens `HOLES_MAX` je Wagen.
+func glass_hit(pos: Vector3, _dir: Vector3) -> bool:
+	var q := to_lane(pos, draw)
+	var band: Array = B.GLASS_BAND[kind]
+	if q.y < float(band[0]) or q.y > float(band[1]):
+		return false
+	var end := q.z < 0.5 or q.z > float(lay["len"]) - 0.5
+	if not end and absf(q.x) < float(lay["inner"]) - 0.2:
+		return false
+	if level != 0:
+		return true
+	var i := part_of(clampf(q.z, 0.0, float(lay["len"])))
+	var m: MeshInstance3D
+	if _holes.size() >= B.HOLES_MAX:
+		m = _holes.pop_front()
+		m.get_parent().remove_child(m)
+	else:
+		m = MeshInstance3D.new()
+		m.mesh = _hole_mesh()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_holes.append(m)
+	_nodes[i]["root"].add_child(m)
+	var side := Vector3(signf(q.x), 0, 0) if not end else Vector3(0, 0, -1.0 if q.z < 0.5 else 1.0)
+	var out := Vector3(side.x * (float(lay["hw"]) + 0.006), q.y, q.z - float(_c[i])) if not end else Vector3(q.x, q.y, q.z - float(_c[i])) + side * 0.02
+	var turn := fposmod(q.z * 7.3 + q.y * 5.1, TAU)
+	m.transform = Transform3D(Basis.looking_at(-side, Vector3.UP) * Basis(Vector3.BACK, turn), out)
+	return true
+
+
+static var _hole_quad: QuadMesh
+
+
+## Loch mit Rissen, von beiden Seiten zu sehen (dieselbe Zeichnung wie an Fenstern der Häuser, `assets/fx/loch.png`, Spalte Glas).
+static func _hole_mesh() -> QuadMesh:
+	if _hole_quad == null:
+		_hole_quad = QuadMesh.new()
+		_hole_quad.size = Vector2(0.42, 0.42)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = preload("res://assets/fx/loch.png")
+		mat.uv1_scale = Vector3(0.25, 0.5, 1.0)
+		mat.uv1_offset = Vector3(0.5, 0.0, 0.0)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.35
+		_hole_quad.material = mat
+	return _hole_quad
+
+
+## Querschnitt des Wagens, in dem `who` ist: Ursprung auf der Achse, −z nach vorn (für `BodyStage`).
+func frame_of(who: Node3D) -> Transform3D:
+	return frame_at(to_lane(who.global_position, draw).z, draw)
+
+
+## Der Wagen rund um `who` als Kästen im Raum von `frame_of`: Boden, Decke, Wände, Sitze, Trennwände.
+func stage_boxes(who: Node3D) -> Array:
+	var lp := to_lane(who.global_position, draw)
+	var fl: float = lay["floor"]
+	var top: float = lay["ceil"]
+	var w: float = lay["inner"]
+	var out := [AABB(Vector3(-2, fl - 0.5, -5), Vector3(4, 0.5, 10)), AABB(Vector3(-2, top, -5), Vector3(4, 0.4, 10)),
+		AABB(Vector3(-w - 0.5, fl, -5), Vector3(0.5, top - fl, 10)), AABB(Vector3(w, fl, -5), Vector3(0.5, top - fl, 10))]
+	for s in lay["solids"]:
+		var z0 := float(s[2]) - lp.z
+		var z1 := float(s[3]) - lp.z
+		if z1 < -4.0 or z0 > 4.0:
+			continue
+		if lp.x > float(s[0]) and lp.x < float(s[1]) and z0 < 0.0 and z1 > 0.0 and _seat_in(s).is_empty():
+			# Er sitzt darin: der Führerstand. Vorn das Pult, hinten die Trennwand, unter ihm der Sitz
+			out.append(AABB(Vector3(-w, fl, z0 - 0.5), Vector3(2.0 * w, top - fl, 0.5 + maxf(0.0, -0.62 - z0))))
+			out.append(AABB(Vector3(-w, fl, z1), Vector3(2.0 * w, top - fl, 0.1)))
+			var seat := driver_seat() - Vector3(0, 0, lp.z)
+			out.append(AABB(Vector3(seat.x - 0.24, fl, seat.z - 0.02), Vector3(0.48, 0.4, 0.42)))
+			out.append(AABB(Vector3(seat.x - 0.22, fl, seat.z + 0.4), Vector3(0.44, 1.05, 0.08)))
+			continue
+		var seats := _seat_in(s)
+		if seats.is_empty():
+			out.append(AABB(Vector3(float(s[0]), fl, z0), Vector3(float(s[1]) - float(s[0]), top - fl, z1 - z0)))
+			continue
+		var pan := 0.4 + float(seats[3])
+		out.append(AABB(Vector3(float(s[0]), fl, z0), Vector3(float(s[1]) - float(s[0]), pan, z1 - z0)))
+		var back := z1 - 0.07 if float(seats[2]) > 0.0 else z0
+		out.append(AABB(Vector3(float(s[0]), fl, back), Vector3(float(s[1]) - float(s[0]), pan + 0.62, 0.07)))
+	return out
+
+
+## Ein Sitz, der in diesem Hindernis steht ([x, d, Richtung, Höhe]) oder leer.
+func _seat_in(s: Array) -> Array:
+	for seat in lay["seats"]:
+		if float(seat[0]) > float(s[0]) and float(seat[0]) < float(s[1]) and float(seat[1]) > float(s[2]) - 0.05 and float(seat[1]) < float(s[3]) + 0.05:
+			return seat
+	return []
+
+
+## Wohin im Wagen es von `at` aus in Richtung `dir` spritzt: Boden, Wand oder beides ([{node, pos, normal}]).
+func inner_surface(at: Vector3, dir: Vector3) -> Array:
+	var out := []
+	var lp := to_lane(at, draw)
+	var fr := frame_at(lp.z, draw)
+	var d := (fr.basis.inverse() * dir).normalized()
+	var node: Node3D = _nodes[part_of(clampf(lp.z, 0.0, float(lay["len"])))]["root"]
+	var p := Vector3(lp.x, lp.y, 0.0)
+	var fl: float = lay["floor"]
+	var w: float = float(lay["inner"]) - 0.015
+	if absf(d.x) > 0.35:
+		var t := (signf(d.x) * w - p.x) / d.x
+		var q := p + d * t
+		if t < 2.2 and q.y > fl + 0.1 and q.y < float(lay["ceil"]):
+			out.append({"node": node, "pos": fr * q, "normal": fr.basis.x * -signf(d.x)})
+	var drop := p + Vector3(d.x, 0, d.z) * (0.0 if d.y < -0.9 else 0.35)
+	drop.y = fl + 0.012
+	drop.x = clampf(drop.x, -w, w)
+	out.append({"node": node, "pos": fr * drop, "normal": Vector3.UP})
+	return out
 
 
 ## Eine sitzende Figur ohne Verstand (Fahrpersonal, Fahrgäste); schaut in ihre +z-Richtung, Füße bei y = 0.

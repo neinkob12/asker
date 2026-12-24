@@ -119,6 +119,14 @@ static func _near(q: Quaternion, to: Quaternion) -> Quaternion:
 
 ## Lage der Waffe `t` Sekunden nach Beginn (Raum der Hände).
 static func frame(kind: String, path: String, t: float, landed: bool) -> Transform3D:
+	if path == "fore" and HandTool.has(kind):                   # Auftrag 67: aus Aufnahmen, die gesetzte Bahn gibt nur noch Ruhe, Trefferpunkt und Rückprall vor
+		var dur := float(HandsBalance.SWING_TIMES[kind])
+		return HandTool.frame(kind, t, landed, dur * float(HandsBalance.SWING_HIT_AT[kind]), dur, wind_time(kind, path), _set_frame.bind(kind, path, landed))
+	return _set_frame(t, kind, path, landed)
+
+
+## Gesetzte Bahn aus `SWINGS`.
+static func _set_frame(t: float, kind: String, path: String, landed: bool) -> Transform3D:
 	var keys := keys_of(kind, path, landed)
 	var hit := float(HandsBalance.SWING_TIMES[kind]) * float(HandsBalance.SWING_HIT_AT[kind])
 	var i := 0

@@ -86,10 +86,8 @@ func _on_ready(_d: Dictionary) -> void:
 # ------------------------------------------------------------------------------------------------ Punkte
 
 func _build_points() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/placement.json"))
-	if not (data is Dictionary):
-		return
-	var kinds := {"bench": "bank", "litter": "papierkorb", "bin240": "tonne", "hydrant": "hydrant"}
+	var data: Dictionary = game.world.placement                 # samt Parkbänken und Eimern, die erst beim Laden dazukommen
+	var kinds := {"bench": "bank", "litter": "papierkorb", "litter_park": "papierkorb", "bin240": "tonne", "hydrant": "hydrant"}
 	var n := 0
 	for p: Dictionary in data["props"]:
 		var kind := String(kinds.get(p["model"], ""))

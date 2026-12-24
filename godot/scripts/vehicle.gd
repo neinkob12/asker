@@ -178,8 +178,7 @@ func setup(model: String, paint: Color) -> void:
 	# Karosserie
 	var mi := MeshInstance3D.new()
 	var body_mesh := info["body"] as ArrayMesh
-	car_damage = CarDamage.new()
-	car_damage.cut = PanelCut.of(model_name)
+	car_damage = make_damage()
 	car_damage.setup(body_mesh, paint, aabb)       # eigene Kopie je Auto: Lackfarbe und Beulen gehören nur diesem Fahrzeug
 	mi.mesh = car_damage.mesh
 	add_child(mi)
@@ -346,6 +345,18 @@ func place(xf: Transform3D, vel := Vector3.ZERO, ignore: Array[RID] = []) -> boo
 	# Im allerersten Schritt kennen die Räder den Boden noch nicht (Federn ohne Kraft): Das eine Bild freien Fall hebt dieser Schubs auf.
 	linear_velocity += Vector3.UP * GRAVITY / float(Engine.physics_ticks_per_second)
 	return true
+
+
+## Schaden und Glas dieses Fahrzeugs (der Linienbus hat eigene, `bus_vehicle.gd`).
+func make_damage() -> CarDamage:
+	var d := CarDamage.new()
+	d.cut = PanelCut.of(model_name)                 # Fugen des Modells, null = keine (Auftrag 67)
+	return d
+
+
+## Abstand der Verfolgerkamera (m).
+func _cam_distance() -> float:
+	return 5.2 + size.z * 0.12
 
 
 func set_driver(on: bool) -> void:
@@ -675,7 +686,7 @@ func _update_wheels(delta: float, live: bool) -> void:
 	# Rad für Rad
 	abs_active = false
 	skidding = false
-	var full_brake := mass * PhysicsBalance.BRAKE_K
+	var full_brake := mass * PhysicsBalance.BRAKE_K * float(spec.get("brake", 1.0))
 	_decel = lerpf(_decel, -a_long * sgn, clampf(delta * 12.0, 0.0, 1.0))
 	for i in wheels.size():
 		var w := wheels[i]
@@ -960,11 +971,8 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 
 
 ## Nach jeder Änderung an `car_damage`: das neue Netz zeigen, auch das der losen Teile (`PanelRig`).
-func show_body() -> void:
-	body_mi.mesh = car_damage.mesh
-	var rig := PanelRig.of(self, false)
-	if rig != null:
-		rig.take_meshes()
+func show_body(now := false) -> void:
+	car_damage.show_on(body_mi, now)
 
 
 ## Folgen eines harten Aufpralls: Überschlag bei Seitenstoß, Scheiben, Teile, Reifen, Fahrer (alles mit Schalter).
@@ -979,7 +987,7 @@ func _crash_effects(impact: float, local_pt: Vector3, _collider: Object) -> void
 		apply_torque_impulse(global_transform.basis.z * side * mass * PhysicsBalance.ROLLOVER_SPIN * impact * 0.1 * size.x)
 	if PhysicsBalance.GLASS_ENABLED:
 		CarFx.glass_crash(self, impact, local_pt)
-	if PhysicsBalance.PARTS_ENABLED:
+	if PhysicsBalance.PARTS_ENABLED and bool(spec.get("parts", true)):
 		CarFx.parts_crash(self, impact, local_pt)
 	if PhysicsBalance.TIRE_BURST_ENABLED:
 		CarFx.tire_crash(self, impact, local_pt)
@@ -1211,7 +1219,7 @@ func _place_camera(delta: float) -> void:
 	_cam_pull = lerpf(_cam_pull, clampf(a_long * PhysicsBalance.CAM_PULL, -PhysicsBalance.CAM_PULL_MAX * 0.6, PhysicsBalance.CAM_PULL_MAX), clampf(delta * 3.0, 0.0, 1.0))
 	_cam_roll = lerpf(_cam_roll, clampf(a_lat * PhysicsBalance.CAM_ROLL, -0.045, 0.045), clampf(delta * 4.0, 0.0, 1.0))
 	var yaw := cam_yaw + cam_orbit.x
-	var dist := 5.2 + size.z * 0.12 + _cam_pull
+	var dist := _cam_distance() + _cam_pull
 	var dir := Vector3(sin(yaw), 0, cos(yaw))        # zeigt nach hinten (+Z bei yaw 0)
 	var target := global_position + Vector3(0, 0.72 + size.y * 0.42, 0)
 	var pitch := 0.16 + cam_orbit.y + _cam_kick

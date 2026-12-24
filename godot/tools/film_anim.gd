@@ -12,7 +12,8 @@ extends SceneTree
 ## Der Boden hat Platten von 50 cm: Ein stehender Fuß muss auf seiner Platte bleiben. `--fps=30`, `--bilder` behält die Einzelbilder.
 ## Mit `--dichte=2` nimmt er jedes zweite Bild auf (schneller, 15 Bilder/s). Braucht ffmpeg.
 
-const LIBS := {"mocap": "res://assets/characters/people/mocap.res", "gait": "res://assets/characters/people/gaits.res"}
+const LIBS := {"mocap": "res://assets/characters/people/mocap.res", "gait": "res://assets/characters/people/gaits.res",
+		"rescue": "res://assets/characters/people/rescue.res"}
 
 var fps := 30
 var libs := {}

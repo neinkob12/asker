@@ -34,6 +34,7 @@ const DAMAGE := 40.0
 const FLAT_DAMAGE := 0.3                  # Anteil, wenn es mit dem Griff voran trifft
 const POINT_DEG := 75.0                   # Grad: so schräg darf die Spitze stehen und es bleibt stecken
 const TIP := 0.335                        # m: Spitze vor dem Griff
+const THROUGH_GLASS := 2.2                # m: so weit hinter einer Autoscheibe trifft es noch jemanden (Auftrag 67)
 const STICK := {"wood": 0.045, "earth": 0.07, "plastic": 0.04, "tyre": 0.05, "body": 0.11}
 const TYRE_GROW := 0.05                   # m
 const FLIGHT_MAX := 5.0                   # s

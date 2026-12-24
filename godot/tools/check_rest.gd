@@ -75,7 +75,7 @@ func _initialize() -> void:
 				_fail("%s bewegt sich in %.0f s um %.2f m und dreht %.1f Grad bei (%.1f, %.1f), Höhe %.2f -> %.2f" % [_kind_of(pp, body), TEST_SEC, move, turn, t0.origin.x, t0.origin.z, t0.origin.y, t1.origin.y])
 	for e in pp.entries:
 		checks += 1
-		if e["kind"] == "litter" or e["kind"] == "lantern":
+		if String(e["kind"]).begins_with("litter") or e["kind"] == "lantern":
 			_fail("%s ist ein Körper, soll aber fest stehen" % e["kind"])
 	gs.delete_save()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])

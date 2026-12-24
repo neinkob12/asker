@@ -126,6 +126,7 @@ func _build() -> void:
 	body.name = "SpielerKoerper"
 	(game.get("peds") as Node).add_child(body)
 	body.setup(4711, {"look": look} if not look.is_empty() else {})
+	body.remove_from_group(BodyHit.BODIES)
 	body.remove_from_group("pedestrians")              # kein Passant: niemand spricht ihn an, zählt ihn oder räumt ihn weg
 	body.set_meta("player_body", true)
 	body.can_get_up_always = true

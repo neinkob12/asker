@@ -10,8 +10,10 @@ from shapely.geometry import LineString, Point, box
 from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).parent))
+import build_street_net as net  # noqa: E402
 import build_world as bw  # noqa: E402
 import measure_streets as ms  # noqa: E402
+import passage  # noqa: E402
 import street_dress as sd  # noqa: E402
 
 # Mindestens so viel je 100 m Straße (Auftrag 65: „wie am Platz und in der Severinstraße“)
@@ -74,6 +76,11 @@ def main():
     check(count.get("bollard", 0) <= BOLLARDS_MAX, f"{count.get('bollard', 0)} Poller, höchstens {BOLLARDS_MAX}")
     sacks = sum(1 for i in pl["shopfront"]["items"] if pl["shopfront"]["kinds"][i[0]] == "trashbags")
     check(sacks <= 90, f"{sacks} Müllhaufen an Hauswänden, höchstens 90")
+    # Durchgang: Neben jedem Ding bleibt auf dem Gehweg eine Gasse von 0,9 m (passage.py)
+    walk = net.walk_union(net.read_tiles([net.ROOT / "assets/world/walkable.glb"]))
+    for k in passage.blocking(walk, passage.fixed_shapes(pl, pl["stops"], bw.car_rect), pl["props"]):
+        check(False, f"{pl['props'][k]['model']} ({pl['props'][k]['x']:.1f}, {pl['props'][k]['y']:.1f}) versperrt den Gehweg, frei bleiben müssen {passage.WIDTH} m")
+    check(True, "Durchgang")
     # Übergänge (Spielachsen: z = -y) bleiben frei; einer war schon vorher von einem Eimer verstellt
     crossings = json.loads((ms.DATA / "crossings.json").read_text(encoding="utf-8"))["crossings"]
     ptree = STRtree([Point(p["x"], p["y"]) for p in props])

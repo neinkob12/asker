@@ -388,6 +388,10 @@ func _cars(sys: Node) -> void:
 			if body.surface_get_name(i) == "plastic" and uv != null:
 				for u: Vector2 in uv:
 					wip += int(u.x > 0.5)
+		var pane := CarGlass.new()                   # beschossen oder mit Leuten dahinter: eigenes Material, aber derselbe Wischerbogen
+		pane.setup(body, body.get_aabb().position.y)
+		var own := pane.dress()
+		ok(not f.is_empty() and own.get_shader_parameter("w_lang") == f["w_lang"] and own.get_shader_parameter("w_mitte") == f["w_mitte"], "%s: die Wischer putzen auch die beschossene Scheibe" % n)
 		ok(not f.is_empty() and wip > 100 and float(f["w_lang"]) > 0.35 and int(f["taken"]) > 0, "%s: Wischer %.2f m lang, %d alte Dreiecke ersetzt" % [n, f.get("w_lang", 0.0), f.get("taken", 0)])
 	# Scheiben und Kunststoff der Verkehrsautos behalten ihr Material, nur der Lack wird gefärbt (Fehler vom 24.12.2026: Scheiben in Wagenfarbe)
 	for i in 600:

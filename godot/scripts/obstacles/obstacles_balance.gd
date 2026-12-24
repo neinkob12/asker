@@ -23,7 +23,9 @@ const BREAK := {
 	"mailbox": {"dent": 1.5, "kink": 5.0, "tear": 12.0, "mass": 45.0, "keep_kink": 0.65, "keep": 0.82, "r": 0.3, "hurt": 0.5,
 			"cut": 0.2, "jag": 0.02, "cables": 0, "joint": [0.06, 0.36], "spill": [["letter", 16]]},
 	"litter": {"dent": 0.8, "kink": 1.8, "tear": 11.0, "mass": 14.0, "keep_kink": 0.88, "keep": 0.93, "r": 0.24, "hurt": 0.3, "soft": true,
-			"cut": 0.14, "jag": 0.018, "cables": 0, "joint": [0.05, 0.32], "spill": [["can1_lie", 2], ["bottle_brown_lie", 1], ["news_ball", 2], ["cup_lie", 2], ["flyer1", 4]]},
+			"cut": 0.14, "jag": 0.012, "cables": 0, "joint": [0.05, 0.27], "spill": [["can1_lie", 2], ["bottle_brown_lie", 1], ["news_ball", 2], ["cup_lie", 2], ["flyer1", 4]]},
+	"litter_park": {"dent": 0.9, "kink": 2.2, "tear": 10.0, "mass": 22.0, "keep_kink": 0.82, "keep": 0.9, "r": 0.28, "hurt": 0.35, "soft": true,
+			"cut": 0.075, "jag": 0.008, "cables": 0, "joint": [0.06, 0.2], "spill": [["can1_lie", 2], ["bottle_brown_lie", 2], ["news_ball", 3], ["cup_lie", 2], ["napkin", 3]]},
 	"sign": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 12.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
 	# Auftrag 67: reißt am Flansch ab, die Fontäne macht `details` aus `pole_broken`

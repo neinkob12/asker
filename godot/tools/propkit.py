@@ -23,6 +23,7 @@ MATERIALS = {
     "stone": dict(metallic=0.0, roughness=0.9),
     "wood": dict(metallic=0.0, roughness=0.72),
     "wood_up": dict(metallic=0.0, roughness=0.72),        # Holz mit Maserung senkrecht bzw. längs z (Beine, Pfosten, Bohlen)
+    "grid": dict(metallic=0.0, roughness=0.42),           # Gittermatte: Drähte zeichnet `gitter.gdshader` aus UV (Meter)
     "print": dict(metallic=0.0, roughness=0.45),
     "light": dict(metallic=0.0, roughness=0.5, emissive=(1.0, 0.82, 0.55)),
 }
@@ -58,7 +59,7 @@ class Prop:
         self.turn = np.eye(3) if turn is None else turn
         return self
 
-    def add(self, mat, pos, nrm, tri, color):
+    def add(self, mat, pos, nrm, tri, color, uv=None):
         pos = np.asarray(pos, float).reshape(-1, 3)
         nrm = np.asarray(nrm, float).reshape(-1, 3)
         nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
@@ -70,7 +71,7 @@ class Prop:
         flip = np.einsum("ij,ij->i", g, nrm[tri].sum(axis=1)) < 0
         tri[flip] = tri[flip][:, [0, 2, 1]]
         col = np.tile(lin(color), (len(pos), 1)) if isinstance(color, str) or np.ndim(color) == 1 else np.asarray(color, float)
-        self.parts.setdefault(mat, []).append((pos @ self.turn.T + self.at, nrm @ self.turn.T, tri, col))
+        self.parts.setdefault(mat, []).append((pos @ self.turn.T + self.at, nrm @ self.turn.T, tri, col, uv))
 
     # ---------------------------------------------------------------- Formen
     def lathe(self, mat, prof, color, seg=20, crease=38, center=(0, 0, 0), axis="y", arc=None, shade=None):
@@ -263,11 +264,12 @@ class Prop:
         for m, items in self.parts.items():
             at = 0
             tri = []
-            for p, _, t, _ in items:
+            for p, _, t, _, _ in items:
                 tri.append(t + at)
                 at += len(p)
             prims.append(Primitive(Material(m, (1, 1, 1, 1), **(table or MATERIALS)[m]), np.concatenate([i[0] for i in items]), np.concatenate(tri),
-                                   np.concatenate([i[1] for i in items]), np.concatenate([i[3] for i in items])))
+                                   np.concatenate([i[1] for i in items]), np.concatenate([i[3] for i in items]),
+                                   np.concatenate([i[4] for i in items]) if items[0][4] is not None else None))
         n = Node(self.name, prims)
         n.layered = True
         return n
@@ -275,6 +277,22 @@ class Prop:
     def stats(self):
         p = np.concatenate([i[0] for v in self.parts.values() for i in v])
         return sum(len(i[2]) for v in self.parts.values() for i in v), p.min(axis=0), p.max(axis=0)
+
+
+def fillet(pts, n=6):
+    """Weg aus (z, y, Radius) mit runden Ecken; der Radius am Anfang und Ende zählt nicht."""
+    out = [np.array(pts[0][:2], float)]
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        p, q, r, rad = np.array(a[:2], float), np.array(b[:2], float), np.array(c[:2], float), b[2]
+        u, v = (p - q) / np.linalg.norm(p - q), (r - q) / np.linalg.norm(r - q)
+        half = math.acos(float(np.clip(u @ v, -1, 1))) / 2
+        d = rad / math.tan(half)
+        mid = q + (u + v) / np.linalg.norm(u + v) * rad / math.sin(half)
+        s, e = q + u * d - mid, q + v * d - mid
+        a0, a1 = math.atan2(s[1], s[0]), math.atan2(e[1], e[0])
+        a1 = a0 + (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+        out += [mid + rad * np.array([math.cos(a0 + (a1 - a0) * k / n), math.sin(a0 + (a1 - a0) * k / n)]) for k in range(n + 1)]
+    return np.array(out + [np.array(pts[-1][:2], float)])
 
 
 def ring_pts(r, n, start=0.0):

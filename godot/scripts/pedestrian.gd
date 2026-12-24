@@ -116,6 +116,7 @@ var fight_windup := -1.0            # >= 0: holt gerade aus (Auftrag 63)
 var fight_cross := false            # der nächste Schlag ist der harte
 var fight_flinch := -99.0           # wann ihn zuletzt ein Treffer aus dem Ausholen gebracht hat (in `fight_time`)
 var fight_struck := -99.0           # Zeit des letzten Schlags (in `fight_time`): so lange schwingt der Arm noch aus
+var box := PedBox.new()                # Schläge aus Aufnahmen (Auftrag 67)
 var fight_posed := false            # die Fäuste sind oben (Handschicht)
 var fight_landed := 0               # Treffer beim Spieler (Prüfung)
 var beaten := false                 # hat diesen Kampf verloren: wehrt sich nicht mehr
@@ -140,6 +141,7 @@ var gawk_left := 0.0
 var flee_left := 0.0
 ## Mindestabstand zu `flee_from`, den ein Fliehender hält (0 = aus): Wer so flieht (aussteigender Fahrer), bleibt nicht nach `FLEE_TIME` stehen (Auftrag 55, carjack2).
 var flee_min := 0.0
+var _flee_try := {}              # Fluchtziel in Arbeit: offene Richtungen, bestes Ziel bisher
 var cross := {}                          # Auftrag 56: unterwegs über einen Übergang (`Crossings.near`, dazu "phase": go, wait, over), sonst leer
 var _cross_last := -1
 var _road_to := Vector3.INF              # mit Ziel über die Fahrbahn: bis hierher gehört ihm die Strecke
@@ -240,6 +242,7 @@ var limp_now := 0.0                     # gerade sichtbares Schaukeln (weich)
 var frozen := false                     # Pose steht fest in den Knochen (`_freeze_pose`), das Skelett ruht
 var lay_since := -1.0                   # so lange lag er schon, als er angestoßen wurde (`wake_body`), −1 = lag nicht
 var lay_ko := false
+var touch_part := ""                   # Körperteil des nächsten Faustschlags (Auftrag 67): Kopf fliegt, Bauch klappt zusammen; leer = wie bisher
 var touch_point := Vector3.INF          # Stelle des nächsten Schlags oder Wurfs auf einen Liegenden (`take_hit` kennt nur die Richtung)
 var crawling := false                   # liegt (State.KO) und kriecht weg
 var crawl_pending := false              # soll nach dem Fallen kriechen
@@ -259,6 +262,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	role = new_role
 	var roll := rng.randf()
 	temper = "fight" if roll < Balance.TEMPER_FIGHT else ("flee" if roll < Balance.TEMPER_FIGHT + Balance.TEMPER_FLEE else "gawk")
+	add_to_group("bodies")                    # immer treffbar, egal in welcher Gruppe er sonst noch ist (`BodyHit.BODIES`, Auftrag 67)
 	add_to_group("pedestrians")
 	collision_layer = 8
 	collision_mask = 1
@@ -363,7 +367,7 @@ func _build_tree() -> void:
 func play_action(anim: StringName) -> float:
 	if anim_tree == null or not anim_tree.active or not anim_player.has_animation(anim):
 		return 0.0
-	if anim in PedAnim.UPPER_ANIMS and state != State.SIT:
+	if (anim in PedAnim.UPPER_ANIMS or String(anim).begins_with("kampf/")) and state != State.SIT:
 		# Schlag und Übergabe nur mit dem Oberkörper: die Beine laufen oder stehen weiter
 		(anim_nodes["upper"] as AnimationNodeAnimation).animation = anim
 		anim_tree.set(PedAnim.P_UPPER, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -695,32 +699,52 @@ func _watch_flee(delta: float) -> void:
 
 ## Fluchtziel für Fahrer: mehrere Richtungen um „weg vom Auslöser“ probieren, auf das Netz legen und das Ziel nehmen, dessen Weg
 ## am geradesten von `flee_from` wegführt (kein Umweg um den Block, keine Sackgasse).
+## Je Physikschritt eine Richtung (`_tick_flee_goal`): Alle sieben Wege in einem Bild kosteten 20 bis 28 ms, das war als Ruck zu sehen (Auftrag 67).
+## Bis das Ergebnis da ist, läuft er schon geradewegs los.
 func _flee_goal(map: RID, dist: float) -> Vector3:
 	var away := global_position - flee_from
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
-	var best := Vector3.ZERO
-	var best_score := -INF
-	var base_gap := _flat_dist(global_position, flee_from)
+	var points := PackedVector3Array()
 	for i in FLEE_CANDIDATES:
 		var ang := (float(i) / float(FLEE_CANDIDATES - 1) - 0.5) * 2.4 + rng.randf_range(-0.15, 0.15)
-		var want := global_position + away.rotated(Vector3.UP, ang) * dist
-		var p := NavPoints.closest(map, want)
+		points.append(global_position + away.rotated(Vector3.UP, ang) * dist)
+	_flee_try = {"points": points, "best": Vector3.ZERO, "score": -INF}
+	return NavPoints.closest(map, global_position + away * dist)
+
+
+static var _flee_step := -1               # Physikschritt der letzten Wegsuche: je Schritt sucht nur ein Fliehender, sonst rennt eine ganze Gruppe zugleich los
+
+
+func _tick_flee_goal() -> void:
+	var now := Engine.get_physics_frames()
+	if now == _flee_step:
+		return
+	_flee_step = now
+	var points: PackedVector3Array = _flee_try["points"]
+	if not points.is_empty():
+		var map := get_world_3d().navigation_map
+		var base_gap := _flat_dist(global_position, flee_from)
+		var p := NavPoints.closest(map, points[points.size() - 1])
+		points.remove_at(points.size() - 1)
+		_flee_try["points"] = points
 		var path := NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL)
 		if path.size() < 2:
-			continue
+			return
 		p = path[path.size() - 1]          # was wirklich erreichbar ist (liegt das Ziel auf einer abgeschnittenen Insel, endet der Weg davor)
 		var length := 0.0
 		for k in range(1, path.size()):
 			length += _flat_dist(path[k - 1], path[k])
 		var gain := _flat_dist(p, flee_from) - base_gap
 		var score := gain - 0.6 * maxf(length - gain, 0.0)
-		if score > best_score:
-			best_score = score
-			best = p
-	if best == Vector3.ZERO:
-		best = NavPoints.closest(map, global_position + away * dist)
-	return best
+		if score > float(_flee_try["score"]):
+			_flee_try["score"] = score
+			_flee_try["best"] = p
+		return
+	var best: Vector3 = _flee_try["best"]
+	_flee_try = {}
+	if best != Vector3.ZERO:
+		agent.target_position = best
 
 
 ## Endet der Spaziergang zu nah am Gleis (Ecke einer Insel im Gehwegnetz, dahinter geht es nur über die Straße), streifte ihn dort die
@@ -924,6 +948,8 @@ func _do_move(delta: float, speed: float) -> void:
 	_repick_cd -= delta
 	if state == State.FLEE:
 		flee_left -= delta
+		if not _flee_try.is_empty() and flee_min > 0.0:
+			_tick_flee_goal()
 	if state == State.FLEE and flee_min > 0.0 and (agent.is_navigation_finished() or flee_left <= 0.0) and _flat_dist(global_position, flee_from) < flee_min:
 		# Noch zu nah am Auslöser: weiter weglaufen, nie am Bordstein oder nach Ablauf der Zeit stehen bleiben
 		flee_left = Balance.FLEE_TIME
@@ -980,6 +1006,7 @@ func hit(direction: Vector3) -> void:
 ## Bei Gesundheit 0 fällt die Figur als Ragdoll, `direction` gibt die Wucht vor.
 func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 	if state == State.STAGGER:
+		touch_part = ""
 		return
 	if state in [State.RAGDOLL, State.KO, State.GETUP, State.DEAD]:
 		_hit_lying(direction, damage)
@@ -995,10 +1022,15 @@ func take_hit(direction: Vector3, damage: float, attacker_pos: Vector3) -> void:
 		# Faustschlag, der blutig war: nur ein Hinweis (Blut an den Händen des Spielers), keine Wunde
 		Events.send("ped_wounded", {"ped": self, "melee": true, "severity": 0.2, "site": {}, "part": "head", "dir": direction})
 	if health <= 0.0:
+		touch_part = ""
 		_begin_stagger(direction)
 		return
-	play_action(&"Hit_Chest")
+	var part := touch_part
+	touch_part = ""
+	play_action(&"Hit_Head" if part == "head" else &"Hit_Chest")
 	_jolt_head(direction)
+	if part != "" and part != "head":            # in den Körper: Der Kopf nickt nach vorn, statt zur Seite zu fliegen
+		_jolt = Vector3(-0.42, _jolt.y * 0.3, _jolt.z * 0.3)
 	flee_from = attacker_pos
 	phone_mode = false
 	match role:
@@ -1055,6 +1087,7 @@ func _hit_in_fight(was_fighting: bool) -> void:
 		fight_flinch = fight_time
 		fight_windup = -1.0
 		fight_hit_pending = -1.0
+		box.stop(anim_tree)
 		fight_cd = maxf(fight_cd, 0.35)
 
 
@@ -1064,6 +1097,7 @@ func fist_share() -> float:
 
 
 func _begin_fight(first: float) -> void:
+	PedBox.prepare(anim_player)
 	state = State.FIGHT
 	state_time = 0.0
 	fight_time = 0.0
@@ -1402,7 +1436,7 @@ func _do_fight(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, tv.x, 9.0 * delta)
 		velocity.z = move_toward(velocity.z, tv.z, 9.0 * delta)
 	else:
-		var side := _keep_apart(Vector3.ZERO)
+		var side := _keep_apart(_punch_step(to, dist))
 		velocity.x = move_toward(velocity.x, side.x, 12 * delta)
 		velocity.z = move_toward(velocity.z, side.z, 12 * delta)
 	_apply_gravity(delta)
@@ -1412,10 +1446,12 @@ func _do_fight(delta: float) -> void:
 	speed_now = Vector2(velocity.x, velocity.z).length()
 	_face(yaw_to(pl.global_position), delta, 10.0)
 	_set_move_anim(speed_now)
+	box.tick(delta)
 	if fight_windup >= 0.0:
 		fight_windup -= delta
 		if fight_windup < 0.0:
-			play_action(&"Punch_Cross" if fight_cross else &"Punch_Jab")
+			if not box.active():
+				play_action(&"Punch_Cross" if fight_cross else &"Punch_Jab")
 			Sfx.play_at("punch", global_position + Vector3(0, 1.3, 0), -6.0)
 			fight_hit_pending = Balance.FIGHT_IMPACT
 	elif fight_hit_pending >= 0.0:
@@ -1430,15 +1466,29 @@ func _do_fight(delta: float) -> void:
 		fight_cd = Balance.FIGHT_WINDUP + Balance.FIGHT_IMPACT + rng.randf_range(Balance.FIGHT_AGAIN[0], Balance.FIGHT_AGAIN[1])
 		fight_cross = rng.randf() < Balance.FIGHT_CROSS
 		fight_windup = Balance.FIGHT_WINDUP
+		box.start(self, anim_player, fight_cross, int(look.get("seed", 1)) * 131 + int(fight_time * 60.0))
+
+
+## Schritt in den Schlag hinein und danach wieder heraus (nur mit den Schlägen aus Aufnahmen)
+func _punch_step(to: Vector3, dist: float) -> Vector3:
+	if not box.active():
+		return Vector3.ZERO
+	if fight_hit_pending >= 0.0:
+		return to.normalized() * PedBox.STEP if dist > PedBox.REACH else Vector3.ZERO
+	return -to.normalized() * PedBox.BACK if fight_windup < 0.0 and dist < Balance.PED_PUNCH_REACH * 0.7 else Vector3.ZERO
 
 
 ## Haltung im Kampf: Fäuste oben, beim Ausholen geht eine Faust samt Schulter zurück, beim Schlag gehört der Arm der Animation.
 ## Der gerade Schlag kommt mit links, der harte mit rechts (so sind `Punch_Jab` und `Punch_Cross` gebaut).
 func _fight_pose() -> void:
 	fight_posed = true
+	PedBox.prepare(anim_player)                     # auch, wenn „Neue Schläge“ erst mitten im Kampf angeht
 	var hitter := "main" if fight_cross == main_right else "off"
-	var arms := {"main": "guard_main", "off": "guard_off"}
-	if fight_windup >= 0.0:
+	var arms := {"main": "box_main", "off": "box_off"} if HandBox.enabled() else {"main": "guard_main", "off": "guard_off"}
+	if box.active():
+		arms = {"main": "", "off": ""}              # beide Arme und der Rumpf kommen aus der Aufnahme
+		layers.want_twist = 0.0
+	elif fight_windup >= 0.0:
 		arms[hitter] = "windup"
 		layers.want_twist = -0.65 if fight_cross else 0.5
 	elif fight_hit_pending >= 0.0 or fight_time - fight_struck < 0.22:
@@ -2160,6 +2210,7 @@ func _update_layers(delta: float) -> void:
 		_fight_pose()
 	elif fight_posed:
 		fight_posed = false
+		box.stop(anim_tree)
 		layers.set_arm("main", "")
 		layers.set_arm("off", "")
 	layers.step(delta)

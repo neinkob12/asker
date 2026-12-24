@@ -35,6 +35,7 @@ const RIDE_DOOR_EDGE := 0.12           # so weit innerhalb des Türrahmens muss 
 const RIDE_HOLD_REACH := 2.4           # wer so nah vor der offenen Tür steht und darauf zugeht, für den bleibt sie auf (m)
 const RIDE_IN := 0.44                  # Einstieg, sobald die Mitte so nah an der Außenhaut ist (Kollisionsradius 0,34 plus Spiel)
 const RIDE_OUT := 0.47                 # Ausstieg, sobald sie so weit draußen ist (größer als RIDE_IN: kein Hin und Her)
+const WHEEL_REACH := 1.25                # Bus: so nah am Fahrersitz kommt man ans Steuer (m, Auftrag 67)
 const RIDE_E_REACH := 2.2              # E „Einsteigen“: so nah an einer Tür, längs gemessen
 const RIDE_RADIUS := 0.22              # Körper im Gang schmaler als draußen: der Gang im Bus ist 0,57 m breit
 const RIDE_HEAD := 1.80                # Höhe des Kopfes über den Füßen (Decke)
@@ -51,3 +52,10 @@ const RIDE_TURN_FADE := 0.8
 const RIDE_TURN_HOLD := 1.6
 const RIDE_TURN_MINUTES := 12.0        # Spielminuten für das Wenden
 const RIDE_TURN_IN := 20.0             # so weit hinter dem Rand steht der Spieler danach wieder auf der Karte
+
+# --- Treffer im Wagen (Auftrag 67)
+const GLASS_BAND := {"tram": [1.42, 2.55], "bus": [1.2, 2.3]}      # Höhe der Scheiben über der Modell-Unterkante
+const HOLES_MAX := 14                                             # Einschusslöcher je Wagen, danach verschwindet das älteste
+const CAB_REACH := 3.3                                            # so weit hinter der Nase erreicht man den Fahrerplatz der Bahn
+const CAB_BODY := 3.75                                            # dort im Gang liegt der tote Fahrer, wenn man ihn aus dem Sitz zieht
+const CAB_OUT := 2.75                                             # dort steht man nach dem Aufstehen

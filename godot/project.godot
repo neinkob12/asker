@@ -45,6 +45,10 @@ wetter_nass={
 "type": "float",
 "value": 0.0
 }
+wischer_uhr={
+"type": "float",
+"value": 0.0
+}
 wetter_regen={
 "type": "float",
 "value": 0.0

@@ -45,6 +45,18 @@ static func dress(mesh: ArrayMesh, model: String, near: bool) -> ArrayMesh:
 	return out
 
 
+## Lage der Frontscheibe und Farbe des Glases vom Material des Modells in ein eigenes übernehmen (`CarGlass`).
+static func copy_frame(src: ArrayMesh, to: ShaderMaterial) -> void:
+	for s in src.get_surface_count():
+		var m := src.surface_get_material(s) as ShaderMaterial
+		if m == null or src.surface_get_name(s) != "glass":
+			continue
+		for key: String in ["w_farbe", "w_mitte", "w_n", "w_v", "w_bauch", "w_unten", "w_dreh", "w_lang"]:
+			if m.get_shader_parameter(key) != null:
+				to.set_shader_parameter(key, m.get_shader_parameter(key))
+		return
+
+
 static func _linear(c: Color) -> Vector3:
 	var l := c.srgb_to_linear()
 	return Vector3(l.r, l.g, l.b)

@@ -183,7 +183,7 @@ func refresh_split() -> void:
 		for k: String in off:
 			car.car_damage.open_parts[k] = true
 		car.car_damage.rebuild()
-		car.show_body()
+		car.show_body(true)
 		return
 	off.sort()
 	if off.is_empty():
@@ -205,11 +205,20 @@ func _share(mi: MeshInstance3D) -> void:
 		var value: Variant = view.get_instance_shader_parameter(key)
 		if value != null:
 			mi.set_instance_shader_parameter(key, value)
+	mi.set_instance_shader_parameter("blatt", 1.0)            # die Leute im Wagen schwenken nicht mit der Tür
 
 
 func _dress(mi: MeshInstance3D) -> void:
 	for s in mi.mesh.get_surface_count():
-		mi.set_surface_override_material(s, paint if mi.mesh.surface_get_name(s) == "paint" and paint != null else null)
+		var part: String = mi.mesh.surface_get_name(s)
+		mi.set_surface_override_material(s, paint if part == "paint" and paint != null else (view.get_meta("scheibe", null) if part == "glass" else null))
+
+
+## Das Glas der Karosserie hat ein eigenes Material bekommen (Einschüsse, Leute: `TrafficCarBody`); es gilt auch für offene Türen.
+func redress() -> void:
+	_dress(view)
+	for k: String in panels:
+		_dress(panels[k]["mi"])
 
 
 ## Nach jedem `CarDamage.rebuild`: die Teile haben neue Beulen.

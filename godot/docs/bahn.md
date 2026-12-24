@@ -40,7 +40,7 @@ werden zwischen zwei Schritten überblendet (`Engine.get_physics_interpolation_f
 - **Neuer Halt:** Eintrag in `STOPS` (`tools/stops.py`: echter Name, Lage, gerade Länge, Geländer), dann die Bau-Reihenfolge aus
   `karte.md`. Nötig sind rund 64 m, auf denen das Gleis fast gerade ist und auf beiden Seiten 3,5 m Platz bis Fahrbahn und Haus bleiben;
   der stehende Zug darf keine Kreuzung zustellen (Gleiszonen in `lanes.json`). `build_world.py` muss 0 Verstöße melden.
-- **Bahnsteig nach den Fotos:** weiße Kante, rötliches Plattenband, heller Leitstreifen aus vier Rippen, Wartehäuschen mit Glas an Rücken
+- **Bahnsteig nach den Fotos:** weiße Kante, dunkle Noppenplatten (48 cm), sandgelber Rillenstreifen (30 cm, beginnt 68 cm vor der Kante), dahinter Betonpflaster (`shaders/bahnsteig.gdshader`, wird nass), Wartehäuschen mit Glas an Rücken
   und Seiten und dem Namen des Halts, zwei rote Automaten, Geländer zur Straße (nicht am Chlodwigplatz, dort geht man vom Gehweg direkt hinauf).
 - Je Gleis 75 m Auslauf hinter dem Kartenrand an beiden Enden (gerade verlängert): Hier erscheinen und verschwinden Züge. `s` zählt
   vom Anfang des Auslaufs; die Karte liegt zwischen `s = ext` und `s = länge − ext`.
@@ -137,6 +137,10 @@ keine Fahrgäste, `--passengers=0` schaltet nur sie ab; `system.passengers_count
 Beim Start nimmt das System den Knoten `Stadtbahn` der Welt (nur die drei Wagenteile) heraus; Haltestelle, Bahnsteige und Fahrdraht bleiben.
 
 ## Bahnsteige und Tafeln (Auftrag 63)
+
+**Kelchlaternen** (Auftrag 66, nach Fotos des Spielers, Maße geschätzt): `LAMPS` in `tools/stops.py`, fünf je Bahnsteig alle 10 bis 15 m, 4,3 m hoch, die letzte mit zwei Kelchen, an zweien ein schmaler Abfallbehälter. Der Bau
+schiebt sie weg von Tafel, Schild, Fahrdrahtmasten und Treppen. Ihr kaltweißes Licht teilt sich das Budget der Straßenlaternen (`StreamLights`), kostet also nichts extra. Auf den Fotos stehen sie mitten auf dem Steig;
+unsere Steige sind nur 1,8 m breit, darum stehen sie hinten.
 
 - **Höhe:** Der Bahnsteig liegt 0,60 m über der Straße (`PLATFORM_TOP` in `tools/stops.py`), das sind gemessen 0,61 bis 0,62 m über dem Boden im
   Gleis und 0,555 m über der Schiene. Das Gleis selbst bleibt auf Straßenhöhe, damit Kreisel und Übergänge eben sind. Vorher waren es 0,28 m.
@@ -255,6 +259,21 @@ Aufstehen (Auftrag 63): `player.sit_drop` blieb nach dem Aufstehen stehen, die A
 über dieselbe Kurve (`RIDE_SIT_TIME`, 0,7 s), auch auf der erhöhten Rückbank. Fahrgäste neben dir sitzen etwas weiter vorn (`SEAT_FORWARD`), damit kein Ärmel im
 Bild hängt. Die Polizei holt dich mit `escort(tür)` heraus (docs/fahndung.md, „Im Bus und in der Bahn“). Prüfung `tools/check_sit.gd` (Bahn, Bus, Bank, Auto).
 
+## Treffer an Bord und selbst fahren (Auftrag 67)
+
+- **Treffer:** Fahrgäste und Fahrer sind `SeatedPerson` (`waffen.md`, „Alle Figuren sind treffbar“), von außen durch die Scheibe und von innen. Die Scheibe
+  bekommt ein Loch (`glass_hit`, höchstens `HOLES_MAX`). Tote bleiben im Wagen liegen, auch wenn man weggeht und wiederkommt.
+- **Notbremse:** Wird jemand getroffen, hält der Zug (`emergency_stop`), die Türen gehen auf, die Leute rennen hinaus und laufen draußen als Passanten weiter
+  (`_ran_out`). Lebt der Fahrer, geht es nach `HALT_SCARE` Sekunden weiter.
+- **Totmann:** Stirbt der Fahrer, bremst der Zug von selbst. Hinten an der Kabinentür erscheint „E  Fahrerplatz übernehmen“; der Tote liegt danach im Gang.
+- **Fahren** (`TransitRide._drive`, `TramSim._update_hand`): **W** fahren, **S** bremsen, **Leertaste** Notbremse, **X** Türen (nur im Stand), **B** Klingel, **E** aufstehen.
+  Der Zug bleibt derselbe `Train` der Simulation (`manual`), er bleibt im Gleis und meldet dem Verkehr seinen Weg voraus. Steht er, rechnet der Verkehr mit
+  einem stehenden Zug, sonst damit, dass er weiterfährt.
+- **Sicherung** (`guard`): vor Fahrzeugen im Gleis, vor dem Vordermann und in Kurven bremst der Zug von selbst. Vor Menschen nicht: Wer jemanden überfährt, ist es gewesen.
+- **Danach:** Steht man auf, bleibt der Zug stehen. Ist man `RELIEF_NEAR` Meter weg und `RELIEF_AFTER` Sekunden vorbei (spätestens `RELIEF_MAX`), übernimmt eine Ablösung,
+  und der Betrieb geht weiter. So lange steht das Gleis; die Züge dahinter warten mit Abstand.
+- Stellwerte `HAND_*`, `HALT_SCARE`, `RELIEF_*` in `tram_balance.gd`. Prüfung `check_everyone_hit.gd -- --nur=bahn` und `--nur=steuer`.
+
 ## Prüfung
 
 `timeout 280 godot --headless --path godot --script tools/check_tram.gd` (immer mit `export XDG_DATA_HOME=/tmp/godot-xdg-<name>`).
@@ -271,7 +290,7 @@ Tasten, Sprung aus dem Gleis, Wegenetz und eine Person mit Ziel, Tafeln gegen di
 - Der Takt läuft in Echtzeit-Sekunden, unabhängig von der Spieluhr (die Uhr beeinflusst nur Tag- und Nachttakt und das Licht).
 - Zwei Wagen sind immer gekuppelt; zwischen ihnen kann man nicht durchgehen (wie im Vorbild).
 - Fährt der Spieler nicht mit, verschwinden Züge im Auslauf hinter dem Kartenrand.
-- Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch, Schüsse und Schläge treffen sie nicht. Die Waffe steckt an Bord weg.
+- Fahrgäste im Wagen sind keine Körper: Man läuft durch sie hindurch. Treffbar sind sie seit Auftrag 67 (unten).
 - Es gibt keine Fahrkarten und keine Kontrolle.
 - Auf den Bahnsteig führt das Navigationsnetz nur Leute mit Ziel (Ebene 2, seit Auftrag 63). Die Fahrgäste gehen weiter eigene Wege längs des Bahnsteigs (`Pedestrian.walk_path`, ohne Ausweichrechnung des Netzes; Punkte alle 3 m, 2,7 bis 2,9 m von der Gleisachse); erst hinter den Rampen übernimmt die Navigation (Abgegangene laufen als Passanten weiter). Was hinter den zwei Ausgängen je Bahnsteig liegt, ist nicht nachgemessen.
 - Am Alten Hafen (Gleis 0) ragt eine Hausecke rund 10 cm über den hinteren Rand des Bahnsteigs; das war schon vorher so, die Rampe ist dort kürzer.

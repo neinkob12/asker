@@ -696,13 +696,30 @@ func part_passengers() -> void:
 	# Zu spät: gerade am Gehen, schließen die Türen
 	sys.clear_trains()
 	await frames(120)
-	var late_before := int(pax.stats["late"])
-	var trn2 = sys.sim.spawn_at_stop(track_with, 0.5)
-	sys._add_view(trn2)
-	var wait_n := 0
-	while pax.count_mode("board") == 0 and wait_n < 600:
-		await physics_frame
-		wait_n += 1
+	# Wer schon vor der Tür steht, ist im selben Bild eingestiegen und kann nicht zu spät kommen: dann mit den nächsten Wartenden und
+	# dem nächsten Zug noch einmal, bis jemand wirklich gehen muss.
+	var standing := func() -> int:
+		return pax.recs.filter(func(r: Dictionary) -> bool: return int(r["track"]) == track_with and String(r["mode"]) == "wait").size()
+	var late_before := 0
+	var trn2 = null
+	for attempt in 4:
+		var refill := 0
+		while standing.call() < 1 and refill < 2700:
+			await physics_frame
+			refill += 1
+		ok(standing.call() >= 1, "nach der Abfahrt stellen sich neue Wartende hin (nach %.1f s)" % (refill / 60.0))
+		late_before = int(pax.stats["late"])
+		var boarded_before := int(pax.stats["boarded"])
+		trn2 = sys.sim.spawn_at_stop(track_with, 0.5)
+		sys._add_view(trn2)
+		var wait_n := 0
+		while pax.count_mode("board") == 0 and int(pax.stats["boarded"]) == boarded_before and wait_n < 600:
+			await physics_frame
+			wait_n += 1
+		if pax.count_mode("board") > 0 or int(pax.stats["boarded"]) == boarded_before:
+			break                                # jemand geht zur Tür, oder es ging niemand (Fehler unten)
+		sys.clear_trains()
+		await frames(120)
 	if pax.count_mode("board") > 0:
 		trn2.dwell_t = trn2.dwell - 2.0
 		await frames(10)

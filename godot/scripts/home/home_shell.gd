@@ -3,11 +3,12 @@ extends RefCounted
 ## Sammelt Wände, Böden und Decken mit Mustern (shaders/home_surface.gdshader) in ein Netz: ein Draw Call für die ganze Wohnung.
 ## Dazu Wände mit Öffnungen und die passende Kollision. Auftrag 56, Strang `wohnung`.
 
-enum P { PLASTER, CHECKER, PLANKS, TILES, STONE, SOCKEL, PAVING, CONCRETE, TERRAZZO }
+enum P { PLASTER, CHECKER, PARQUET, TILES, TERRAZZO, DADO }
 
 static var _mat: ShaderMaterial
 
 var xf := Transform3D.IDENTITY          # Lage der nächsten Teile (die Wohnung steht gedreht im Haus)
+var worn := 0.45                        # Spuren der nächsten Teile (0 = wie neu)
 var _pos := PackedVector3Array()
 var _nor := PackedVector3Array()
 var _col := PackedColorArray()
@@ -19,7 +20,13 @@ var _idx := PackedInt32Array()
 static func material() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
-		_mat.shader = load("res://shaders/home_surface.gdshader")
+		_mat.shader = preload("res://shaders/home_surface.gdshader")
+		_mat.set_shader_parameter("spuren_bild", load(ShopModels.DIR + "spuren.png"))
+		_mat.set_shader_parameter("oberflaechen", load(ShopModels.DIR + "oberflaechen.jpg"))
+		_mat.set_shader_parameter("relief", load(ShopModels.DIR + "oberflaechen_relief.jpg"))
+		_mat.set_shader_parameter("putz", load("res://assets/materials/farbe.jpg"))
+		_mat.set_shader_parameter("putz_relief", load("res://assets/materials/flaeche.jpg"))
+		HomeRooms.places(_mat)
 	return _mat
 
 
@@ -43,9 +50,26 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, pattern: 
 		_nor.append(xf.basis * n)
 		_col.append(color)
 		_uv.append(Vector2(float(pattern), 0.0))
-		_uv2.append(Vector2(0.0, trim))
+		_uv2.append(Vector2(worn, trim))
 	# Godot zeichnet Vorderseiten im Uhrzeigersinn
 	var flip := (b - a).cross(c - a).dot(n) < 0.0
+	for k: int in ([0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2]):
+		_idx.append(i + k)
+
+
+## Freies Viereck (unten von, unten bis, oben bis, oben von) mit eigener Richtung je Ecke: runde Wände, Untersicht der Treppe. `trims` = Höhe des
+## Sockels an beiden Enden.
+func quad4(p: Array, n: Array, pattern: int, color: Color, trims := [0.0, 0.0]) -> void:
+	var a: Vector3 = p[0]
+	var i := _pos.size()
+	var mid := ((n[0] as Vector3) + (n[1] as Vector3) + (n[2] as Vector3) + (n[3] as Vector3))
+	for k in 4:
+		_pos.append(xf * (p[k] as Vector3))
+		_nor.append((xf.basis * (n[k] as Vector3)).normalized())
+		_col.append(color)
+		_uv.append(Vector2(float(pattern), 0.0))
+		_uv2.append(Vector2(worn, float(trims[0 if k == 0 or k == 3 else 1])))
+	var flip := ((p[1] as Vector3) - a).cross((p[2] as Vector3) - a).dot(mid) < 0.0
 	for k: int in ([0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2]):
 		_idx.append(i + k)
 

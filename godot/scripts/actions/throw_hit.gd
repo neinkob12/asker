@@ -15,6 +15,7 @@ var _vel := Vector3.ZERO
 var _done: Array = []
 var _mask := 0
 var _scared := false
+var _last_at := Vector3.ZERO
 
 
 static func arm(rb: RigidBody3D, item_kind: String, thrower: Vector3) -> ThrowHit:
@@ -29,6 +30,7 @@ static func arm(rb: RigidBody3D, item_kind: String, thrower: Vector3) -> ThrowHi
 	rb.max_contacts_reported = maxi(rb.max_contacts_reported, 4)
 	rb.continuous_cd = true
 	h._speed = rb.linear_velocity.length()
+	h._last_at = rb.global_position
 	h._vel = rb.linear_velocity
 	rb.add_child(h)
 	rb.body_entered.connect(h._on_body)
@@ -41,6 +43,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_vel = body.linear_velocity
 	_speed = _vel.length()
+	if body.global_position != _last_at:
+		in_cabin(body, _last_at, body.global_position, _done, kind, CarryBalance.hit_damage(body.mass * _speed), from)
+		_last_at = body.global_position
 	if age > CarryBalance.FLIGHT_TIME or (age > 0.4 and _speed < 0.6):
 		finish()
 
@@ -76,6 +81,45 @@ func _on_body(other: Node) -> void:
 		scare(body.get_tree(), body.global_position, ped, from)
 	if bool((CarryBalance.KINDS.get(kind, {}) as Dictionary).get("glass", false)) and speed >= ActionsBalance.THROW_SHATTER_SPEED:
 		_break_glass()
+
+
+## Der Flug des letzten Schritts gegen Leute, die in Fahrzeugen sitzen (sie haben keinen Körper in der Physik), und gegen die Wände des Wagens,
+## in dem geworfen wurde (Auftrag 67). `true`: Das Ding ist im Wagen angekommen und liegt am Boden.
+static func in_cabin(rb: RigidBody3D, a: Vector3, b: Vector3, done: Array, item: String, damage: float, thrower: Vector3) -> bool:
+	var tree := rb.get_tree()
+	var hit := BodyHit.cast(tree, a, b, [], 0.05)
+	var who := hit["collider"] as Node if not hit.is_empty() else null
+	if who != null and who.is_in_group(BodyHit.SEATED) and not done.has(who) and damage > 0.0:
+		done.append(who)
+		var dir := rb.linear_velocity.normalized()
+		var alive: bool = not who.dead()
+		var res: Dictionary = who.take_punch(dir, damage, thrower)
+		rb.linear_velocity = -dir * 0.8 + Vector3(0, 0.6, 0)
+		Sfx.play_at("hit", hit["position"], -4.0)
+		Events.send("throwable_hit", {"ped": who, "kind": item, "damage": damage, "pos": hit["position"], "speed": a.distance_to(b) * Engine.physics_ticks_per_second, "power": 0.0, "fell": false})
+		if alive:
+			Events.send("crime", {"kind": "kill" if bool(res.get("killed", false)) else "assault", "pos": thrower, "severity": 100 if bool(res.get("killed", false)) else 25})
+	var cabin := Shot.cabin_at(tree, a)
+	if cabin == null:
+		return false
+	var wall: Dictionary = cabin.inside_hit(a, b)
+	if wall.is_empty():
+		return false
+	var node: Node3D = wall["node"]
+	var lp: Vector3 = cabin.to_lane((wall["position"] as Vector3) + (wall["normal"] as Vector3) * 0.12, cabin.draw)
+	lp.y = float(cabin.lay["floor"]) + 0.01
+	rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	rb.freeze = true
+	rb.linear_velocity = Vector3.ZERO
+	var rid := rb.get_instance_id()
+	var nid := node.get_instance_id()
+	(func() -> void:                                   # nicht mitten im Physikschritt umhängen
+		var thing := instance_from_id(rid) as Node3D
+		var part := instance_from_id(nid) as Node3D
+		if thing != null and part != null and thing.is_inside_tree() and part.is_inside_tree():
+			thing.reparent(part)
+			thing.global_position = cabin.to_world(lp, cabin.draw)).call_deferred()
+	return true
 
 
 ## Ein Ding trifft eine Figur: `power` in kg·m/s entscheidet zwischen Zucken, Taumeln und Umfallen.

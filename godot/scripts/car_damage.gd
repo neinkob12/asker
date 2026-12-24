@@ -7,7 +7,16 @@ extends RefCounted
 ##
 ## Koordinaten sind die des Autos: vorn ist −Z, rechts +X.
 
-var mesh: ArrayMesh
+## Die Karosserie, wie sie gerade aussieht. Wer sie liest, bekommt sie fertig; `rebuild` merkt sich nur, dass sie veraltet ist (Auftrag 67).
+var mesh: ArrayMesh:
+	get:
+		if shell != null:
+			return shell
+		if _stale:
+			_stale = false
+			_build()
+		return mesh
+var _stale := false
 var light_materials: Array = [null, null]       # [links, rechts]; StandardMaterial3D mit Leuchten
 var rear_material: StandardMaterial3D          # Rückleuchten dieses Autos (Auftrag 56: Bremslicht)
 var size := Vector3.ONE
@@ -29,7 +38,12 @@ var shell: ArrayMesh                           # ausgebranntes Gerippe (Auftrag 
 var _lost := {}                               # abgefallene Teile: "bumper_f", "bumper_r", "door_l", "door_r"
 var cut: PanelCut                              # Fugen des Modells (Auftrag 67), null = keine
 var open_parts := {}                           # Teile, die lose am Scharnier hängen (`PanelRig`): nicht mehr im Netz der Karosserie
-var panel_meshes := {}                         # ... sondern hier, mit denselben Beulen
+var panel_meshes := {}:                        # ... sondern hier, mit denselben Beulen; wie `mesh` erst gebaut, wenn jemand liest
+	get:
+		if _stale and shell == null:
+			_stale = false
+			_build()
+		return panel_meshes
 var _paint_color := Color.WHITE
 var _paints: Array = []                       # Lack-Materialien (für `scorch`)
 
@@ -112,7 +126,7 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 				_surfaces.append({"arrays": a2, "orig": verts.duplicate(), "cur": verts.duplicate(), "mat": m2, "name": name})
 			continue
 		var m: Material = mat
-		if m is ShaderMaterial:
+		if CarModels.is_paint(m):
 			m = (m as ShaderMaterial).duplicate()
 			(m as ShaderMaterial).set_shader_parameter("tint", paint)
 			_paints.append(m)
@@ -139,10 +153,53 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	rebuild()
 
 
+## Etwas hat sich geändert: Gebaut wird erst, wenn jemand `mesh` liest. Ein Unfall ändert Beulen, Haube, Scheiben und Teile nacheinander und
+## baute die Karosserie dafür bis zu viermal im selben Bild (je 3 bis 4 ms).
 func rebuild() -> void:
-	if shell != null:
-		mesh = shell
+	_stale = true
+
+
+const SHOW_BUDGET_US := 4000
+static var _waiting: Array = []        # [CarDamage, MeshInstance3D]: Autos, deren Bild noch nachgezogen wird
+
+
+## Zeigt den neuen Stand am Auto: noch vor dem nächsten Bild. Beschädigt ein Knall viele Autos zugleich, kommt das erste sofort dran und
+## die übrigen in den nächsten Bildern, sonst stünde das Spiel kurz. Lose Türen und Hauben (`PanelRig`) ziehen im selben Schritt mit.
+## `now`: sofort, für ein Teil, das gerade auf- oder zugeht (sonst fehlte es ein Bild lang).
+func show_on(mi: MeshInstance3D, now := false) -> void:
+	if now:
+		_waiting = _waiting.filter(func(w: Array) -> bool: return w[0] != self)
+		_show(self, mi)
 		return
+	for w: Array in _waiting:
+		if w[0] == self:
+			return
+	_waiting.append([self, mi])
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree.process_frame.is_connected(_show_waiting):
+		tree.process_frame.connect(_show_waiting)
+
+
+static func _show_waiting() -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _waiting.is_empty():
+		var w: Array = _waiting.pop_front()
+		if is_instance_valid(w[1]):
+			_show(w[0], w[1])
+			if Time.get_ticks_usec() - t0 > SHOW_BUDGET_US:
+				break
+	if _waiting.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_show_waiting)
+
+
+static func _show(damage: CarDamage, mi: MeshInstance3D) -> void:
+	mi.mesh = damage.mesh
+	var rig := mi.get_node_or_null("Klappen")
+	if rig != null:
+		rig.call("take_meshes")
+
+
+func _build() -> void:
 	var out := ArrayMesh.new()
 	# Leistung (20.12.2026): Nur Punkte, die das Biegen oder ein fehlendes Teil überhaupt treffen kann, laufen durch `_bent`;
 	# der Rest wird übernommen. Vorher lief jeder Punkt (rund 6000 je Auto) zweimal je Unfall durch eine Skriptfunktion.
@@ -190,6 +247,8 @@ func rebuild() -> void:
 		if not off.is_empty():
 			for kind: String in open_parts:
 				var part := cut.panel_arrays(sf["name"], arrays, kind)
+				if sf["name"] == "glass" and glass.damaged():
+					part = glass.without_open(part)
 				if part.is_empty():
 					continue
 				if not pieces.has(kind):

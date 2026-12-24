@@ -31,6 +31,7 @@ var pressed := false                                 # stubborn: hat sich gefang
 var drawer: TillDrawer
 var pile: CashHeap                                   # das Geld auf der Theke (Kinder: Scheine)
 var till := Transform3D.IDENTITY                     # Kasse in der Welt, −Z = Bedienseite
+var fallen: Array = []                               # Scheine, die ihm aus den Händen gefallen sind (RigidBody3D)
 var pad := Vector3.ZERO                              # Mitte der Ablage, Oberkante der Platte (Raum der Kasse)
 var pad_half := Vector2(0.15, 0.08)
 var stand := Vector3.ZERO
@@ -387,5 +388,5 @@ func cancel() -> void:
 		pile.held = false
 		for n: MeshInstance3D in pile.notes:
 			n.reparent(pile.get_parent())
-			HoldupAct.let_fall(n, Vector3(CashHeap.SIZE.x, 0.01, CashHeap.SIZE.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)))
+			fallen.append(HoldupAct.let_fall(n, Vector3(CashHeap.SIZE.x, 0.01, CashHeap.SIZE.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)), CrimeBalance.TILL_PILE_LIFETIME))
 		pile.notes.clear()

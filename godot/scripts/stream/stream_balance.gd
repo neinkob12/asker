@@ -10,6 +10,7 @@ const ENABLED := true
 const CELL := 64.0                       # Kantenlänge einer Zelle (Karte 1320 × 770 m, also etwa 21 × 13 Zellen)
 const FORCE_RING := 1                    # die Zelle des Betrachters und so viele Ringe Nachbarn sind immer an
 const TICK := 0.2                        # so oft wird neu geplant (Sekunden); dazwischen läuft nur die Warteschlange
+const REPLAN_DIST := 16.0                # so weit seit dem letzten Plan: sofort neu planen, auch vor Ablauf von `TICK` (sehr schnelle Fahrt)
 const VIS_PER_FRAME := 6                 # so viele Zellen schalten ihre Anzeige je Bild höchstens um (gleichmäßig, kein Ruckeln)
 const COL_PER_FRAME := 2                 # so viele Zellen schalten ihre Kollision je Bild höchstens um
 const LAZY_BUDGET_MS := 1.5              # so lange baut jedes Bild höchstens an neuen Zellen (Auftrag 56: Fassaden, Möbel, Bäume entstehen erst in der Nähe)

@@ -54,7 +54,9 @@ setzen genügt nicht: Im Bild steht alles richtig, aber Licht und Abstand im Fra
 Uhr der Wischer und führt je Auto in der Nähe zwei Werte: `schmutz` und `wischen`. Wischer laufen nur an fahrenden Autos und halten nur in der
 Ruhelage an. Schmutz wächst mit den Kilometern (schneller auf nasser Straße), Regen und Wasser waschen ihn ab; geparkte Autos haben ihren festen
 Stand aus dem Ort. Ein neues Automodell bekommt alles von selbst; `check_details --nur=autos` prüft, ob die Wischer gefunden wurden.
-Ansehen ohne Stadt: `tools/shot_wet_cars.gd`. Busse und Bahnen haben noch die festen Wischer.
+Regen, Schmutz und Wischerbogen stehen in
+`nassglas.gdshaderinc` und gelten für die heile Scheibe (`autoscheibe`) wie für die mit Einschüssen und Leuten (`autoglas`); die Uhr der Wischer
+ist der globale Wert `wischer_uhr`. Ansehen ohne Stadt: `tools/shot_wet_cars.gd`, mit Leuten `tools/shot_car_people.gd -- --regen=1 --tot=vorn`. Busse und Bahnen haben noch die festen Wischer.
 
 ## Stoff im Wind
 

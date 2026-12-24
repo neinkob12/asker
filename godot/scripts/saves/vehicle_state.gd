@@ -21,6 +21,8 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		out["siren_kind"] = String(v.get_meta("emergency_kind"))
 		var u := _stolen_unit(game, v)
 		out["light"] = not u.is_empty() and bool(u["veh"].siren)
+	if v.model_name == "bus_solo":
+		out["doors"] = bool(v.get("doors_open"))             # Linienbus (Auftrag 67); wer darin lag, ist nach dem Laden weg
 	if v.has_meta("hail"):
 		out["hail"] = String(v.get_meta("hail"))             # Fahrdienst (Auftrag 66)
 	if v.has_meta("dirt"):
@@ -58,6 +60,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	HailBrand.apply_to(v, String(e.get("hail", "")))
 	if e.has("dirt"):
 		v.set_meta("dirt", clampf(float(e["dirt"]), 0.0, 1.0))
+	if model == "bus_solo":
+		v.set("doors_open", bool(e.get("doors", false)))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)
 	v.damage_front = clampf(float(e.get("front", v.damage)), 0.0, 100.0)
 	v.damage_rear = clampf(float(e.get("rear", 0.0)), 0.0, 100.0)

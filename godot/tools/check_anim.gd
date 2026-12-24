@@ -334,7 +334,7 @@ func _world_checks(PedC) -> void:
 		await physics_frame
 	var benches := 0
 	for p in main.world.placement["props"]:
-		if p["model"] == "bench":
+		if String(p["model"]).begins_with("bench"):
 			benches += 1
 	var arcs := 0                  # geschwungene Bänke um die Platanen (Auftrag 56): je neun Stücke, vier Plätze
 	for e: Array in main.world.placement["solids"]:

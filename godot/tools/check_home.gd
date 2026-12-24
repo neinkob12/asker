@@ -159,6 +159,15 @@ func part_walk() -> void:
 	ok(h.contains("Haustür"), "Hinweis an der Haustür: „%s“" % h)
 	await wait_door(sys.house_door)
 	ok(await walk(Vector2(19.25, -1.4)), "Ins Treppenhaus gelaufen")
+	var up := true                                       # die gebogene Treppe hinauf bis aufs Podest und wieder hinunter
+	for u: float in [0.5, 2.0, 4.0, 5.5, 7.0, 8.5, 10.0, 11.5, 13.0, 14.0, 16.0, 18.6]:
+		up = up and await walk(HomeStairs.at(u, 1.15))
+	var floor_y: float = sys.B.FLOOR_Y
+	var high: float = (sys.to_local(pl.global_position)).y - floor_y
+	ok(up and absf(high - (HomeStairs.STEPS + 1) * HomeStairs.RISE) < 0.1, "Die gebogene Treppe hinauf aufs Podest (%.2f m)" % high)
+	for u: float in [16.0, 14.0, 13.0, 11.5, 10.0, 8.5, 7.0, 5.5, 4.0, 2.0, 0.5]:
+		up = up and await walk(HomeStairs.at(u, 1.15))
+	ok(up and await walk(Vector2(20.0, -1.42)), "Und wieder hinunter")
 	ok(await walk(Vector2(20.3, -1.42)), "Bis zur Wohnungstür rechts")
 	h = await use(sys.B.FLAT_DOOR_AT)
 	ok(h.contains("Wohnungstür"), "Hinweis an der Wohnungstür: „%s“" % h)

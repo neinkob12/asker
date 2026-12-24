@@ -243,6 +243,7 @@ func _duel(guard: String) -> Dictionary:
 	var hits := 0
 	var tell := 0.0
 	var tells: Array = []
+	var near: Array = []
 	var last: float = GS.health
 	for i in 60 * 12:
 		await physics_frame
@@ -253,15 +254,26 @@ func _duel(guard: String) -> Dictionary:
 			tell += DT
 		if GS.health < last - 0.2:
 			hits += 1
+			near.append(_fist_gap(p))
 			tells.append(tell)
 		if p.fight_windup < 0.0 and p.fight_hit_pending < 0.0:
 			tell = 0.0
 		last = GS.health
 	pl.process_physics_priority = 0
 	hold.queue_free()
-	var r := {"lost": 100.0 - GS.health, "hits": hits, "tell": tells.min() if not tells.is_empty() else 0.0}
+	var r := {"lost": 100.0 - GS.health, "hits": hits, "tell": tells.min() if not tells.is_empty() else 0.0, "near": near.max() if not near.is_empty() else 9.0}
 	p.queue_free()
 	return r
+
+
+## So weit ist die nähere Faust im Augenblick des Treffers von deinem Gesicht weg (m)
+func _fist_gap(p: Node) -> float:
+	var sk := p.get("skeleton") as Skeleton3D
+	var face: Vector3 = pl.camera.global_position
+	var best := 9.0
+	for b in ["DEF-hand.L", "DEF-hand.R"]:
+		best = minf(best, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)) * Vector3(0, 0.1, 0)).distance_to(face))
+	return best
 
 
 func _guard() -> void:
@@ -273,6 +285,8 @@ func _guard() -> void:
 	ok(int(open["hits"]) >= 4 and float(open["lost"]) < 90.0, "ein Gegner trifft regelmäßig, ohne dass man in 12 s umfällt")
 	ok(float(block["lost"]) < float(open["lost"]) * 0.45, "Deckung hilft")
 	ok(float(dodge["lost"]) < 1.0, "Ausweichen im richtigen Moment hilft ganz")
+	if HandBox.enabled():
+		ok(float(open["near"]) < 0.55, "jede Faust ist im Treffer vor deinem Gesicht (höchstens %.2f m weg)" % float(open["near"]))
 	ok(float(open["tell"]) >= 0.5, "man sieht jeden Schlag mindestens 0,5 s vorher kommen")
 	main.systems["brawl"].enabled = true
 
