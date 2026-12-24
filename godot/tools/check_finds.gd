@@ -459,6 +459,14 @@ func part_bins() -> void:
 			low = minf(low, p.y - sys.ground.height(p.x, p.z))
 			if e["body"] != b and p.distance_to(b.global_position) > 0.4:
 				far += 1
+		var hull: CollisionShape3D = b.get_child(0)
+		var half: Vector3 = (hull.shape as BoxShape3D).size * 0.5
+		var stuck := 0
+		for e in bd.bodies:
+			var c: Vector3 = (hull.global_transform.affine_inverse() * (e["body"].global_transform * e["body"].com)).abs()
+			if e["body"] != b and c.x < half.x and c.y < half.y and c.z < half.z:
+				stuck += 1
+		ok(stuck == 0, "… nichts steckt in der liegenden Tonne (%d)" % stuck)
 		ok(bd.bodies.size() == 1 + want and far >= want - 1, "… nach dem Stoß liegen %d Dinge daneben (%d weiter als 40 cm)" % [bd.bodies.size() - 1, far])
 		ok(low > -0.1, "… nichts fällt durch den Boden (%.2f m)" % low)
 		ok(b.get_node("Bild").mesh != full, "… und die Tonne ist leer")

@@ -316,14 +316,21 @@ func spill(e: Dictionary) -> void:
 	audio.play_at("bag", b.global_position, 0.0)
 	var up := b.global_transform.basis.y
 	var push := b.linear_velocity.limit_length(9.0)
+	# Sie starten ganz vor der Öffnung und stoßen von Anfang an an die Tonne: Sonst fielen sie durch die Wand und blieben in ihr stecken
+	var hull: Array = _shape(e["key"], e["kind"])
+	var rim: float = (hull[1] as Transform3D).origin.y + (hull[0] as BoxShape3D).size.y * 0.5
 	for k in (how[1] as Array).size():
 		var key: String = how[1][k]
 		var side := b.global_transform.basis.x * (k - ((how[1] as Array).size() - 1) * 0.5) * 0.45
-		var at := b.global_transform * Vector3(0, float(how[2]) + 0.05, 0) + side
+		var turn := Basis(Vector3.UP, _rng.randf() * TAU)
+		var own: Array = _shape(key, FindsChunks.REACTIVE.get(key, FindsChunks.KNOCK.get(key, "light")))
+		var half := (own[0] as BoxShape3D).size * 0.5
+		var tip := (up * turn).abs()                  # wie weit der Sack entlang der Hochachse der Tonne reicht
+		var at := b.global_transform * Vector3(0, maxf(rim, float(how[2])) + 0.03 + tip.dot(half), 0) + side - turn * (own[1] as Transform3D).origin
 		at.y = maxf(at.y, ground.height(at.x, at.z) + 0.05)
-		var s := spawn(e["cell"], {"id": "", "key": key, "xf": Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), at), "gone": true, "loose": true})
+		var s := spawn(e["cell"], {"id": "", "key": key, "xf": Transform3D(turn, at), "gone": true, "loose": true})
 		for o in bodies:
-			if is_instance_valid(o["body"]) and o["body"] != s and (o["body"] == b or o.get("from") == b):
+			if is_instance_valid(o["body"]) and o["body"] != s and o.get("from") == b:
 				s.add_collision_exception_with(o["body"])
 		s.sleeping = false
 		s.linear_velocity = push * _rng.randf_range(0.6, 0.95) + up * _rng.randf_range(0.8, 1.8) + side
