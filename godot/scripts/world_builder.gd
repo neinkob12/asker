@@ -32,6 +32,7 @@ static func at(x: float, y: float, h: float = 0.0) -> Vector3:
 func build() -> void:
 	var f := FileAccess.open("res://data/placement.json", FileAccess.READ)
 	placement = JSON.parse_string(f.get_as_text())
+	_add_park_benches()
 	_make_stream()
 	_add_ground()
 	_add_buildings()
@@ -345,6 +346,13 @@ func _fix_prop_materials(mesh: ArrayMesh, smooth := false) -> ArrayMesh:
 ## Poller quer über den Platz vor dem Severinstor (Auftrag 63): Das Tor ist für Autos gesperrt. In den Daten der Welt fehlte die Reihe, das
 ## Testauto (tools/check_drive.gd) fuhr einfach durch. Von Hauswand zu Hauswand, enger als das schmalste Auto; zu Fuß und mit dem Rad kommt man durch.
 const GATE_ROW := {"z": 15.0, "from": -32.0, "to": 4.0, "step": 1.5}
+
+
+## Parkbänke in den Grünflächen (Auftrag 67): eigene Liste aus tools/park_benches.py, damit die Welt dafür nicht neu gebaut werden muss.
+func _add_park_benches() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/park_benches.json"))
+	if data is Dictionary:
+		(placement["props"] as Array).append_array(data["props"])
 
 
 func _add_gate_bollards() -> void:

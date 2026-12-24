@@ -175,6 +175,9 @@ def data():
     from kiez_data import load_kiez
     tops = ground()
     p = json.load(open(os.path.join(ROOT, "data", "placement.json")))
+    benches = os.path.join(ROOT, "data", "park_benches.json")                    # Auftrag 67, tools/park_benches.py
+    if os.path.exists(benches):
+        p["props"] += json.load(open(benches))["props"]
     lawn = area_of(tops["lawn"]).buffer(0.01).buffer(-0.01)
     low = area_of(tops["lawn"][tops["lawn"][:, 0, 1] < 0.1]).buffer(0.02)        # Rasen im Gleis
     # Was auf oder über dem Rasen liegt: Einfassung, Schienen, Pflaster
@@ -236,7 +239,11 @@ def data():
         splat(leaves, t["x"], -t["y"], 1.2 + t["height"] * 0.42, 1.0, 0.8)
         splat(worn, t["x"], -t["y"], 1.5, 0.75)
     for q in p["props"]:
-        if q["model"] in ("bench", "litter", "ticket", "bikestand"):
+        if q["model"].startswith("bench_grid"):                        # die Mulde vor der Bank, wo die Füße stehen
+            for v in (-0.5, 0.0, 0.5):
+                fx, fy = math.cos(q["yaw"]), math.sin(q["yaw"])
+                splat(worn, q["x"] + fx * 0.6 - fy * v, -(q["y"] + fy * 0.6 + fx * v), 1.1, 1.0, 0.6)
+        elif q["model"] in ("bench", "litter", "ticket", "bikestand"):
             splat(worn, q["x"], -q["y"], 1.9 if q["model"] == "bench" else 1.2, 1.0 if q["model"] == "bench" else 0.7)
     if lines:
         wt = shapely.STRtree(lines)

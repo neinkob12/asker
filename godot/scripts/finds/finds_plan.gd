@@ -87,6 +87,8 @@ func dirt(x: float, z: float) -> float:
 func _collect_anchors() -> void:
 	for p in ground.placement.get("props", []):
 		var model := String(p["model"])
+		if model.begins_with("bench"):
+			model = "bench"                    # auch die Parkbänke (Auftrag 67)
 		if model in ["litter", "bench", "lantern", "cabinet", "glasscont", "bikestand", "bin240", "manhole"]:
 			var a := float(p["yaw"]) + PI * 0.5
 			_add_anchor(model, Vector3(float(p["x"]), 0, -float(p["y"])), Vector3(sin(a), 0, cos(a)))

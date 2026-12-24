@@ -304,7 +304,7 @@ func _scatter_generated(kiosk: Node3D) -> void:
 		var model: String = p["model"]
 		var base := WorldBuilder.at(p["x"], p["y"], 0.0)
 		var phi: float = p["yaw"] + PI * 0.5
-		if model == "bench" and rng.randf() < 0.5:
+		if model.begins_with("bench") and rng.randf() < 0.5:
 			var off := Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(0.55, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0))
 			_add_generated("bottle", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), base + Basis(Vector3.UP, phi) * off), 0.0, rng.randi() % 3)
 		elif model == "litter" and rng.randf() < 0.3:

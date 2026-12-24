@@ -231,7 +231,7 @@ func _index_taken() -> void:
 		var m := String(p["model"])
 		var x := float(p["x"])
 		var z := -float(p["y"])
-		if m == "bench" or m == "cabinet":
+		if m.begins_with("bench") or m == "cabinet":
 			var a := Vector2(cos(float(p["yaw"]) + PI * 0.5), -sin(float(p["yaw"]) + PI * 0.5))
 			for s in [-0.6, 0.0, 0.6]:
 				take(x + a.x * s, z + a.y * s, 0.36)

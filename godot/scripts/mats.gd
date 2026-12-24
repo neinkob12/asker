@@ -125,6 +125,11 @@ static func prop_from(src: StandardMaterial3D) -> ShaderMaterial:
 	var key := "%s|%s|%s|%s|%s" % [src.resource_name, src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness, src.metallic]
 	if _prop_cache.has(key):
 		return _prop_cache[key]
+	if src.resource_name == "grid":           # Gittermatte der Parkbank
+		var g := ShaderMaterial.new()
+		g.shader = shader("gitter")
+		_prop_cache[key] = g
+		return g
 	var m := ShaderMaterial.new()
 	m.shader = shader("prop")
 	m.set_shader_parameter("albedo", src.albedo_color)

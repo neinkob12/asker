@@ -20,7 +20,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).parent))
-from propkit import Prop, arc3, disc, lin, rot, rrect  # noqa: E402
+from propkit import Prop, arc3, disc, fillet, lin, rot, rrect  # noqa: E402
 
 MODELS = {}
 IRON = "#26332e"            # Gusseisen, dunkelgrün
@@ -160,7 +160,7 @@ def glasscont(p):
             strip = poly.intersection(box(-0.25 + 0.05 * k, -1, -0.20 + 0.05 * k, 1))
             if not strip.is_empty:
                 q.sheet("print", strip, 0, col)
-        for pos, nrm, tri, c in q.parts["print"]:
+        for pos, nrm, tri, c, _ in q.parts["print"]:
             a = pos[:, 0] / 0.69
             r = 0.69 + off
             p.add("print", np.column_stack([r * np.sin(a), pos[:, 1] + 0.52, r * np.cos(a)]), np.column_stack([np.sin(a), a * 0, np.cos(a)]), tri, c)
@@ -335,6 +335,71 @@ def bench(p):
         turn = rot(pitch=-14)
         p.rbox("wood", (0, y, z), (1.80, 0.074, 0.030), wood[(k + 2) % 6], 0.010, 1, turn=turn)
         screws(p, [(x, y + 0.004, z + 0.0145) for x in (-0.72, 0, 0.72)], 0.009, STEEL, "z", 0.004)
+
+
+def _path_normals(path):
+    """Normalen (z, y) eines Wegs, nach außen (oben, vorn)."""
+    t = np.gradient(path, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    return np.column_stack([-t[:, 1], t[:, 0]]) * -1.0
+
+
+def bench_grid(p, green="#173a31", dark="#122e27"):
+    """Kölner Parkbank nach Fotos: zwei Wangen aus Flachstahl in einem Stück (Bein, Sitz, Lehne, Umbug, hinteres Bein), dazwischen eine Gittermatte,
+    vorn und oben umgebogen. Die Drähte zeichnet der Shader; die Matte liegt in zwei Lagen, Längs- und Querdrähte, wie geschweißt."""
+    half = 0.96                                                                          # Mitte der Wange
+    w, t = 0.058, 0.022
+    path = fillet([(0.262, -0.06, 0), (0.262, 0.438, 0.075), (-0.165, 0.408, 0.085), (-0.300, 0.822, 0.048), (-0.392, 0.790, 0.030), (-0.402, -0.06, 0)], 7)
+    path = path[np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > 1e-5]]
+    nrm = _path_normals(path)
+    c = 0.005                                                                            # gefaste Kanten
+    sec = [(-w / 2, -t / 2 + c, -1, 0), (-w / 2, t / 2 - c, -1, 0), (-w / 2 + c, t / 2, 0, 1), (w / 2 - c, t / 2, 0, 1),
+           (w / 2, t / 2 - c, 1, 0), (w / 2, -t / 2 + c, 1, 0), (w / 2 - c, -t / 2, 0, -1), (-w / 2 + c, -t / 2, 0, -1)]
+    for s in (-1, 1):
+        pos, nn, tri = [], [], []
+        for (z, y), (nz, ny) in zip(path, nrm):
+            for a, b, na, nb in sec:
+                pos.append((s * half + a, y + ny * b, z + nz * b))
+                nn.append((na, ny * nb, nz * nb))
+        for k in range(len(path) - 1):
+            for i in range(8):
+                a, b = k * 8 + i, k * 8 + (i + 1) % 8
+                tri += [(a, b, b + 8), (a, b + 8, a + 8)]
+        p.add("paint", pos, nn, tri, green)
+        for z, y, tilt in ((0.130, 0.404, 4), (-0.085, 0.389, 4)):                       # Halter der Matte, unter dem Sitz
+            p.rbox("paint", (s * (half - 0.055), y, z), (0.085, 0.008, 0.038), dark, 0.002, 0, turn=rot(pitch=-tilt))
+            screws(p, [(s * (half - 0.036), y - 0.010, z)], 0.008, ZINC, "y", 0.006)
+        for y in (0.52, 0.70):                                                           # und hinter der Lehne
+            z = -0.165 - 0.135 * (y - 0.408) / 0.414 - 0.016
+            p.rbox("paint", (s * (half - 0.055), y, z), (0.085, 0.036, 0.008), dark, 0.002, 0, turn=rot(pitch=-18))
+            screws(p, [(s * (half - 0.036), y, z - 0.008)], 0.008, ZINC, "z", 0.005)
+    # Matte: folgt der Wange, vorn 9 cm nach unten, oben nach hinten
+    mat = fillet([(0.268, 0.335, 0), (0.268, 0.443, 0.070), (-0.158, 0.413, 0.080), (-0.293, 0.826, 0.045), (-0.350, 0.806, 0.01), (-0.352, 0.800, 0)], 7)
+    mat = mat[np.r_[True, np.linalg.norm(np.diff(mat, axis=0), axis=1) > 1e-5]]
+    mn = _path_normals(mat)
+    s_len = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(mat, axis=0), axis=1))]
+    s_len *= round(s_len[-1] / 0.027) * 0.027 / s_len[-1]                                # geht glatt auf: außen läuft überall ein Draht
+    x1 = 0.918
+    for layer, off in ((0, 0.0022), (1, -0.0022)):                                       # 0 = Längsdrähte (oben), 1 = Querdrähte
+        pos, nn, uv, tri = [], [], [], []
+        for (z, y), (nz, ny), d in zip(mat, mn, s_len):
+            for x in (-x1, x1):
+                pos.append((x, y + ny * off, z + nz * off))
+                nn.append((0, ny, nz))
+                uv.append((x + x1 + 10.0 * layer, d))
+        for k in range(len(mat) - 1):
+            a = k * 2
+            tri += [(a, a + 1, a + 3), (a, a + 3, a + 2)]
+        p.add("grid", pos, nn, tri, green, np.array(uv))
+    p.place((-0.74, 0.770, -0.262), rot(pitch=-18))                                      # Spenderschild ohne Namen
+    p.rbox("metal", (0, 0, 0), (0.13, 0.045, 0.003), "#6f6c62", 0.001)
+    for y in (0.010, 0.0, -0.010):
+        p.rbox("print", (0, y, 0.0018), (0.09 - 0.02 * (y < 0), 0.0028, 0.0006), "#2c2a26", 0.0002, 0)
+    p.place()
+
+
+MODELS["bench_grid"] = bench_grid
+MODELS["bench_grid_red"] = lambda p: bench_grid(p, "#4a1f22", "#381719")                 # weinrot, wie im Park im Nordosten
 
 
 @model
@@ -725,7 +790,7 @@ def column(p):
             if s.area > 1e-6:
                 q.sheet("print", s if s.geom_type in ("Polygon", "MultiPolygon") else unary_union([g2 for g2 in s.geoms if g2.area > 0]), 0, col)
             x += step
-        for pos, _, tri, c in q.parts.get("print", []):
+        for pos, _, tri, c, _ in q.parts.get("print", []):
             a = pos[:, 0] / R + a0
             rr = R + off
             p.add("print", np.column_stack([rr * np.sin(a), pos[:, 1] + y0, rr * np.cos(a)]), np.column_stack([np.sin(a), a * 0, np.cos(a)]), tri, c)
