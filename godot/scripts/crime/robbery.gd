@@ -432,6 +432,8 @@ func abort() -> void:
 ## Der Verkäufer stirbt mitten im Überfall (Auftrag 67): Das Geld ist trotzdem da, in der offenen Lade oder dort, wo es ihm aus den Händen fiel.
 func _leave_money() -> void:
 	if not is_instance_valid(act) or not act.has_till or pile == null or not is_instance_valid(pile):
+		if not is_instance_valid(pile):
+			_spawn_pile(loot)                          # er kam gar nicht erst dazu (taumelte, lag schon): Das Geld liegt trotzdem da
 		return
 	act.cancel()
 	_fallen = act.fallen
