@@ -286,6 +286,7 @@ func _spec_of(rb: RigidBody3D, cls: String) -> Dictionary:
 			var r := clampf(minf(half.x, half.z), 0.012, 0.045)
 			raw = CarryBalance.raw_shapes([["rod", center - Vector3(0, half.y, 0), center + Vector3(0, half.y, 0), r, r]])
 			grip["palm"] = Vector3(-0.055, -0.026 - r, -0.08)
+			grip.erase("real_palm")
 			grip["at"] = center
 			key = "klein_%d_%d" % [roundi(r * 200.0), roundi(center.y * 50.0)]
 		return {"two": false, "key": key, "raw": raw, "r": grip, "l": {}, "held": held, "rot": Basis.IDENTITY, "p": Vector3.ZERO, "com": center}
