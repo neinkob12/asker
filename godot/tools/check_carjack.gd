@@ -129,6 +129,13 @@ func _pure() -> void:
 
 # ====================================================================================================== Teil 2: Spiel
 
+## Alle Passanten weit weg, auch Mitfahrer der Autos von vorhin (Auftrag 67): Sie wären echte Zeugen.
+func _clear_street(but: Node = null) -> void:
+	for p in get_nodes_in_group("pedestrians"):
+		if p.role == "civil" and p != but:
+			p.global_position = Vector3(300, 0, 300)
+
+
 func _reset_state() -> void:
 	cj._abort_all()
 	cj.test_aim = false
@@ -435,8 +442,7 @@ func _scene() -> void:
 	print("Zeugen am geparkten Auto")
 	_reset_state()
 	var spot: Vector3 = main.spawn_point + Vector3(0, 0, 3)
-	for p in main.peds.peds:
-		p.global_position = Vector3(300, 0, 300)
+	_clear_street()
 	var fake := Node3D.new()
 	main.add_child(fake)
 	fake.global_position = spot
@@ -462,6 +468,7 @@ func _scene() -> void:
 	witness.global_position = spot + Vector3(40, 0, 0)
 	await frames(3)
 	w0 = cj.counts["witnesses"]
+	_clear_street(witness)
 	EV.send("vehicle_entered", {"vehicle": fake, "source": "parked", "first_time": true, "info": {}})
 	await frames(5)
 	ok(cj.counts["witnesses"] == w0, "ein Passant in 40 m sieht nichts")
@@ -476,8 +483,7 @@ func _scene() -> void:
 
 	print("Wütender Zeuge am geparkten Auto zerrt")
 	_reset_state()
-	for p in main.peds.peds:
-		p.global_position = Vector3(300, 0, 300)
+	_clear_street()
 	var pv = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(Vector3.UP, 0.0), main.spawn_point + Vector3(0, 0, -2)))
 	witness = main.peds.peds[1]
 	witness.set_meta("keep_live", true)          # sonst kann der Pool die Figur während der Prüfung freigeben (Signal 11)
