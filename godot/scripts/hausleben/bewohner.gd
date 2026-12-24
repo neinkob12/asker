@@ -18,6 +18,7 @@ var _fen: Node
 var _rng := RandomNumberGenerator.new()
 var _next := 4.0
 var _calm := 0.0
+var _n := 0
 var _build_t := 1.0
 var _horns: Array = []
 var _look_t := 0.0
@@ -141,8 +142,13 @@ func tick(delta: float) -> void:
 		_build()
 		return
 	var cam := _sys.eye()
-	for a in live.duplicate():
-		_run(a, delta, cam)
+	_n += 1
+	for i in range(live.size() - 1, -1, -1):
+		var a := live[i]
+		a["wait_dt"] = float(a.get("wait_dt", 0.0)) + delta
+		if a["phase"] != "do" or (_n + i) % 3 == 0:          # wer nur dasteht, wird jedes dritte Bild gefragt
+			_run(a, a["wait_dt"], cam)
+			a["wait_dt"] = 0.0
 		if live.has(a):
 			_advance(a, delta, (a["to"] as Vector3).distance_to(cam))
 	_next -= delta
@@ -221,7 +227,6 @@ func _run(a: Dictionary, delta: float, cam: Vector3) -> void:
 			if _fen.value(a["win"], "open") > 0.55 and _fen.value(a["win"], "shut") < 0.4:
 				fig.global_transform = Transform3D((a["xf"] as Transform3D).basis, a["from"])
 				fig.visible = true
-				fig.process_mode = Node.PROCESS_MODE_INHERIT
 				(p["ap"] as AnimationPlayer).active = true
 				_play(p, "Walk" if a["kind"] == "balkon" else "gait/Stand")
 				stats["came"] += 1
@@ -254,7 +259,7 @@ func _run(a: Dictionary, delta: float, cam: Vector3) -> void:
 				fig.queue_free()
 
 
-## Nah in jedem Bild, in der Ferne in jedem zweiten bis vierten, außer Sicht nur selten.
+## Nah in jedem Bild, in der Ferne in jedem zweiten bis fünften, außer Sicht nur selten. Die Figur selbst bleibt angehalten, sie bewegt sich nur hier.
 func _advance(a: Dictionary, delta: float, dist: float) -> void:
 	var p: Dictionary = a["p"]
 	if not (p["fig"] as Node3D).visible:
@@ -263,7 +268,7 @@ func _advance(a: Dictionary, delta: float, dist: float) -> void:
 	a["n"] = int(a.get("n", 0)) + 1
 	var cam := get_viewport().get_camera_3d()
 	var seen := cam != null and cam.is_position_in_frustum((a["to"] as Vector3) + Vector3(0, 1.2, 0))
-	if int(a["n"]) < (12 if not seen else (1 if dist < 9.0 else (2 if dist < 20.0 else (3 if dist < 34.0 else 4)))):
+	if int(a["n"]) < (20 if not seen else (1 if dist < 8.0 else (2 if dist < 13.0 else (3 if dist < 24.0 else 5)))):
 		return
 	a["n"] = 0
 	(p["ap"] as AnimationPlayer).advance(a["due"])

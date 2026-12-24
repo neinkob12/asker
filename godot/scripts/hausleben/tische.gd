@@ -113,8 +113,9 @@ func tick(delta: float) -> void:
 				_parasol(u, g["on"], 1.0e3)
 		return
 	_moving = false
-	_turn = (_turn + 1) % groups.size()             # reihum eines
-	_check(groups[_turn])
+	for i in 3:                                      # reihum
+		_turn = (_turn + 1) % groups.size()
+		_check(groups[_turn])
 	for g in groups:
 		if not (g["job"] as Dictionary).is_empty():
 			_moving = true

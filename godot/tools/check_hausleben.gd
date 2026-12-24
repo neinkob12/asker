@@ -332,6 +332,7 @@ func _tische(part: Node) -> void:
 	for k in 6:                                      # hier fängt es an, der Laden ist noch offen
 		hour(h - early - 0.1 + 0.03 * k)
 		await frames(20)
+	await until(func() -> bool: return not g["on"], 10.0)
 	ok(sys.open_at(g["place"]["def"], 0.0) and not g["on"], "Kurz vor Ladenschluss geht es los")
 	ok(part.waiting(g["shop"]), "Das Rollgitter wartet darauf")
 	part.stats["carried"] = 0
@@ -411,6 +412,7 @@ func _bewohner(part: Node) -> void:
 	await until(func() -> bool: return teile.ready_, 20.0)
 	put(Vector3(-40, 0.3, -120))
 	hour(12.0)
+	await frames(5)                                # der Zeitsprung räumt alle ab, erst danach rufen wir jemanden
 	await until(func() -> bool: return part.pool.size() >= 4, 20.0)
 	ok(part.pool.size() >= 4, "Vorrat an Figuren (%d)" % part.pool.size())
 	for kind: String in ["win", "balkon"]:
@@ -421,7 +423,7 @@ func _bewohner(part: Node) -> void:
 		var a: Dictionary = part.live[-1]
 		ok(await until(func() -> bool: return a["phase"] == "do" and float(a["t"]) > 1.2, 12.0), "tut etwas (%s)" % a["act"])
 		await frames(30)
-		ok(a["p"]["hand"].err < 0.07, "Hände sitzen (%.3f m)" % a["p"]["hand"].err)
+		ok(a["p"]["hand"].weight > 0.99 and a["p"]["hand"].err < 0.07, "Hände sitzen (%.3f m)" % a["p"]["hand"].err)
 	# Die Grafikstufe fällt, während jemand dort steht: Niemand darf eingefroren stehen bleiben
 	put(Vector3(-40, 0.3, -120))
 	if part.live.is_empty():
