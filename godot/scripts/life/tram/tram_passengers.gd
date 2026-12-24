@@ -323,6 +323,9 @@ func _begin_wait(rec: Dictionary) -> void:
 
 # ------------------------------------------------------------------------------------------------ Takt
 
+var _late: Array = []        # [Ort, Gleis]: Aussteigende, je Schritt einer (drei in einem Bild waren als Ruck zu sehen, Auftrag 67)
+
+
 func _physics_process(delta: float) -> void:
 	if not _inited:
 		_tick_count += 1
@@ -331,6 +334,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if not enabled or tram.sim == null:
 		return
+	if not _late.is_empty():
+		var e: Array = _late.pop_front()
+		_send_off(_make(e[0], 0.0), e[1])
 	_reroll += delta
 	if _reroll >= B.PAX_REROLL:
 		_reroll = 0.0
@@ -447,7 +453,7 @@ func _alight(trn, track: int) -> void:
 		if riders != null and riders.alight(_door_in_wagon(trn, di), sides[track], _stepped_out.bind(track)):
 			stats["alighted"] += 1
 			continue
-		_send_off(_make(pos, 0.0), track)
+		_late.append([pos, track])
 		stats["alighted"] += 1
 
 

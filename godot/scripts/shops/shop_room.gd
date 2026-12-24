@@ -61,13 +61,10 @@ func setup(sys: Node, g: Node, p: ShopPlace, room_plan: Dictionary) -> void:
 	add_child(_door_sound)
 	_plug = StaticBody3D.new()
 	_plug.name = "Stopfen"
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	var h := float(plan["h"]) + RoomPlan.BODY_TOP + 1.0
-	box.size = Vector3(float(plan["w"]) + 2.0 * RoomPlan.side, h, float(plan["d"]) + RoomPlan.side + RoomPlan.wall)
-	cs.shape = box
-	cs.position = Vector3(0.0, h * 0.5 - 1.0, (RoomPlan.wall - RoomPlan.side) * 0.5)
-	_plug.add_child(cs)
+	for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(plan["outer2"]):
+		var cs := CollisionShape3D.new()
+		cs.shape = RoomBatch.shape_of(RoomShell._slab(part, -1.0, float(plan["h"]) + RoomPlan.BODY_TOP))
+		_plug.add_child(cs)
 	add_child(_plug)
 	place.counter_pos = transform * Vector3(0.0, 1.0, 0.0)
 	set_process(false)
@@ -94,8 +91,11 @@ func door_at(out := 0.0) -> Vector3:
 ## Steht dieser Weltpunkt im Raum (ohne Türlaibung)? `slack` verschiebt die Grenze an der Tür nach draußen.
 func holds(p: Vector3, slack := 0.0) -> bool:
 	var q := to_room(p)
-	return absf(q.x) < float(plan["w"]) * 0.5 + 0.1 and q.z > -float(plan["d"]) * 0.5 - 0.1 and q.z < float(plan["d"]) * 0.5 + slack \
-			and q.y > -1.0 and q.y < float(plan["h"])
+	if q.y <= -1.0 or q.y >= float(plan["h"]) or q.z >= float(plan["d"]) * 0.5 + slack:
+		return false
+	if q.z > float(plan["d"]) * 0.5 - 0.02:                      # in der Laibung und davor
+		return q.x > float(plan["front"][0]) - 0.1 and q.x < float(plan["front"][1]) + 0.1
+	return RoomPlan.contains(plan, q.x, q.z, 0.1)
 
 
 # ------------------------------------------------------------------------------------------------ Aufbau
@@ -108,7 +108,7 @@ func advance(full := true) -> bool:
 	var was: String = Step.keys()[step]
 	match step:
 		Step.EMPTY:
-			_task = WorkerThreadPool.add_task(_make, false, "Laden %s" % place.shop_id)
+			_task = PoolWait.add(_make, "Laden %s" % place.shop_id)
 			step = Step.RAW
 		Step.RAW:
 			if not WorkerThreadPool.is_task_completed(_task):
@@ -137,6 +137,7 @@ func advance(full := true) -> bool:
 			_mount_bodies()
 			_plug.process_mode = Node.PROCESS_MODE_DISABLED      # vor den Leuten: Er drückte sie sonst durch die Rückwand
 			grid = ShopGrid.new(float(info["w"]), float(info["d"]), transform)
+			grid.outline = plan["poly2"]
 			step = Step.CLERK_BODY
 			_body_stage = 0
 		Step.CLERK_BODY:
@@ -188,11 +189,11 @@ static func lock_builder() -> void:
 func _make() -> void:
 	RoomKit.lock.lock()
 	RoomKit.plan_thread = OS.get_thread_caller_id()
-	RoomKit.plan = RoomKit.mirrored(plan)
+	RoomKit.plan = plan
 	RoomKit.solids = []
 	var node := Node3D.new()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(place.shop_id)
+	rng.seed = hash(place.shop_id) + int(plan.get("salt", 0))      # die Einrichtung, die am besten passt (tools/plan_shops.py)
 	var accent := Color(String(place.kind_def["sign"]["bg"]))
 	var made := Rooms.build(ShopKinds.interior(place.data, place.kind_def), node, place.title, rng, accent)
 	_made = {"root": node, "info": made, "solids": RoomKit.solids}
@@ -203,16 +204,9 @@ func _make() -> void:
 
 
 func _mount_bodies() -> void:
-	var body := StaticBody3D.new()
+	var body := RoomKit.body_of(_made["solids"])
 	body.name = "Fest"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	for s: Array in _made["solids"]:
-		var cs := CollisionShape3D.new()
-		cs.shape = RoomBatch.shape_of(s[0])
-		cs.transform = s[1]
-		body.add_child(cs)
-	life.add_child(body)                  # erst mit allen Formen in die Welt: So baut die Physik den Körper nur einmal
+	life.add_child(body)
 
 
 ## Zurück zum bloßen Blick hinein: Leute, Regale und Körper gehen, Möbel und Licht bleiben.

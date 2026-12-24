@@ -49,6 +49,7 @@ func setup(sys: Node, g: Node, p: Node, r: Node3D, room_info: Dictionary, clerk:
 	_clerk_turn_in = _rng.randf_range(ShopBalance.CLERK_TURN_EVERY.x, ShopBalance.CLERK_TURN_EVERY.y)
 	_face_clerk_to_door()
 	Events.on("weapon_fired", _on_weapon_fired)
+	Events.on("crime", _on_crime)
 	if ShopBalance.CUSTOMERS_ENABLED:
 		_populate_in = 2                    # erst nach zwei Physik-Schritten, wenn die Möbel Kollision haben (die Probe auf freie Stellen braucht sie)
 
@@ -64,6 +65,7 @@ func door_at(out := 0.0) -> Vector3:
 
 func _exit_tree() -> void:
 	Events.off("weapon_fired", _on_weapon_fired)
+	Events.off("crime", _on_crime)
 
 
 # --- Wie viele und wo ---
@@ -95,23 +97,30 @@ func _hour() -> float:
 	return float(game.day_night.hour) if game != null and game.day_night != null else 12.0
 
 
+## Thekenrahmen im Raum: Ursprung an der Kasse auf dem Boden, +z zu den Kunden (Auftrag 67: Theken stehen auch quer).
+func _till_frame() -> Transform3D:
+	var reg: Vector3 = info["counter"]
+	return Transform3D(Basis(Vector3.UP, float(info.get("counter_yaw", 0.0))), Vector3(reg.x, 0.0, reg.z))
+
+
 ## Standplätze: erst die der Art (`spots`), dann die Schlange an der Kasse, sonst freie Stellen im Raum (gerastert).
 func _spots(want: int) -> Array:
 	var out: Array = []
 	var kind := String(shop.get("kind"))
 	var w := float(info["w"])
 	var d := float(info["d"])
-	var reg: Vector3 = info["counter"]
+	var at_till := _till_frame()
 	var queue_on := kind in ShopBalance.QUEUE_KINDS and want >= 1
 	if queue_on:
 		# Schlange seitlich vor der Kasse, auf der Seite, die vom Erscheinungspunkt weiter weg und frei ist
 		var sides := [ShopBalance.QUEUE_X, -ShopBalance.QUEUE_X]
-		sides.sort_custom(func(a: float, b: float) -> bool: return absf(reg.x + a) > absf(reg.x + b))
+		var door := Vector3(float(info.get("door_x", 0.0)), 0.0, d / 2.0)
+		sides.sort_custom(func(a: float, b: float) -> bool: return door.distance_squared_to(at_till * Vector3(a, 0, 0)) > door.distance_squared_to(at_till * Vector3(b, 0, 0)))
 		for sx in sides:
 			var slots: Array = []
 			for i in 2:
-				var qp := Vector3(reg.x + float(sx), 0.0, reg.z + ShopBalance.QUEUE_Z + float(i) * ShopBalance.QUEUE_STEP)
-				if _spot_ok(qp, w, d):
+				var qp := at_till * Vector3(float(sx), 0.0, ShopBalance.QUEUE_Z + float(i) * ShopBalance.QUEUE_STEP)
+				if _spot_ok(qp, w, d) and _stands_free(qp):
 					slots.append({"pos": qp, "yaw": 0.0, "act": "queue"})
 			if slots.size() >= 1:
 				out.append_array(slots.slice(0, mini(want, 2)))
@@ -142,6 +151,8 @@ func _spots(want: int) -> Array:
 
 ## Darf hier ein Kunde stehen? Nicht am Erscheinungspunkt, nicht auf dem freien Weg vom Erscheinungspunkt zur Kasse, im Raum.
 func _spot_ok(p: Vector3, w: float, d: float) -> bool:
+	if info.has("layout"):
+		return _spot_ok_layout(p, d)
 	if absf(p.x) > w / 2.0 - 0.45 or p.z > d / 2.0 - 0.8 or p.z < -d / 2.0 + 0.45:
 		return false
 	var spawn := Vector2(float(info.get("door_x", 0.0)), d / 2.0 - 1.4)
@@ -157,6 +168,28 @@ func _spot_ok(p: Vector3, w: float, d: float) -> bool:
 		if pt.distance_to(cp) < ShopBalance.SPOT_PATH_CLEAR:
 			return false
 	return true
+
+
+## Räume nach Grundriss (Auftrag 67): Der Laufweg steht im Plan (`nav`), auf ihm und gleich hinter der Tür wartet niemand.
+func _spot_ok_layout(p: Vector3, d: float) -> bool:
+	if Vector2(p.x - float(info.get("door_x", 0.0)), p.z - d / 2.0 + 1.0).length() < 1.2:
+		return false
+	var till := _till_frame().affine_inverse() * p
+	return absf(till.x) > 0.55 or till.z < 0.3 or till.z > 1.35           # direkt vor der Kasse steht der Spieler
+
+
+## Ist hier Platz für einen Menschen (Möbel, Wände)?
+func _stands_free(p: Vector3) -> bool:
+	if not info.has("layout") or not room.is_inside_tree():
+		return true
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.26
+	cap.height = 1.5
+	q.shape = cap
+	q.transform = xf * Transform3D(Basis(), p + Vector3(0, 0.95, 0))
+	q.collision_mask = 1
+	return room.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## Freie Stellen im Raum, wenn eine Art keine Standplätze mitgibt: Raster, nichts Festes im Weg (Kapsel-Probe).
@@ -253,6 +286,9 @@ func _face_clerk_to_door() -> void:
 	if _clerk == null or not is_instance_valid(_clerk):
 		return
 	_clerk_face_yaw = _clerk.yaw_to(door_at())
+	if info.has("counter_yaw"):                      # quer stehende Theke: zu den Kunden gewandt, nur halb zur Tür
+		var ahead := float(info["counter_yaw"]) + yaw
+		_clerk_face_yaw = ahead + clampf(wrapf(_clerk_face_yaw - ahead, -PI, PI), -0.45, 0.45)
 	_clerk.look_yaw = _clerk_face_yaw
 	_clerk.stand_yaw = _clerk_face_yaw
 	_clerk.stand_timer = 99999.0
@@ -418,6 +454,18 @@ func _on_arrived(rec: Dictionary) -> void:
 
 
 # --- Reaktion auf Gewalt ---
+
+## Auch ohne Knall (Messer, Schläger, Faust): Wer im Laden sieht, wie jemand verletzt wird, will hinaus (Auftrag 67).
+func _on_crime(d: Dictionary) -> void:
+	if room == null or not is_instance_valid(room) or not String(d.get("kind", "")) in ["kill", "assault"]:
+		return
+	var pos: Vector3 = d.get("pos", Vector3.INF)
+	if not pos.is_finite() or pos.distance_to(xf.origin) > 12.0 or system.call("current_shop") != shop:
+		return
+	for rec in customers:
+		if String(rec["state"]) in ["browse", "seated"]:
+			_scare(rec, pos, 0.3)
+
 
 func _on_weapon_fired(d: Dictionary) -> void:
 	if room == null or not is_instance_valid(room):

@@ -24,7 +24,20 @@ bevor sie selbst zum Schlagen kamen, und jede gezogene Waffe, auch ein Baseballs
 | `scripts/balance.gd` | alle Zahlen dazu (`FIGHT_*`, `TEMPER_FIGHT`) |
 | `scripts/brawl/brawl_system.gd` | Umstehende, Streit suchen, Sprüche |
 | `scripts/brawl/brawl_balance.gd` | Häufigkeit, Abstände, Sätze; `JOIN_ENABLED` und `TROUBLE_ENABLED` schalten die beiden Teile ab |
+| `scripts/figures/ped_box.gd` | Auswahl und Start der Schläge aus Aufnahmen |
 | `scripts/idle_acts.gd` | Armhaltungen `guard_main`, `guard_off`, `windup` |
+
+## Schläge aus Aufnahmen (Auftrag 67, `PedBox`, wartet mit „Neue Schläge“ auf das Ja des Spielers)
+
+Vorher kippte der Oberkörper nach vorn, der Blick ging zum Boden und die offene Hand traf auf Bauchhöhe. Mit `-- --schlag=neu` schlagen die Leute wie die Boxer, von denen auch deine Fäuste kommen.
+
+- `tools/build_brawl.py` → `assets/characters/people/kampf.res`: neun Schläge (links drei Jabs und ein Haken, rechts drei Geraden und zwei Haken) für den Oberkörper; die Beine gehören weiter dem Gehen. Jeder Clip enthält Ausholen, Treffer
+  und Rückweg, **der Treffer liegt fest bei 0,59 s. Wer `FIGHT_WINDUP` oder `FIGHT_IMPACT` ändert, ändert `HIT` mit und baut neu.**
+- Die Boxer schlagen Serien. `alone` lässt nur einen Schlag übrig, davor, danach und an der anderen Hand steht die Deckung.
+- Die Faust trifft auf Gesichtshöhe (`FACE`), das Ausholen ist um `LOAD` deutlicher als in der Aufnahme. Im Schlag macht er einen Schritt auf dich zu und danach zurück (`_punch_step`).
+- Bild alt/neu: `bilder/schlaege-gegner-alt-neu.jpg`.
+- Finger: eigene Faust (`fist`), weil die der Bibliothek bei unseren Händen offen aussieht. Dieselbe Faust hält auch die Deckung (`box_main`, `box_off` in `idle_acts.gd`).
+- `PedBox.prepare` meldet die Clips beim Beginn des Kampfs an; erst im Schlag wäre es ein Bild zu spät und der erste Schlag unsichtbar.
 
 ## Gemessen (`tools/check_brawl.gd --n=100`)
 

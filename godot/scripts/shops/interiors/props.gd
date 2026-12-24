@@ -18,43 +18,7 @@ static func pick(rng: RandomNumberGenerator, list: Array) -> Variant:
 	return list[rng.randi() % list.size()]
 
 
-## Rundstab zwischen zwei Punkten (Beine, Streben, Triebe).
-static func _rod(b: RoomBatch, from: Vector3, to: Vector3, r0: float, r1: float, col: Color) -> void:
-	b.rod(from, to, r0, r1, col)
-
-
 # --- Sitzen und Tische ---
-
-static func chair(b: RoomBatch, pos: Vector3, yaw: float, col: Color) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(0.42, 0.045, 0.42), Vector3(0, 0.45, 0), col)
-	b.box(Vector3(0.36, 0.05, 0.03), Vector3(0, 0.41, 0.17), LEG, 0.0, false)
-	for sx: float in [-1.0, 1.0]:
-		_rod(b, Vector3(sx * 0.185, 0.0, 0.195), Vector3(sx * 0.17, 0.43, 0.175), 0.014, 0.019, LEG)
-		_rod(b, Vector3(sx * 0.185, 0.0, -0.215), Vector3(sx * 0.175, 0.45, -0.185), 0.014, 0.019, LEG)
-		_rod(b, Vector3(sx * 0.175, 0.45, -0.185), Vector3(sx * 0.18, 0.95, -0.235), 0.019, 0.013, col.darkened(0.2))
-		_rod(b, Vector3(sx * 0.178, 0.2, -0.2), Vector3(sx * 0.178, 0.2, 0.186), 0.009, 0.009, LEG)
-	for k in 3:                                # Lehne: drei gebogene Leisten
-		var y := 0.62 + k * 0.125
-		var z := -0.185 - (y - 0.45) * 0.1
-		for q in 3:
-			b.push(Vector3((q - 1) * 0.115, y, z - (0.0 if q != 1 else 0.012)), (q - 1) * -0.16)
-			b.box(Vector3(0.125, 0.07 if k == 2 else 0.05, 0.016), Vector3.ZERO, col if k < 2 else col.lightened(0.08))
-			b.pop()
-	b.pop()
-
-
-static func stool(b: RoomBatch, pos: Vector3, col: Color, height := 0.65) -> void:
-	var steel := Color(0.3, 0.3, 0.33)
-	b.lathe([Vector2(0.15, height - 0.075), Vector2(0.182, height - 0.06), Vector2(0.186, height - 0.025), Vector2(0.17, height - 0.004), Vector2(0.1, height + 0.004), Vector2(0.0, height + 0.005)], pos, col, 0.0, 18)
-	b.lathe([Vector2(0.186, height - 0.066), Vector2(0.189, height - 0.06), Vector2(0.186, height - 0.054)], pos, Color(0.62, 0.62, 0.65), 0.0, 18, false)       # Zierring
-	b.cyl(0.026, 0.026, height - 0.09, pos + Vector3(0, 0.02, 0), steel, 0.0, 10, false)
-	b.lathe([Vector2(0.165, 0.0), Vector2(0.165, 0.01), Vector2(0.12, 0.024), Vector2(0.04, 0.034), Vector2(0.027, 0.07)], pos, steel, 0.0, 18, false)
-	b.lathe([Vector2(0.125, height * 0.35), Vector2(0.135, height * 0.35 + 0.01), Vector2(0.125, height * 0.35 + 0.02), Vector2(0.115, height * 0.35 + 0.01), Vector2(0.125, height * 0.35)], pos, Color(0.6, 0.6, 0.63), 0.0, 16, false)   # Fußring
-	for k in 3:
-		var a := TAU * k / 3.0
-		_rod(b, pos + Vector3(0, height * 0.35 + 0.01, 0), pos + Vector3(cos(a) * 0.12, height * 0.35 + 0.01, sin(a) * 0.12), 0.006, 0.006, steel)
-
 
 static func table(b: RoomBatch, pos: Vector3, size: Vector2, top: Color, high := false, round_top := false) -> void:
 	var hgt := 1.05 if high else 0.75
@@ -72,40 +36,7 @@ static func table(b: RoomBatch, pos: Vector3, size: Vector2, top: Color, high :=
 			Vector2(0.028, hgt - 0.14), Vector2(0.09, hgt - 0.05)], pos, iron, 0.0, 16, false)
 
 
-## Tisch mit Stühlen links und rechts (Stühle schauen zum Tisch).
-static func table_set(b: RoomBatch, pos: Vector3, size: Vector2, top: Color, seat: Color, round_top := false) -> void:
-	table(b, pos, size, top, false, round_top)
-	chair(b, pos + Vector3(-size.x / 2.0 - 0.25, 0, 0), PI / 2.0, seat)
-	chair(b, pos + Vector3(size.x / 2.0 + 0.25, 0, 0), -PI / 2.0, seat)
-
-
 # --- Theke ---
-
-## Theke aus Körper, Sockelleiste, Füllungen, Platte mit Überstand und Kasse. Gibt die Position der Kasse zurück. `length` in x.
-static func counter(b: RoomBatch, pos: Vector3, length: float, body: Color, top: Color) -> Vector3:
-	b.box(Vector3(length, 1.0, 0.7), pos + Vector3(0, 0.5, 0), body, 0.0, false)
-	b.solid(Vector3(length, 1.0, 0.7), pos + Vector3(0, 0.5, 0))
-	b.box(Vector3(length + 0.02, 0.1, 0.72), pos + Vector3(0, 0.05, 0), body.darkened(0.45), 0.0, false)
-	var n := int(length / 0.9)
-	for i in maxi(n, 1):
-		var x := -length / 2.0 + (float(i) + 0.5) * length / float(maxi(n, 1))
-		b.box(Vector3(length / float(maxi(n, 1)) - 0.14, 0.7, 0.02), pos + Vector3(x, 0.55, 0.355), body.lightened(0.1))
-	b.box(Vector3(length + 0.1, 0.07, 0.85), pos + Vector3(0, 1.035, 0), top)
-	var reg := pos + Vector3(length * 0.28, 1.07, 0.0)
-	var dark := Color(0.12, 0.13, 0.14)
-	b.box(Vector3(0.38, 0.12, 0.34), reg + Vector3(0, 0.06, 0), dark)                               # Schublade
-	b.box(Vector3(0.34, 0.075, 0.006), reg + Vector3(0, 0.055, -0.172), dark.lightened(0.16))
-	b.cyl(0.011, 0.011, 0.006, reg + Vector3(0, 0.075, -0.178), Color(0.75, 0.75, 0.78), 0.0, 8)
-	b.box(Vector3(0.3, 0.05, 0.2), reg + Vector3(0, 0.145, 0.03), dark.lightened(0.08))
-	for ky in 3:                                                                                   # Tasten
-		for kx in 5:
-			b.box(Vector3(0.03, 0.008, 0.026), reg + Vector3(-0.1 + kx * 0.04, 0.174, -0.03 + ky * 0.034), Color(0.82, 0.82, 0.8) if kx < 3 else [Color(0.85, 0.3, 0.25), Color(0.9, 0.75, 0.3), Color(0.35, 0.7, 0.4)][ky], 0.0, false)
-	b.box(Vector3(0.04, 0.12, 0.03), reg + Vector3(0, 0.2, -0.1), dark)
-	b.box(Vector3(0.32, 0.21, 0.03), reg + Vector3(0, 0.3, -0.1), dark)
-	b.box(Vector3(0.29, 0.18, 0.012), reg + Vector3(0, 0.3, -0.12), Color(0.5, 0.95, 0.6), 0.8)
-	b.box(Vector3(0.12, 0.05, 0.012), reg + Vector3(0, 0.35, -0.082), Color(0.5, 0.95, 0.6), 0.6)     # Anzeige für die Kundschaft
-	return reg + Vector3(0, 0.16, 0.0)
-
 
 # --- Flaschen, Dosen, Packungen ---
 
@@ -138,47 +69,6 @@ static func jar(b: RoomBatch, pos: Vector3, r: float, h: float, content: Color) 
 	b.lathe([Vector2(r * 0.9, 0.0), Vector2(r, h * 0.06), Vector2(r, h * 0.7), Vector2(r * 0.8, h * 0.86)], pos, content, 0.0, 10, false)
 	b.lathe([Vector2(r * 1.01, h * 0.22), Vector2(r * 1.01, h * 0.58)], pos, Color(0.94, 0.92, 0.85), 0.0, 10, false)
 	b.lathe([Vector2(r * 0.88, h * 0.86), Vector2(r * 0.9, h * 0.97), Vector2(r * 0.84, h), Vector2(0.0, h)], pos, Color(0.85, 0.82, 0.78), 0.0, 10, false)
-
-
-static func glass(b: RoomBatch, pos: Vector3, h: float, col: Color, glow := 0.4) -> void:
-	b.lathe([Vector2(0.03, 0.0), Vector2(0.041, h * 0.92)], pos, col, glow, 10, false)
-	b.lathe([Vector2(0.041, h * 0.9), Vector2(0.0425, h), Vector2(0.039, h), Vector2(0.036, h * 0.9), Vector2(0.0, h * 0.9)], pos, col.lightened(0.45), glow, 10, false)
-
-
-static func plant(b: RoomBatch, pos: Vector3, rng: RandomNumberGenerator, big := false) -> void:
-	var s := 1.4 if big else 1.0
-	b.lathe([Vector2(0.115 * s, 0.0), Vector2(0.12 * s, 0.01 * s), Vector2(0.15 * s, 0.24 * s), Vector2(0.166 * s, 0.25 * s), Vector2(0.168 * s, 0.3 * s), Vector2(0.15 * s, 0.3 * s), Vector2(0.145 * s, 0.275 * s), Vector2(0.0, 0.28 * s)],
-			pos, Color(0.55, 0.3, 0.2), 0.0, 18, false)
-	b.cyl(0.143 * s, 0.143 * s, 0.006, pos + Vector3(0, 0.276 * s, 0), Color(0.25, 0.17, 0.1), 0.0, 16)
-	for i in 5:                               # fünf Triebe mit je sechs gebogenen Blättern
-		var a := rng.randf() * TAU
-		var c := Color(0.18 + rng.randf() * 0.12, 0.45 + rng.randf() * 0.2, 0.2 + rng.randf() * 0.1)
-		var tip := pos + Vector3(cos(a) * 0.1 * s, 0.5 * s + rng.randf() * 0.35 * s, sin(a) * 0.1 * s)
-		var foot := pos + Vector3(cos(a) * 0.03 * s, 0.28 * s, sin(a) * 0.03 * s)
-		_rod(b, foot, tip, 0.008 * s, 0.005 * s, c.darkened(0.35))
-		for k in 7:
-			var at := foot.lerp(tip, 0.35 + 0.65 * k / 6.0)
-			b.leaf(at, a + k * 2.4, (0.24 - 0.012 * k) * s, 0.045 * s, 0.1 * s + 0.012 * k * s, c.lightened(0.1 * (k % 3) / 2.0))
-
-
-static func picture(b: RoomBatch, pos: Vector3, yaw: float, size: Vector2, rng: RandomNumberGenerator) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(size.x, size.y, 0.04), Vector3.ZERO, Color(0.2, 0.14, 0.09), 0.0, false)
-	var bg := Color(0.55 + rng.randf() * 0.3, 0.5 + rng.randf() * 0.3, 0.4 + rng.randf() * 0.3)
-	b.box(Vector3(size.x - 0.1, size.y - 0.1, 0.03), Vector3(0, 0, 0.012), bg, 0.0, false)
-	var c2 := Color(rng.randf() * 0.6, rng.randf() * 0.6, rng.randf() * 0.6)
-	b.box(Vector3(size.x * 0.5, size.y * 0.4, 0.02), Vector3(rng.randf_range(-0.1, 0.1) * size.x, rng.randf_range(-0.1, 0.12) * size.y, 0.03), c2, 0.0, false)
-	b.sphere(minf(size.x, size.y) * 0.12, Vector3(size.x * 0.22, size.y * 0.2, 0.04), Color(0.95, 0.85, 0.55), Vector3(1, 1, 0.2), 0.0, 6, 3)
-	b.pop()
-
-
-static func clock(b: RoomBatch, pos: Vector3, yaw: float, r := 0.22) -> void:
-	b.push(pos, yaw, PI / 2.0)
-	b.cyl(r, r, 0.04, Vector3.ZERO, Color(0.15, 0.15, 0.17), 0.0, 12)
-	b.cyl(r * 0.88, r * 0.88, 0.01, Vector3(0, 0.035, 0), Color(0.95, 0.95, 0.9), 0.0, 12)
-	b.box(Vector3(0.02, 0.01, r * 0.7), Vector3(0, 0.045, -r * 0.35), Color(0.1, 0.1, 0.1), 0.0, false)
-	b.box(Vector3(r * 0.5, 0.01, 0.02), Vector3(r * 0.25, 0.045, 0), Color(0.1, 0.1, 0.1), 0.0, false)
-	b.pop()
 
 
 ## Preisschild-Schiene mit kleinen Schildchen an der Vorderkante eines Regalbretts (x-Breite).
@@ -270,22 +160,6 @@ static func fridge(b: RoomBatch, pos: Vector3, yaw: float, w: float, h: float, r
 	b.pop()
 
 
-## Kühltruhe mit Glasdeckel (liegend), Waren sichtbar.
-static func chest_freezer(b: RoomBatch, pos: Vector3, yaw: float, w: float, rng: RandomNumberGenerator, palette: Array) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(w, 0.8, 0.75), Vector3(0, 0.4, 0), Color(0.9, 0.91, 0.93), 0.0, false)
-	b.solid(Vector3(w, 0.9, 0.75), Vector3(0, 0.45, 0))
-	b.box(Vector3(w - 0.1, 0.03, 0.65), Vector3(0, 0.82, 0), Color(0.68, 0.88, 0.98), 0.5)
-	for i in int(w / 0.18):
-		var c: Color = pick(rng, palette)
-		b.box(Vector3(0.15, 0.06, 0.2), Vector3(-w / 2.0 + 0.15 + float(i) * 0.18, 0.78, rng.randf_range(-0.12, 0.12)), c, 0.0, false)
-	b.box(Vector3(w, 0.05, 0.06), Vector3(0, 0.84, 0.36), Color(0.75, 0.77, 0.8))
-	b.box(Vector3(w, 0.05, 0.06), Vector3(0, 0.84, -0.36), Color(0.75, 0.77, 0.8))
-	b.box(Vector3(0.05, 0.05, 0.7), Vector3(-w / 2.0 + 0.025, 0.84, 0), Color(0.75, 0.77, 0.8))
-	b.box(Vector3(0.05, 0.05, 0.7), Vector3(w / 2.0 - 0.025, 0.84, 0), Color(0.75, 0.77, 0.8))
-	b.pop()
-
-
 ## Kiste aus Brettern (Ursprung am Boden): zwei Bretter je Seite mit Fuge, vier Eckpfosten, innen dunkel.
 static func crate_box(b: RoomBatch, size: Vector3, col: Color) -> void:
 	b.box(size - Vector3(0.02, 0.012, 0.02), Vector3(0, size.y / 2.0 - 0.006, 0), col.darkened(0.55), 0.0, false)
@@ -307,94 +181,5 @@ static func crate(b: RoomBatch, pos: Vector3, yaw: float, col: Color, size := Ve
 	b.pop()
 
 
-## Kiste mit Gemüse oder Obst: Holzkiste, Früchte als kleine Kugeln.
-static func produce(b: RoomBatch, pos: Vector3, yaw: float, fruit: Color, rng: RandomNumberGenerator, size := Vector3(0.55, 0.24, 0.4), tall := false) -> void:
-	b.push(pos, yaw)
-	crate_box(b, size, Color(0.55, 0.4, 0.22))
-	b.box(Vector3(size.x - 0.06, 0.02, size.z - 0.06), Vector3(0, size.y + 0.003, 0), fruit.darkened(0.3))
-	var nx := int(size.x / 0.1)
-	var nz := int(size.z / 0.1)
-	for ix in nx:
-		for iz in nz:
-			var p := Vector3(-size.x / 2.0 + 0.07 + float(ix) * 0.1, size.y + 0.04 + rng.randf() * 0.02, -size.z / 2.0 + 0.07 + float(iz) * 0.1)
-			b.sphere(0.05, p, fruit.lerp(Color(1, 1, 1), rng.randf() * 0.12), Vector3(1, 0.9 if not tall else 1.4, 1), 0.0, 9, 5)
-	b.pop()
-
-
-static func barrel(b: RoomBatch, pos: Vector3, r: float, h: float, col: Color) -> void:
-	var bulge: Array[Vector2] = []
-	for k in 9:
-		var t := k / 8.0
-		bulge.append(Vector2(r * (0.88 + 0.12 * sin(PI * t)), h * t))
-	b.lathe(bulge, pos, col, 0.0, 20)
-	for t: float in [0.1, 0.3, 0.7, 0.9]:
-		var q := r * (0.885 + 0.12 * sin(PI * t))
-		b.lathe([Vector2(q, h * t - 0.018), Vector2(q, h * t + 0.018)], pos, Color(0.42, 0.42, 0.44), 0.0, 20, false)
-	b.solid_cyl(r, h, pos + Vector3(0, h / 2.0, 0))
-
-
-static func trash_bin(b: RoomBatch, pos: Vector3) -> void:
-	b.lathe([Vector2(0.165, 0.0), Vector2(0.17, 0.02), Vector2(0.2, 0.66), Vector2(0.208, 0.67), Vector2(0.208, 0.7)], pos, Color(0.2, 0.22, 0.24), 0.0, 18, false)
-	b.lathe([Vector2(0.212, 0.695), Vector2(0.212, 0.725), Vector2(0.17, 0.765), Vector2(0.0, 0.775)], pos, Color(0.3, 0.32, 0.35), 0.0, 18, false)
-	b.box(Vector3(0.18, 0.05, 0.012), pos + Vector3(0, 0.6, 0.195), Color(0.08, 0.08, 0.09))
-	b.solid_cyl(0.2, 0.75, pos + Vector3(0, 0.375, 0))
-
-
-## Pendelleuchte: Kabel, Schirm, leuchtende Unterseite. Das Licht kommt von RoomKit.lamp (der Aufrufer).
-static func pendant(b: RoomBatch, pos: Vector3, ceiling_y: float, shade: Color, r := 0.2, glow := 1.3, bulb := Color(1.0, 0.85, 0.6)) -> void:
-	b.box(Vector3(0.012, ceiling_y - pos.y, 0.012), Vector3(pos.x, (ceiling_y + pos.y) / 2.0, pos.z), Color(0.1, 0.1, 0.1), 0.0, false)
-	b.lathe([Vector2(r, 0.0), Vector2(r * 0.97, 0.03), Vector2(r * 0.8, 0.09), Vector2(r * 0.5, 0.14), Vector2(r * 0.22, 0.165), Vector2(r * 0.2, 0.2), Vector2(0.0, 0.205)], pos, shade, 0.0, 20, false)
-	b.cyl(r * 0.94, r * 0.94, 0.012, pos + Vector3(0, 0.004, 0), bulb, glow, 16)
-
-
-## Leuchtstoffleuchte an der Decke.
-static func ceiling_light(b: RoomBatch, pos: Vector3, color: Color, length := 0.9) -> void:
-	b.box(Vector3(length, 0.05, 0.3), pos, Color(0.85, 0.85, 0.85))
-	b.box(Vector3(length - 0.1, 0.02, 0.22), pos + Vector3(0, -0.03, 0), color, 1.6, false)
-
-
-## Tafel an der Wand (Schultafel oder Preistafel), Schrift kommt als Label3D vom Aufrufer.
-static func board(b: RoomBatch, pos: Vector3, yaw: float, size: Vector2, face: Color, frame: Color) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(size.x, size.y, 0.05), Vector3.ZERO, frame, 0.0, false)
-	b.box(Vector3(size.x - 0.1, size.y - 0.1, 0.02), Vector3(0, 0, 0.02), face, 0.0, false)
-	b.pop()
-
-
-## Spielautomat o. ä.: hoher Kasten mit leuchtendem Bildschirm, Tasten und Farbstreifen.
-static func arcade(b: RoomBatch, pos: Vector3, yaw: float, body: Color, screen: Color) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(0.75, 1.75, 0.6), Vector3(0, 0.875, 0), body, 0.0, false)
-	b.solid(Vector3(0.75, 1.75, 0.6), Vector3(0, 0.875, 0))
-	b.box(Vector3(0.6, 0.5, 0.04), Vector3(0, 1.35, 0.31), screen, 1.5)
-	b.box(Vector3(0.6, 0.04, 0.04), Vector3(0, 1.62, 0.31), body.lightened(0.2))
-	b.box(Vector3(0.6, 0.04, 0.04), Vector3(0, 1.08, 0.31), body.lightened(0.2))
-	b.box(Vector3(0.7, 0.12, 0.3), Vector3(0, 0.95, 0.3), body.darkened(0.3))              # Pult
-	for i in 4:
-		b.box(Vector3(0.07, 0.03, 0.07), Vector3(-0.2 + i * 0.13, 1.02, 0.33), [Color(0.9, 0.2, 0.2), Color(0.95, 0.8, 0.2), Color(0.2, 0.75, 0.35), Color(0.25, 0.5, 0.9)][i], 0.6)
-	b.box(Vector3(0.6, 0.25, 0.03), Vector3(0, 1.69, 0.29), Color(0.95, 0.7, 0.2), 1.0)     # Leuchtschild oben
-	for i in 3:
-		b.box(Vector3(0.6, 0.05, 0.02), Vector3(0, 0.5 + i * 0.12, 0.31), [Color(0.9, 0.3, 0.3), Color(0.95, 0.8, 0.25), Color(0.3, 0.6, 0.9)][i], 0.3)
-	b.pop()
-
-
 # --- Schilder ---
 
-## Namensschild über der Theke: Tafel in der Farbe der Art, Schrift als Label3D.
-static func title_sign(root: Node3D, b: RoomBatch, title: String, pos: Vector3, accent: Color, width := 3.0, yaw := 0.0) -> void:
-	b.push(pos, yaw)
-	b.box(Vector3(width, 0.5, 0.06), Vector3.ZERO, accent.darkened(0.45), 0.0, false)
-	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, 0.2, 0.035), accent.lightened(0.2), 0.3, false)
-	b.box(Vector3(width - 0.1, 0.04, 0.02), Vector3(0, -0.2, 0.035), accent.lightened(0.2), 0.3, false)
-	b.pop()
-	var long := ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x      # lange Namen kleiner, sonst ragen sie über das Schild
-	RoomKit.text(root, title, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, minf(0.0065, (width - 0.2) / maxf(long, 1.0)), Color(0.97, 0.93, 0.82), 54)
-
-
-## Tafel mit Preisen (Schrift als Label3D).
-static func menu_board(root: Node3D, b: RoomBatch, pos: Vector3, lines: Array, yaw := 0.0, size := Vector2(1.6, 1.0), face := Color(0.1, 0.12, 0.1), frame := Color(0.5, 0.35, 0.2), ink := Color(0.92, 0.92, 0.85)) -> void:
-	board(b, pos, yaw, size, face, frame)
-	var all := "\n".join(lines)
-	var need := ThemeDB.fallback_font.get_multiline_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)      # zu viel Text: kleiner, nicht über den Rand
-	var pixel := minf(0.0042, minf((size.x - 0.2) / maxf(need.x, 1.0), (size.y - 0.14) / maxf(need.y, 1.0)))
-	RoomKit.text(root, all, pos + Vector3(sin(yaw) * 0.04, 0, cos(yaw) * 0.04), yaw, pixel, ink, 40)

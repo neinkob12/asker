@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bilder der Bahnsteige ohne die Stadt (Auftrag 63): Boden, Haltestellen, Bahn und Abfahrtstafeln, in Sekunden statt Minuten.
 ##   godot --path godot --rendering-driver vulkan --resolution 1280x720 --script tools/shot_stops.gd -- --ordner=/abs [--halte=0,3]
-##         [--blicke=laengs,zurueck,gleis,hinten,rampe,tafel,quer] [--nacht=1] [--bahn=0] [--stops=/abs/stops.glb] [--vorher=1]
+##         [--blicke=laengs,zurueck,belag,gleis,hinten,rampe,tafel,quer] [--nacht=1] [--bahn=0] [--nass=1] [--stops=/abs/stops.glb] [--vorher=1]
 ## Halte: 0 bis 7 (je Halt erst Gleis 0, dann Gleis 1). `--stops` lädt eine andere Datei als die der Welt, `--vorher=1` lässt die Tafeln weg.
 
 const Vehicle := preload("res://scripts/life/transit/transit_vehicle.gd")
@@ -61,7 +61,25 @@ func _run() -> void:
 					else Color(0.42, 0.41, 0.39) if "walk" in tag or "side" in tag else Color(0.16, 0.16, 0.17)
 			m.roughness = 0.95
 			n.set_surface_override_material(i, m)
-	root.add_child(_glb(_arg("stops", "res://assets/world/stops.glb")))
+	var stops := _glb(_arg("stops", "res://assets/world/stops.glb"))
+	root.add_child(stops)
+	for n: MeshInstance3D in stops.find_children("*", "MeshInstance3D", true, false):       # Belag und Kelche wie in world_builder.gd
+		for i in n.mesh.get_surface_count():
+			var m := n.mesh.surface_get_material(i) as StandardMaterial3D
+			if m != null and Mats.PLATFORM_KINDS.has(m.resource_name):
+				n.set_surface_override_material(i, Mats.platform(m))
+			elif m != null and m.resource_name == "cup":
+				m.emission_energy_multiplier = 1.7 if night else 0.0
+	Mats.set_wetness(float(_arg("nass", "0")))
+	if night:
+		for q: Array in (pj["stops"] as Dictionary).get("lamps", []):
+			var l := OmniLight3D.new()
+			l.position = Vector3(q[0], q[2], -float(q[1]))
+			l.omni_range = 15.0
+			l.omni_attenuation = 1.6
+			l.light_energy = 3.0
+			l.light_color = Color(0.8, 0.9, 1.0)
+			root.add_child(l)
 	Models.set_night(1.0 if night else 0.0)
 	var rails: Array = Track.load_all("res://data/tram.json", B.BRAKE * 0.8)
 	var before := _arg("vorher", "0") == "1"
@@ -118,6 +136,8 @@ func _run() -> void:
 			"gleis": [c0 + to_track * 2.6 + dir * 8.0 + Vector3(0, 1.1, 0), c0 - dir * 10.0 + Vector3(0, -0.4, 0)],
 			"kante": [c0 + to_track * 2.9 - dir * 1.0 + Vector3(0, 0.6, 0), c0 - to_track * 0.6 - dir * 5.0 + Vector3(0, -0.2, 0)],
 			"hinten": [c0 - to_track * 5.5 + dir * 9.0 + Vector3(0, 1.2, 0), c0 + dir * 3.0 + Vector3(0, 0.2, 0)],
+			"belag": [c0 + to_track * 0.1 + dir * 6.5 + Vector3(0, 1.3, 0), c0 + to_track * 0.2 + dir * 9.5 + Vector3(0, 0.0, 0)],
+			"lampe": [c0 + to_track * 0.6 + dir * 3.5 + eye, c0 + dir * 9.0 + Vector3(0, 2.9, 0)],
 			"rampe": [c0 - to_track * 2.6 + dir * 33.0 + Vector3(0, 1.3, 0), c0 + dir * 20.0 + Vector3(0, 0.2, 0)],
 			"quer": [c0 + to_track * 9.0 - dir * 14.0 + Vector3(0, 1.1, 0), c0 - dir * 2.0 + Vector3(0, 0.8, 0)],
 		}

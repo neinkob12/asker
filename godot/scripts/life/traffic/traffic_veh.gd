@@ -68,6 +68,8 @@ var ride_hold := false             # der Spieler steht in der Tür oder will ger
 var ride_lock := false             # der Spieler fährt mit: nie als festgefahren aufräumen (Auftrag 56)
 var kerbs: Array = []              # Bus: je Halt {c, pull, in, out}: Seitenversatz zum Bordstein (Verweis auf net.buses, Auftrag 56)
 var stop_order := false            # Auftrag 63: die Polizei hält den Bus an, er bleibt an der nächsten geraden Stelle stehen (setzt `ride_stop.gd`)
+var alarm := false                  # Auftrag 67: Gefahr an Bord, im Stand sind alle Türen auf, auch auf der Strecke (setzt `TrafficSystem.bus_alarm`)
+var no_driver := false              # niemand sitzt mehr am Steuer (tot oder geflohen): steht er, bleibt er stehen
 var extra_stop := false            # er steht gerade deshalb, nicht an einer Haltestelle
 var pax_extra := 0.0               # so lange hat er schon zusätzlich gewartet (s)
 var pax_done := false              # Fahrgäste dieses Halts sind schon angestoßen
@@ -84,6 +86,12 @@ var distance := 0.0
 var lead_gap := INF
 var refuse := ""                   # warum die Kreuzung zuletzt nicht frei gegeben wurde (zum Prüfen)
 var blocked_by := 0               # Kennung des Fahrzeugs, dessen Standfläche den Schritt verhindert hat
+# --- Leute im Wagen (Auftrag 67, `car_people.gd`): beides gehört dem Fahrzeug und bleibt, wenn der Körper in der Ferne verschwindet
+var people: CarPeople = null       # wer darin sitzt, null = noch nicht ausgewürfelt (oder Bus, Zweirad)
+var glass: CarGlass = null         # Zustand der Scheiben
+var vacant := false                # alle, die noch leben, sind ausgestiegen
+var limp := false                  # der Fahrer ist tot: Der Wagen rollt aus und bleibt liegen
+var limp_t := 0.0
 var node: Node3D = null            # Darstellung (gehört dem System, nicht der Simulation)
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Sonderrecht, Ziel, Warten am Einsatzort
 var siren := false                 # Blaulicht und Sirene an: andere weichen aus, Vorfahrt wird genommen
@@ -147,6 +155,8 @@ func lane_at_route_end() -> bool:
 
 ## Sollwert der Türen eines Busses: auf, solange er an der Haltestelle steht (kurz nach dem Halt bis kurz vor der Abfahrt).
 func door_target() -> float:
+	if alarm:
+		return 1.0 if speed < 0.05 and (state == "wreck" or (state == "dwell" and dwell >= DOOR_CLOSE_LEAD)) else 0.0
 	if kind != "bus" or state != "dwell":
 		return 0.0
 	if dwell_total - dwell < DOOR_OPEN_DELAY or dwell < DOOR_CLOSE_LEAD:

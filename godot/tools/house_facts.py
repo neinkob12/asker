@@ -8,7 +8,8 @@ tools/kiez/<name>-haeuser.json. Jede Angabe ist [Wert, Sicherheit, Quelle]:
   gemessen    LoD2 von Geobasis NRW: Traufhöhe an der Straße, Firsthöhe, Dachform (aus den echten Dachflächen)
   gesehen     von Hand nach einem Foto eingetragen, steht in tools/kiez/<name>-gesehen.json (Farbe, Material, Achsen, Erker, Erdgeschoss …)
   kartiert    OpenStreetMap (Geschosse)
-  geschätzt   aus einer gemessenen Angabe gerechnet (Geschosse aus der Traufhöhe)
+  geschätzt   aus einer gemessenen Angabe gerechnet (Geschosse aus der Traufhöhe) oder, Quelle „nachbarn …“, von einem ähnlich hohen, gesehenen
+              Haus der Gegend übernommen, weil es kein freies Foto gibt. Das ist glaubwürdig, aber nicht das echte Haus.
 
 Was fehlt, steht nicht da: Dort gelten weiter die erfundenen Regeln aus houses.py und facade_plan.py.
 """
@@ -177,6 +178,53 @@ def guess_floors(out):
             h["geschosse"] = [floors_of(h["traufe"][0], statistics.mean(steps) if steps else 3.2), "geschätzt", "lod2"]
 
 
+LOOK = ("bau", "material", "farbe", "schmuck", "fenster", "sturz", "rahmen", "rahmung", "rahmung_oben", "gurt", "bossen")
+
+
+def guess_looks(out):
+    """Häuser ohne Foto: Bauart, Farben und Fenster von einem gesehenen Haus ähnlicher Höhe aus der Nähe, als Ganzes und nie vom direkten Nachbarn.
+
+    Ein Hausteil im selben Block mit derselben Höhe und ohne eigene Nummer gehört zum Haus daneben: Er bekommt dessen Farbe."""
+    from zlib import crc32
+    seen = [h for h in out if h["strasse"] and "bau" in h and h.get("farbe", [0, ""])[1] == "gesehen" and "traufe" in h]
+    n = 0
+    for h in out:
+        if not h["strasse"] or "traufe" not in h or "farbe" in h and h["farbe"][1] == "gesehen":
+            continue
+        high, year = h["traufe"][0], h.get("denkmal", [None])[0]
+        pool, wings = [], []
+        for d in seen:
+            far = math.hypot(d["x"] - h["x"], d["y"] - h["y"])
+            step = abs(d["traufe"][0] - high)
+            if not h["adresse"] and far < 14 and step < 0.6:
+                wings.append((far, d))
+            if far < 16 or far > 220 or step > max(2.0, high * 0.18):
+                continue
+            if year is not None and year <= 1945 and d["bau"][0] == "nachkrieg":
+                continue
+            weight = math.exp(-far / 60) * math.exp(-step / 1.2) * (2.0 if set(d["strasse"]) & set(h["strasse"]) else 1.0)
+            weight *= 1.0 if d.get("dach", [0])[0] == h.get("dach", [0])[0] else 0.4
+            pool.append((weight * (0.5 if "teil" in d else 1.0), d))
+        if wings:
+            donor, why = min(wings, key=lambda w: w[0])[1], "nachbarn: selbes Haus"
+        elif pool:
+            pool.sort(key=lambda w: (-w[0], w[1]["x"], w[1]["y"]))
+            pool = pool[:14]
+            at = crc32(f"{h['x']},{h['y']}".encode()) / 2 ** 32 * sum(w for w, _ in pool)      # fester Wurf je Haus
+            for weight, donor in pool:
+                at -= weight
+                if at <= 0:
+                    break
+            why = "nachbarn"
+        else:
+            continue
+        for key in LOOK:
+            if key in donor and key not in h:
+                h[key] = [donor[key][0], "geschätzt", why]
+        n += 1
+    return n
+
+
 def known_fronts(houses):
     """Was die Soll-Liste der Läden und die Fotos des Spielers schon über Häuser sagen: Nummer des Hausteils -> Angaben."""
     import houses as hs
@@ -242,10 +290,15 @@ def collect(name, frame, area, cache):
         for key, v in soll.get(k, {}).items():
             facts[key] = v
         nrs = sorted({(a["street"], a["nr"]) for a in by_house[k]})
+        hits = {}
         for street, nr in nrs:
             if (street, nr) in listed and WOHNHAUS.search(listed[(street, nr)]["art"]):
                 facts["denkmal"] = [listed[(street, nr)]["jahr"] or 0, "kartiert", "denkmalliste"]
-            hit = seen.get(f"{street} {nr}")
+            hits[f"{street} {nr}"] = 0
+        c = h.part.representative_point()
+        hits[f"@{round(c.x, 1)},{round(c.y, 1)}"] = 0          # Hausteil ohne Nummer: nach seiner Lage eingetragen
+        for hit in hits:
+            hit = seen.get(hit)
             if hit:
                 for key, v in hit.items():
                     if key not in ("quelle", "notiz") and not (hit.get("teil") and key in facts and facts[key][1] == "gesehen"):      # Fotos des Spielers gehen vor
@@ -254,6 +307,7 @@ def collect(name, frame, area, cache):
             c = h.part.representative_point()
             out.append({"x": round(c.x, 1), "y": round(c.y, 1), "adresse": [f"{s} {n}" for s, n in nrs], "strasse": sorted(set(h.fronts.values())), **facts})
     guess_floors(out)
+    print("  nach Nachbarn geschätzt:", guess_looks(out))
     return out, plans
 
 

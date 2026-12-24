@@ -58,6 +58,19 @@ static func curb_stone() -> ShaderMaterial:
 	return _ground["curb_stone"]
 
 
+## Belag der Bahnsteige (Auftrag 66, `bahnsteig.gdshader`): Noppenplatten, Rillenstreifen, Pflaster. Steht bei den Böden wegen der Nässe.
+const PLATFORM_KINDS := {"studs": 0, "groove": 1, "paver": 2}
+static func platform(src: StandardMaterial3D) -> ShaderMaterial:
+	var key := "bahnsteig_" + src.resource_name
+	if not _ground.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = shader("bahnsteig")
+		m.set_shader_parameter("albedo", src.albedo_color)
+		m.set_shader_parameter("muster", PLATFORM_KINDS[src.resource_name])
+		_ground[key] = m
+	return _ground[key]
+
+
 ## Erde in den Baumscheiben an der Straße (Auftrag 67). Steht bei den Böden, damit die Nässe ankommt.
 static func soil() -> ShaderMaterial:
 	if not _ground.has("soil"):
@@ -125,6 +138,11 @@ static func prop_from(src: StandardMaterial3D) -> ShaderMaterial:
 	var key := "%s|%s|%s|%s|%s" % [src.resource_name, src.albedo_color.to_html(), src.vertex_color_use_as_albedo, src.roughness, src.metallic]
 	if _prop_cache.has(key):
 		return _prop_cache[key]
+	if src.resource_name == "grid":           # Gittermatte der Parkbank
+		var g := ShaderMaterial.new()
+		g.shader = shader("gitter")
+		_prop_cache[key] = g
+		return g
 	var m := ShaderMaterial.new()
 	m.shader = shader("prop")
 	m.set_shader_parameter("albedo", src.albedo_color)
@@ -207,9 +225,10 @@ static func register_emissive(m: StandardMaterial3D, day: float, night: float) -
 
 ## Lichtschein der Laternen (Material mit dem Shader lampglow): leuchtet ab der Dämmerung.
 static var _glows: Array = []
-static func lamp_glow(billboard: bool) -> ShaderMaterial:
+static func lamp_glow(billboard: bool, tint := Color(1.0, 0.6, 0.28)) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader("lampglow")
+	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("billboard", 1.0 if billboard else 0.0)
 	if billboard:
 		m.set_shader_parameter("strength", 0.9)

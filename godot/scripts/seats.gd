@@ -20,7 +20,7 @@ static var list: Array = []
 static func build(placement: Dictionary, curb: float) -> void:
 	list.clear()
 	for p in placement["props"]:
-		if p["model"] != "bench":
+		if not String(p["model"]).begins_with("bench"):
 			continue
 		var phi: float = p["yaw"] + PI * 0.5
 		var base := Vector3(p["x"], float(p.get("h", curb)) + 0.012, -float(p["y"]))

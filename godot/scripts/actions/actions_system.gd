@@ -133,6 +133,11 @@ func los(a: Vector3, b: Vector3) -> bool:
 
 
 ## Steht der Spieler zu Fuß und kann handeln (nicht im Menü, nicht in einer Blende, nicht am Boden)?
+func _aboard() -> bool:
+	return player != null and player.active and not GameState.down and String(game.call("player_mode")) == "ride" and not bool(player.ride.get("driving")) \
+			and not bool(game.get("busy_scene")) and not game.menus.is_open()
+
+
 func on_foot() -> bool:
 	if player == null or not player.active or GameState.down:
 		return false
@@ -195,17 +200,22 @@ func _physics_process(delta: float) -> void:
 			rob.abort()
 		if pick.active:
 			pick.abort()
-		if throwing.charging:
+		var aboard := _aboard()
+		if aboard:                                          # Fahrgast in Bahn oder Bus: Faust und Wurf gehen auch dort (Auftrag 67)
+			throwing.tick(delta)
+			_attack_input()
+		elif throwing.charging:
 			throwing.stop_charge()
 		if throwing.carry.body != null:
 			if game.get("current_vehicle") != null or String(game.call("player_mode")) != "" or GameState.down:
 				throwing.carry.drop_all()               # ins Auto passt nur, was in die Tasche passt
 			else:
 				throwing.carry.tick(delta)              # Gespräch oder Blende: Das Ding bleibt in den Händen
-		if melee.holding:
+		if melee.holding and not aboard:
 			melee.holding = false
 			hud_ui.set_bar(false)                       # sonst bliebe der Balken „Schwerer Schlag“ nach dem Einsteigen stehen
-		hud_ui.set_held(driveby.hint())                 # im Auto: Hinweis zum Schießen aus dem Fenster
+		if not aboard:
+			hud_ui.set_held(driveby.hint())             # im Auto: Hinweis zum Schießen aus dem Fenster
 	melee.tick(delta)
 	if foot and Input.is_action_just_pressed("drop_item"):
 		throwing.drop_held()

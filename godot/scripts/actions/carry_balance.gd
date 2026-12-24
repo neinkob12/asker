@@ -90,6 +90,7 @@ const KINDS := {
 		"shapes": [["rod", Vector3(0, 0.84, -0.36), Vector3(0, 0.72, 0.24), 0.02, 0.02]]},
 	"bin240": {"name": "Mülltonne", "the": "die Mülltonne", "hands": "two", "p": Vector3(0, 0, -0.98), "rot": Vector3.ZERO, "grip": Vector3(0.24, 1.02, 0.3)},
 	"litter": {"name": "Abfalleimer", "the": "den Abfalleimer", "hands": "two"},
+	"litter_park": {"name": "Parkmülleimer", "the": "den Parkmülleimer", "hands": "two"},
 	"planter": {"name": "Pflanzkübel", "the": "den Pflanzkübel", "hands": "two"},
 	"planter2": {"name": "Pflanzkübel", "the": "den Pflanzkübel", "hands": "two"},
 	"sack": {"name": "Müllsack", "the": "den Müllsack", "hands": "two"},

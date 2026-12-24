@@ -224,14 +224,14 @@ static func _hits(d: Dictionary, x: float, z: float, r: float) -> bool:
 
 
 func _index_taken() -> void:
-	var sizes := {"bench": 0.0, "bikestand": 0.5, "bin240": 0.45, "litter": 0.3, "lantern": 0.22, "cabinet": 0.0, "glasscont": 0.95, "planter": 0.8,
+	var sizes := {"bench": 0.0, "bikestand": 0.5, "bin240": 0.45, "litter": 0.3, "litter_park": 0.42, "lantern": 0.22, "cabinet": 0.0, "glasscont": 0.95, "planter": 0.8,
 			"planter2": 0.8, "planterbox": 0.9, "ticket": 0.35, "column": 0.85, "sign_round": 0.2, "sign_square": 0.2, "sign_triangle": 0.2, "table": 0.5, "chair": 0.35, "mailbox": 0.4, "hydrant": 0.25, "bollard": 0.2, "veh_bike": 0.6, "manhole": 0.0,
 			"parasol": 0.3}
 	for p in placement.get("props", []):
 		var m := String(p["model"])
 		var x := float(p["x"])
 		var z := -float(p["y"])
-		if m == "bench" or m == "cabinet":
+		if m.begins_with("bench") or m == "cabinet":
 			var a := Vector2(cos(float(p["yaw"]) + PI * 0.5), -sin(float(p["yaw"]) + PI * 0.5))
 			for s in [-0.6, 0.0, 0.6]:
 				take(x + a.x * s, z + a.y * s, 0.36)

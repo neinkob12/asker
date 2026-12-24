@@ -1,5 +1,8 @@
 # Läden von innen (Auftrag 64)
 
+**Seit Auftrag 67 stellt `RoomLayout` die Möbel auf** (`laeden-grundriss.md`): Diese Datei beschreibt die Modelle, die Oberflächen und den Stil. Feste
+Koordinaten im Raum gibt es nicht mehr, und kein Raum wird mehr gespiegelt.
+
 Alle 3D-Modelle in den Läden neu: Formen aus Python (`tools/`), ein Material je Sammelbild, wenige Draw Calls.
 
 ## Aufbau
@@ -8,6 +11,8 @@ Alle 3D-Modelle in den Läden neu: Formen aus Python (`tools/`), ein Material je
 tools/shopkit.py             Baukasten: Klasse Shop (Formen, Materialien, Etiketten), Sheet (Sammelbild), write_all (glb, json, jpg)
 tools/build_shop_food.py     Modelle „essen“ (Teile shopfood_*.py)  -> assets/shops/essen.glb, essen.json, essen.jpg
 tools/build_shop_retail.py   Modelle „handel“ (zweite Session)      -> assets/shops/handel.*
+tools/build_shop_gastro.py   Modelle „gastro“ (Auftrag 67: Restaurant, Bar, Club, Eis, Shisha)      -> assets/shops/gastro.*
+tools/build_shop_dienste.py  Modelle „dienste“ (Auftrag 67: neue Handels- und Dienstläden)          -> assets/shops/dienste.*
 assets/shops/oberflaechen.jpg, oberflaechen_relief.jpg, spuren.png   gemeinsame Materialien und Spuren (schreibt shopkit, wenn sie fehlen)
 scripts/shops/interiors/shop_models.gd   ShopModels: Dinge in den Raum stellen und packen
 shaders/shop_model*.gdshader, shop_shadow.gdshader
@@ -55,15 +60,10 @@ write_all("handel", [hocker], sheet)
 
 ```gdscript
 var m := ShopModels.new(b)                                   # b = RoomBatch
-m.worn = 0.8                                                 # Gebrauchsspuren des ganzen Ladens
-m.corners(w, d, h)                                           # weiche dunkle Ecken des Raums
-var reg := m.counter(Vector3(0, 0, -1), 3.0, "kachel", Color("#7a2f24"), "stein")    # holz kachel stahl lack latten | stein dunkel marmor holz nuss stahl
-m.register(reg)                                              # Kasse mit Kartengerät; Bedienung bei −z. Ältere Bauart: m.put("kasse_alt", reg)
 m.put("hocker", Vector3(1, 0, 1), PI / 2, {"tint": Color.RED, "solid": true})
 m.line(["dose_a", "dose_b"], von, bis, 0.07, 0.0, {}, rng, 0.2)
 m.lamp(root, "lampe_schirm", Vector3(0, h, 0), Color(1, 0.84, 0.62), 1.3, 6.0, {"tint": Color.DARK_GREEN})
-m.commit(root)                                               # vor b.commit(root)
-return {…, "counter": reg, …}
+m.commit(root)                                               # macht im Laden RoomLayout.finish()
 ```
 
 Die Platte der Theke liegt auf 1,0 m (`ShopModels.TOP`).
@@ -72,7 +72,7 @@ Ansehen: `tools/shot_shops.gd -- --aus=<Ordner> --modelle=kasse,hocker` (Einzelt
 
 ## Boden, Wände, Decke
 
-`m.shell(root, w, d, h, style, rng)` statt `RoomKit.shell` (Shader `shop_shell.gdshader`): echte Fliesen, Dielen, Putz, Kunststein und Deckenplatten in Metern, mit Laufspur
+`L.shell(style)` (`RoomShell`, Shader `shop_shell.gdshader`): echte Fliesen, Dielen, Putz, Kunststein und Deckenplatten in Metern, mit Laufspur
 von der Tür zur Theke, Schmutz in den Ecken und Flecken an der Decke (Stärke über `m.worn`, vorher setzen). `style` hat `floor`, `wall`, `ceil` (`art` 0 Putz, 1 Fliesen,
 2 Dielen, 3 Kunststein, 4 Deckenplatten; `farbe1`, `farbe2`, `fuge`, `mass`, an der Wand `sockel_art`, `sockel_h`, `sockel1` …), `trim` und `weg`. Beispiele: `kinds/doener.gd`, `kneipe.gd`.
 Jeder Raum würfelt über `rng` mindestens drei Farbstimmungen, damit zwei Läden derselben Art verschieden aussehen.
@@ -85,14 +85,16 @@ Beide Dateien nur einspielen, wenn sich etwas geändert hat, jede Fassung bleibt
 
 Rückmeldung des Spielers vom 23.12.2026: Ständer ohne Kontakt, Kabel, die nichts berühren, Balken in der Luft. Dafür gibt es zwei Prüfungen, beide nach jeder Änderung an Modell oder Raum:
 
-- `cd tools && python3 check_shop_joints.py essen|handel [modell …]` zerlegt jedes Modell in Einzelteile und meldet, was nichts berührt (ab 1,6 mm Luft), mit Lage und Lücke.
+- `cd tools && python3 check_shop_joints.py essen|handel|gastro|dienste [modell …]` zerlegt jedes Modell in Einzelteile und meldet, was nichts berührt (ab 1,6 mm Luft), mit Lage und Lücke.
   Unveränderte Modelle kommen aus einem Zwischenspeicher; der erste Lauf dauert Minuten.
-- `tools/check_shop_models.gd [-- --raeume=a,b]` (headless, Sekunden): Maße bekannter Dinge, Dreiecke je Modell (8.000, ganze Möbel ab 0,9 m mit Ware 13.000) und Raum (260.000), höchstens 14 Lampen,
+- `tools/check_shop_models.gd [-- --raeume=a,b] [--alle --teil=1/3]` (headless, mit den echten Grundrissen; `--alle` nimmt jeden Laden der Karte): Maße bekannter Dinge, Dreiecke je Modell (8.000, ganze Möbel ab 0,9 m mit Ware 13.000) und Raum (260.000), höchstens 14 Lampen,
   und für jedes aufgestellte Stück: Steht es auf dem Boden, liegt es auf etwas, hängt es an Wand oder Decke?
 
 Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite). Neue Modelle deshalb immer auch von der Seite und von unten ansehen (`shot_shops.gd --modelle=… --x=1.4 --y=-0.3`).
 
-## Die zehn Räume „Essen und Trinken“
+## Woran man die Räume erkennt
+
+Die ersten zehn Räume (Auftrag 64); seit Auftrag 67 sind es 46 Raumarten, und was in einem Laden steht, hängt von seinem Grundriss ab. Messwerte: `laeden-grundriss.md`.
 
 | Raum | Was man sofort sieht |
 |---|---|
@@ -107,23 +109,6 @@ Beide finden keine Logikfehler, die sich berühren (offener Ring, falsche Seite)
 
 Eigene erfundene Marken: Klüngel (Brause), Frostfritz (Eis), Siebenquell (Wasser). Jeder Laden würfelt Wand, Boden, Fliesen, Lampen und Wandschmuck aus seiner Kennung.
 Vor dem Platz `clerk` bleiben auf der Theke rund 40 cm frei: Dort laufen die Handgriffe aus `laeden-mitarbeiter.md`. Namen an der Wand mit `RetailProps.title`; keine Lampe davor hängen.
-
-### Gemessen, vorher → nachher
-
-Netze und Dreiecke aus `check_shop_models` (Zufallswert 7), Bauzeit ohne Bild auf vier CPU-Kernen (schwankt mit der Last; der erste Raum eines Laufs lädt die Modelle mit). Keine Bildrate: Hier gibt es keine Grafikkarte.
-
-| Raum | Netze | Dreiecke | Lampen | Bauzeit ms |
-|---|---|---|---|---|
-| doener | 12 → 17 | 9.922 → 84.000 | 4 → 7 | 11 → 38 |
-| imbiss | 14 → 17 | 19.406 → 90.700 | 8 → 8 | 7 → 39 |
-| nudel | 12 → 21 | 12.502 → 95.500 | 10 → 8 | 33 → 31 |
-| kneipe | 13 → 23 | 40.026 → 122.000 | 9 → 11 | 19 → 60 |
-| baeckerei | 12 → 16 | 14.182 → 82.300 | 6 → 7 | 9 → 56 |
-| baeckerei_cafe | 12 → 18 | 25.052 → 131.200 | 6 → 7 | 11 → 57 |
-| cafe | 12 → 17 | 12.896 → 107.600 | 7 → 7 | 25 → 66 |
-| kiosk | 13 → 17 | 18.006 → 78.400 | 4 → 6 | 12 → 40 |
-| spaeti | 12 → 18 | 33.080 → 92.200 | 4 → 7 | 13 → 48 |
-| supermarkt | 21 → 29 | 102.282 → 188.200 | 9 → 7 | 45 → 67 |
 
 ### Ansehen
 
@@ -150,7 +135,7 @@ Gebaut wird mit `tools/build_shop_retail.py` nach `assets/shops/handel.glb` (Ma�
 
 Alle Titel, Marken und Etiketten sind erfunden und werden im Skript gezeichnet; fremdes Material ist in dieser Datei keines.
 
-**Baukasten im Raum** (`scripts/shops/interiors/retail.gd`): `RetailProps.title` (Namensschild), `rack` (Regal samt Ware je Fach), `facing` (Einzelstücke in Blöcken mit Preisschild),
+**Baukasten im Raum** (`scripts/shops/interiors/retail.gd`): `RetailProps.title` (Namensschild), `rack` (Regal samt Ware je Fach),
 `board` und `mark` (Oberkante eines Fachs). Auf halbhohe Regale stellt man mit `mark(key, "boden3")`, nicht mit `size_of(key).end.y`: Die Kranzleiste steht höher als der Boden.
 
 **Wie stark benutzt?** Der Maßstab kommt vom Spieler: benutzt, aber geputzt. Kanten dürfen blank sein, Flächen haben ein paar Spuren, nie viele Flecken. Weißer Lack und die
@@ -161,26 +146,6 @@ Arbeit. Der Raum nennt seine Deckenhöhe als `"h"`.
 
 **Prüfungen:** `check_shop_retail.gd` (Maße, nichts schwebt, Budget, Warenfächer vor einem Möbel, Bauzeit; `-- --raeume=bank`), `check_shop_joints.py handel` (lose Teile in einem Modell, muss 0 melden).
 **Lose Teile:** `shopretail_dock.py` rückt beim Bauen alles an, was höchstens 26 mm neben seinem Nachbarn hängt (Modelle in `MODELLE`, neue dort eintragen), Ware im Aktionskorb fällt nach unten.
-
-### Vorher und nachher
-
-Draw Calls und Dreiecke aus `tools/shot_shops.gd … --nur=messen`. Bauzeit vorher aus demselben Skript, nachher der beste von drei Läufen in `check_shop_retail.gd`: Die beiden Zeiten sind
-nur grob vergleichbar. Der erste neue Raum braucht einmal rund 0,5 bis 0,7 s zusätzlich, um die Modelle zu lesen (im Thread der Räume). Eine Bildrate wurde nicht gemessen (kein Rechner mit Grafikkarte).
-
-| Raum | Draw Calls | Dreiecke | Bauzeit (ms) |
-| --- | --- | --- | --- |
-| apotheke | 11 → 15 | 13.896 → 55.292 | 17,9 → 18,7 |
-| bank | 12 → 15 | 4.992 → 59.330 | 14,8 → 16,0 |
-| blumen | 12 → 17 | 77.534 → 144.695 | 89,7 → 37,0 |
-| buecher | 11 → 17 | 36.880 → 81.496 | 37,5 → 22,8 |
-| drogerie | 18 → 25 | 67.988 → 152.508 | 95,2 → 31,3 |
-| elektro | 11 → 17 | 3.880 → 81.975 | 8,9 → 30,6 |
-| fahrrad | 11 → 16 | 16.968 → 115.828 | 21,9 → 53,1 |
-| friseur | 12 → 16 | 16.616 → 121.830 | 15,5 → 48,7 |
-| haushalt | 11 → 19 | 42.324 → 130.586 | 52,7 → 49,6 |
-| kleidung | 11 → 15 | 8.598 → 108.652 | 24,8 → 26,5 |
-| optiker | 12 → 15 | 5.608 → 77.498 | 17,4 → 23,6 |
-| waschsalon | 12 → 21 | 12.644 → 125.113 | 22,2 → 26,6 |
 
 **Sparen ohne sichtbaren Verlust:** `build_shop_retail.py` wirft bei Regalware, Regalen, Blumeneimern und Sträußen alle Dreiecke weg, die niemand sehen kann (`unsichtbar`: Strahlen aus allen möglichen
 Blickrichtungen, auch von oben, weil man klettern kann). Neue Ware für Regale bekommt einen Namen aus `VORN`, von allen Seiten Sichtbares einen aus `RUNDUM`. Gestapelte Schachteln

@@ -59,9 +59,36 @@ Ab 5 m hat ein Halm ein Dreieck statt drei. Gemessen auf „hoch“ (`shot_wiese
 
 Dazu 28 MB Texturen und je Bild rund 0,1 ms Verwaltung. **Keine Bildrate gemessen**, hier läuft alles ohne Grafikkarte.
 
+## Parkbänke und Mülleimer
+
+Nach Fotos aus Köln gebaut (nur angesehen, kein Bild im Repo), Modelle in `tools/build_props.py`:
+
+| Modell | Was | Dreiecke |
+|---|---|---|
+| `bench_grid`, `bench_grid_red` | Gitterbank mit Wangen aus Flachstahl, dunkelgrün oder weinrot, steht ohne Sockel im Rasen | 1572 |
+| `litter` | silberner Straßeneimer auf Standfuß, schräge Haube mit Einwurf und Müllsack (ersetzt den alten orangen Eimer überall) | 2639 |
+| `litter_park` | grüner Parkeimer: Gitterkorb mit kegeliger Haube auf Betonplatte | 1600 |
+
+Das Gitter besteht nicht aus einzelnen Drähten: `gitter.gdshader` zeichnet sie auf zwei Lagen Flächen. UV in Metern; `x` ab 10 = Querdrähte, ab 20 = Gitter
+um einen Zylinder (ab 30 dessen senkrechte Drähte).
+
+**Wo sie stehen**, ohne Neubau der Welt (`WorldBuilder` mischt die Listen beim Laden in `placement["props"]`; wer Möbel sucht, liest deshalb
+`world.placement` und nie die Datei `placement.json`):
+
+- `tools/park_benches.py` → `data/park_benches.json`: 59 Bänke, 28 aus OpenStreetMap, 15 von Mapillary erkannt, 16 an Parkwegen erfunden.
+- `tools/litter_bins.py` → `data/litter_bins.json`: 214 Eimer (29 grün). 115 sind auf Straßenfotos zu sehen: Mapillary hatte 352 „Mülleimer“ erkannt, die
+  Ausschnitte sind einzeln angesehen, Hauscontainer und Fehlgriffe aussortiert (`tools/kiez/muelleimer-gesehen.json`, mit Modell). 86 kommen aus
+  OpenStreetMap, 11 neben Bänken sind erfunden, 2 hat die Regel des Weltbaus gesetzt. Von dessen 357 Eimern fallen 265 weg, weil in der Nähe ein echter
+  steht; 92 bleiben.
+
+Die Lage der Funde irrt um ein paar Meter, jeder rückt auf den nächsten freien Platz (am Bordstein bzw. neben dem Weg). Vor jeder Ladentür bleiben 2,6 m geradeaus frei (`DOOR_WAY`).
+
+**Nach jedem Neubau der Welt**: `park_benches.py`, `litter_bins.py`, `build_wiese.py`, dann `--import`. `check_wiesen` merkt veraltete Listen.
+
 ## Prüfen und ansehen
 
-- `tools/check_wiesen.gd` (7 s): kein Halm auf Weg, Gleis, Fahrbahn oder im Haus, Sitz auf dem Boden, Aufwand, Aufploppen, Tritte, Schalter.
+- `tools/check_wiesen.gd` (7 s): kein Halm auf Weg, Gleis, Fahrbahn oder im Haus, Sitz auf dem Boden, Aufwand, Aufploppen, Tritte, Schalter; Bänke und Eimer auf
+  dem richtigen Boden, nirgends drin.
 - `tools/shot_wiesen.gd`: feste Blicke bei Tag, Abend, Nacht und Regen; `--folge=6 --schritt=1` geht vorwärts, `--spur=1` legt eine Reifenspur.
 
 Offen: nur Standbilder und Bildfolgen gesehen. Wie der Wind in Bewegung wirkt, hat noch niemand live beurteilt.

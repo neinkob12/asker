@@ -113,7 +113,7 @@ func update(at: Vector3) -> bool:
 			if c["far_node"] != null:
 				(c["far_node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not best.is_empty() and running < ShopBalance.FRONT_THREADS:
-		best["task"] = WorkerThreadPool.add_task(_load_near.bind(best), false, "Ladenfronten")
+		best["task"] = PoolWait.add(_load_near.bind(best), "Ladenfronten")
 	if not fresh.is_empty():
 		var t0 := Time.get_ticks_usec()
 		_step(fresh)

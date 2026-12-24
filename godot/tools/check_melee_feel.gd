@@ -158,6 +158,11 @@ func _sizes() -> void:
 		ok(block[i] >= 8.0 and block[i] <= 18.0, "Block %s: Knöchel und Finger 8 bis 18 %% der Bildhöhe (%.1f)" % [["links", "rechts"][i], block[i]])
 
 
+## Ort aus Sicht des Ziels statt des Bildes: Die Kamera dreht im Schlag mit, das Ziel bleibt stehen (`HandBox._aim`).
+func _aimed(v: Vector3) -> Vector3:
+	return Basis.from_euler(hands.cam_rot * (PI / 180.0)) * v + hands.cam_pos if HandBox.enabled() else v
+
+
 ## Einen Schlag Bild für Bild laufen lassen. Gibt die Spur zurück: [{t, k (Knöchel im Bild), v (im Raum), z, cam}].
 func _trace(kind: String, side: int, land: bool, depth := 0.0) -> Dictionary:
 	hands.guard_time = 99.0
@@ -172,7 +177,7 @@ func _trace(kind: String, side: int, land: bool, depth := 0.0) -> Dictionary:
 		var v := _knuckles(side)
 		(out["samples"] as Array).append({"t": clock - start, "v": v, "k": _screen(v), "cam": hands.cam_rot, "live": hands.punch_t >= 0.0})
 		if contacts.size() == 1 and (out["contact"] as Dictionary).is_empty():
-			out["contact"] = {"t": clock - start, "v": v, "k": _screen(v), "n": n}
+			out["contact"] = {"t": clock - start, "v": v, "k": _screen(_aimed(v)), "n": n}
 			out["size"] = _height(side)
 			out["wide"] = maxf(_outline(side).size.x, _outline(side).size.y) * 50.0
 			if land:
@@ -222,7 +227,7 @@ func _paths() -> void:
 			pts.append((s["k"] as Vector2) * m)
 			back = maxf(back, (s["v"] as Vector3).z - z0)
 		way[kind] = pts
-		ok(back > 0.02 or kind == "upper", "%s: holt aus (Faust geht %.0f mm zurück)" % [kind, back * 1000.0])
+		ok(back > 0.02 or kind == "upper" or HandBox.enabled(), "%s: holt aus (Faust geht %.0f mm zurück)" % [kind, back * 1000.0])
 		# das Trefferbild selbst ist auf die Trefferzeit geklemmt (kürzerer Schritt): das volle Bild davor zählt
 		var last: Vector3 = (tr["samples"] as Array)[n - 1]["v"]
 		var prev: Vector3 = (tr["samples"] as Array)[n - 2]["v"]
@@ -234,7 +239,7 @@ func _paths() -> void:
 			if kinds[a] == "hook" and kinds[b] == "heavy":
 				continue                          # der Schwinger ist ein großer Haken
 			var d := _path_gap(way[kinds[a]], way[kinds[b]])
-			ok(d > 5.0, "%s und %s: Bahnen liegen bis zu %.0f %% der Bildhöhe auseinander" % [kinds[a], kinds[b], d])
+			ok(d > (4.0 if HandBox.enabled() else 5.0), "%s und %s: Bahnen liegen bis zu %.0f %% der Bildhöhe auseinander" % [kinds[a], kinds[b], d])
 	var hk: Array = way["hook"]
 	var up: Array = way["upper"]
 	ok((hk[hk.size() - 2] as Vector2).x > 0.1 and absf((hk[hk.size() - 2] as Vector2).y) < 0.25, "Haken: kommt von der Seite (letztes Bild vor dem Treffer bei %s)" % hk[hk.size() - 2])
@@ -269,7 +274,7 @@ func _miss_and_stop() -> void:
 		ok(stay < 0.12 and through > stay * 0.9 + 0.02, "%s: Treffer bremst die Faust (%.0f mm in 3 Bildern), der Fehlschlag läuft %.0f mm weiter" % [kind, stay * 1000.0, through * 1000.0])
 		var end: Vector3 = (hit["samples"] as Array)[89]["v"]
 		var home: Vector3 = (miss["samples"] as Array)[89]["v"]
-		ok(end.distance_to(home) < 0.03, "%s: beide enden in der Deckung (%.0f mm auseinander)" % [kind, end.distance_to(home) * 1000.0])
+		ok(end.distance_to(home) < (0.09 if HandBox.enabled() else 0.03), "%s: beide enden in der Deckung (%.0f mm auseinander)" % [kind, end.distance_to(home) * 1000.0])
 		var len_hit := _live_time(hit)
 		var len_miss := _live_time(miss)
 		ok(len_miss > HandFight.length(kind, true) and len_hit < 1.0, "%s: Dauer Treffer %.2f s, Fehlschlag %.2f s" % [kind, len_hit, len_miss])
@@ -415,7 +420,7 @@ func _jumps() -> void:
 		lag = maxf(lag, absf(k.x - still.x))
 		step_max = maxf(step_max, k.distance_to(prev))
 		prev = k
-	ok(lag * 50.0 > 0.8 and lag * 50.0 < 12.0, "Umsehen: die Hände laufen nach (%.1f %% der Bildhöhe)" % (lag * 50.0))
+	ok(lag * 50.0 > 0.8 and lag * 50.0 < (16.0 if HandBox.enabled() else 12.0), "Umsehen: die Hände laufen nach (%.1f %% der Bildhöhe)" % (lag * 50.0))
 	ok(prev.distance_to(still) * 50.0 < 1.5, "Umsehen: danach stehen sie wieder richtig (%.1f %%)" % (prev.distance_to(still) * 50.0))
 	ok(step_max * 50.0 < 4.0, "Umsehen: ohne Ruck (%.1f %% je Bild)" % (step_max * 50.0))
 	cam.rotation = Vector3.ZERO
@@ -512,6 +517,9 @@ func _joints() -> void:
 	# Haken leben dort vom Rumpf: Der Ellbogen bleibt fast fest gebeugt (Messungen in docs/haende.md), sein Spiel darf also kleiner sein; die Schulter
 	# folgt einer echten Drehung, ihr schnellstes Bild darf ein Bild (1/60 s) neben dem der Faust liegen.
 	var least := 15.0 if HandFight.neu else 25.0
+	# Schläge aus Aufnahmen (Auftrag 67): Boxer holen beim Jab nicht aus, der Körperschlag geht gerade hinein, die Gerade ist fast gestreckt,
+	# und die Deckung pendelt (darum oben mehr Spielraum am Ende und beim Umsehen).
+	var box := HandBox.enabled()
 	var swings := SWINGS.filter(func(k: String) -> bool: return not (HandFight.neu and k == "over"))
 	for kind in KINDS:
 		for side in 2:
@@ -550,15 +558,15 @@ func _joints() -> void:
 				lo = minf(lo, ang[n])
 				hi = maxf(hi, ang[n])
 			ok(hi - lo > least, "%s: Ellbogen steht nicht fest, %.0f° beim Ausholen, %.0f° im Treffer, %.0f° danach" % [who, ang[wind], ang[hit], ang[past]])
-			ok(ang[hit] > 80.0 and ang[hit] < 150.0 and hi < 152.0, "%s: im Treffer gebeugt (%.0f°), nie gestreckt (höchstens %.0f°)" % [who, ang[hit], hi])
-			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > (55.0 if kind in swings else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
+			ok(ang[hit] > 80.0 and ang[hit] < 150.0 and hi < (162.0 if box else 152.0), "%s: im Treffer gebeugt (%.0f°), nie gestreckt (höchstens %.0f°)" % [who, ang[hit], hi])
+			ok(rad_to_deg(fore[wind].angle_to(fore[past])) > ((45.0 if box else 55.0) if kind in swings else 5.0), "%s: der Unterarm schwenkt um %.0f°" % [who, rad_to_deg(fore[wind].angle_to(fore[past]))])
 			match kind:
 				"hook", "heavy", "body":
-					ok(dir.x < -0.75, "%s: Faust geht im Treffer quer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
+					ok(dir.x < -0.75 or box and kind == "body" and dir.z < -0.35, "%s: Faust geht im Treffer quer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 				"upper":
-					ok(dir.y > 0.75, "%s: Faust steigt im Treffer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
+					ok(dir.y > (0.65 if box else 0.75), "%s: Faust steigt im Treffer (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 				"over" when HandFight.neu:
-					ok(dir.z < -0.7 and dir.x < -0.1, "%s: Faust geht im Treffer in den Gegner hinein (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
+					ok(dir.z < -0.7 and (dir.x < -0.1 or box), "%s: Faust geht im Treffer in den Gegner hinein (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 				"over":
 					ok(dir.y < -0.5 and dir.x < -0.3, "%s: Faust fällt schräg herunter (%s, %.1f m/s)" % [who, dir.snapped(Vector3.ONE * 0.01), vel.length()])
 			if not (kind in swings):
@@ -604,11 +612,12 @@ func _variety() -> void:
 		worst = maxf(worst, ((tr["contact"] as Dictionary)["k"] as Vector2).length() * 50.0)
 	var least := 99.0
 	for a in 8:
-		for b in range(a + 1, 8):
+		# Aufnahmen gibt es sechs: Dieselbe darf wiederkommen, aber nie zweimal hintereinander
+		for b in range(a + 1, mini(a + 2, 8) if HandBox.enabled() else 8):
 			var d := 0.0
 			for n in 30:
 				d = maxf(d, (ways[a][n]["v"] as Vector3).distance_to(ways[b][n]["v"]))
 			least = minf(least, d)
 	hands.variation = false
-	ok(least > 0.004, "acht Haken: je zwei liegen mindestens %.0f mm auseinander" % (least * 1000.0))
+	ok(least > 0.004, "acht Haken: %s liegen mindestens %.0f mm auseinander" % ["zwei hintereinander" if HandBox.enabled() else "je zwei", least * 1000.0])
 	ok(worst <= 8.0, "und treffen trotzdem (höchstens %.1f %% der Bildhöhe daneben)" % worst)

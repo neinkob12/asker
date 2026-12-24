@@ -1,108 +1,79 @@
 class_name RoomFahrrad
 extends RefCounted
-## Fahrradladen (Auftrag 64): Räder in einer Reihe, an der Wand und im Montageständer, Werkbank mit Schraubstock unter der Werkzeugwand,
-## Laufräder und Reifen, Helme, Klingeln, Lichter, Schlösser, Kompressor und Ölflecken. Modelle: tools/shopretail_technik.py.
+## Fahrradladen (Auftrag 64, nach Grundriss seit Auftrag 67): Räder in einer Reihe und an der Wand, hinten die Werkstatt mit Werkbank, Lochwand und Rad im
+## Montageständer, Zubehör in Metallregalen, Helme. Warenfächer: 0 Klingel, 1 Fahrradlicht, 2 Fahrradschloss, 3 Flickzeug.
+
+@warning_ignore_start("integer_division")
 
 const PAINT := [Color(0.16, 0.36, 0.5), Color(0.62, 0.16, 0.13), Color(0.2, 0.4, 0.28), Color(0.78, 0.56, 0.2), Color(0.17, 0.18, 0.2), Color(0.78, 0.75, 0.68), Color(0.45, 0.62, 0.66)]
-const ROWS := {0: ["klingelreihe", "lichtreihe", "klingelreihe", "oelreihe"], 2: ["schlauchreihe", "flickreihe", "schlauchreihe", "oelreihe"]}
+const BIKES := ["rad_holland", "rad_diamant", "rad_kind"]
+const LOOKS := [["#a9a79c", "#2b5a3c", "#6b6b6a", "linoleum", "#46362a"], ["#93a698", "#8f4426", "#8a6f50", "dielen", "#2f4a38"], ["#a5aeb8", "#2a4d78", "#7d7c78", "terrazzo", "#5a3f2a"]]
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := RoomKit.width(5.8)
-	var d := RoomKit.depth(6.4)
-	var h := ShopBalance.ROOM_HEIGHT
-	var b := RoomBatch.new()
-	var m := ShopModels.new(b)
-	m.worn = 0.65
-	var st := []
-	var sp := []
-	var v := rng.randi() % 3
-	var wall_c: Color = [Color(0.66, 0.65, 0.6), Color(0.5, 0.58, 0.52), Color(0.56, 0.6, 0.66)][v]
-	var acc: Color = [Color(0.16, 0.36, 0.24), Color(0.56, 0.26, 0.14), Color(0.16, 0.3, 0.48)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [6, Color(0.34, 0.34, 0.35), Color(0.46, 0.46, 0.47), Color(0.2, 0.2, 0.21), 0.5],
-		"wall": [13, wall_c, wall_c.darkened(0.3), acc, 0.3, 1.0],
-		"ceil": [0, Color(0.72, 0.71, 0.68), Color.WHITE, Color.WHITE, 1.0]}, rng)
-	m.corners(w, d, h)
-	var left := -w / 2.0 + 0.005
-	var right := w / 2.0 - 0.005
-	var back := -d / 2.0 + 0.005
+	var L := RoomLayout.new(root, rng, rng.randf_range(0.45, 0.58), Vector3(5.8, 6.4, 3.1))
+	var v := L.style
+	var k: Array = LOOKS[v % LOOKS.size()]
 	var c0 := rng.randi() % PAINT.size()
-	var kinds := ["rad_holland", "rad_diamant", "rad_kind"]
+	RetailProps.look(L, Color(k[0]), Color(k[2]), k[3], {"accent": Color(k[1]).lerp(accent, 0.1)})
+	var along := L.mod(1.9, 0.66, func(R: RoomLayout, _l: float) -> void:
+		var kind: String = BIKES[R.rng.randi() % 2]
+		R.m.put(kind, Vector3(0, 0, 0.34), PI / 2.0, {"tint": PAINT[R.rng.randi() % PAINT.size()], "solid": true})
+		R.m.put("radhaken", Vector3(0, 2.2, 0.004))
+		R.m.put("radschiene", Vector3(0, 1.466, 0.004))
+		R.m.put(BIKES[R.rng.randi() % 2], Vector3(0, 1.46, 0.32), PI / 2.0, {"tint": PAINT[R.rng.randi() % PAINT.size()], "shadow": false})
+		R.spot(0.66, 0.5), {"h": 2.6, "front": 0.65, "max": 2, "w": 3.0, "name": "wandraeder"})
+	RetailProps.one_of(L, [along.merged({"near": L.door, "tags": ["seite"], "front": 0.4}, true)])      # zuerst: Räder an der Wand neben der Tür
+	var c := L.counter({"len": Vector2(1.6, 2.4), "back": 0.14, "face": "holz", "front": Color(k[4]), "top": "holz", "where": {"hinten": 0.2, "seite": 0.6, "schraeg": 1.5, "quer": 6.0}})
+	L.sign(title, Color(k[1]).darkened(0.3), Color(0.94, 0.9, 0.78), "blech", 2.4)
+	if c != null:
+		c.items([{"key": "werkbank_kram", "yaw": 0.3, "opt": {"scale": 0.75}}, {"key": "schachteln"}])
+		c.back([L.mod(0.74, 0.12, func(R: RoomLayout, _l: float) -> void: R.m.put("wandrad_%d" % (R.rng.randi() % 2), Vector3(0, 1.75, 0.004)), {"y": 1.35, "h": 2.15, "max": 3}), L.piece("schlosswand", {"at": 1.7, "max": 1})])
+		c.lamps("lampe_schirm", 1, Rooms.WARM, 0.8, 3.8, {"tint": Color(k[1])})
 
-	# Reihe links: drei Räder, dahinter hängen zwei an der Wand
-	for i in 3:
-		var z := -1.0 + i
-		var kind: String = kinds[(i + v) % 3]
-		m.put(kind, Vector3(-w / 2.0 + (1.02 if kind != "rad_kind" else 0.86), 0.0, z), PI / 2.0, {"tint": PAINT[(c0 + i * 2) % PAINT.size()], "solid": true})
-		sp.append({"pos": Vector3(maxf(-0.8, left + 2.25), 0.0, z), "yaw": -PI / 2.0, "act": "browse"})
-	for i in 2:
-		var z := -0.75 + i * 1.95
-		m.put("radhaken", Vector3(left, 2.24 if i == 0 else 2.18, z - 0.02), PI / 2.0)
-		m.put("radschiene", Vector3(left, 1.466, z), PI / 2.0)
-		m.put("rad_diamant" if i == 0 else "rad_holland", Vector3(left + 0.32, 1.46, z), 0.0 if i == 0 else PI, {"tint": PAINT[(c0 + 1 + i * 2) % PAINT.size()], "shadow": false})
+	var row := func(n: int) -> Dictionary:      # Räder stehen nebeneinander, Vorderrad zur Wand; darüber hängt eins
+		return L.mod(n * 0.62, 1.86, func(R: RoomLayout, _l: float) -> void:
+			for i in n:
+				var kind: String = BIKES[(i + v) % 3]
+				R.m.put(kind, Vector3((i - (n - 1) * 0.5) * 0.62, 0, 0.98 if kind != "rad_kind" else 0.72), PI + 0.06 * (i % 2), {"tint": PAINT[(c0 + i * 2) % PAINT.size()], "solid": true})
+			R.spot(1.86, 0.45), {"h": 1.25, "front": 0.6, "max": 1, "name": "raeder"})
+	RetailProps.one_of(L, [along], {"quiet": true})
+	RetailProps.one_of(L, [row.call(4), row.call(3), row.call(2)])
 
-	# Theke
-	var cz := RoomKit.from_back(-2.2, 6.4)
-	var reg := m.counter(Vector3(-0.4, 0.0, cz), 2.2, "holz", Color(0.44, 0.33, 0.22), "holz")
-	m.register(reg)
-	m.put("werkbank_kram", Vector3(-0.72, 1.0, cz - 0.08), 0.3, {"scale": 0.8})
-	m.put("schild_reparatur", Vector3(-0.4, 0.72, cz + 0.326))
-
-	# Rückwand: Laufräder und Reifen über der Theke
-	for i in 4:
-		m.put("wandrad_%d" % (i % 2), Vector3(-2.3 + i * 0.74, 1.95, back))
-
-	# Werkstatt hinten rechts
-	var wb := Vector3(w / 2.0 - 1.0, 0.0, back + 0.36)
-	m.put("werkbank", wb, 0.0, {"solid": true})
-	m.put("lochwand", Vector3(wb.x, 1.58, back))
-	m.put("schraubstock", wb + Vector3(-0.68, 0.9, 0.17), 0.0)
-	m.put("werkbank_kram", wb + Vector3(0.12, 0.9, 0.04), 0.0)
-	m.put("lampe_schirm", Vector3(wb.x, h, back + 0.75))
-	var bx := w / 2.0 - 1.12
-	m.put("rad_diamant", Vector3(bx, 0.45, -1.22), PI / 2.0, {"tint": PAINT[(c0 + 5) % PAINT.size()], "shadow": false})
-	m.put("montagestaender", Vector3(bx - 0.28, 0.0, -1.44), -PI / 2.0, {"solid": true})
-	m.put("oelfleck_0", Vector3(bx - 0.1, 0.0, -1.0), 0.6, {"shadow": false})
-	m.put("oelfleck_1", Vector3(-0.35, 0.0, 0.95), 2.0, {"shadow": false})
-	m.put("kompressor", Vector3(w / 2.0 - 0.36, 0.0, -0.78), PI / 2.0, {"solid": true})
-	m.put("standpumpe", Vector3(-1.62, 0.0, 2.35), 0.5)
-	m.put("standpumpe", Vector3(-1.98, 0.0, 2.5), -0.2)
-
-	# Regale rechts
-	for e: Array in [[0, 0.5, 1.5], [2, 2.2, 1.4]]:
-		var z := float(e[1])
-		_shelf(m, Vector3(right, 0.0, z), ROWS[e[0]], rng)
-		RoomProps2.station(st, Vector3(w / 2.0 - 0.2, 0.0, z), -PI / 2.0, 0.22, e[2], 1.75, e[0])
-		RoomProps2.spot(sp, Vector3(w / 2.0 - 0.2, 0.0, z), -PI / 2.0, 0.22, 0.6)
-	m.put("schlosswand", Vector3(right, 2.0, 1.35), -PI / 2.0)
-
-	# Helmständer
-	var hp := Vector3(minf(1.2, RoomKit.door_x() - 0.85) if RoomKit.door_x() > 0.4 else 1.2, 0.0, 1.8)
-	m.put("helmstaender", hp, 0.0, {"solid": true})
-	for i in 12:
-		var ring := i / 4
-		var a := PI / 2.0 * (i % 4) + 0.785 * (ring % 2)
-		var at := hp + Vector3(0.2 * sin(a), 0.655 + ring * 0.4, 0.2 * cos(a))
-		m.put("helm_%d" % (0 if ring != 1 else 1), at, a, {"tint": PAINT[(i * 3 + c0) % PAINT.size()]})
-	RoomProps2.station(st, hp, 0.0, 0.25, 0.6, 1.6, 1)
-	RoomProps2.spot(sp, hp, 0.0, 0.25, 0.6)
-
-	# Vorn: Reifenstapel, Aufsteller, Plakate, Uhr, Name
-	m.put("kreide_fahrrad", Vector3(left, 1.7, 2.45), PI / 2.0)
-	m.put("plakat_08", Vector3(right, 1.55, -0.62), -PI / 2.0)
-	m.put("uhr_1", Vector3(right, 2.5, -0.62), -PI / 2.0)
-	m.put("feuerloescher", Vector3(right, 1.2, -1.95), -PI / 2.0)
-	m.put("muelleimer", Vector3(0.62, 0.0, back + 0.28), 0.0, {"solid": true})
-	RetailProps.title(root, m, title, Vector3(-1.2, 2.62, back + 0.02), acc.darkened(0.25), Color(0.94, 0.9, 0.78), "blech", 0.0, 2.2)
-
-	for i in 3:
-		m.lamp(root, "lampe_roehre", Vector3(0.0, h, -d / 3.0 + i * d / 3.0), Color(1.0, 0.95, 0.86), 1.5, 6.5, {}, 0.0)
-	m.commit(root)
-	b.commit(root)
-	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(-0.6, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
-
-
-## Metallregal mit fertigen Reihen, unten Schläuche und Flickzeug.
-static func _shelf(m: ShopModels, pos: Vector3, rows: Array, rng: RandomNumberGenerator) -> void:
-	RetailProps.rack(m, "regal_metall", pos, -PI / 2.0, [[rows[0]], [rows[1]], [rows[2]], [rows[3]]], rng)
+	# Werkstatt weit hinten: Werkbank mit Lochwand, davor ein Rad im Montageständer
+	RetailProps.one_of(L, [L.mod(1.86, 0.7, func(R: RoomLayout, _l: float) -> void:
+		RetailProps.flush(R.m, "werkbank", Vector3(0, 0, 0.02), {"solid": true})
+		R.m.put("lochwand", Vector3(0, 1.58, 0.004))
+		R.m.put("schraubstock", Vector3(-0.68, 0.9, 0.52))
+		R.m.put("werkbank_kram", Vector3(0.12, 0.9, 0.38))
+		R.m.put("schild_reparatur", Vector3(0, 2.2, 0.004)), {"h": 2.32, "front": 0.7, "far": L.door, "name": "werkbank"})])
+	RetailProps.one_of(L, [L.mod(1.75, 1.18, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("rad_diamant", Vector3(0, 0.45, 0.7), PI / 2.0, {"tint": PAINT[(c0 + 5) % PAINT.size()], "shadow": false})
+		R.m.put("montagestaender", Vector3(-0.28, 0.0, 0.48), -PI / 2.0, {"solid": true})
+		R.b.solid(Vector3(1.6, 1.2, 0.3), Vector3(0, 0.8, 0.7)), {"h": 1.6, "front": 0.4, "far": L.door, "name": "montage"})])
+	var rack := func(rows: Array, ware: int) -> Dictionary:
+		return L.piece("regal_metall", {"rack": rows, "ware": ware, "look": 0.6, "front": 0.7, "h": 1.95, "w": 2.0, "max": 1, "name": "zubehoer %d" % ware})
+	RetailProps.one_of(L, [rack.call([["oelreihe"], ["klingelreihe"], ["klingelreihe"], ["lichtreihe"]], 0)])
+	RetailProps.one_of(L, [rack.call([["schlauchreihe"], ["flickreihe"], ["flickreihe"], ["oelreihe"]], 3), RetailProps.boards(L, ["flickreihe", "schlauchreihe", "flickreihe"], 0.8, 0.4, {"ware": 3, "look": 0.6, "front": 0.6, "max": 1})])
+	RetailProps.one_of(L, [L.mod(1.32, 0.3, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("schlosswand", Vector3(0, 1.2, 0.004))
+		R.m.put("schlosswand", Vector3(0, 1.65, 0.004))
+		RetailProps.flush(R.m, "bank_holz", Vector3(0, 0, 0.01), {"solid": true})
+		R.m.put("standpumpe", Vector3(0.3, 0.46, 0.15), 0.4)
+		R.station(2, 1.2, 0.3, 1.0, 1.35)
+		R.spot(0.35, 0.6), {"h": 2.05, "front": 0.7, "name": "schloesser"})])
+	var helmets := L.mod(0.62, 0.62, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("helmstaender", Vector3(0, 0, 0.31), 0.0, {"solid": true})
+		for i in 12:
+			var ring := i / 4
+			var a := PI / 2.0 * (i % 4) + 0.785 * (ring % 2)
+			R.m.put("helm_%d" % (0 if ring != 1 else 1), Vector3(0.2 * sin(a), 0.655 + ring * 0.4, 0.31 + 0.2 * cos(a)), a, {"tint": PAINT[(i * 3 + c0) % PAINT.size()]})
+		R.spot(0.62, 0.55), {"h": 1.9, "max": 1, "name": "helme"})
+	L.islands([helmets], {"n": 1, "aisle": 0.7})
+	L.walls_with([along, rack.call([["lichtreihe"], ["oelreihe"], ["lichtreihe"], ["klingelreihe"]], 1), L.piece("kompressor", {"max": 1, "front": 0.3}), L.piece("muelleimer", {"max": 1, "front": 0.0}), L.piece("pflanze_bogenhanf", {"max": 1, "front": 0.0, "w": 0.4}),
+		L.piece("kartonstapel", {"max": 1, "front": 0.2, "w": 0.7})], {"gap": 0.12, "share": 0.95})
+	L.window([L.mod(1.8, 0.66, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("rad_holland", Vector3(0, 0, -0.34), PI / 2.0, {"tint": PAINT[(c0 + 3) % PAINT.size()], "solid": true}), {"h": 1.15, "max": 1}), L.mod(0.6, 0.36, func(R: RoomLayout, _l: float) -> void: R.m.put("pflanze_bogenhanf", Vector3(0, 0, -0.18), 0.0, {"solid": true}), {"h": 0.75})])
+	L.hang([L.piece("kreide_fahrrad", {"at": 1.7, "max": 1}), L.piece("plakat_08", {"at": 1.6, "max": 1}), L.piece("uhr_1", {"at": 2.3, "max": 1}), L.piece("wandrad_0", {"at": 1.9, "max": 2}), L.piece("feuerloescher", {"at": 1.2, "max": 1}), L.piece("zeiten_1", {"at": 1.6, "max": 1})], 7, 0.2)
+	L.lamps({"key": "lampe_roehre", "n": 3, "more": 1, "each": 8.0, "color": Color(1.0, 0.95, 0.86), "energy": 1.4, "reach": 6.5})
+	return L.finish()

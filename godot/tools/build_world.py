@@ -50,6 +50,7 @@ from check_placement import CAR_SIZE, POLES, RADIUS as FURN_RADIUS  # noqa: E402
 from stops import TRAM_REAR, TRAM_FRONT, build_stops, long_rails, stop_span, straighten_stop  # noqa: E402
 from meshkit import Soup  # noqa: E402
 import facade_geo as fg  # noqa: E402
+import passage  # noqa: E402
 import street_dress  # noqa: E402
 import street_known  # noqa: E402
 import verges  # noqa: E402
@@ -1600,7 +1601,7 @@ def build_placement(data, plaza, walk, walkable, building_polys, tree_rng, stops
                           for p in (to_poly(w) for w in data["water"])]
     placement["stops"] = {"platforms": stops["platforms"], "wires": stops["wires"], "masts": stops["masts"],
                           "taken": stops["taken"], "solids": stops["solids"], "boards": stops["boards"], "names": stops["names"],
-                          "aprons": stops["aprons"], "stairs": stops["stairs"], "displays": stops["displays"]}
+                          "aprons": stops["aprons"], "stairs": stops["stairs"], "displays": stops["displays"], "lamps": stops["lamps"]}
     return placement
 
 
@@ -1688,7 +1689,11 @@ def main():
                           + [to_poly(g).buffer(1.0) for g in data["green"]]
                           + [Polygon(list(zip(p[0::2], p[1::2]))).buffer(12) for p in stops["platforms"] + stops["aprons"]]
                           + [box(-60.0, -100.0, 50.0, 60.0), box(*CHURCH_SQUARE)])
-    build_walkable(walk.intersection(streets), unary_union(building_polys + [solid_burg]), unary_union([blocked] + trunks), 20.0)
+    ground = build_walkable(walk.intersection(streets), unary_union(building_polys + [solid_burg]), unary_union([blocked] + trunks), 20.0)
+    # Durchgang (passage.py): Was eine Gasse von 0,9 m schließt, kommt weg. Zuletzt, damit sich sonst nichts verschiebt.
+    shut = passage.blocking(ground, passage.fixed_shapes(placement, placement["stops"], car_rect), placement["props"])
+    print("  Durchgang 0,9 m: entfernt " + (", ".join(f"{placement['props'][k]['model']} ({placement['props'][k]['x']}, {placement['props'][k]['y']})" for k in shut) or "nichts"))
+    placement["props"] = [q for k, q in enumerate(placement["props"]) if k not in shut]
     print("Pruefung")
     from check_placement import check, report
     problems = check(placement, data, walk, track, building_polys, to_poly)

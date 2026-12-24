@@ -30,6 +30,11 @@ var net: TrafficNet
 var sim: TrafficSim
 var enabled := false
 var bus_pax: TrafficBusPax                # Fahrgäste an den Bushaltestellen (Auftrag 56)
+const SHOT_AT_PACE := 1.4                 # Auftrag 67: so viel schneller fährt, wer beschossen wurde
+const PANIC_BRAKE := 7.0                  # m/s²: ein getroffener Fahrer steigt voll auf die Bremse
+const PANIC_TIME := 0.7                   # frühestens so lange nach dem Treffer springt jemand heraus (s)
+var bodies_out: Array[int] = []           # Kennungen der Toten, die aus Autos gezogen wurden (Auftrag 67, für Prüfungen)
+var _shaken := {}                         # Fahrzeug-Kennung -> {veh, t, from}: getroffen, die Überlebenden wollen heraus
 var hail: RideHail                        # Fahrdienste mit Fahrgästen (Auftrag 66)
 var bodies: Dictionary = {}               # Fahrzeug-Kennung -> TrafficBody
 var stats := {"driver_out": 0, "rammed": 0, "run_over": 0, "honks": 0}
@@ -147,6 +152,7 @@ func _physics_process(delta: float) -> void:
 			sim.drive_some(sim.work_left())
 	_handle_events()
 	_release_hazards()
+	_tick_shaken(delta)
 	_sync_bodies()
 	var alpha := clampf(_acc / B.STEP, 0.0, 1.0)
 	for id in bodies:
@@ -403,7 +409,7 @@ func _bodies_allowed(me: Vector2) -> Dictionary:
 		var d := v.pos.distance_to(me)
 		var has_body: bool = v.node != null and is_instance_valid(v.node)
 		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
-		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency():
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency() or v.alarm:
 			out[v] = true
 		else:
 			order.append([d, v])
@@ -444,6 +450,8 @@ func _handle_events() -> void:
 				v.node = null
 			"honk":
 				_honk(v)
+			"bump":                                 # ohne Fahrer auf den Vordermann gerollt (Auftrag 67)
+				Sfx.play_at("hit", _xf_of(v) * Vector3(0.0, 0.6, -v.hl), -4.0)
 	sim.events.clear()
 
 
@@ -477,6 +485,78 @@ func brake_hit(v: TrafficVeh, hold := 6.0, honk := true, decel := 8.5) -> void:
 	_hazard_until[v] = sim.time + hold + v.speed / decel
 	if honk:
 		_honk(v)
+
+
+## Gefahr im Bus (Auftrag 67, `traffic_bus_alarm.gd`): zügig bremsen, auch auf der Strecke die Türen auf. Lebt der Fahrer, geht es nach
+## `BUS_ALARM_WAIT` Sekunden weiter; ein herrenloser Bus rollt aus und bleibt liegen. Jeder weitere Schuss verlängert das Warten.
+func bus_alarm(v: TrafficVeh) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	v.alarm = true
+	v.hazard = true
+	_hazard_until.erase(v)                   # der Warnblinker gehört jetzt dem Alarm
+	if v.state == "wreck":
+		return
+	if v.speed > 0.3:
+		v.halt = B.BUS_ROLL_OUT if v.no_driver else maxf(v.halt, B.BRAKE_BUS)
+		v.halt_hold = B.BUS_ALARM_WAIT
+	elif v.no_driver:
+		sim.wreck(v)
+	elif v.state == "dwell":
+		v.dwell = maxf(v.dwell, B.BUS_ALARM_WAIT)
+	else:
+		hit_stop(v, B.BUS_ALARM_WAIT, false)
+		_hazard_until.erase(v)
+
+
+## Der Fahrer lässt den Bus stehen und rennt durch die vordere Tür hinaus (verletzt, Auftrag 67).
+func bus_driver_leaves(body: TrafficBody, from: Vector3) -> void:
+	var t: Node3D = body.transit
+	var state: Dictionary = (t.driver_state as Dictionary).duplicate()
+	if t.riders == null or not t.riders.send_out(t.driver_seed(), t.driver_seat(), state):
+		bus_pax.fled(t.driver_seed(), _bus_front_door(body), from)
+	t.leave_driver()
+	body.veh.no_driver = true
+	stats["driver_out"] += 1
+	bus_alarm(body.veh)
+
+
+## Der Spieler setzt sich ans Steuer (Auftrag 67). Der begehbare Wagen zieht mit allem, was darin ist, in ein fahrbares Auto um
+## (`bus_vehicle.gd`), aus dem Verkehr verschwindet der Bus. Sitzt noch jemand am Steuer, wird er herausgezogen und steht draußen: ob er
+## flieht oder sich wehrt, entscheidet der Autoraub (`traffic_driver_out`).
+func take_bus(body: TrafficBody) -> Node3D:
+	var v := body.veh
+	if v == null or not sim.vehicles.has(v) or body.transit == null:
+		return null
+	var xf := body.global_transform
+	var cabin: Node3D = body.transit
+	var info := {"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind, "velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed}
+	if cabin.has_driver():
+		_driver_out(v, false, xf)
+	var pl: Node = game.get("player")
+	if pl != null and pl.get("ride") != null:
+		pl.get("ride").leave(false)
+	var gone: Array[RID] = [body.get_rid()]
+	body.collision_layer = 0
+	body.alarm.queue_free()
+	body.alarm = null
+	body.transit = null
+	held_drivers.erase(v.id)
+	bodies.erase(v.id)
+	v.node = null
+	sim.remove_vehicle(v, "hijack")
+	var bus: Node3D = game.spawn_vehicle(v.model, v.paint, xf, info["velocity"], gone, cabin)
+	body.queue_free()
+	bus.set_meta("stolen_from", "traffic")
+	stats["bus_taken"] = int(stats.get("bus_taken", 0)) + 1
+	game.enter_vehicle(bus)
+	Events.send("vehicle_entered", {"vehicle": bus, "source": "traffic", "first_time": true, "info": info})
+	return bus
+
+
+## Punkt auf der Straße neben der vorderen Tür.
+func _bus_front_door(body: TrafficBody) -> Vector3:
+	return body.global_transform * Vector3(body.veh.hw + 0.8, 0.1, _bus_door_z(body, 0))
 
 
 func _release_hazards() -> void:
@@ -549,7 +629,7 @@ func _check_contacts() -> void:
 	var impact: Node = get_tree().get_first_node_in_group("impact_player") if is_inside_tree() else null
 	var down: bool = impact != null and impact.player_is_down()
 	for v: TrafficVeh in sim.vehicles.duplicate():
-		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > 100.0:
+		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > maxf(100.0, pow(v.hl + 4.0, 2.0)):
 			continue
 		if down and v.halt > 0.0:
 			continue                             # der ihn gerade getroffen hat, bremst schon: kein zweiter Treffer
@@ -610,7 +690,7 @@ func _check_rams(cv: Node3D) -> void:
 	pd = pd.normalized()
 	var pp := Vector2(cv.global_position.x, cv.global_position.z)
 	for v: TrafficVeh in sim.vehicles:
-		if v.state == "wreck" or v.pos.distance_squared_to(pp) > 100.0:
+		if v.state == "wreck" or v.pos.distance_squared_to(pp) > maxf(100.0, pow(v.hl + size.z * 0.5 + 3.0, 2.0)):
 			continue
 		# Räder und Roller schon kurz vor der Berührung und auch im Schritttempo (Auftrag 65): Ihr Kasten hielte das Auto sonst fest
 		var light: bool = v.kind in B.TWO_WHEELERS
@@ -666,10 +746,15 @@ func take_over(body: TrafficBody) -> Dictionary:
 		"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, "siren": v.siren, "crew": v.crew, "hail": v.hail,
 	}
+	if v.glass != null and v.glass.damaged() and (v.glass.level() > 0 or not v.glass.spats.is_empty()):
+		info["glass"] = v.glass.capture()              # Auftrag 67: Einschüsse bleiben in der Scheibe
+		if not blood_shown():
+			(info["glass"] as Dictionary).erase("blood")
 	if v.is_emergency():
 		_crew_out(v, "theft", xf)
 	else:
 		_driver_out(v, false, xf)
+	_pull_out_dead(v, body, xf)
 	bodies.erase(v.id)
 	v.node = null
 	sim.remove_vehicle(v, "hijack")
@@ -695,6 +780,8 @@ func burn_out(body: TrafficBody) -> Dictionary:
 		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw, "hail": v.hail,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
+	if v.kind == "bus" and body.transit != null and body.transit.riders != null:
+		empty_bus(body, body.global_position)        # wer noch drin ist, kommt im letzten Moment hinaus (Auftrag 67)
 	held_drivers.erase(v.id)
 	bodies.erase(v.id)
 	v.node = null
@@ -711,6 +798,16 @@ func evacuate(body: TrafficBody, count: int, from: Vector3) -> Array:
 	if v == null or not sim.vehicles.has(v):
 		return out
 	var held := held_drivers.has(v.id)
+	if v.kind == "bus" and body.transit != null and body.transit.riders != null and body.transit.riders.active:
+		# Die Leute darin rennen selbst durch die Türen (Auftrag 67), der Fahrer auch
+		for r: Dictionary in body.transit.riders.recs:
+			if r["mode"] != "dead":
+				out.append(r)
+		if body.transit.has_driver():
+			out.append(body.transit.driver_state)
+			body.alarm.flee_driver()
+		body.alarm.alarm(from)
+		return out
 	sim.wreck(v)
 	var xf := body.global_transform
 	for i in count:
@@ -731,6 +828,20 @@ func evacuate(body: TrafficBody, count: int, from: Vector3) -> Array:
 		ped.flee_min = 45.0
 		ped.call("_begin_flee")
 	return out
+
+
+## Wer noch lebend im Bus ist, steht draußen neben den Türen und flieht (der Wagen verschwindet gleich aus dem Verkehr).
+func empty_bus(body: TrafficBody, from: Vector3) -> void:
+	var t: Node3D = body.transit
+	var seeds: Array = []
+	for r: Dictionary in t.riders.recs:
+		if r["mode"] != "dead":
+			seeds.append(r["seed"])
+	if t.has_driver():
+		seeds.append(t.driver_seed())
+		t.leave_driver()
+	for i in seeds.size():
+		bus_pax.fled(int(seeds[i]), body.global_transform * Vector3(body.veh.hw + 0.8 + 0.6 * floorf(i / 3.0), 0.1, _bus_door_z(body, i)), from)
 
 
 ## Ein Rad oder Roller verlässt den Verkehr, weil sein Fahrer abgeworfen wurde (Auftrag 55, `riders`): raus aus der Rechnung
@@ -759,14 +870,14 @@ func _xf_of(v: TrafficVeh) -> Transform3D:
 
 
 ## Ein neuer Passant als Fahrer an der Tür (ohne Verhalten; das entscheidet der Aufrufer).
-func _spawn_driver(v: TrafficVeh, door: Vector3) -> Pedestrian:
+func _spawn_driver(v: TrafficVeh, door: Vector3, seed_value := -1) -> Pedestrian:
 	var peds_node: Node = game.get("peds")
 	if peds_node == null:
 		return null
 	var driver := Pedestrian.new()
 	driver.name = "Fahrer%d" % v.id
 	peds_node.add_child(driver)
-	driver.setup(v.seed_value ^ 0x5bd1e995)
+	driver.setup(v.seed_value ^ 0x5bd1e995 if seed_value < 0 else seed_value)
 	driver.global_position = door
 	return driver
 
@@ -778,16 +889,35 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 	if xf == Transform3D.IDENTITY:
 		xf = _xf_of(v)
 	var door := _door_of(v, xf)
-	if game.get("peds") == null:
-		return
+	if game.get("peds") == null or v.no_driver:
+		return                                     # tot oder längst geflohen (Bus, Auftrag 67)
+	var seed_value: int = v.seed_value ^ 0x5bd1e995
+	if v.kind == "bus":
+		# Er kommt aus der vorderen Tür, und es ist der, der eben noch am Steuer saß
+		v.no_driver = true
+		var bus := v.node as TrafficBody
+		if bus != null and is_instance_valid(bus) and bus.transit != null:
+			door = _bus_front_door(bus)
+			seed_value = bus.transit.driver_seed()
+			bus.transit.leave_driver()
+			if rammed and bus.alarm != null:
+				bus.alarm.alarm(xf.origin - xf.basis.z * v.hl)
 	var driver: Pedestrian = null
 	var was_held := false
 	var kept: Variant = held_drivers.get(v.id)
+	var alive := driver_alive(v)
+	var hurt := v.people.driver() if v.people != null and alive else null
+	_passengers_out(v, xf)
+	v.vacant = true
+	if not alive and (kept == null or not is_instance_valid(kept)):
+		held_drivers.erase(v.id)
+		return                                     # Auftrag 67: tot oder längst ausgestiegen
 	if kept != null and is_instance_valid(kept):
 		driver = kept as Pedestrian
 		was_held = true
 	else:
-		driver = _spawn_driver(v, door)
+		driver = _spawn_driver(v, door, seed_value)
+		_carry_wounds(driver, hurt)
 		stats["driver_out"] += 1
 	held_drivers.erase(v.id)
 	if driver == null:
@@ -860,7 +990,7 @@ func crew_alarm(body: TrafficBody) -> bool:
 ## solange `keep_held` es auffrischt. Gibt false zurück, wenn es das Fahrzeug nicht (mehr) gibt.
 func hold_vehicle(body: TrafficBody) -> bool:
 	var v := body.veh if body != null else null
-	if v == null or not sim.vehicles.has(v) or not (v.kind == "car" or v.is_emergency()):
+	if v == null or not driver_alive(v) or not sim.vehicles.has(v) or not (v.kind == "car" or v.is_emergency()):
 		return false
 	sim.wreck(v)
 	v.hazard = false
@@ -875,11 +1005,12 @@ func keep_held(body: TrafficBody) -> void:
 ## Das Auto darf weiterfahren (der Fahrer ist wieder drin oder es ist herrenlos geworden und fährt aus der Welt).
 func release_vehicle(body: TrafficBody) -> void:
 	var v := body.veh if body != null else null
-	if v == null or not sim.vehicles.has(v):
+	if v == null or not sim.vehicles.has(v) or v.limp:
 		return
 	v.state = "drive"
 	v.hazard = false
 	v.wreck_age = 0.0
+	v.vacant = false
 
 
 ## Der Fahrer eines angehaltenen Autos steigt aus (ohne Diebstahl). Das Auto bleibt im Verkehr; nimmt der Spieler es später,
@@ -891,8 +1022,14 @@ func exit_driver(body: TrafficBody) -> Pedestrian:
 	var kept: Variant = held_drivers.get(v.id)
 	if kept != null and is_instance_valid(kept):
 		return kept as Pedestrian
+	if not driver_alive(v):
+		return null
+	var hurt := v.people.driver() if v.people != null else null
 	var driver := _spawn_driver(v, _door_of(v, body.global_transform))
 	if driver != null:
+		_carry_wounds(driver, hurt)
+		_passengers_out(v, body.global_transform)
+		v.vacant = true
 		held_drivers[v.id] = driver
 		stats["driver_out"] += 1
 	return driver
@@ -933,6 +1070,199 @@ func take_back_driver(body: TrafficBody) -> void:
 	if body == null or body.veh == null:
 		return
 	held_drivers.erase(body.veh.id)
+	body.veh.vacant = false
+
+
+# ------------------------------------------------------------------------------------------------ Auftrag 67: Leute im Auto
+
+## Sitzt ein lebender Fahrer am Steuer? (Bus: solange er nicht ausgestiegen ist.)
+func driver_alive(v: TrafficVeh) -> bool:
+	if v == null or v.vacant or v.limp:
+		return false
+	var crew := CarPeople.of(v)
+	if crew == null:
+		return true
+	crew.sync(v, guest_aboard(v))
+	var p := crew.driver()
+	return p != null and not p.dead
+
+
+func guest_aboard(v: TrafficVeh) -> bool:
+	return hail != null and v.hail != "" and hail.aboard(v)
+
+
+func _gore() -> Node:
+	var systems: Variant = game.get("systems") if game != null else null
+	var crime: Node = (systems as Dictionary).get("crime") if systems is Dictionary else null
+	return crime.get("gore") as Node if crime != null else null
+
+
+func blood_shown() -> bool:
+	var g := _gore()
+	return g != null and int(g.get("level")) > 0
+
+
+## Glas eines Verkehrsautos bekommt einen Einschuss (`amount` 5) oder fällt heraus (0).
+func glass_crumbs(body: TrafficBody, glass: CarGlass, pane: int, amount: int, at: Vector3) -> void:
+	var v := body.veh
+	if v.kind == "car" and not v.limp:
+		v.pace = maxf(v.pace, SHOT_AT_PACE)            # wer beschossen wird, gibt Gas
+	if body.is_inside_tree():
+		CarFx.crumbs_of(body, glass, body.global_transform, CarFx.holder(body), Vector3(v.dir.x, 0.0, v.dir.y) * v.speed, pane, amount, at)
+		if amount == 0:
+			Sfx.play_at("hit", body.global_transform * (glass.layout["panes"][pane]["center"] as Vector3), -4.0)
+
+
+## Ein Insasse wurde getroffen (`CarOccupant`). Toter Fahrer: Der Wagen rollt aus (`TrafficSim.let_roll`). Lebt der Fahrer noch, bremst er
+## voll. Steht der Wagen, steigen alle aus, die noch leben, und rennen; die Besatzung eines Einsatzwagens wehrt sich (`crew_alarm`).
+func person_struck(body: TrafficBody, p: CarPeople.Person, local_dir: Vector3, from: Vector3) -> void:
+	var v := body.veh
+	if v == null or not sim.vehicles.has(v):
+		return
+	if p.dead:
+		if v.is_emergency():
+			v.crew = maxi(v.crew - 1, 0)
+		if p.guest:
+			hail.lose_guest(v)
+		if p.seat == 0:
+			_hazard_until.erase(v)
+			if v.speed > 2.0 and v.seed_value % 3 == 0:
+				_honk(v)                               # er sackt aufs Lenkrad
+			sim.let_roll(v, -1.0 if absf(local_dir.x) > 0.3 and local_dir.x < 0.0 else 1.0)
+	if not _shaken.has(v.id):
+		_shaken[v.id] = {"veh": v, "t": 0.0, "from": from}
+
+
+## Schlag oder Stich durch ein offenes Fenster: Meldung und etwas Blut.
+func hit_through_window(at: Vector3, dir: Vector3, killed: bool) -> void:
+	Events.send("crime", {"kind": "assault", "pos": at, "severity": 30})
+	if killed:
+		Events.send("crime", {"kind": "kill", "pos": at, "severity": 100})
+	var g := _gore()
+	if g != null:
+		g.call("spurt_in", at, dir * 0.3 + Vector3(0, 0.2, 0))
+
+
+func _tick_shaken(delta: float) -> void:
+	for id: int in _shaken.keys():
+		var e: Dictionary = _shaken[id]
+		var v: TrafficVeh = e["veh"]
+		e["t"] = float(e["t"]) + delta
+		if not sim.vehicles.has(v) or v.vacant or v.people == null or v.people.living().is_empty():
+			_shaken.erase(id)
+			continue
+		if v.state == "drive" and not v.limp and v.halt <= 0.0 and v.speed > 0.2:
+			v.halt = PANIC_BRAKE                       # voll in die Bremse, danach steht er, bis alle draußen sind
+			v.halt_hold = 30.0
+		if v.speed > 0.2 or float(e["t"]) < PANIC_TIME:
+			continue
+		_shaken.erase(id)
+		_bail_out(v, e["from"])
+
+
+## Alle, die noch leben, steigen aus und rennen weg.
+func _bail_out(v: TrafficVeh, from: Vector3) -> void:
+	if v.is_emergency():
+		if v.node != null and is_instance_valid(v.node):
+			crew_alarm(v.node as TrafficBody)
+		return
+	var xf := (v.node as Node3D).global_transform if v.node != null and is_instance_valid(v.node) else _xf_of(v)
+	var p := v.people.driver()
+	if p != null and not p.dead:
+		var ped := _person_out(v, p, xf)
+		if ped != null:
+			stats["driver_out"] += 1
+			_run_away(ped, from)
+	_passengers_out(v, xf, from)
+	v.vacant = true
+	sim.wreck(v)
+
+
+## Beifahrer und Fahrgäste, die noch leben, springen auf ihrer Seite heraus.
+func _passengers_out(v: TrafficVeh, xf: Transform3D, from := Vector3.INF) -> void:
+	if v.vacant or v.people == null or v.is_emergency() or game.get("peds") == null:
+		return
+	if from == Vector3.INF:
+		from = game.call("player_pos") if game.has_method("player_pos") else xf.origin
+	for p in v.people.living():
+		if p.seat == 0:
+			continue
+		if p.guest:
+			hail.lose_guest(v)
+		var ped := _person_out(v, p, xf)
+		if ped != null:
+			_run_away(ped, from)
+
+
+func _run_away(ped: Pedestrian, from: Vector3) -> void:
+	ped.temper = "flee"
+	ped.flee_from = from
+	ped.flee_min = 45.0
+	ped.call("_begin_flee")
+	hail.adopt(ped)
+
+
+## Die Person `p` steht neben ihrer Tür (Weltpunkt nach Platz und Seite; ist es dort zu eng, auf der anderen Seite).
+func _person_out(v: TrafficVeh, p: CarPeople.Person, xf: Transform3D) -> Pedestrian:
+	var peds_node: Node = game.get("peds")
+	if peds_node == null:
+		return null
+	var seat := v.people.head_of(p.seat)
+	var at := xf * Vector3(signf(seat.x) * (v.hw + 0.6), 0.1, seat.z)
+	if not _door_free(at, v):
+		var other := xf * Vector3(-signf(seat.x) * (v.hw + 0.6), 0.1, seat.z + 0.9)
+		if _door_free(other, v):
+			at = other
+	var ped := Pedestrian.new()
+	ped.name = "Insasse%d_%d" % [v.id, p.seat]
+	peds_node.add_child(ped)
+	ped.setup(p.seed_value, {"outfit": p.role}, "officer" if p.role == "officer" else "civil")
+	ped.global_position = at
+	_carry_wounds(ped, p)
+	return ped
+
+
+func _door_free(at: Vector3, v: TrafficVeh) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.25
+	q.shape = ball
+	q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 0.8, 0.0))
+	q.collision_mask = 1 | 4
+	if v.node != null and is_instance_valid(v.node):
+		q.exclude = [(v.node as CollisionObject3D).get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Wer im Wagen schon getroffen wurde, kommt verletzt heraus.
+func _carry_wounds(ped: Pedestrian, p: CarPeople.Person) -> void:
+	if ped == null or p == null or p.dead or p.wounds.is_empty() and p.health >= CarPeople.HEALTH:
+		return
+	ped.health = clampf(p.health, 1.0, ped.health)
+	ped.wound_count = maxi(ped.wound_count, 1)
+	ped.call("_start_bleeding")
+
+
+## Der Spieler zieht die Toten heraus und legt sie neben den Wagen; das ist kein Autoraub, niemand wehrt sich.
+func _pull_out_dead(v: TrafficVeh, _body: TrafficBody, xf: Transform3D) -> void:
+	if v.people == null or game.get("peds") == null:
+		return
+	for p in v.people.list.duplicate():
+		if not p.dead:
+			continue
+		var ped := _person_out(v, p, xf)
+		if ped == null:
+			continue
+		var out := (ped.global_position - xf * v.people.head_of(p.seat))
+		out.y = 0.0
+		ped.face(atan2(out.x, out.z))
+		ped.role = "occupant"                                 # verschwindet später ganz, statt als neuer Passant wiederzukommen
+		ped.dead = true
+		ped.shot_down = true
+		ped.health = 0.0
+		ped.start_ragdoll(out.normalized() * 1.3 + Vector3(0.0, -0.6, 0.0))
+		bodies_out.append(ped.get_instance_id())
+		v.people.list.erase(p)
 
 
 # ------------------------------------------------------------------------------------------------ Auftrag 55: Einsatzfahrzeuge
@@ -1072,7 +1402,7 @@ func _follow_engines() -> void:
 
 
 ## Türklang eines Busses (Auftrag 56): „Ding-dong“ beim Öffnen, Piepen beim Schließen; nur nahe am Betrachter.
-func door_sound(body: TrafficBody, opening: bool) -> void:
+func door_sound(body: Node3D, opening: bool) -> void:
 	if _door_player == null:
 		return
 	var me := _viewer()

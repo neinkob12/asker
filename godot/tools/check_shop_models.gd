@@ -1,19 +1,19 @@
 extends SceneTree
 ## Prüft die Modelle der Läden und ihre Lage im Raum (Auftrag 64, docs/laeden-innen.md). Ohne Bild, ohne Stadt, Sekunden:
 ##
-##   godot --headless --path godot --script tools/check_shop_models.gd [-- --raeume=doener,kneipe]
+##   godot --headless --path godot --script tools/check_shop_models.gd [-- --raeume=doener,kneipe] [--alle --teil=1/4]
 ##
 ## 1. Maße: bekannte Dinge haben ihre echte Größe, Standmodelle stehen auf 0, jedes Modell bleibt im Budget und hat eine einfachere Stufe.
-## 2. Räume: Jedes aufgestellte Stück steht auf dem Boden, liegt auf einem anderen, hängt an Wand oder Decke. Sonst schwebt es.
+## 2. Räume: gebaut nach den echten Grundrissen der Karte, je Art zwei Läden (mit --alle jeder). Jedes aufgestellte Stück steht auf dem Boden, liegt auf einem anderen, hängt an Wand oder Decke. Sonst schwebt es.
 ## 3. Budget je Raum: Netze, Dreiecke, Lampen, Bauzeit.
 ## Lose Teile innerhalb eines Modells findet tools/check_shop_joints.py.
 
-const RoomsScript = preload("res://scripts/shops/interiors/rooms.gd")
-const RAEUME := ["doener", "imbiss", "nudel", "baeckerei", "baeckerei_cafe", "cafe", "kneipe", "kiosk", "spaeti", "supermarkt"]
+const Lab := preload("res://tools/shop_lab.gd")
 const TRIS_MODEL := 8000                              # Einzelstück
 const TRIS_WIDE := 13000                              # ganze Möbel ab 0,9 m samt Ware (Obststand, Brillenwand, Kleiderstange)
 const TRIS_ROOM := 260000
 const LAMPS := 14
+const ON_THREAD := ["flugzeugmodell"]                  # hängt an einem gezeichneten Faden von der Decke
 const SLACK := 0.012                                  # so viel Luft fällt nicht auf
 ## Modell: [Achse, kleinstes, größtes Maß in m]
 const SIZES := {
@@ -42,18 +42,35 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var rooms := RAEUME
+	var rooms := Rooms.ROOMS
+	var part := PackedStringArray(["1", "1"])
+	var most := 2
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--raeume="):
 			rooms = Array(a.substr(9).split(","))
+		elif a == "--alle":
+			most = 1000
+		elif a.begins_with("--teil="):
+			part = a.substr(7).split("/")
 	ShopModels.warm()
 	_models()
+	var k := 0
 	for r: String in rooms:
-		for sd: int in [7, 4711]:
-			_room(r, sd)
-			await process_frame
+		for s: Dictionary in shops_of(r, most):
+			k += 1
+			if k % int(part[1]) == int(part[0]) - 1:
+				_room(s)
+				await process_frame
 	print("check_shop_models: %d ok, %d Fehler" % [_ok, _bad])
 	quit(1 if _bad > 0 else 0)
+
+
+## Läden der Karte mit diesem Raum, gleichmäßig aus der Liste gegriffen.
+static func shops_of(interior: String, most: int) -> Array:
+	var out := ShopKinds.shops().filter(func(s: Dictionary) -> bool: return ShopKinds.interior(s, ShopKinds.def_of(s)) == interior and not RoomPlan.of(String(s["id"])).is_empty())
+	if out.size() <= most:
+		return out
+	return range(most).map(func(i: int) -> Dictionary: return out[i * out.size() / most])
 
 
 func _models() -> void:
@@ -79,38 +96,35 @@ func _models() -> void:
 			ok(absf(ShopModels.size_of(key).position.y) < SLACK, "%s: unterster Punkt %.3f statt 0" % [key, ShopModels.size_of(key).position.y])
 
 
-func _room(kind: String, sd: int) -> void:
-	var node := Node3D.new()
+func _room(shop: Dictionary) -> void:
+	var plan := RoomPlan.of(String(shop["id"]))
+	var kind := "%s (%s)" % [shop["id"], plan["kind"]]
+	var r: Dictionary = Lab.build(shop, plan, int(plan["salt"]))
+	var node: Node3D = r["node"]
 	root.add_child(node)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = sd
-	ShopModels.protocol = []
-	var t := Time.get_ticks_usec()
-	var info: Dictionary = RoomsScript.build(kind, node, "Prüfung", rng, Color(0.7, 0.2, 0.15))
-	var ms := (Time.get_ticks_usec() - t) / 1000.0
-	var puts: Array = ShopModels.protocol
-	ShopModels.protocol = null
-	if puts.is_empty():
-		print("  %-15s noch ohne neue Modelle" % kind)
-		node.queue_free()
-		return
-	var w := float(info["w"])
-	var d := float(info["d"])
-	var h := ShopBalance.ROOM_HEIGHT
-	for n in node.get_children():                       # die Decke liegt oft tiefer als die Raumhülle
-		if n is MeshInstance3D and (n as MeshInstance3D).material_override != null and (n as MeshInstance3D).material_override.resource_name == "huelle_ceil":
-			h = minf(h, ((n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()).position.y)
-	h = float(info.get("h", h))                         # Räume mit der Hülle aus RoomKit nennen ihre Deckenhöhe selbst
+	var info: Dictionary = r["info"]
+	var ms: float = r["ms"]
+	var puts: Array = r["puts"]
+	var poly: PackedVector2Array = plan["poly2"]
+	var h := float(info["h"])
 	var boxes: Array[AABB] = []
 	for p: Array in puts:
 		boxes.append((p[1] as Transform3D) * ShopModels.size_of(p[0]))
+	_drawn.clear()
+	for tri: PackedVector3Array in r["drawn"]:
+		if tri.size() < 3:
+			continue
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(tri)
+		_drawn.append(tm)
 	var floating := {}
 	for i in puts.size():
-		var gap := _support(i, puts, boxes, w, d, h)
+		var gap := _support(i, puts, boxes, poly, h)
 		if gap > 0.0:
 			floating["%s bei (%.2f %.2f %.2f)" % [puts[i][0], boxes[i].get_center().x, boxes[i].position.y, boxes[i].get_center().z]] = true
 		ok(boxes[i].position.y > -0.05 and boxes[i].end.y < h + 0.06, "%s: %s steckt in Boden oder Decke (%.2f bis %.2f)" % [kind, puts[i][0], boxes[i].position.y, boxes[i].end.y])
-		ok(absf(boxes[i].get_center().x) < w * 0.5 + 0.02 and absf(boxes[i].get_center().z) < d * 0.5 + 0.05, "%s: %s steht außerhalb des Raums" % [kind, puts[i][0]])
+		var mid := Vector2(boxes[i].get_center().x, boxes[i].get_center().z)
+		ok(Geometry2D.is_point_in_polygon(mid, poly) or wall_gap(poly, mid) < 0.06, "%s: %s steht außerhalb des Raums" % [kind, puts[i][0]])
 	for f: String in floating:
 		ok(false, "%s: schwebt, %s" % [kind, f])
 	ok(floating.is_empty(), "%s: %d Stücke schweben" % [kind, floating.size()])
@@ -128,7 +142,7 @@ func _room(kind: String, sd: int) -> void:
 		elif n is MultiMeshInstance3D:
 			meshes += 1
 			tris += _tris((n as MultiMeshInstance3D).multimesh.mesh) * (n as MultiMeshInstance3D).multimesh.instance_count
-	print("  %-15s %4d Stücke  %3d Netze  %7d Dreiecke  %2d Lampen  %5.1f ms" % [kind, puts.size(), meshes, tris, lamps, ms])
+	print("  %-44s %4d Stücke  %3d Netze  %7d Dreiecke  %2d Lampen  %5.1f ms" % [kind, puts.size(), meshes, tris, lamps, ms])
 	ok(tris <= TRIS_ROOM, "%s: %d Dreiecke (höchstens %d)" % [kind, tris, TRIS_ROOM])
 	ok(lamps <= LAMPS, "%s: %d Lampen (höchstens %d)" % [kind, lamps, LAMPS])
 	node.queue_free()
@@ -146,13 +160,20 @@ func _tris(m: Mesh) -> int:
 	return n
 
 
+static func wall_gap(poly: PackedVector2Array, p: Vector2) -> float:
+	var best := INF
+	for i in poly.size():
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])))
+	return best
+
+
 ## 0 = hat Halt, sonst 1. Halt: Boden, Decke, Wand oder die Oberfläche eines anderen Stücks dicht unter der Unterseite.
-func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: float) -> float:
+func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array, h: float) -> float:
 	var b := boxes[i]
-	if b.position.y < SLACK + 0.01 or b.end.y > h - 0.03:
+	if b.position.y < RoomShell.FLOOR + SLACK or b.end.y > h - 0.03 or String(puts[i][0]) in ON_THREAD or String(puts[i][0]).begins_with("decke_"):   # Tischdecken liegen auf und hängen über
 		return 0.0
 	var o: Vector3 = (puts[i][1] as Transform3D).origin  # Wandstücke haben ihren Ursprung an der Wand
-	if absf(o.x) > w * 0.5 - 0.03 or absf(o.z) > d * 0.5 - 0.03:
+	if wall_gap(poly, Vector2(o.x, o.z)) < 0.03:
 		return 0.0
 	# Unterste Punkte des Stücks, von dort ein kurzer Strahl nach unten
 	var pts := PackedVector3Array()
@@ -174,6 +195,10 @@ func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: fl
 				if q.z < bz + 0.004:
 					rear.append(xf * q)
 	var rstep := maxi(rear.size() / 24, 1)
+	for tm: TriangleMesh in _drawn:                        # Bretter und Podeste aus `RoomBatch`
+		for k in range(0, pts.size(), step):
+			if not tm.intersect_segment(pts[k] + Vector3(0, 0.03, 0), pts[k] - Vector3(0, SLACK, 0)).is_empty():
+				return 0.0
 	for j in puts.size():
 		if j == i or not boxes[j].grow(SLACK).intersects(b):
 			continue
@@ -191,6 +216,7 @@ func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: fl
 
 
 var _cache := {}
+var _drawn: Array[TriangleMesh] = []
 
 
 func _mesh(key: String) -> Mesh:

@@ -107,7 +107,7 @@ func _clothes() -> void:
 	var count := 0
 	var dull := []
 	for r: String in Rooms.ROOMS:
-		if not ClerkLook.ROOMS.has(r) or not work.ROOMS.has(r):
+		if not ClerkLook.ROOMS.has(ClerkLook.SAME.get(r, r)) or not work.ROOMS.has(r):
 			wrong[r] = "ohne Eintrag"
 			continue
 		var here := {}

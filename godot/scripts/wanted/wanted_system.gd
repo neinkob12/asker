@@ -12,6 +12,8 @@ extends Node
 const B := preload("res://scripts/wanted/wanted_balance.gd")
 const RideStop := preload("res://scripts/wanted/ride_stop.gd")
 const TeamKit := preload("res://scripts/wanted/team_kit.gd")
+const FireTarget := preload("res://scripts/rescue/fire_target.gd")
+const RescueB := preload("res://scripts/rescue/rescue_balance.gd")
 const SAVE_ID := "wanted"
 const DOWNED := [Pedestrian.State.RAGDOLL, Pedestrian.State.KO, Pedestrian.State.STAGGER, Pedestrian.State.GETUP, Pedestrian.State.DEAD]
 
@@ -26,6 +28,7 @@ var last_known := Vector3.ZERO            # wo der Täter zuletzt gesehen oder g
 var description := {}                     # Täterbeschreibung: {key, on_foot, model, color_name, text}
 var witnesses: Array = []                 # laufende Anrufe: {ped, kind, pos, left, desc}
 var units: Array = []                     # Einsatzfahrzeuge: {role, veh, state, ...}
+var collect_dead: bool = RescueB.ENABLED      # Tote holt ein Wagen ab, wenn der Spieler in der Nähe ist (sonst verschwinden sie nach `EMS_REMOVE_AFTER`)
 var incidents: Array = []                 # Verletzte und Brände, die auf Hilfe warten
 var recognized := false                   # eine Streife erkennt den Täter gerade
 var seen_override := -1                   # Prüfungen: -1 echt, 0 nie gesehen, 1 immer gesehen
@@ -92,6 +95,7 @@ func setup(g: Node) -> void:
 	Events.on("vehicle_entered", _on_vehicle_entered)
 	Events.on("traffic_crew_out", _on_crew_out)
 	Events.on("vehicle_burning", _on_burning)
+	Events.on("fire_started", _on_fire)
 	Events.on("cheats_collect", _on_cheats_collect)
 	Events.on("shop_entered", _on_shop_entered)
 	Events.on("shop_left", _on_shop_left)
@@ -140,6 +144,7 @@ func _exit_tree() -> void:
 	Events.off("vehicle_entered", _on_vehicle_entered)
 	Events.off("traffic_crew_out", _on_crew_out)
 	Events.off("vehicle_burning", _on_burning)
+	Events.off("fire_started", _on_fire)
 	Events.off("cheats_collect", _on_cheats_collect)
 	Events.off("shop_entered", _on_shop_entered)
 	Events.off("shop_left", _on_shop_left)
@@ -264,7 +269,7 @@ func _patrol_rule() -> Dictionary:
 func find_witnesses(pos: Vector3) -> Array:
 	var out: Array = []
 	var seen := {}
-	for group in ["pedestrians", "clerks"]:
+	for group in ["pedestrians", "clerks", "shoppers"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var ped := n as Pedestrian
 			if ped == null or seen.has(ped) or not can_witness(ped, pos):
@@ -783,11 +788,6 @@ func _on_duty() -> int:
 	return units.filter(_is_on_duty).size()
 
 
-## Rettung und Feuerwehr, die gerade da sind oder kommen.
-func _rescue_out() -> int:
-	return _count_crew_units("ems") + _count_crew_units("fire")
-
-
 ## Rettung und Feuerwehr, die kommen, da sind oder noch in der Nähe heimfahren: Sie zählen in die Obergrenze, und erst wenn sie weg
 ## sind, kommt der nächste Rettungswagen.
 func _rescue_near() -> int:
@@ -1114,8 +1114,10 @@ func _tick_boarding(u: Dictionary, v: TrafficVeh) -> void:
 
 func _unit_gone(u: Dictionary) -> void:
 	units.erase(u)
+	if u.has("job") and not (u["job"] as RescueJob).done:
+		(u["job"] as RescueJob).abort("wagen")
 	var inc: Variant = u.get("incident")
-	if inc != null and incidents.has(inc) and String((inc as Dictionary)["state"]) == "sent":
+	if inc != null and incidents.has(inc) and String((inc as Dictionary)["state"]) == "sent" and int((inc as Dictionary).get("by", -1)) == int(u.get("serial", -1)):
 		(inc as Dictionary)["state"] = "wait"            # der Wagen kam nicht an: später noch einmal
 		(inc as Dictionary)["since"] = _clock
 	if u.has("marker"):
@@ -1485,7 +1487,18 @@ func _unload_officers(u: Dictionary, v: TrafficVeh) -> void:
 func _on_burning(d: Dictionary) -> void:
 	if not enabled or not B.FIRE_ENABLED:
 		return
-	var veh: Node = d.get("vehicle")
+	_report_fire(d.get("vehicle"))
+
+
+## Jedes größere Feuer des Systems `carfire` (Gruppe `fires`), auch Müll, Bänke und Busse
+func _on_fire(d: Dictionary) -> void:
+	if not enabled or not B.FIRE_ENABLED:
+		return
+	var node: Variant = d.get("node")
+	_report_fire(node if node is Node3D and is_instance_valid(node) else d.get("fire"))
+
+
+func _report_fire(veh: Node) -> void:
 	if veh == null:
 		return
 	for inc in incidents:
@@ -1505,7 +1518,7 @@ func _incident_of(node: Node) -> Dictionary:
 func _scan_downed() -> void:
 	if not B.EMS_ENABLED:
 		return
-	for group in ["pedestrians", "clerks"]:
+	for group in ["pedestrians", "clerks", "shoppers"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var ped := n as Pedestrian
 			if ped == null or ped.has_meta("ems_done") or ped.has_meta("crew"):
@@ -1539,6 +1552,13 @@ func _tick_incidents() -> void:
 			incidents.erase(inc)
 			continue
 		var st := String(inc["state"])
+		if inc.has("blanket") and target is Pedestrian:
+			(target as Pedestrian).state_time = 0.0        # zugedeckt: Er blendet sich nicht von selbst aus, solange noch ein Wagen kommt
+		if st == "wait" and inc.has("tries") and target is Pedestrian and not (target as Pedestrian).dead:
+			if not (target as Pedestrian).state in DOWNED:
+				incidents.erase(inc)                         # steht wieder: Es muss niemand mehr kommen
+				continue
+			(target as Pedestrian).state_time = 0.0        # der erste Wagen musste abbrechen: Er bleibt liegen, bis der nächste kommt
 		if st == "wait":
 			if _clock - float(inc["since"]) > B.EMS_FORGET + float(inc["delay"]):
 				incidents.erase(inc)
@@ -1546,14 +1566,21 @@ func _tick_incidents() -> void:
 			if _clock - float(inc["since"]) < float(inc["delay"]) or traffic == null:
 				continue
 			var kind := String(inc["kind"])
-			if kind == "ems" and (target as Pedestrian).get_meta("ems_done", false):
+			if inc.has("collect") and _clock - float(inc["since"]) > RescueB.COLLECT_WAIT:
+				inc["state"] = "covered"               # es kommt niemand durch
+				inc["remove_at"] = 0.0
+				continue
+			if kind == "fire" and (target as Node).get("burning") != true and FireTarget.of(target).is_out():
+				incidents.erase(inc)                 # brennt nicht mehr
+				continue
+			if kind == "ems" and not inc.has("collect") and (target as Pedestrian).get_meta("ems_done", false):
 				incidents.erase(inc)
 				continue
 			if _count_crew_units(kind) >= (B.EMS_MAX if kind == "ems" else B.FIRE_TRUCKS_MAX):
 				continue
 			if _rescue_near() >= B.EMS_MAX:
 				continue                         # die vorigen sind noch nicht weg (vorher standen im Dauerkampf bis zu elf da)
-			if level > 0 and level < 5 and _rescue_out() >= 1:
+			if level > 0 and level < 5 and _rescue_near() >= 1:
 				continue                         # während einer Fahndung nur ein Wagen auf einmal, sonst fehlt der Platz für die Streifen (Auftrag 65)
 			_send_crew_unit(inc, kind, traffic)
 		elif st == "covered":
@@ -1577,7 +1604,8 @@ func _send_crew_unit(inc: Dictionary, kind: String, traffic: Node) -> void:
 		inc["since"] = float(inc["since"]) + 4.0           # später noch einmal
 		return
 	inc["state"] = "sent"
-	var u := {"role": kind, "veh": v, "state": "going", "t0": _clock, "target": node.global_position, "incident": inc, "crew": [], "treat": 0.0}
+	inc["by"] = _serial                                  # nur dieser Wagen darf den Fall zurückgeben (der vorige fährt vielleicht noch weg)
+	var u := {"serial": _serial, "role": kind, "veh": v, "state": "going", "t0": _clock, "target": node.global_position, "incident": inc, "crew": [], "treat": 0.0}
 	units.append(u)
 	if kind == "ems":
 		stats["ems_sent"] += 1
@@ -1592,10 +1620,22 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 	match st:
 		"going":
 			if v.arrived or v.state == "wreck" or _clock - float(u["t0"]) > 150.0:
+				if tvalid and target is Pedestrian and (target as Pedestrian).state == Pedestrian.State.RAGDOLL and v.arrived \
+						and _clock - float(u.get_or_add("t_here", _clock)) < RescueB.WAIT_LAID:
+					return                                       # er fällt noch: aussteigen, sobald er liegt
+				if tvalid and v.arrived and String(u["role"]) == "fire" and _clock - float(u.get_or_add("t_here", _clock)) < RescueB.WAIT_BLAST:
+					if FireTarget.of(target).threatens(Vector3(v.pos.x, 0.0, v.pos.y), v.hl + RescueB.CREW_REACH):
+						u["t_threat"] = _clock
+				if _clock - float(u.get("t_threat", -INF)) < RescueB.AFTER_BLAST:
+					return                                       # es geht gleich hoch: So lange bleiben sie im Wagen
 				Events.send("emergency_arrived", {"kind": "ambulance" if String(u["role"]) == "ems" else "fire", "pos": Vector3(v.pos.x, 0.0, v.pos.y)})
 				_unload_crew(u, v)
-				u["state"] = "walk"
+				u["state"] = "job" if _start_job(u, v, target) else "walk"
 				u["t_state"] = _clock
+		"job":                                              # der ausgespielte Einsatz (Auftrag 66, `scripts/rescue/`)
+			(u["job"] as RescueJob).tick(delta)
+			if (u["job"] as RescueJob).done and String(u["state"]) == "job":
+				_crew_return(u)
 		"walk":
 			if not tvalid:
 				_crew_return(u)
@@ -1637,6 +1677,131 @@ func _tick_crew_unit(u: Dictionary, v: TrafficVeh, traffic: Node, delta: float) 
 			_vanish_home(u, v, traffic)
 
 
+## Was steht an? Tote zudecken oder abholen, schwer Verletzte ins Krankenhaus, die übrigen verbinden und aufhelfen.
+func _plan_for(inc: Dictionary, ped: Pedestrian) -> String:
+	if bool(inc.get("collect", false)):
+		return "collect"
+	if ped.dead or ped.state == Pedestrian.State.DEAD:
+		return "cover"
+	if ped.health < Balance.PED_HEALTH * RescueB.REVIVE_BELOW:
+		return "revive"
+	if ped.shot_down or ped.bleeding or ped.wound_count >= 2:
+		return "transport"
+	return "patch"
+
+
+## Den Einsatz richtig ausspielen, wenn der Spieler nah genug ist, um ihn zu sehen, und der Verletzte erreichbar liegt. Sonst bleibt es beim kurzen
+## Ablauf (hinlaufen, kurz behandeln, zurück).
+func _start_job(u: Dictionary, v: TrafficVeh, target: Variant) -> bool:
+	if not RescueB.ENABLED or v.state == "wreck" or not RescueCar.known(v.model) or (u["crew"] as Array).size() < 2:
+		return false
+	if String(u["role"]) == "fire":
+		return _start_fire_job(u, v, target)
+	var ped := target as Pedestrian if is_instance_valid(target) else null
+	if ped == null or not ped.state in [Pedestrian.State.KO, Pedestrian.State.DEAD] or ped.climber != null:
+		return false
+	var at := Vector3(v.pos.x, 0.0, v.pos.y)
+	if _flat(ped.global_position, _player_pos()) > RescueB.FULL_RANGE or _flat(ped.global_position, at) > RescueB.SPOT_MAX_AWAY \
+			or absf(ped.global_position.y) > RescueB.LEVEL_MAX:
+		return false
+	_begin_job(u, v, {"kind": "ems", "plan": _plan_for(u["incident"], ped), "patient": ped, "sheet": u["incident"].get("blanket")})
+	return not (u["job"] as RescueJob).done or u["incident"].has("blanket")
+
+
+## Löschen mit Schlauch oder Feuerlöscher. Was gebraucht wird und wo die Mannschaft steht, entscheidet `RescueFire`.
+func _start_fire_job(u: Dictionary, v: TrafficVeh, target: Variant) -> bool:
+	var node := target as Node3D if is_instance_valid(target) else null
+	if node == null or _flat(node.global_position, _player_pos()) > RescueB.FULL_RANGE \
+			or _flat(node.global_position, Vector3(v.pos.x, 0.0, v.pos.y)) > RescueB.HOSE_MAX or absf(node.global_position.y) > RescueB.LEVEL_MAX:
+		return false
+	if FireTarget.of(node).is_out():
+		return false                                  # schon aus: der kurze Ablauf schickt sie gleich wieder heim
+	_begin_job(u, v, {"kind": "fire", "plan": "hose", "fire": node})
+	return not (u["job"] as RescueJob).done
+
+
+func _begin_job(u: Dictionary, v: TrafficVeh, o: Dictionary) -> void:
+	var veh_ref := v
+	var j := RescueJob.new()
+	u["job"] = j
+	stats["jobs"] = int(stats.get("jobs", 0)) + 1
+	j.happened.connect(_on_job.bind(u))
+	o.merge({"world": game, "model": v.model, "hl": v.hl, "hw": v.hw, "crew": u["crew"],
+			"car_xf": func() -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(-veh_ref.dir.x, -veh_ref.dir.y)), Vector3(veh_ref.pos.x, 0.0, veh_ref.pos.y)),
+			"car_node": func() -> Node3D: return veh_ref.node if veh_ref.node != null and is_instance_valid(veh_ref.node) else null})
+	j.setup(o)
+
+
+## Zwischenstände und Ende eines ausgespielten Einsatzes
+func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
+	var inc: Dictionary = u["incident"]
+	var ped: Pedestrian = j.patient.ped if j.patient != null and is_instance_valid(j.patient.ped) else null
+	match what:
+		"revived":
+			if ped != null:
+				revive(ped)
+			incidents.erase(inc)
+		"covered":
+			inc["state"] = "covered"
+			inc["blanket"] = j.take_sheet()
+			inc["covered_at"] = _clock
+			inc["remove_at"] = _clock + RescueB.JOB_TIMEOUT         # frühestens, wenn sie abfahren (`done`)
+			stats["covered"] += 1
+		"loaded":
+			var left: Variant = inc.get("blanket")
+			if left != null and is_instance_valid(left):
+				(left as Node).queue_free()
+			incidents.erase(inc)
+			if ped != null:
+				stats["removed" if ped.dead else "transported"] = int(stats.get("removed" if ped.dead else "transported", 0)) + 1
+				Events.send("ped_transported", {"ped": ped, "pos": j.frame("rear").origin, "dead": ped.dead})
+				ped.call("_fade_and_respawn")         # an anderer Stelle steht eine neue Person
+		"done":
+			if String(u["role"]) == "fire":
+				stats["fires_out"] += 1
+				incidents.erase(inc)
+			if String(inc["state"]) == "covered":
+				inc["remove_at"] = maxf(float(inc.get("covered_at", _clock)) + B.EMS_REMOVE_AFTER, _clock)     # gezählt ab dem Zudecken, aber erst fahren sie ab
+			for c in u["crew"]:
+				if is_instance_valid(c):
+					(c as Pedestrian).stand_still(false)
+			var v: TrafficVeh = u["veh"]
+			v.crew += (u["crew"] as Array).size()
+			_crew_home(u)
+			if _traffic() != null:
+				_traffic().emergency_release(v)
+			u["state"] = "leaving"
+			u["left_t"] = _clock
+		_:
+			if not what.begins_with("aborted"):
+				return
+			stats["aborted"] = int(stats.get("aborted", 0)) + 1
+			if j.aborted == "platz" and not inc.has("blanket"):
+				return                                       # zu eng für das ganze Programm: Der kurze Ablauf übernimmt
+			if String(u["role"]) == "fire":
+				if is_instance_valid(inc["target"]) and not FireTarget.of(inc["target"]).is_out() and int(inc.get("tries", 0)) < RescueB.TRIES_MAX:
+					inc["tries"] = int(inc.get("tries", 0)) + 1
+					inc["state"] = "wait"
+					inc["since"] = _clock
+					inc["delay"] = RescueB.RETRY_AFTER
+					return
+				incidents.erase(inc)                     # flammt es wieder auf, meldet es sich neu (`fire_started`)
+				return
+			if String(inc["state"]) == "sent" and incidents.has(inc):
+				inc["tries"] = int(inc.get("tries", 0)) + 1
+				if inc.has("blanket"):
+					inc["state"] = "covered"             # Abholen ging nicht: Er verschwindet, wenn niemand hinsieht
+					inc["remove_at"] = _clock + (0.0 if int(inc["tries"]) > 1 else B.EMS_REMOVE_AFTER)
+				elif int(inc["tries"]) >= RescueB.TRIES_MAX:
+					incidents.erase(inc)
+					if ped != null:
+						ped.set_meta("ems_done", true)
+				else:
+					inc["state"] = "wait"
+					inc["since"] = _clock
+					inc["delay"] = RescueB.RETRY_AFTER
+
+
 func _crew_return(u: Dictionary) -> void:
 	var v: TrafficVeh = u["veh"]
 	u["state"] = "return"
@@ -1674,7 +1839,12 @@ func _dress_crew(c: Pedestrian, ems: bool) -> void:
 func _finish_treatment(u: Dictionary, inc: Dictionary, target: Variant) -> void:
 	if String(u["role"]) == "fire":
 		var veh: Node = target as Node
-		if veh != null and veh.has_method("_extinguish"):
+		var f := FireTarget.of(veh) if veh is Node3D else null
+		if f != null and f.blaze:
+			if not f.is_out():
+				f.douse(f.aim(), 1000.0, "water", null)
+			stats["fires_out"] += 1
+		elif veh != null and veh.has_method("_extinguish"):
 			veh.call("_extinguish")
 			veh.set("_fire_t", 1.0e9)            # sonst zündet das Wrack gleich wieder
 			stats["fires_out"] += 1
@@ -1708,18 +1878,10 @@ func revive(ped: Pedestrian) -> void:
 
 
 func _cover(inc: Dictionary, ped: Pedestrian) -> void:
-	var blanket := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = B.BLANKET_SIZE
-	blanket.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = B.BLANKET_COLOR
-	mat.metallic = 0.35
-	mat.roughness = 0.45
-	blanket.material_override = mat
+	var at := Transform3D(Basis(Vector3.UP, ped.look_yaw), ped.global_position)
+	var blanket := RescueCloth.over(ped, at)
 	game.add_child(blanket)
-	blanket.global_position = ped.global_position + Vector3(0.0, B.BLANKET_SIZE.y * 0.5 + 0.12, 0.0)
-	blanket.rotation.y = ped.look_yaw
+	blanket.global_transform = at
 	inc["state"] = "covered"
 	inc["blanket"] = blanket
 	inc["remove_at"] = _clock + B.EMS_REMOVE_AFTER
@@ -1733,6 +1895,13 @@ func _tick_covered(inc: Dictionary) -> void:
 		if blanket != null and is_instance_valid(blanket):
 			(blanket as Node).queue_free()
 		incidents.erase(inc)
+		return
+	ped.state_time = 0.0
+	if _clock >= float(inc["remove_at"]) and not inc.has("collect") and collect_dead and _flat(ped.global_position, _player_pos()) < RescueB.FULL_RANGE:
+		inc["collect"] = true                         # der Spieler ist in der Nähe: ein Wagen holt ihn ab, statt dass er verschwindet
+		inc["state"] = "wait"
+		inc["since"] = _clock
+		inc["delay"] = 0.0
 		return
 	if _clock >= float(inc["remove_at"]):
 		if blanket != null and is_instance_valid(blanket):

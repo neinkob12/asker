@@ -244,6 +244,9 @@ func throw_now(held: float) -> Throwable:
 	if seen:
 		origin = node.global_position
 	var vel := fwd * speed + Vector3.UP * speed * ActionsBalance.THROW_ARC + Vector3(sys.player.velocity.x, 0.0, sys.player.velocity.z) * 0.6
+	var cabin := Shot.cabin_at(sys.get_tree(), origin)
+	if cabin != null:
+		vel += cabin.frame_at(4.0, cabin.phys).basis * Vector3(0.0, 0.0, -cabin.speed)      # der Wagen nimmt das Ding mit
 	var t := spawn(kind, origin, vel)
 	if t != null:
 		if seen:

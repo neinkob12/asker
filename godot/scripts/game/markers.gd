@@ -10,6 +10,7 @@ extends Node
 
 var _items: Dictionary = {}          # id -> {id, pos?, node?, label, kind}
 var _world: Dictionary = {}          # id -> derselbe Eintrag, nur die Ziele in der Welt (Auftrag 56, Leistung)
+var _held: Dictionary = {}           # id -> true, nur die Marker, die an einem Knoten hängen (Auftrag 67, Leistung)
 var _rings: Dictionary = {}          # id -> MeshInstance3D, dünner Ring am Boden
 var overlay: MarkerOverlay
 var sys: Node
@@ -52,7 +53,9 @@ func add(d: Dictionary) -> void:
 	var item := {"id": id, "label": String(d.get("label", "")), "kind": kind, "icon": String(d.get("icon", ""))}      # Auftrag 56: eigenes Symbol
 	if d.has("node") and d["node"] != null:
 		item["node"] = d["node"]
+		_held[id] = true
 	else:
+		_held.erase(id)
 		item["pos"] = d["pos"]
 	_items[id] = item
 	if GameBalance.WORLD_MARKER_KINDS.has(kind):
@@ -64,6 +67,7 @@ func add(d: Dictionary) -> void:
 
 func remove(id: String) -> void:
 	_items.erase(id)
+	_held.erase(id)
 	_world.erase(id)
 	_drop_ring(id)
 
@@ -78,12 +82,14 @@ func has_marker(id: String) -> bool:
 	return _items.has(id)
 
 
-## Alle gültigen Marker als {id, pos (Vector3), label, kind}.
-func all() -> Array:
+## Alle gültigen Marker als {id, pos (Vector3), label, kind}. Mit `radius` fehlen Läden, die weiter weg sind (es gibt fast vierhundert).
+func all(centre := Vector3.ZERO, radius := INF) -> Array:
 	_purge()
 	var out: Array = []
 	for id in _items:
 		var item: Dictionary = _items[id]
+		if radius < INF and item["kind"] == "shop" and item.has("pos") and centre.distance_squared_to(item["pos"]) > radius * radius:
+			continue
 		if _is_dead(item):
 			continue
 		var p := _pos_of(item)
@@ -125,7 +131,7 @@ func _is_dead(item: Dictionary) -> bool:
 
 
 func _purge() -> void:
-	for id in _items.keys():
+	for id in _held.keys():                    # nur was an einer Figur hängt, kann verschwinden
 		if not _valid(_items[id]):
 			remove(String(id))
 

@@ -13,6 +13,8 @@ const BEVEL_LONG := 0.26       # dieser größten bekommen eine Fase (Möbel, ni
 
 static var _material: ShaderMaterial
 
+static var drawn: Array = []       # Prüfstand (tools/shop_lab.gd): gezeichnete Dreiecke der Kleinteile
+
 var _pos := PackedVector3Array()
 var _nor := PackedVector3Array()
 var _col := PackedColorArray()
@@ -374,12 +376,21 @@ func solid(size: Vector3, pos: Vector3) -> void:
 	_solids.append([size, Transform3D(_xf.basis, _xf * pos)])
 
 
+## Fester Körper an einer Stelle des Raums, unabhängig von der Verschiebung.
+func solid_at(size: Vector3, xf: Transform3D) -> void:
+	_solids.append([size, xf])
+
+
 func solid_cyl(radius: float, height: float, pos: Vector3) -> void:
 	_solids.append([Vector2(radius, height), Transform3D(_xf.basis, _xf * pos)])
 
 
-## Vector3 = Kasten, Vector2 = Zylinder (Radius, Höhe).
+## Vector3 = Kasten, Vector2 = Zylinder (Radius, Höhe), PackedVector3Array = konvexe Hülle.
 static func shape_of(dims: Variant) -> Shape3D:
+	if dims is PackedVector3Array:
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = dims
+		return hull
 	if dims is Vector3:
 		var box_shape := BoxShape3D.new()
 		box_shape.size = dims
@@ -394,14 +405,6 @@ static func shape_of(dims: Variant) -> Shape3D:
 func commit(parent: Node3D) -> MeshInstance3D:
 	var mi: MeshInstance3D = null
 	if _pos.size() > 0:
-		if RoomKit.flipped():                  # Kleinkram ohne Schrift: wirklich gespiegelt
-			for i in _pos.size():
-				_pos[i].x = -_pos[i].x
-				_nor[i].x = -_nor[i].x
-			for i in range(0, _idx.size(), 3):
-				var k := _idx[i]
-				_idx[i] = _idx[i + 1]
-				_idx[i + 1] = k
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = _pos
@@ -411,6 +414,11 @@ func commit(parent: Node3D) -> MeshInstance3D:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		am.surface_set_material(0, material())
+		if ShopModels.protocol != null:                      # nur für den Prüfstand: Darauf liegen Sachen (check_shop_models)
+			var tri := PackedVector3Array()
+			for i in _idx:
+				tri.append(_pos[i])
+			drawn.append(tri)
 		mi = MeshInstance3D.new()
 		mi.name = "Kleinteile"
 		mi.mesh = am

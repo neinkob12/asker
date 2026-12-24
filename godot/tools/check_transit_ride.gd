@@ -548,7 +548,7 @@ func _part_cases() -> void:
 		armory.give("pistol")
 		armory.draw("pistol")
 		await wait(0.4)
-		ok(not armory.drawn(), "an Bord bleibt die Waffe weggesteckt")
+		ok(armory.drawn(), "an Bord kann man die Waffe ziehen (Auftrag 67)")
 		root.get_node("Events").send("weapon_fired", {"pos": player.global_position, "dir": Vector3.FORWARD, "by_player": false})
 		await wait(0.5)
 		ok(ride.vehicle != null and main.player_mode() == "ride", "ein Schuss am Bahnsteig stört die Fahrt nicht")

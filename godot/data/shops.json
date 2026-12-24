@@ -451,7 +451,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Achterstr.",
    "nr": "2",
    "sure": "gut"
@@ -493,7 +493,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "11",
    "sure": "gut"
@@ -535,7 +535,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "14",
    "sure": "gut"
@@ -577,7 +577,7 @@
     "bg": "#2f4238",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "15",
    "sure": "gut"
@@ -619,7 +619,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "16",
    "sure": "gut"
@@ -640,7 +640,7 @@
     "bg": "#7a5a44",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "18",
    "sure": "gut"
@@ -661,7 +661,7 @@
     "bg": "#6d5a4e",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "20",
    "sure": "mittel"
@@ -682,7 +682,7 @@
     "bg": "#25423b",
     "text": "#fbe9a8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "22",
    "sure": "gut"
@@ -703,7 +703,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "28",
    "sure": "gut"
@@ -724,7 +724,7 @@
     "bg": "#f0dcd8",
     "text": "#5a2f3c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "3",
    "sure": "gut"
@@ -766,7 +766,7 @@
     "bg": "#2f4238",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "30",
    "sure": "gut"
@@ -787,7 +787,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "31",
    "sure": "gut"
@@ -808,7 +808,7 @@
     "bg": "#6d5a4e",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "32",
    "sure": "gut"
@@ -829,7 +829,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "35",
    "sure": "gut"
@@ -850,7 +850,7 @@
     "bg": "#34523a",
     "text": "#f2e2c4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "39",
    "sure": "gut"
@@ -871,7 +871,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "39",
    "sure": "gut"
@@ -892,7 +892,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "40",
    "sure": "gut"
@@ -913,7 +913,7 @@
     "bg": "#27472f",
     "text": "#f1e6cf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "41",
    "sure": "gut"
@@ -934,7 +934,7 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "5",
    "sure": "gut"
@@ -955,7 +955,7 @@
     "bg": "#3a6b3f",
     "text": "#f2e2ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Alteburger Str.",
    "nr": "54",
    "sure": "gut"
@@ -976,7 +976,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "An der Eiche",
    "nr": "5",
    "sure": "gut"
@@ -1018,7 +1018,7 @@
     "bg": "#6d5a4e",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Annostr.",
    "nr": "2",
    "sure": "gut"
@@ -1039,7 +1039,7 @@
     "bg": "#2f4238",
     "text": "#f8e6b0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Annostr.",
    "nr": "47",
    "sure": "gut"
@@ -1081,7 +1081,7 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "10",
    "sure": "gut"
@@ -1165,7 +1165,7 @@
     "bg": "#f0c63c",
     "text": "#2a2a2c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "15",
    "sure": "mittel"
@@ -1207,7 +1207,7 @@
     "bg": "#6e2a1c",
     "text": "#f4e3c1"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "18",
    "sure": "gut"
@@ -1228,7 +1228,7 @@
     "bg": "#7a5a44",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "19",
    "sure": "gut"
@@ -1249,7 +1249,7 @@
     "bg": "#8d9294",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "2",
    "sure": "gesichert"
@@ -1270,7 +1270,7 @@
     "bg": "#1f1c1f",
     "text": "#f2e6ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "2",
    "sure": "gut"
@@ -1291,7 +1291,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "21",
    "sure": "gesichert"
@@ -1312,7 +1312,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "26",
    "sure": "gut"
@@ -1333,7 +1333,7 @@
     "bg": "#cfc9bb",
     "text": "#27472f"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "27",
    "sure": "gut"
@@ -1354,7 +1354,7 @@
     "bg": "#7a5a44",
     "text": "#e6f2e6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "28",
    "sure": "gut"
@@ -1407,7 +1407,7 @@
     "bg": "#34523a",
     "text": "#f2e2c4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "30",
    "sure": "gut"
@@ -1428,7 +1428,7 @@
     "bg": "#34523a",
     "text": "#f2e2c4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "32",
    "sure": "gut"
@@ -1449,7 +1449,7 @@
     "bg": "#2f4238",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "33",
    "sure": "gut"
@@ -1470,7 +1470,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "33",
    "sure": "gut"
@@ -1491,7 +1491,7 @@
     "bg": "#7a5a44",
     "text": "#f1efe9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "34",
    "sure": "gut"
@@ -1512,7 +1512,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "35",
    "sure": "gut"
@@ -1533,7 +1533,7 @@
     "bg": "#8a4c3c",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "38",
    "sure": "gesichert",
@@ -1568,7 +1568,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "4",
    "sure": "gut"
@@ -1589,7 +1589,7 @@
     "bg": "#6d5a4e",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "40",
    "sure": "gut"
@@ -1610,7 +1610,7 @@
     "bg": "#b7b2a6",
     "text": "#4a3a5e"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "40",
    "sure": "gut"
@@ -1652,7 +1652,7 @@
     "bg": "#8d8980",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Bonner Str.",
    "nr": "7",
    "sure": "gesichert"
@@ -1747,7 +1747,7 @@
     "bg": "#2b2419",
     "text": "#ecd592"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Chlodwigplatz",
    "nr": "1",
    "sure": "mittel"
@@ -1944,7 +1944,7 @@
     "bg": "#7a5a44",
     "text": "#cfe3ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Chlodwigplatz",
    "nr": "17",
    "sure": "geraten"
@@ -1996,8 +1996,8 @@
    "kind": "pizzeria",
    "name": "Trattoria Mezzaluna",
    "door": [
-    17.71,
-    -125.65
+    18.11,
+    -128.03
    ],
    "facing": [
     -0.9864,
@@ -2123,7 +2123,7 @@
     "bg": "#cbbfa8",
     "text": "#d0402c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Chlodwigplatz",
    "nr": "3",
    "sure": "mittel"
@@ -2438,7 +2438,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "1",
    "sure": "gut"
@@ -2459,7 +2459,7 @@
     "bg": "#f0c63c",
     "text": "#2a2a2c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "11",
    "sure": "gut"
@@ -2480,7 +2480,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "19",
    "sure": "gut"
@@ -2501,7 +2501,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "2",
    "sure": "gut"
@@ -2522,7 +2522,7 @@
     "bg": "#7a4b1e",
     "text": "#f6e3b5"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "2a",
    "sure": "mittel"
@@ -2543,7 +2543,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "4",
    "sure": "mittel"
@@ -2564,7 +2564,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "5",
    "sure": "gut"
@@ -2585,7 +2585,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "6",
    "sure": "gut"
@@ -2606,7 +2606,7 @@
     "bg": "#7a2c22",
     "text": "#f2e6b8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "7",
    "sure": "gut"
@@ -2627,7 +2627,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Darmstädter Str.",
    "nr": "9",
    "sure": "gut"
@@ -2648,7 +2648,7 @@
     "bg": "#3d3029",
     "text": "#efe6d4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Dreikönigenstr.",
    "nr": "1",
    "sure": "gut"
@@ -2669,7 +2669,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Dreikönigenstr.",
    "nr": "2",
    "sure": "gut"
@@ -2690,7 +2690,7 @@
     "bg": "#7a5a44",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Dreikönigenstr.",
    "nr": "23",
    "sure": "gut"
@@ -2711,7 +2711,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Dreikönigenstr.",
    "nr": "23",
    "sure": "gut"
@@ -2732,7 +2732,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Dreikönigenstr.",
    "nr": "54",
    "sure": "gut"
@@ -2753,7 +2753,7 @@
     "bg": "#2f4238",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "15",
    "sure": "gut"
@@ -2774,7 +2774,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "3",
    "sure": "gut"
@@ -2795,7 +2795,7 @@
     "bg": "#cfc9bb",
     "text": "#34312c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "30",
    "sure": "gut"
@@ -2837,7 +2837,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "32",
    "sure": "gut"
@@ -2858,7 +2858,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "38",
    "sure": "gut"
@@ -2879,7 +2879,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "48",
    "sure": "gut"
@@ -2900,7 +2900,7 @@
     "bg": "#b7b2a6",
     "text": "#244b52"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "5",
    "sure": "gut"
@@ -2921,7 +2921,7 @@
     "bg": "#4b5f2f",
     "text": "#f4ecd2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "52",
    "sure": "gut"
@@ -2942,7 +2942,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "53",
    "sure": "gut"
@@ -2963,7 +2963,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Elsaßstr.",
    "nr": "6",
    "sure": "gut"
@@ -2984,7 +2984,7 @@
     "bg": "#4c4a4a",
     "text": "#e1e8ef"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Harry-Blum-Platz",
    "nr": "2",
    "sure": "gut"
@@ -3005,7 +3005,7 @@
     "bg": "#1b1c1f",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Harry-Blum-Platz",
    "nr": "2",
    "sure": "gut"
@@ -3026,7 +3026,7 @@
     "bg": "#4e3b2c",
     "text": "#efe4d3"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Hirschgäßchen",
    "nr": "1",
    "sure": "gut"
@@ -3047,7 +3047,7 @@
     "bg": "#6d5a4e",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Hirschgäßchen",
    "nr": "2",
    "sure": "gut"
@@ -3068,7 +3068,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Hirschgäßchen",
    "nr": "2a",
    "sure": "gut"
@@ -3089,7 +3089,7 @@
     "bg": "#3a6b3f",
     "text": "#f2e2ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Hirschgäßchen",
    "nr": "4",
    "sure": "gut"
@@ -3110,7 +3110,7 @@
     "bg": "#8d8980",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Hirschgäßchen",
    "nr": "4",
    "sure": "gut"
@@ -3155,8 +3155,7 @@
    "enterable": true,
    "street": "Im Ferkulum",
    "nr": "18",
-   "sure": "gut",
-   "interior": "cafe"
+   "sure": "gut"
   },
   {
    "id": "imferkulum-23-club",
@@ -3174,7 +3173,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "23",
    "sure": "gut"
@@ -3237,7 +3236,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "32",
    "sure": "gut"
@@ -3258,7 +3257,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "37",
    "sure": "gut"
@@ -3303,8 +3302,7 @@
    "enterable": true,
    "street": "Im Ferkulum",
    "nr": "6",
-   "sure": "gut",
-   "interior": "friseur"
+   "sure": "gut"
   },
   {
    "id": "imferkulum-9-club",
@@ -3322,7 +3320,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Im Ferkulum",
    "nr": "9",
    "sure": "gut"
@@ -3343,7 +3341,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Isabellenstr.",
    "nr": "1",
    "sure": "gut"
@@ -3364,7 +3362,7 @@
     "bg": "#b8ac98",
     "text": "#45403a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Isabellenstr.",
    "nr": "18a",
    "sure": "gut"
@@ -3385,7 +3383,7 @@
     "bg": "#27472f",
     "text": "#f1e6cf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Jakobstr.",
    "nr": "22",
    "sure": "gut"
@@ -3406,7 +3404,7 @@
     "bg": "#8d8980",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Jakobstr.",
    "nr": "66",
    "sure": "gut"
@@ -3462,7 +3460,7 @@
     "bg": "#22628c",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "10",
    "sure": "mittel"
@@ -3693,7 +3691,7 @@
     "bg": "#6d5a4e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "31",
    "sure": "gut"
@@ -3756,7 +3754,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "40",
    "sure": "gut"
@@ -3777,7 +3775,7 @@
     "bg": "#4a3628",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "40",
    "sure": "gut"
@@ -3819,7 +3817,7 @@
     "bg": "#1f2f4a",
     "text": "#e0c25a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "7",
    "sure": "gut"
@@ -3840,7 +3838,7 @@
     "bg": "#4b5f2f",
     "text": "#f4ecd2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Karolingerring",
    "nr": "9",
    "sure": "gut"
@@ -3861,7 +3859,7 @@
     "bg": "#2f4238",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäusergasse",
    "nr": "30",
    "sure": "gut"
@@ -3882,7 +3880,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "11",
    "sure": "gut"
@@ -3903,7 +3901,7 @@
     "bg": "#4a3628",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "13",
    "sure": "gut"
@@ -3924,7 +3922,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "19",
    "sure": "gut"
@@ -3945,7 +3943,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "2",
    "sure": "gut"
@@ -3966,7 +3964,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "27",
    "sure": "gut"
@@ -3987,7 +3985,7 @@
     "bg": "#4a3628",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "29",
    "sure": "gut"
@@ -4008,7 +4006,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserhof",
    "nr": "50",
    "sure": "gut"
@@ -4053,8 +4051,7 @@
    "enterable": true,
    "street": "Kartäuserwall",
    "nr": "12",
-   "sure": "gut",
-   "interior": "cafe"
+   "sure": "gut"
   },
   {
    "id": "kartaeuserwall-13-mode",
@@ -4093,7 +4090,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "18",
    "sure": "gut"
@@ -4114,7 +4111,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "20",
    "sure": "gut"
@@ -4135,7 +4132,7 @@
     "bg": "#8fd06a",
     "text": "#1d2a1c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "22",
    "sure": "mittel"
@@ -4177,7 +4174,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kartäuserwall",
    "nr": "47",
    "sure": "gut"
@@ -4201,8 +4198,7 @@
    "enterable": true,
    "street": "Kartäuserwall",
    "nr": "7",
-   "sure": "gesichert",
-   "interior": "kneipe"
+   "sure": "gesichert"
   },
   {
    "id": "kurfuerstenstr-1-restaurant",
@@ -4220,7 +4216,7 @@
     "bg": "#cfc9bb",
     "text": "#34312c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "1",
    "sure": "gut"
@@ -4241,7 +4237,7 @@
     "bg": "#4c4a4a",
     "text": "#e1e8ef"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "10",
    "sure": "gut"
@@ -4262,7 +4258,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "2",
    "sure": "gut"
@@ -4367,7 +4363,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "2a",
    "sure": "gut"
@@ -4388,7 +4384,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "3",
    "sure": "gut"
@@ -4409,7 +4405,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Kurfürstenstr.",
    "nr": "4",
    "sure": "gut"
@@ -4430,7 +4426,7 @@
     "bg": "#8d8980",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Lothringer Str.",
    "nr": "1",
    "sure": "gut"
@@ -4451,7 +4447,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Mainzer Str.",
    "nr": "16",
    "sure": "gut"
@@ -4472,7 +4468,7 @@
     "bg": "#27472f",
     "text": "#f1e6cf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Mainzer Str.",
    "nr": "18",
    "sure": "gut"
@@ -4493,7 +4489,7 @@
     "bg": "#1b1c1f",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Mainzer Str.",
    "nr": "26",
    "sure": "gut"
@@ -4514,7 +4510,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Mainzer Str.",
    "nr": "31",
    "sure": "gut"
@@ -4535,7 +4531,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Maria-Hilf-Str.",
    "nr": "4",
    "sure": "gut"
@@ -4556,7 +4552,7 @@
     "bg": "#cfc9bb",
     "text": "#4b5f2f"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Martin-Luther-Platz",
    "nr": "1",
    "sure": "gut"
@@ -4577,7 +4573,7 @@
     "bg": "#4c4a4a",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Martin-Luther-Platz",
    "nr": "7",
    "sure": "gut"
@@ -4598,7 +4594,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Martin-Luther-Platz",
    "nr": "7",
    "sure": "gut"
@@ -4619,7 +4615,7 @@
     "bg": "#b8ac98",
     "text": "#34312c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Maternusstr.",
    "nr": "18",
    "sure": "gut"
@@ -4640,7 +4636,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "10",
    "sure": "mittel"
@@ -4661,7 +4657,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "12",
    "sure": "gut"
@@ -4703,7 +4699,7 @@
     "bg": "#2c4a5c",
     "text": "#e3ecf2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "16",
    "sure": "gut"
@@ -4745,7 +4741,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "20",
    "sure": "gesichert"
@@ -4766,7 +4762,7 @@
     "bg": "#b8ac98",
     "text": "#2a2a2a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "21",
    "sure": "gut"
@@ -4829,7 +4825,7 @@
     "bg": "#8a2b2b",
     "text": "#f4efe6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "26",
    "sure": "gut"
@@ -4850,7 +4846,7 @@
     "bg": "#b8ac98",
     "text": "#22628c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "27",
    "sure": "gut"
@@ -4934,7 +4930,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "33",
    "sure": "gesichert"
@@ -4955,7 +4951,7 @@
     "bg": "#3d3029",
     "text": "#efe6d4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "33",
    "sure": "gut"
@@ -4976,7 +4972,7 @@
     "bg": "#a3241f",
     "text": "#f3d23a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "33a",
    "sure": "gut"
@@ -4997,7 +4993,7 @@
     "bg": "#27472f",
     "text": "#f1e6cf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "34",
    "sure": "gut"
@@ -5018,7 +5014,7 @@
     "bg": "#22628c",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "34",
    "sure": "gut"
@@ -5039,7 +5035,7 @@
     "bg": "#f0dcd8",
     "text": "#5a2f3c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "35",
    "sure": "gut"
@@ -5060,7 +5056,7 @@
     "bg": "#4b5f2f",
     "text": "#f4ecd2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "37",
    "sure": "gut"
@@ -5081,7 +5077,7 @@
     "bg": "#f0c63c",
     "text": "#2a2a2c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "37",
    "sure": "gut"
@@ -5102,7 +5098,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "39",
    "sure": "gut"
@@ -5123,7 +5119,7 @@
     "bg": "#f0a83a",
     "text": "#3a1c10"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "4",
    "sure": "gut"
@@ -5144,7 +5140,7 @@
     "bg": "#7a5a44",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "41",
    "sure": "gut"
@@ -5165,7 +5161,7 @@
     "bg": "#4e3b2c",
     "text": "#efe4d3"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "42",
    "sure": "gesichert"
@@ -5186,7 +5182,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "43",
    "sure": "gut"
@@ -5207,7 +5203,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "48",
    "sure": "gut"
@@ -5228,7 +5224,7 @@
     "text": "#f4ecd2",
     "bg": "#4b5f2f"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "5",
    "sure": "gesichert",
@@ -5260,7 +5256,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "50",
    "sure": "gut"
@@ -5281,7 +5277,7 @@
     "bg": "#1b1c1f",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "50a",
    "sure": "gut"
@@ -5302,7 +5298,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "50a",
    "sure": "gut"
@@ -5323,7 +5319,7 @@
     "bg": "#8a2b2b",
     "text": "#f4efe6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "55",
    "sure": "gut"
@@ -5344,7 +5340,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "6",
    "sure": "gut"
@@ -5365,7 +5361,7 @@
     "bg": "#7a4b1e",
     "text": "#f6e3b5"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "60",
    "sure": "gut"
@@ -5386,7 +5382,7 @@
     "bg": "#b7b2a6",
     "text": "#3b2a1c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "65",
    "sure": "gesichert"
@@ -5407,7 +5403,7 @@
     "bg": "#8d8980",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "67",
    "sure": "gut"
@@ -5428,7 +5424,7 @@
     "bg": "#1e1c1a",
     "text": "#e8e0d0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "7",
    "sure": "mittel"
@@ -5449,7 +5445,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "71",
    "sure": "gut"
@@ -5470,7 +5466,7 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "9",
    "sure": "gesichert"
@@ -5512,7 +5508,7 @@
     "bg": "#4a3628",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Merowingerstr.",
    "nr": "9",
    "sure": "gut"
@@ -5533,7 +5529,7 @@
     "bg": "#f0dcd8",
     "text": "#5a2f3c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "19",
    "sure": "gut"
@@ -5554,7 +5550,7 @@
     "bg": "#22628c",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "24",
    "sure": "gut"
@@ -5575,7 +5571,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "25",
    "sure": "gut"
@@ -5596,7 +5592,7 @@
     "bg": "#cfc9bb",
     "text": "#45403a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "30",
    "sure": "gut"
@@ -5617,7 +5613,7 @@
     "bg": "#cfc9bb",
     "text": "#4b3426"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "39",
    "sure": "gut"
@@ -5638,7 +5634,7 @@
     "bg": "#cfc9bb",
     "text": "#4a3a5e"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Metzer Str.",
    "nr": "39",
    "sure": "gut"
@@ -5659,7 +5655,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ohmstr.",
    "nr": "8",
    "sure": "gut"
@@ -5680,7 +5676,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Rolandstr.",
    "nr": "72",
    "sure": "gut"
@@ -5701,7 +5697,7 @@
     "bg": "#2f4238",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Rolandstr.",
    "nr": "96",
    "sure": "gut"
@@ -5722,7 +5718,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Rolandstr.",
    "nr": "97",
    "sure": "gut"
@@ -5743,7 +5739,7 @@
     "bg": "#2f6b49",
     "text": "#e6f2e6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "1",
    "sure": "gut"
@@ -5764,7 +5760,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "2",
    "sure": "gut"
@@ -5785,7 +5781,7 @@
     "bg": "#244b52",
     "text": "#e4f0f1"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "22",
    "sure": "gut"
@@ -5806,7 +5802,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "3",
    "sure": "gut"
@@ -5827,7 +5823,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "3",
    "sure": "gut"
@@ -5848,7 +5844,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "33",
    "sure": "gut"
@@ -5869,7 +5865,7 @@
     "bg": "#8fd06a",
     "text": "#1d2a1c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "37",
    "sure": "gut"
@@ -5890,7 +5886,7 @@
     "bg": "#2b4766",
     "text": "#dfe8f2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "38",
    "sure": "gut"
@@ -5911,7 +5907,7 @@
     "bg": "#2f4238",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "40",
    "sure": "gut"
@@ -5932,7 +5928,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "45",
    "sure": "gut"
@@ -5953,7 +5949,7 @@
     "bg": "#2c6a86",
     "text": "#f4f6f6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Sachsenring",
    "nr": "59",
    "sure": "gut"
@@ -5974,7 +5970,7 @@
     "bg": "#4a3b1c",
     "text": "#f3ebd0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinskirchplatz",
    "nr": "10",
    "sure": "gut"
@@ -6058,7 +6054,7 @@
     "bg": "#4a3628",
     "text": "#f4ecd2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinskirchplatz",
    "nr": "6",
    "sure": "gut"
@@ -6079,7 +6075,7 @@
     "bg": "#4a3628",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinsmühlengasse",
    "nr": "1",
    "sure": "gut"
@@ -6100,7 +6096,7 @@
     "bg": "#4c4a4a",
     "text": "#efe4d3"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinsmühlengasse",
    "nr": "5",
    "sure": "gut"
@@ -6124,8 +6120,7 @@
    "enterable": true,
    "street": "Severinstr.",
    "nr": "10",
-   "sure": "gut",
-   "interior": "kneipe"
+   "sure": "gut"
   },
   {
    "id": "severinstr-11-metzger",
@@ -6143,7 +6138,7 @@
     "bg": "#2a2624",
     "text": "#efe6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "11",
    "sure": "gut"
@@ -6164,7 +6159,7 @@
     "bg": "#6a1f1f",
     "text": "#f3dede"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "13",
    "sure": "mittel"
@@ -6209,8 +6204,7 @@
    "enterable": true,
    "street": "Severinstr.",
    "nr": "16",
-   "sure": "gut",
-   "interior": "drogerie"
+   "sure": "gut"
   },
   {
    "id": "severinstr-19-eis",
@@ -6231,8 +6225,7 @@
    "enterable": true,
    "street": "Severinstr.",
    "nr": "19",
-   "sure": "gut",
-   "interior": "cafe"
+   "sure": "gut"
   },
   {
    "id": "severinstr-2-feinkost",
@@ -6253,8 +6246,7 @@
    "enterable": true,
    "street": "Severinstr.",
    "nr": "2",
-   "sure": "gut",
-   "interior": "spaeti"
+   "sure": "gut"
   },
   {
    "id": "severinstr-20-metzger",
@@ -6272,7 +6264,7 @@
     "bg": "#6a1f1f",
     "text": "#f3dede"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "20",
    "sure": "gut"
@@ -6419,7 +6411,7 @@
     "bg": "#22628c",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "29",
    "sure": "gut"
@@ -6443,8 +6435,7 @@
    "enterable": true,
    "street": "Severinstr.",
    "nr": "3",
-   "sure": "mittel",
-   "interior": "kneipe"
+   "sure": "mittel"
   },
   {
    "id": "severinstr-31-drogerie",
@@ -6546,7 +6537,7 @@
     "bg": "#1f6a44",
     "text": "#f2efe4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "36",
    "sure": "gut"
@@ -6588,7 +6579,7 @@
     "bg": "#6d5a4e",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "40",
    "sure": "gesichert",
@@ -6641,7 +6632,7 @@
     "bg": "#4a2e20",
     "text": "#eadcc0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "43",
    "sure": "gut"
@@ -6662,7 +6653,7 @@
     "bg": "#3a6b3f",
     "text": "#f2e2ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "44",
    "sure": "gut"
@@ -6683,7 +6674,7 @@
     "bg": "#27472f",
     "text": "#f1e6cf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "45",
    "sure": "gut"
@@ -6704,7 +6695,7 @@
     "bg": "#f0ead2",
     "text": "#2d4a80"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "46",
    "sure": "gut"
@@ -6725,7 +6716,7 @@
     "bg": "#4c4a4a",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "47",
    "sure": "mittel"
@@ -6746,7 +6737,7 @@
     "bg": "#2c4a5c",
     "text": "#e3ecf2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "48",
    "sure": "gut"
@@ -6767,7 +6758,7 @@
     "bg": "#d63a32",
     "text": "#3a3234"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "48a",
    "sure": "mittel"
@@ -6788,7 +6779,7 @@
     "bg": "#24282a",
     "text": "#f0eee6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "49",
    "sure": "mittel"
@@ -6841,7 +6832,7 @@
     "bg": "#1d1a19",
     "text": "#d8bd7a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "50",
    "sure": "mittel"
@@ -6862,7 +6853,7 @@
     "bg": "#b8ac98",
     "text": "#3f3a35"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "50",
    "sure": "gut"
@@ -6883,7 +6874,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "51",
    "sure": "gut"
@@ -6904,7 +6895,7 @@
     "bg": "#142a1c",
     "text": "#54e07a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "52c",
    "sure": "mittel"
@@ -6925,7 +6916,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "52c",
    "sure": "gesichert"
@@ -6946,7 +6937,7 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "53",
    "sure": "gut"
@@ -6967,7 +6958,7 @@
     "bg": "#2f4238",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "54a",
    "sure": "gesichert"
@@ -6988,7 +6979,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "57a",
    "sure": "gut"
@@ -7009,7 +7000,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "57b",
    "sure": "gesichert"
@@ -7030,7 +7021,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "58",
    "sure": "gut"
@@ -7051,7 +7042,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "59",
    "sure": "gut"
@@ -7072,7 +7063,7 @@
     "bg": "#2f6f7a",
     "text": "#fbe4ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "61",
    "sure": "gut"
@@ -7093,7 +7084,7 @@
     "bg": "#1f4a2e",
     "text": "#e9d28a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "62",
    "sure": "gut"
@@ -7114,7 +7105,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "63",
    "sure": "gut"
@@ -7135,7 +7126,7 @@
     "bg": "#8a2b2b",
     "text": "#f4efe6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "63",
    "sure": "gut"
@@ -7156,7 +7147,7 @@
     "bg": "#8a4c3c",
     "text": "#f0dcd8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "65",
    "sure": "gut"
@@ -7177,7 +7168,7 @@
     "bg": "#244b52",
     "text": "#e4f0f1"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "66",
    "sure": "gut"
@@ -7198,7 +7189,7 @@
     "bg": "#f0dcd8",
     "text": "#5a2f3c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "66",
    "sure": "gut"
@@ -7219,7 +7210,7 @@
     "bg": "#34523a",
     "text": "#f2e2c4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "68",
    "sure": "gut"
@@ -7261,7 +7252,7 @@
     "bg": "#4c4a4a",
     "text": "#e3eef5"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "74",
    "sure": "gut"
@@ -7282,7 +7273,7 @@
     "bg": "#4c4a4a",
     "text": "#efe4d3"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "76",
    "sure": "gut"
@@ -7303,7 +7294,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "77",
    "sure": "gut"
@@ -7324,7 +7315,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "78",
    "sure": "gut"
@@ -7345,7 +7336,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "78",
    "sure": "gut"
@@ -7387,7 +7378,7 @@
     "bg": "#7a1a22",
     "text": "#f8e6b0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "81",
    "sure": "mittel"
@@ -7408,7 +7399,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "82",
    "sure": "gut"
@@ -7429,7 +7420,7 @@
     "bg": "#365a3a",
     "text": "#e4efe0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "83",
    "sure": "gut"
@@ -7450,7 +7441,7 @@
     "bg": "#1b1c1f",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "86",
    "sure": "gut"
@@ -7471,7 +7462,7 @@
     "bg": "#2f4238",
     "text": "#f4dfe8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "88",
    "sure": "gut"
@@ -7492,7 +7483,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "89",
    "sure": "gut"
@@ -7534,7 +7525,7 @@
     "bg": "#365a3a",
     "text": "#e4efe0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinstr.",
    "nr": "93",
    "sure": "gut"
@@ -7618,7 +7609,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinswall",
    "nr": "35",
    "sure": "gut"
@@ -7639,7 +7630,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinswall",
    "nr": "39",
    "sure": "gut"
@@ -7660,7 +7651,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Severinswall",
    "nr": "39",
    "sure": "gut"
@@ -7681,7 +7672,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Silvanstr.",
    "nr": "1",
    "sure": "gut"
@@ -7723,7 +7714,7 @@
     "bg": "#3b2a1c",
     "text": "#f0d9a6"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Teutoburger Str.",
    "nr": "17",
    "sure": "gut"
@@ -7744,7 +7735,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Teutoburger Str.",
    "nr": "19",
    "sure": "gut"
@@ -7765,7 +7756,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Teutoburger Str.",
    "nr": "27",
    "sure": "gut"
@@ -7786,7 +7777,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Teutoburger Str.",
    "nr": "33",
    "sure": "gut"
@@ -7807,7 +7798,7 @@
     "bg": "#365a3a",
     "text": "#e4efe0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Trajanstr.",
    "nr": "15",
    "sure": "gut"
@@ -7828,7 +7819,7 @@
     "bg": "#8d8980",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Trajanstr.",
    "nr": "33",
    "sure": "gut"
@@ -7891,7 +7882,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "13",
    "sure": "gut"
@@ -7912,7 +7903,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "15",
    "sure": "gut"
@@ -8080,7 +8071,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "23",
    "sure": "gut"
@@ -8101,7 +8092,7 @@
     "bg": "#b7b2a6",
     "text": "#2f6f7a"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "24",
    "sure": "gut"
@@ -8122,7 +8113,7 @@
     "bg": "#7b1f2b",
     "text": "#f7e9c9"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "27",
    "sure": "gut"
@@ -8164,7 +8155,7 @@
     "bg": "#cfc9bb",
     "text": "#34312c"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "31",
    "sure": "gut"
@@ -8185,7 +8176,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "33",
    "sure": "gut"
@@ -8206,7 +8197,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "35",
    "sure": "gut"
@@ -8227,7 +8218,7 @@
     "bg": "#2b4766",
     "text": "#dfe8f2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "37",
    "sure": "gut"
@@ -8269,7 +8260,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "41",
    "sure": "gut"
@@ -8290,7 +8281,7 @@
     "bg": "#4e3b2c",
     "text": "#efe4d3"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "42",
    "sure": "gut"
@@ -8311,7 +8302,7 @@
     "bg": "#4a3a5e",
     "text": "#eee7f4"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "42",
    "sure": "gut"
@@ -8332,7 +8323,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "43",
    "sure": "gut"
@@ -8353,7 +8344,7 @@
     "bg": "#22628c",
     "text": "#ffffff"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "53",
    "sure": "gut"
@@ -8395,7 +8386,7 @@
     "bg": "#8a4c3c",
     "text": "#f2ead0"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Ubierring",
    "nr": "6",
    "sure": "gesichert"
@@ -8416,7 +8407,7 @@
     "bg": "#45403a",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Volksgartenstr.",
    "nr": "10",
    "sure": "gut"
@@ -8437,7 +8428,7 @@
     "bg": "#3a6b3f",
     "text": "#f2e2ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Volksgartenstr.",
    "nr": "6",
    "sure": "gut"
@@ -8458,7 +8449,7 @@
     "bg": "#3f3a35",
     "text": "#f2eadf"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Vondelstr.",
    "nr": "35",
    "sure": "gut"
@@ -8479,7 +8470,7 @@
     "bg": "#1d1b32",
     "text": "#f2d7ea"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Vondelstr.",
    "nr": "4",
    "sure": "gut"
@@ -8500,7 +8491,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Wormser Str.",
    "nr": "24",
    "sure": "gut"
@@ -8521,7 +8512,7 @@
     "bg": "#7a5a44",
     "text": "#eee8dc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Zugasse",
    "nr": "3",
    "sure": "gut"
@@ -8542,7 +8533,7 @@
     "bg": "#2a1f3a",
     "text": "#e8d7ee"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Zugweg",
    "nr": "1",
    "sure": "gut"
@@ -8563,7 +8554,7 @@
     "bg": "#4b3426",
     "text": "#f0e6d2"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Zugweg",
    "nr": "2",
    "sure": "gut"
@@ -8584,7 +8575,7 @@
     "bg": "#34312c",
     "text": "#efe4cc"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Zugweg",
    "nr": "3",
    "sure": "gut"
@@ -8605,7 +8596,7 @@
     "bg": "#25423b",
     "text": "#fbe9a8"
    },
-   "enterable": false,
+   "enterable": true,
    "street": "Zugweg",
    "nr": "8",
    "sure": "gut"

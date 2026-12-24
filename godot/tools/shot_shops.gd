@@ -73,7 +73,7 @@ func _run() -> void:
 		var plan_id := _arg("plan", "")
 		if plan_id != "":
 			RoomKit.plan_thread = OS.get_thread_caller_id()
-			RoomKit.plan = RoomKit.mirrored(RoomPlan.of(plan_id)).duplicate()
+			RoomKit.plan = RoomPlan.of(plan_id).duplicate()
 			for k in ["x", "y", "z", "yaw"]:
 				RoomKit.plan[k] = 0.0
 		var t0 := Time.get_ticks_usec()

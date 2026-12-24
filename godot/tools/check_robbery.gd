@@ -85,6 +85,7 @@ func _rooms() -> void:
 			st.clear()
 			continue
 		tills += 1
+		_look_at_clerk(st)
 		await _frames(0.6)                   # steht erst einmal ruhig an seinem Platz
 		var r := await _rob(st, "calm", 5)
 		worst = maxf(worst, r["miss"])
@@ -110,6 +111,11 @@ func _rooms() -> void:
 		st.clear()
 		await process_frame
 	print("%d Läden mit Kasse, schlechtester Griff %d mm" % [tills, int(worst * 1000.0)])
+
+
+## Die Kamera nah an den Verkäufer: Weiter weg rechnet das Spiel seine Füße nicht mehr genau (`FEET_RANGE`), dann misst die Prüfung falsch.
+func _look_at_clerk(st: RefCounted) -> void:
+	root.get_camera_3d().global_position = (st.info["clerk"] as Vector3) + Vector3(0, 1.6, 0) + Vector3(0, 0, 4).rotated(Vector3.UP, float(st.info["clerk_yaw"]))
 
 
 ## Ein ganzer Überfall. Misst je Bild die gezeigten Knochen.
@@ -161,13 +167,18 @@ func _fps() -> float:
 	return 1.0 / root.get_process_delta_time()
 
 
+## Die Ballen so, wie sie im fertigen Bild stehen: gelesen, wenn alle Schichten am Skelett durch sind. Mitten im Bild ist der Körper schon
+## vorgerückt, die Füße aber noch nicht zurückgesetzt, dann rutscht scheinbar jeder.
 func _feet(ped: Node3D) -> Dictionary:
 	var out := {}
+	var sk: Skeleton3D = ped.skeleton
 	for s: String in ["L", "R"]:
-		var b := BoneAttachment3D.new()
-		b.bone_name = "DEF-toe." + s
-		ped.skeleton.add_child(b)
-		out[s] = {"node": b, "last": b.global_position}
+		var bone := sk.find_bone("DEF-toe." + s)
+		var here := sk.global_transform * sk.get_bone_global_pose(bone).origin
+		out[s] = {"bone": bone, "now": here, "last": here}
+	sk.skeleton_updated.connect(func() -> void:
+		for s: String in ["L", "R"]:
+			out[s]["now"] = sk.global_transform * sk.get_bone_global_pose(out[s]["bone"]).origin)
 	return out
 
 
@@ -177,7 +188,7 @@ func _slide(probe: Dictionary) -> void:
 	var ground := INF
 	for s: String in ["L", "R"]:
 		var d: Dictionary = probe[s]
-		var at: Vector3 = (d["node"] as Node3D).global_position
+		var at: Vector3 = d["now"]
 		var was: Vector3 = d["last"]
 		ground = minf(ground, at.y)
 		if at.y < 0.06:
@@ -318,6 +329,7 @@ func _far() -> void:
 			print("      %s: hinter der Theke kein weiterer Weg (%.1f m)" % [kind, best])
 			st.clear()
 			continue
+		_look_at_clerk(st)
 		st.clerk.global_position = from + Vector3(0, 0.02, 0)
 		await _frames(0.6)
 		var r := await _rob(st, "calm", 3)

@@ -84,32 +84,11 @@ tools/shot_front.gd          Bilder ohne Stadt; tools/shoot.gd Bilder in der Sta
 
 ## Einen Innenraum ergänzen
 
-Jeder Raum ist eine Datei in `scripts/shops/interiors/kinds/<art>.gd` (Klasse `Room<Art>`, Funktion `build(root, title, rng, accent)`),
-eingetragen in `ROOMS` und `_build` in `rooms.gd`; `"interior": "<art>"` steht an der Art. Die Funktion gibt ein Dictionary mit
-`w`, `d`, `counter`, `clerk`, `clerk_yaw` zurück. Die Tür liegt bei z = +Tiefe/2, der Verkäufer steht hinter der Theke (kleineres z)
-und schaut mit `clerk_yaw = PI` zur Tür.
-
-**Baukasten**
-- `RoomKit` (`kit.gd`): `shell` baut Boden, Decke, Wände, Leisten, Tür und Fenster; Flächen mit Muster über `surface` und den
-  Shader `shaders/room_surface.gdshader` (Fliesen, Dielen, Linoleum, Deckenplatten, Tapete, Vertäfelung). `lamp` ist die einzige
-  Lichtquelle (rechnet `LIGHT_SCALE` und die Tageszeit ein). `RoomKit.daylight` (0 Nacht, 1 Tag) setzt `ShopSystem._build_room`
-  vor dem Bauen; die Schaufensterscheibe (`room_window.gdshader`) zeigt dann Himmel, Häuser und Straße, nachts mit Laternenschimmer.
-- `RoomBatch` (`batch.gd`): Kleinteile (Boxen, Zylinder, Kugeln, Keile) mit Farbe je Ecke werden zu **einem** Netz gebündelt
-  (`commit`), samt Kollision (`solid`, `solid_cyl`). So bleibt ein Raum bei etwa 10 Netzen.
-- `RoomProps` (`props.gd`): fertige Dinge (Stühle, Tische, Theke mit Kasse, Regale mit Waren, Kühlschrank, Truhe, Flaschen, Dosen,
-  Pflanze, Bild, Uhr, Preisschienen, Spielautomat, Tafeln …).
-
-**Abwechslung** je Laden: Der Würfel `rng` stammt aus der Kennung des Ladens. Er wählt eine von zwei bis drei Farbwelten und lässt
-zwei bis drei Dinge den Platz oder die Sorte wechseln. Ansehen mit `tools/shot_room.gd -- --art=<art> --samen=<n>`
-(`--blick=tuer|theke|oben|fenster|links|rechts`, `--tag=1` für Tag).
-
-**Freihalten (wird von `check_shops.gd` geprüft)**: Am Erscheinungspunkt (0, 0,12, d/2 − 1,4) und auf dem L-Weg bis vor die
-Theke (1,2 m breit) steht nichts Festes. Von Augenhöhe und von 3 m vor dem Verkäufer geht eine Sichtlinie zur Brust des
-Verkäufers ohne Körper der Kollisionsebene 1. Höchstens 450 Netze je Raum, Bauzeit unter 80 ms, alle Teile auf `RoomKit.LAYER`
-ohne Schatten.
-
-Seit Auftrag 56 gibt es dazu `drogerie`, `haushalt` (auch Sonderposten) und `baeckerei_cafe`. Ein einzelner Laden kann einen anderen Raum bekommen
-als seine Art: Feld `interior` am Laden in `shops.json` (`ShopKinds.interior`).
+Seit Auftrag 67 beschreibt eine Raumart nur, **was** der Laden hat; wo es steht, folgt aus dem Grundriss des Hauses. Anleitung mit Vorbildern:
+[`laeden-grundriss.md`](laeden-grundriss.md). Kurz: Datei `scripts/shops/interiors/kinds/<art>.gd` (Klasse `Room<Art>`), Zeile in `ROOMS` und `_maker`
+(`rooms.gd`), Größe und Formen in `KINDS` (`tools/build_shop_rooms.py`), Kleidung in `ClerkLook`, Handgriffe in `ClerkWork.ROOMS`,
+`"interior": "<art>"` an der Art in `shop_kinds.json`. Ein einzelner Laden kann einen anderen Raum bekommen als seine Art: Feld `interior` am Laden
+in `shops.json` (`ShopKinds.interior`).
 
 ## Eine Ware ergänzen
 
@@ -195,30 +174,29 @@ Nahe der Tür (`FLEE_EXIT_DIST`) gilt er als hinaus; hängt er an einer Möbelka
 
 ## Läden ohne Ladebild (Auftrag 62, Teil B)
 
-Bei diesen Läden steht der Raum wirklich im Haus, hinter der eigenen Front: Man läuft durch die Tür, ohne Taste und ohne Schwarzbild, sieht
-durchs Fenster den echten Raum und von innen die Straße. Das gilt für **114 von 119 betretbaren Läden** rund um den Platz, bis 100 m für alle.
-Fünf bleiben bei E, weil ihr Haus zu klein oder zu schmal ist: `chlodwigplatz-5-blumen`, `chlodwigplatz-2-kiosk`, `severinstr-28-kneipe`,
-`severinstr-28-pizzeria`, `annostr-1-kneipe`. `-- --laeden=alt` bringt überall die alte Art zurück; mit den alten Häusern gilt sie auch.
+Der Raum steht wirklich im Haus, hinter der eigenen Front: Man läuft durch die Tür, ohne Taste und ohne Schwarzbild, sieht durchs Fenster den echten
+Raum und von innen die Straße. Seit Auftrag 67 gilt das für **alle Läden der Karte** (vorher 114 von 379). `-- --laeden=alt` bringt überall die
+alte Art mit Taste E zurück; mit den alten Häusern gilt sie auch.
 
-**Jeder Raum richtet sich nach seinem Haus.** `build_shop_rooms.py` sucht je Laden Breite, Tiefe und Türseite, die ins Haus passen und dem Muster der
-Art (`KINDS`) am nächsten kommen. Liegt die Tür auf der falschen Seite (`DOOR_BEST`), wird der Raum gespiegelt gebaut (`flip`): Möbel tauschen die
-Seite, Schrift und Modelle bleiben richtig herum. Ein Fenster ist entweder ganz offen oder behält seine gemalte Auslage, dann steht die Wand dahinter.
-In den Räumen heißt das: Maße immer über `RoomKit.width/depth/from_back` holen, nie fest eintragen. Was in der Laufgasse von der Tür zur Theke oder in
-der Wand stünde, fällt von selbst weg, samt Warenfach und Kundenplatz (`RoomKit.fits`, `tidy`). Grundrisse ansehen: `tools/plan_shops.gd`, dann `plan_shops.py`.
-
-Bis 100 m sind neun Läden dazugekommen, deren Art keinen eigenen Raum hat (`NEAR_ROOMS` in `build_shops.py`): fünf Restaurants, Eisdiele, Feinkost,
-Reformhaus, Kosmetikstudio. Nicht betretbar bleiben dort zwei Metzger (keine Fleischtheke), zwei Reisebüros (keine Schreibtische) und die Bühne (Saal).
+**Jeder Raum richtet sich nach seinem Haus.** `build_shop_rooms.py` schneidet je Laden einen Grundriss aus dem Hausumriss, der zur Art passt (`KINDS`:
+Breite, Fläche, Höhe, Formen): Rechteck, Schlauch, L, Nische, schräge Ecke, Raum mit Trennwand, Hinterzimmer, breiter hinter dem Nachbarn, Streifen für das
+Lager. Die Formen einer Art wechseln der Reihe nach ab, große Räume bekommen eine Säule. Kommt an einer Hausecke ein Laden zu kurz, weicht der Nachbar.
+Ein Fenster ist entweder ganz offen oder behält seine gemalte Auslage, dann steht die Wand dahinter. Danach sucht `plan_shops.py` je Laden unter acht
+Würfen (`salt`) die Einrichtung ohne Mängel und merkt sich den Laufweg (`nav`).
 
 | Datei | Aufgabe |
 |---|---|
-| `tools/build_shop_rooms.py` | rechnet je Laden Maße, Türseite, Fenster und Spiegelung aus der Hausform (`--liste`, `--bis=<m>`), schreibt `data/shop_rooms.json` und `data/fassaden_loecher.json` |
+| `tools/build_shop_rooms.py` | Grundriss, Tür und Fenster je Laden aus der Hausform (`--liste`, `--blatt=<Bild>`), schreibt `data/shop_rooms.json` und `data/fassaden_loecher.json` |
+| `tools/plan_shops.py` | baut jeden Laden, wählt die beste Einrichtung, trägt `salt` und `nav` ein (`--nur=<art>`, `--pruefen` ändert nichts) |
+| `tools/shop_lab.gd` | der Prüfstand dahinter: misst an den Modellen und Körpern nach, was nicht stimmt |
+| `tools/check_shop_layout.gd` | dieselbe Messung als Prüfung für jeden Laden, dazu: keine zwei gleichen (`--teil=1/4`, `--nur=<art>`) |
 | `scripts/shops/room_plan.gd` | liest die Pläne: Lage, Umriss, Tür, Laufweg; nennt absichtlich weder `Fassaden` noch Autoloads |
 | `scripts/shops/shop_room.gd` | ein Raum: Aufbau in Schritten, Tür, Licht der Figuren, Passanten als Besucher |
 | `scripts/shops/shop_system.gd` | wann welcher Raum entsteht, Schwelle (`_come_in`, `_leave_house`), Wege, Ladenschluss, Kunden auf der Straße |
 | `tools/check_shop_doors.gd` | Prüfung, in Teilen mit `--nur=laufen,handel,strasse,polizei,stand,vorbei`, `--nur=alt --laeden=alt` und `--nur=alle --teil=1/3` (jeder Laden: hinein, Theke, Regale, Beamte, hinaus) |
-| `tools/plan_shops.gd`, `.py` | Grundrisse aller Räume als JSON und Bild; `--eintragen` misst den freien Querweg (`lane_x`) und schreibt ihn in die Pläne |
 
-**Bauen:** `build_shops.py`, `build_shop_rooms.py`, `plan_shops.gd -- --aus=/tmp/plaene.json --eintragen` (sonst fehlt `lane_x`), `shop_city.py`, `build_facades.py --alles`, `build_occluders.py`, `--import`.
+**Bauen:** `build_shops.py`, `build_shop_rooms.py`, `plan_shops.py` (ohne `nav` finden Beamte nicht hinein), `shop_city.py`, `build_facades.py --alles`, `--import`.
+Nach jeder Änderung an einem Raum: `plan_shops.py --nur=<art>`, sonst meldet `check_shop_layout`, dass der Laufweg nicht mehr passt.
 
 **Welche Räume da sind** (`ShopSystem._pick_rooms`, viermal je Sekunde; Werte `HOUSE_*`):
 
@@ -255,12 +233,12 @@ Langsam vorbeigehen kostet also etwas mehr, meist rund 0,4 ms, in zwei Läufen r
 `census` am Punkt „Laeden am Platz“: 26 statt 8 Lichter an, 0,92 statt 0,77 Mio. Dreiecke im Bild, 224 Knoten mehr, Zeichenaufrufe gleich. Der längste
 Bauschritt ist der Verkäufer (6 bis 9 ms). Was das eine Grafikkarte kostet, hat niemand gemessen.
 
-- `check_shops`, `check_shops2`, `check_shops_edge` und `check_stream2` prüfen die alte Art (`RoomPlan.old_way = true`), sie gilt für fünf Läden und als Rückfall.
+- `check_shops`, `check_shops2`, `check_shops_edge` und `check_stream2` prüfen die alte Art (`RoomPlan.old_way = true`), sie ist nur noch der Rückfall.
 - Wer im Laden „vor dem Verkäufer“ rechnet, dreht mit dem Raum (`shops.rooms[id].global_basis`), nie entlang der Weltachsen.
 - Innen darf kein Zentimeter Hauswand in den Raum ragen, er steht als heller Streifen da (`CLEAR` in `build_shop_rooms.py`).
 
-Grenzen: Eisdiele und zwei Restaurants nutzen den Raum des Cafés, drei Restaurants die Kneipe, das Kosmetikstudio den Friseur (samt Barbierstange): eigene Räume gibt es
-dafür noch nicht. Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`).
+Grenzen: Scheiben halten Kugeln und Blicke auf. Die Tür klingt wie die Wohnungstür (`assets/audio/home/door_0.wav`). Stockwerke, Galerien und
+Stufen im Laden gibt es nicht: Boden und Decke sind in jedem Raum eben.
 
 ## Schnittstelle für andere Systeme
 
@@ -277,13 +255,12 @@ Bilder im Innenraum: `… -- --new --laden=<kennung> --shot=/pfad.png --frames=3
 
 `scripts/shops/shop_balance.gd` (Lage des Raums, Blenden, Abstand vor der Tür, Korb, Bestand, Kunden, Klauen, Überfall-Varianten, Ladenschluss,
 `BAG_MAX` für Taschen, `LEAVE_SPEED`/`FLEE_*` für gehende Kunden); `FRONT_*` für die Ladenfronten); `tools/build_shops.py`
-(`ENTER_RADIUS`, `ENTER_MAX_PER_KIND`, `ENTER_TOTAL`, `INTERIOR`: wer betretbar ist und mit welchem Raum), `tools/shop_walls.py` (Zuordnung).
+(`INTERIOR`: welcher Laden welchen Raum hat; betretbar sind alle), `tools/shop_walls.py` (Zuordnung).
 
 ## Bekannte Grenzen
 
 - Overture weiß nicht, ob ein Ort im Erdgeschoss liegt; am Platz und an der Severinstraße sind die Läden mit Fotos abgeglichen (Stand 2022 bis 2024), in den
   Nebenstraßen gibt es nur eine Quelle. Reihenfolge und Breite mehrerer Läden im selben Haus sind dort geschätzt.
-- Nur gut 100 der 379 Läden sind betretbar (alle am Platz, deren Art einen Raum hat, dann die nächsten); die übrigen haben nur eine Front.
 - Außerhalb der vollen Fronten (ab etwa 55 bis 100 m) steht die ferne Stufe ohne Schrift; beim Wechsel springt das sichtbar um.
 - Die Räume sind aus Quadern gebaut und einfach; die Verkäufer sind „dealer“-Figuren (sehen aus wie Hein-Verwandte, rauchen
   oder lehnen sich gelegentlich), das Aussehen kommt aus `person_look.gd`.

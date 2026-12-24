@@ -7,7 +7,16 @@ extends RefCounted
 ##
 ## Koordinaten sind die des Autos: vorn ist −Z, rechts +X.
 
-var mesh: ArrayMesh
+## Die Karosserie, wie sie gerade aussieht. Wer sie liest, bekommt sie fertig; `rebuild` merkt sich nur, dass sie veraltet ist (Auftrag 67).
+var mesh: ArrayMesh:
+	get:
+		if shell != null:
+			return shell
+		if _stale:
+			_stale = false
+			_build()
+		return mesh
+var _stale := false
 var light_materials: Array = [null, null]       # [links, rechts]; StandardMaterial3D mit Leuchten
 var rear_material: StandardMaterial3D          # Rückleuchten dieses Autos (Auftrag 56: Bremslicht)
 var size := Vector3.ONE
@@ -136,10 +145,41 @@ func setup(src: ArrayMesh, paint: Color, aabb: AABB) -> void:
 	rebuild()
 
 
+## Etwas hat sich geändert: Gebaut wird erst, wenn jemand `mesh` liest. Ein Unfall ändert Beulen, Haube, Scheiben und Teile nacheinander und
+## baute die Karosserie dafür bis zu viermal im selben Bild (je 3 bis 4 ms).
 func rebuild() -> void:
-	if shell != null:
-		mesh = shell
-		return
+	_stale = true
+
+
+const SHOW_BUDGET_US := 4000
+static var _waiting: Array = []        # [CarDamage, MeshInstance3D]: Autos, deren Bild noch nachgezogen wird
+
+
+## Zeigt den neuen Stand am Auto: noch vor dem nächsten Bild. Beschädigt ein Knall viele Autos zugleich, kommt das erste sofort dran und
+## die übrigen in den nächsten Bildern, sonst stünde das Spiel kurz.
+func show_on(mi: MeshInstance3D) -> void:
+	for w: Array in _waiting:
+		if w[0] == self:
+			return
+	_waiting.append([self, mi])
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree.process_frame.is_connected(_show_waiting):
+		tree.process_frame.connect(_show_waiting)
+
+
+static func _show_waiting() -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _waiting.is_empty():
+		var w: Array = _waiting.pop_front()
+		if is_instance_valid(w[1]):
+			(w[1] as MeshInstance3D).mesh = (w[0] as CarDamage).mesh
+			if Time.get_ticks_usec() - t0 > SHOW_BUDGET_US:
+				break
+	if _waiting.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_show_waiting)
+
+
+func _build() -> void:
 	var out := ArrayMesh.new()
 	# Leistung (20.12.2026): Nur Punkte, die das Biegen oder ein fehlendes Teil überhaupt treffen kann, laufen durch `_bent`;
 	# der Rest wird übernommen. Vorher lief jeder Punkt (rund 6000 je Auto) zweimal je Unfall durch eine Skriptfunktion.

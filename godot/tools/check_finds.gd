@@ -166,15 +166,15 @@ func part_plan() -> void:
 	var b = plan.cell(Vector2i(0, 1), 3, 2)
 	ok(str(a["items"]) == str(b["items"]) and str(a["loot"]) == str(b["loot"]), "gleicher Tag, gleiche Zelle: gleiches Ergebnis")
 	ok(str(plan.cell(Vector2i(0, 1), 4, 3)["loot"]) != str(a["loot"]) or str(plan.cell(Vector2i(0, 1), 5, 4)["items"]) != str(a["items"]), "anderer Tag: anders verteilt")
-	# Abfuhrtag: deutlich mehr Säcke
+	# Abfuhrtag: deutlich mehr Säcke (ohne die kleinen neben den Straßeneimern, die hängen nicht am Wochentag), über die halbe Karte gezählt
 	var sacks := [0, 0]
-	for x in range(-3, 3):
-		for z in range(-3, 3):
+	for x in range(-8, 8):
+		for z in range(-6, 6):
 			var mid := Vector3((x + 0.5) * B.CELL, 0, (z + 0.5) * B.CELL)
 			var due: int = plan.collection_day(mid)
 			for k in 2:
 				for it in plan.cell(Vector2i(x, z), 2, due if k == 0 else (due + 3) % 7)["items"]:
-					if String(it[0]).begins_with("sack"):
+					if String(it[0]).begins_with("sack") and it[0] != "sack_small":
 						sacks[k] += 1
 	ok(sacks[0] > sacks[1] * 2, "am Abfuhrtag stehen mehr Säcke draußen (%d gegen %d)" % sacks)
 	if OS.get_cmdline_user_args().has("--zahlen=1"):
@@ -459,6 +459,14 @@ func part_bins() -> void:
 			low = minf(low, p.y - sys.ground.height(p.x, p.z))
 			if e["body"] != b and p.distance_to(b.global_position) > 0.4:
 				far += 1
+		var hull: CollisionShape3D = b.get_child(0)
+		var half: Vector3 = (hull.shape as BoxShape3D).size * 0.5
+		var stuck := 0
+		for e in bd.bodies:
+			var c: Vector3 = (hull.global_transform.affine_inverse() * (e["body"].global_transform * e["body"].com)).abs()
+			if e["body"] != b and c.x < half.x and c.y < half.y and c.z < half.z:
+				stuck += 1
+		ok(stuck == 0, "… nichts steckt in der liegenden Tonne (%d)" % stuck)
 		ok(bd.bodies.size() == 1 + want and far >= want - 1, "… nach dem Stoß liegen %d Dinge daneben (%d weiter als 40 cm)" % [bd.bodies.size() - 1, far])
 		ok(low > -0.1, "… nichts fällt durch den Boden (%.2f m)" % low)
 		ok(b.get_node("Bild").mesh != full, "… und die Tonne ist leer")

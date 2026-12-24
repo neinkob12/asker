@@ -31,6 +31,7 @@ var pressed := false                                 # stubborn: hat sich gefang
 var drawer: TillDrawer
 var pile: CashHeap                                   # das Geld auf der Theke (Kinder: Scheine)
 var till := Transform3D.IDENTITY                     # Kasse in der Welt, −Z = Bedienseite
+var fallen: Array = []                               # Scheine, die ihm aus den Händen gefallen sind (RigidBody3D)
 var pad := Vector3.ZERO                              # Mitte der Ablage, Oberkante der Platte (Raum der Kasse)
 var pad_half := Vector2(0.15, 0.08)
 var stand := Vector3.ZERO
@@ -85,13 +86,14 @@ func begin(p: Pedestrian, spot: Dictionary, room: Node3D, grid: ShopGrid, count:
 
 
 func _aim_till(spot: Dictionary, room: Node3D) -> void:
-	till = (room.global_transform * Transform3D(Basis.IDENTITY, spot["at"] as Vector3)).orthonormalized()
+	var turn := Basis(Vector3.UP, float(spot.get("yaw", 0.0)))      # Auftrag 67: Theken stehen auch quer im Raum
+	till = (room.global_transform * Transform3D(turn, spot["at"] as Vector3)).orthonormalized()
 	var best: Array = (spot["pads"] as Array)[0]
-	pad = (best[0] as Vector3) - (spot["at"] as Vector3)
+	pad = turn.inverse() * ((best[0] as Vector3) - (spot["at"] as Vector3))
 	pad_half = best[1]
 	stand_yaw = atan2(till.basis.z.x, till.basis.z.z)
 	if spot.has("stand"):
-		var s := (spot["stand"] as Vector3) - (spot["at"] as Vector3)
+		var s := turn.inverse() * ((spot["stand"] as Vector3) - (spot["at"] as Vector3))
 		stand = till * s
 		stand_yaw += clampf(atan2(-s.x, 0.6), -0.55, 0.55)
 	else:
@@ -101,7 +103,7 @@ func _aim_till(spot: Dictionary, room: Node3D) -> void:
 	# Die Hand auf der Seite des Geldes greift; die linke Seite des Verkäufers liegt bei +X der Kasse
 	_take = "L" if pad.x > 0.0 else "R"
 	if spot.has("stand"):
-		_take = "L" if (spot["at"] as Vector3).x > (spot["stand"] as Vector3).x else "R"
+		_take = "L" if (turn.inverse() * ((spot["at"] as Vector3) - (spot["stand"] as Vector3))).x > 0.0 else "R"
 	_other = "R" if _take == "L" else "L"
 
 
@@ -387,5 +389,5 @@ func cancel() -> void:
 		pile.held = false
 		for n: MeshInstance3D in pile.notes:
 			n.reparent(pile.get_parent())
-			HoldupAct.let_fall(n, Vector3(CashHeap.SIZE.x, 0.01, CashHeap.SIZE.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)))
+			fallen.append(HoldupAct.let_fall(n, Vector3(CashHeap.SIZE.x, 0.01, CashHeap.SIZE.y), Vector3(randf_range(-0.5, 0.5), 0.5, randf_range(-0.5, 0.5)), CrimeBalance.TILL_PILE_LIFETIME))
 		pile.notes.clear()
