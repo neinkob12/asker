@@ -19,6 +19,7 @@ varying vec3 v_world;
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
 #include "bruch.gdshaderinc"
+#include "platz.gdshaderinc"
 #include "platz/front_weg.gdshaderinc"
 
 instance uniform float platz_teil = 0.0;      // Auftrag 68: 1 = Rollgitter, 2 = Auslage vor der Tür

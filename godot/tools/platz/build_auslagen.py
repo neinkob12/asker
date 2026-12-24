@@ -461,12 +461,11 @@ def dienst(s):
     for x in (-1.6, -1.0):
         s.put("stuhl_schale", x, 0, -1.6, 0.0)
     s.haven("round_wooden_table_01", 0.9, 0, -1.8, 0, 0.7)
-    s.haven("pachira_aquatica_01", 1.8, 0, -1.7, 0, 1.0)
     ceiling_lights(s, 50, (1.0, 0.97, 0.93), 2, 2)
     s.near = True
     stage_box(s, s.color((232, 230, 224), 0.4), 0.45)
     s.haven("potted_plant_01", -1.7, TOP, -0.24)
-    s.haven("calathea_orbifolia_01", 1.6, TOP, -0.26, 0, 0.7)
+    s.haven("potted_plant_01", 1.75, TOP, -0.26, 1.4, 0.75)
     s.haven("ceramic_vase_02", 1.05, TOP, -0.24, 0, 0.8)
     s.near = False
     window_lights(s, 10, (1.0, 0.94, 0.86))
@@ -608,7 +607,7 @@ def main():
                 sheet.paste(im, (k % cols * SIZE[0], k // cols * SIZE[1]))
         for name, sheet in zip(("schaufenster_raum", "schaufenster_auslage"), sheets):
             path = os.path.join(OUT, name + ".webp")
-            sheet.save(path, quality=86, method=2, exact=True)
+            sheet.save(path, quality=93, method=2, exact=True)
             print(path, os.path.getsize(path) // 1024, "KB")
         return
     for kind in opts.get("nur", ",".join(KINDS)).split(","):

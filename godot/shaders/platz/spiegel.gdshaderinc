@@ -14,6 +14,6 @@ vec3 platz_spiegel(vec3 r, vec3 ort, float unscharf) {
 	vec3 nacht = textureLod(platz_rundum, vec3(uv, 1.0), unscharf).rgb;
 	float hell = dot(probe_horizont, vec3(0.3, 0.5, 0.2));
 	vec3 ton = probe_horizont / max(hell, 0.001);
-	vec3 c = mix(tag * mix(vec3(1.0), ton, 0.35) * hell * 1.6, nacht * 0.9, probe_nacht);
+	vec3 c = mix(tag * mix(vec3(1.0), ton, 0.35) * hell * 2.4, nacht * 0.9, probe_nacht);
 	return mix(alt, c, m);
 }
