@@ -4,8 +4,13 @@ extends "res://scripts/wanted/figure_reserve.gd"
 ## `BetriebBalance.STAFF`: Der Körper ist fest gewürfelt, die Sachen kommen aus den Daten.
 
 
+var want_seed := 0                       # diese Figur soll es sein, falls sie im Vorrat steht
+
+
 static func look_of(kind: String, seed_value: int) -> Dictionary:
 	var d: Dictionary = BetriebBalance.STAFF[kind]
+	if d.get("any", false):                              # Anwohner: gekleidet wie jeder andere auf der Straße
+		return PersonLook.roll(seed_value, "civil")
 	var look := PersonLook.roll(seed_value, "worker")
 	var cols: Dictionary = look["colors"]
 	var hats: Array = d["hats"]
@@ -28,7 +33,22 @@ static func look_of(kind: String, seed_value: int) -> Dictionary:
 ## Eine Kraft an `pos`. Beim ersten Mal wird die Art angemeldet, ihr Vorrat füllt sich danach in Ruhe.
 func staff(kind: String, pos: Vector3) -> Pedestrian:
 	ready_kind(kind)
+	if want_seed != 0:
+		var list: Array = kinds[kind]["stock"]
+		for i in list.size():
+			if is_instance_valid(list[i]) and int((list[i] as Pedestrian).look.get("seed", 0)) == want_seed:
+				list.push_front(list.pop_at(i))
+				break
 	return take(kind, pos)
+
+
+## Wer als Nächstes drankommt (Samen der Figur), 0 = niemand fertig. Damit sitzt schon im Wagen, wer später aussteigt.
+func peek_seed(kind: String) -> int:
+	ready_kind(kind)
+	for o: Variant in kinds[kind]["stock"]:
+		if is_instance_valid(o):
+			return int((o as Pedestrian).look.get("seed", 0))
+	return 0
 
 
 func ready_kind(kind: String) -> void:

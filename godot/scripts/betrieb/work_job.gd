@@ -97,9 +97,11 @@ func tick_hauls(delta: float) -> void:
 		if not a.ok() or not is_instance_valid(h["node"]):
 			continue
 		var node: Node3D = h["node"]
-		if a.ped.global_position.y > float(h.get("y", INF)) + 0.3:      # die Physik hat ihn auf ein Hindernis gehoben
-			a.ped.global_position.y = h["y"]
-			a.ped.velocity.y = 0.0
+		if a.ped.global_position.y > float(h.get("y", -INF)) + 0.12:     # gestiegen: Bordstein, oder die Physik hat ihn auf ein Hindernis gehoben
+			var low := ground(a.ped.global_position + Vector3.DOWN * 0.7)
+			if a.ped.global_position.y > low + 0.3:
+				a.ped.global_position.y = low
+				a.ped.velocity.y = 0.0
 		h["y"] = a.ped.global_position.y
 		var speed: float = a.ped.speed_now
 		h["k"] = minf(float(h["k"]) + delta / 0.55, 1.0)

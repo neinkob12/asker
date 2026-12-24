@@ -143,7 +143,7 @@ const DIMS := {
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28], "motorbike": [1.05, 0.4],
 }
 # --- Dienstwagen der Stadt (Auftrag 69, System `betrieb`): fahren als Autos mit, geschickt von `scripts/betrieb/service.gd`
-const SERVICE_MODEL := {"garbage": "muellwagen", "parcel": "van", "cargo": "koffer", "sweeper": "kehrmaschine", "tow": "abschlepper"}
+const SERVICE_MODEL := {"garbage": "muellwagen", "parcel": "van", "cargo": "koffer", "sweeper": "kehrmaschine", "tow": "abschlepper", "home": "klein", "away": "klein", "errand": "klein"}
 const SERVICE_PAINT := {"garbage": Color(0.93, 0.42, 0.05), "parcel": Color(0.86, 0.70, 0.10), "cargo": Color(0.88, 0.88, 0.86), "sweeper": Color(0.93, 0.42, 0.05), "tow": Color(0.80, 0.62, 0.06)}
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
 const EM_MODEL := {"police": "limousine", "ambulance": "rettungswagen", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
@@ -218,6 +218,9 @@ const PAINTS := [
 ]
 # --- Fahrdienste (Auftrag 66, `hail_brand.gd`, `ride_hail.gd`)
 const HAIL_DWELL := 9.0                    # s, so lange steht der Wagen am Rand, wenn niemand trödelt
+const SIGNAL_AHEAD := 26.0                 # m vor dem Abbiegen geht der Blinker an (Auftrag 69)
+const SIGNAL_ANGLE := 0.55                 # … ab so viel Biegung (rad)
+const NEVER_BLINKS := 12                   # so viele von hundert blinken nie
 const HAIL_BLINK := 14.0                   # m vor dem Halt gehen die Warnblinker an
 const HAIL_PULL := 34.0                    # m vor dem Halt zieht er nach rechts
 const HAIL_KERB := 0.1                     # so weit darf er dabei über seinen Streifen hinaus (m)

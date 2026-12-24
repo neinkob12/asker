@@ -102,9 +102,11 @@ func due(kind: String) -> bool:
 
 
 func _plan() -> void:
-	if active() >= B.ROUNDS_MAX or WorldArea.is_indoors(sys.player_pos()) or sys.player_pos().y < -3.0:
+	if WorldArea.is_indoors(sys.player_pos()) or sys.player_pos().y < -3.0:
 		return
-	var kinds: Array = B.ROUNDS.keys().filter(func(n: String) -> bool: return due(n) and active(n) == 0)
+	var private := B.PRIVATE.reduce(func(sum: int, n: String) -> int: return sum + active(n), 0) as int
+	var kinds: Array = B.ROUNDS.keys().filter(func(n: String) -> bool:
+		return due(n) and active(n) == 0 and (private < B.PRIVATE_MAX if B.PRIVATE.has(n) else active() - private < B.ROUNDS_MAX))
 	if kinds.is_empty():
 		return
 	var k: String = kinds[_rng.randi() % kinds.size()]
@@ -123,7 +125,7 @@ func _step_send() -> void:
 			if (p["target"] as Dictionary).is_empty():
 				_fail(kind)
 		1:
-			p["veh"] = _spawn(kind, p["target"], false)
+			p["veh"] = (p["round"] as ServiceRound).spawn(p["target"], false)
 			if p["veh"] == null:
 				_fail(kind)
 		2:
@@ -160,6 +162,7 @@ func _make_round(kind: String) -> ServiceRound:
 func _begin(kind: String, r: ServiceRound, veh: TrafficVeh, target: Dictionary) -> void:
 	var rest: Vector2 = B.ROUNDS[kind]["rest"]
 	_next[kind] = minute() + _rng.randf_range(rest.x, rest.y)
+	r.phase = "to"
 	rounds.append(r)
 	r.setup(self, kind, veh, target)
 	stats["started"] += 1
@@ -172,7 +175,7 @@ func send(kind: String, seen := false) -> bool:
 		return false
 	var r := _make_round(kind)
 	var target := r.find_target(traffic.sim.viewer)
-	var veh := _spawn(kind, target, seen) if not target.is_empty() else null
+	var veh := r.spawn(target, seen) if not target.is_empty() else null
 	if veh == null:
 		stats["failed"] += 1
 		return false
@@ -452,5 +455,5 @@ func cheats(add: Callable, _place: Callable) -> void:
 		f.show_collection_day()
 		get_tree().create_timer(2.5).timeout.connect(func() -> void: send("garbage", true))
 		return "Die Tonnen stehen draußen, der Wagen kommt gleich")
-	for e: Array in [["parcel", "Paketbote kommt"], ["cargo", "Lieferung für einen Laden"], ["sweeper", "Kehrmaschine kommt"], ["tow", "Abschleppwagen kommt"]]:
+	for e: Array in [["parcel", "Paketbote kommt"], ["cargo", "Lieferung für einen Laden"], ["sweeper", "Kehrmaschine kommt"], ["tow", "Abschleppwagen kommt"], ["away", "Jemand parkt aus"], ["home", "Jemand parkt ein"], ["errand", "Zweite Reihe: „Bin sofort wieder da“"]]:
 		add.call("Betrieb", e[1], func() -> String: return "Unterwegs" if send(e[0], true) else "Hier in der Nähe geht das gerade nicht")

@@ -24,8 +24,14 @@ const ROUNDS := {
 	"parcel": {"file": "res://scripts/betrieb/round_parcel.gd", "hours": Vector2(8.0, 20.0), "days": [0, 1, 2, 3, 4, 5], "rest": Vector2(10.0, 28.0), "staff": ["post"]},
 	"cargo": {"file": "res://scripts/betrieb/round_cargo.gd", "hours": Vector2(5.5, 12.0), "days": [0, 1, 2, 3, 4, 5], "rest": Vector2(25.0, 60.0), "staff": ["liefer"]},
 	"tow": {"file": "res://scripts/betrieb/round_tow.gd", "hours": Vector2(9.0, 21.0), "days": [0, 1, 2, 3, 4, 5], "rest": Vector2(70.0, 160.0), "staff": ["schlepp"]},
+	"away": {"file": "res://scripts/betrieb/round_away.gd", "hours": Vector2(0.0, 24.0), "days": [0, 1, 2, 3, 4, 5, 6], "rest": Vector2(3.0, 9.0), "staff": ["privat"]},
+	"home": {"file": "res://scripts/betrieb/round_home.gd", "hours": Vector2(0.0, 24.0), "days": [0, 1, 2, 3, 4, 5, 6], "rest": Vector2(3.0, 9.0), "staff": ["privat"]},
+	"errand": {"file": "res://scripts/betrieb/round_errand.gd", "hours": Vector2(7.0, 23.5), "days": [0, 1, 2, 3, 4, 5, 6], "rest": Vector2(10.0, 28.0), "staff": ["privat"]},
 	"sweeper": {"file": "res://scripts/betrieb/round_sweeper.gd", "hours": Vector2(4.5, 9.5), "days": [0, 1, 2, 3, 4, 5, 6], "rest": Vector2(30.0, 70.0), "staff": []},
 }
+const PRIVATE := ["away", "home", "errand"]                # Anwohner: zählen für sich
+const PRIVATE_MAX := 2
+const ERRAND_KINDS := ["kiosk", "imbiss", "doener", "baeckerei", "getraenke", "pizzeria", "apotheke", "nudel"]
 const ROUNDS_MAX := 2                    # so viele Dienstwagen zugleich im Fenster
 const SPAWN := Vector2(70.0, 165.0)      # m vom Spieler: hier taucht ein Dienstwagen auf, nie im Blick
 const FREE_AWAY := 45.0                  # m: so weit weg (oder ungesehen) darf eine Kraft verschwinden
@@ -62,5 +68,6 @@ const STAFF := {
 	"liefer": {"top": "hoodie", "top_c": Color(0.17, 0.27, 0.33), "bottom": "cargo", "bottom_c": Color(0.12, 0.13, 0.15), "layer": "", "hats": ["cap", "beanie", ""], "hat_c": Color(0.12, 0.13, 0.15), "grime": 0.25, "stock": 1},
 	"bau": {"top": "tee", "top_c": Color(0.42, 0.40, 0.36), "bottom": "cargo", "bottom_c": Color(0.30, 0.27, 0.20), "layer": "hivis", "layer_c": Color(0.86, 0.88, 0.12), "hats": ["hardhat"], "hat_c": Color(0.94, 0.92, 0.88), "grime": 0.8, "stock": 2},
 	"schlepp": {"top": "hoodie", "top_c": Color(0.20, 0.22, 0.24), "bottom": "cargo", "bottom_c": Color(0.13, 0.14, 0.16), "layer": "hivis", "layer_c": Color(0.90, 0.60, 0.05), "hats": ["cap", ""], "hat_c": Color(0.80, 0.55, 0.05), "grime": 0.5, "stock": 1},
+	"privat": {"any": true, "stock": 2},
 	"amt": {"top": "polo", "top_c": Color(0.60, 0.70, 0.80), "bottom": "trousers", "bottom_c": Color(0.09, 0.11, 0.18), "layer": "", "hats": ["cap"], "hat_c": Color(0.09, 0.11, 0.18), "grime": 0.0, "stock": 1},
 }

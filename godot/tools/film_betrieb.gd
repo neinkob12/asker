@@ -14,9 +14,9 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 	await start("traffic,finds,obstacles,feel,tram,betrieb,details", String(opts.get("stunde", "8")))
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 	print("geladen nach %.0f s" % [Time.get_ticks_msec() / 1000.0])
 	main.day_night.running = false
 	main.hud.visible = false
@@ -47,23 +47,32 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var r: RefCounted = service.rounds[0]
+	var f0 := Engine.get_process_frames()
+	var t0 := Time.get_ticks_msec()
 	await until(func() -> bool: return r.phase != "to", 90.0)
+	print("%.0f Bilder je Sekunde unterwegs" % ((Engine.get_process_frames() - f0) * 1000.0 / maxf(Time.get_ticks_msec() - t0, 1.0)))
 	print("bereit nach %.0f s, Phase %s" % [Time.get_ticks_msec() / 1000.0, r.phase])
 	await secs(float(opts.get("von", "0.3")))
 	for i in int(opts.get("bilder", "12")):
 		_view(r)
-		RenderingServer.render_loop_enabled = true
+		_draw(true)
 		for k in 2:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())
-		RenderingServer.render_loop_enabled = false
+		_draw(false)
 		print("%.0f s %s %s" % [r.time, r.phase, r.crew.map(func(a: RefCounted) -> Dictionary: return a.step())])
 		await secs(float(opts.get("takt", "4")))
 		if r.phase != "work" and what != "sweeper":
 			break
 	_sheet(what)
 	quit()
+
+
+## Zwischen den Bildern wird nichts gezeichnet, auch die Stadt nicht (sonst rechnet die Software-Grafik je Bild eine Sekunde).
+func _draw(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	root.disable_3d = not on
 
 
 ## Warten in echter Zeit. Hilfsfäden legen Netze an und warten ohne Bild sonst für immer; jedes Bild wäre zu teuer.
@@ -81,12 +90,12 @@ func real(f: Callable, most: float) -> bool:
 
 
 func _snap() -> void:
-	RenderingServer.render_loop_enabled = true
+	_draw(true)
 	for k in 2:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	shots.append(root.get_texture().get_image())
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 
 
 func _look(from: Vector3, to: Vector3) -> void:

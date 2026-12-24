@@ -46,6 +46,11 @@ func find_target(_from: Vector2) -> Dictionary:
 	return {}
 
 
+## Setzt den Wagen ein. null = gerade nirgends Platz.
+func spawn(t: Dictionary, seen: bool) -> TrafficVeh:
+	return service._spawn(kind, t, seen)
+
+
 func arrive() -> void:
 	pass
 

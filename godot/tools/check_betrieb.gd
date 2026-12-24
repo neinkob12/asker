@@ -379,3 +379,80 @@ func _schlepp() -> void:
 	print("     Kosten %.0f µs im Mittel, Spitze %.0f µs" % [sys.cost["service"], sys.peak["service"]])
 	service.clear()
 	ok(service.towed.is_empty(), "Neues Spiel stellt es zurück")
+
+
+# ------------------------------------------------------------------------------------------------------ Ausparken, Einparken, zweite Reihe
+
+
+func _autos() -> void:
+	opts["x"] = opts.get("x", "134")
+	opts["z"] = opts.get("z", "150")
+	sys.parts["wardens"].auto = false
+	var service: Node = sys.parts["service"]
+	service.auto = false
+	main.player.global_position = Vector3(float(opts["x"]), 0.6, float(opts["z"]))
+	await secs(1.0)
+	var kinds: Array = String(opts.get("art", "away,home,errand")).split(",")
+	for kind: String in kinds:
+		var out: Array = []
+		for go in int(opts.get("mal", "1")):
+			await real(func() -> bool: return sys.staff.has_ready("privat", 1), 30.0)
+			var sent := false
+			for i in 8:
+				sent = service.send(kind, true)
+				if sent:
+					break
+				await secs(1.0)
+			ok(sent, "%s: losgeschickt" % kind)
+			if not sent:
+				continue
+			await _watch_car(kind, service.rounds[-1], out)
+		for l: String in out:
+			print("     ", l)
+	print("     Kosten %.0f µs im Mittel, Spitze %.0f µs" % [sys.cost["service"], sys.peak["service"]])
+	service.clear()
+	ok(service.towed.is_empty(), "alle Autos stehen wieder")
+
+
+func _watch_car(kind: String, r: RefCounted, out: Array) -> void:
+	var sim: TrafficSim = main.systems["traffic"].sim
+	var worst := INF
+	var jump := 0.0
+	var turn := 0.0
+	var log_t := 0.0
+	var home: Vector3 = Vector3.INF
+	var was := Vector2.INF
+	var was_dir := Vector2.ZERO
+	var signal_ := false
+	var states: Array = []
+	for i in 60 * 110:
+		await physics_frame
+		if r.closed or r.phase == "leave" or r.aborted != "" or not service_has(r):
+			break
+		if states.is_empty() or states[-1] != r.state:
+			states.append(r.state)
+		var v: TrafficVeh = r.v
+		if not v.track.is_empty():
+			signal_ = signal_ or v.turn_signal != 0
+			for b: Variant in main.world.parked:
+				if is_instance_valid(b) and (b as Node3D).global_position.distance_to(r.car_xf.origin) < 9.0:
+					var o: Array = load("res://scripts/betrieb/round_away.gd").seat_of(b)
+					worst = minf(worst, TrafficSim.obb_gap(v.show_to, v.show_dir_to, v.hl, v.hw, o[0], o[1], o[2], o[3]))
+			if was != Vector2.INF:
+				jump = maxf(jump, was.distance_to(v.show_to))
+				turn = maxf(turn, absf(was_dir.angle_to(v.show_dir_to)))
+			was = v.show_to
+			was_dir = v.show_dir_to
+		if opts.has("lang") and r.time > log_t:
+			log_t = r.time + 2.0
+			print("  %.0f %s/%s %s u=%.1f lat=%.2f v=%.1f %s" % [r.time, r.phase, r.state, v.state, v.track_u, v.lat, v.speed, r.crew[0].step() if not r.crew.is_empty() else ""])
+	out.append("%s %.0f s, %s, Abbruch '%s', engste Stelle %.2f m, größter Schritt %.3f m, größte Drehung %.3f" % [kind, r.time, "→".join(states), r.aborted, worst, jump, turn])
+	ok(r.aborted == "" and (r.closed if kind == "home" else r.phase == "leave"), "%s: zu Ende gespielt" % kind)
+	if kind != "errand":
+		ok(worst > 0.0 and worst < INF, "%s: berührt keinen Nachbarn (%.2f m)" % [kind, worst])
+		ok(jump < 0.12 and turn < 0.03, "%s: rollt, statt zu springen" % kind)
+		ok(signal_, "%s: blinkt" % kind)
+
+
+func service_has(r: RefCounted) -> bool:
+	return sys.parts["service"].rounds.has(r)

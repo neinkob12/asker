@@ -12,6 +12,10 @@ var hail_stop := -1.0              # hier hält er am Rand (Front, im Wegmaß), 
 var hail_lat := INF                          # so weit rechts darf er dort höchstens stehen (m, gemessen von `RideHail`)
 var service := ""                   # Dienstwagen (Auftrag 69: Müllabfuhr, Paketbote …), leer = keiner; Halt über `hail_stop`, gesteuert von `scripts/betrieb/service.gd`
 var service_dwell := 60.0           # so lange steht er höchstens an einem Halt (s)
+var track := {}                     # Lenkspur beim Ein- und Ausparken (`ParkTrack`): solange sie da ist, folgt er nur ihr
+var track_u := 0.0                  # so viele Meter davon sind gefahren
+var track_v := 1.7                  # höchstens so schnell
+var turn_signal := 0                     # Blinker beim Parken: -1 links, 1 rechts, 0 aus
 var service_cap := INF              # Höchsttempo bei der Arbeit (Kehrmaschine, m/s)
 var seed_value := 0
 var gear := 0                       # Gang des Radfahrers im Verkehr (2 bis 4), 0 = keiner (Auftrag 55, riders3)
