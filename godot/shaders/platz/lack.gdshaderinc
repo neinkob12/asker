@@ -67,7 +67,7 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	float film = clamp(dreck - 0.1, 0.0, 1.0);
 	float staub = clamp(unten * fleck * (0.35 + 1.1 * film) + film * 0.16 * fleck * (0.5 + 0.5 * max(hoch.y, 0.0)), 0.0, 1.0) * (1.0 - 0.65 * wetter_nass);
 	// Weiß aus der Dose ist kein Papierweiß; sonst brennt es in der Sonne aus
-	farbe *= mix(1.0, 0.66, smoothstep(0.40, 0.80, min(farbe.r, min(farbe.g, farbe.b))));
+	farbe *= mix(1.0, 0.88, smoothstep(0.40, 0.80, min(farbe.r, min(farbe.g, farbe.b))));
 	// Flip-Flop: Metallic wird zur Kante hin dunkler, die Farbe satter
 	vec3 grund = mix(farbe, farbe * mix(vec3(0.70), vec3(1.15), pow(v, 1.4)), sorte);
 	grund = mix(grund, vec3(0.155, 0.140, 0.120) * (1.0 - 0.4 * wetter_nass), staub * 0.75);
@@ -78,7 +78,7 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	coat = heil > 0.5 ? 1.0 - 0.92 * staub : 0.4 * heil;
 	coat_rough = mix(0.022, 0.22, clamp(film * 0.35 * fleck + staub, 0.0, 1.0));
 	// Straßenschlucht: Oben sieht das Blech den Himmel, die Flanke zur Hälfte Hauswand und Asphalt, unter der Schulterlinie fast nur noch die Straße
-	ao = frei * mix(0.40, 1.0, smoothstep(-0.35, 0.75, hoch.y));
+	ao = frei * mix(0.58, 1.0, smoothstep(-0.35, 0.75, hoch.y));
 	// Klarlack spiegelt Himmel und Häuserzeile
 	float welle = nah * 0.0016;
 	vec3 haut = vec3(vnoise(teil.zy * 210.0) - 0.5, vnoise(teil.xz * 210.0 + 7.0) - 0.5, vnoise(teil.xy * 210.0 + 3.0) - 0.5) * welle;
