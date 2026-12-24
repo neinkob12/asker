@@ -110,6 +110,7 @@ var _wheel_ground: Array[float] = [1.0, 1.0, 1.0, 1.0]   # geglättete Haftung j
 # --- Unfallfolgen (Auftrag 55) ---
 var wheel_flat: Array[bool] = [false, false, false, false]
 var wrecked := false                # Totalschaden: Motor tot
+var flooded := false                # im Rhein: Motor aus, niemand steigt mehr ein (Auftrag 67, setzt `floaters.gd`)
 var burning := false
 var has_exploded := false
 var lost_parts: Dictionary = {}     # abgefallene Teile ("bumper_f", "bumper_r", "door_l", "door_r")
@@ -415,7 +416,7 @@ func _physics_process(delta: float) -> void:
 		_apply_forces(delta, 0.0)
 		return
 	var throttle := test_input.x if test_input.x != INF else Input.get_axis("move_back", "move_forward")
-	if wrecked:
+	if wrecked or flooded:
 		throttle = 0.0
 	var v := forward_speed()
 	_update_gear(v, delta)
@@ -527,7 +528,7 @@ func _set_motor(on: bool) -> void:
 func _update_motor(delta: float, throttle: float) -> void:
 	if _motor == null:
 		return
-	if wrecked:
+	if wrecked or flooded:
 		_motor.volume_db = move_toward(_motor.volume_db, -60.0, delta * 60.0)
 		return
 	var sporty := clampf((float(spec["power"]) - 5000.0) / 9000.0, 0.0, 1.0)
@@ -1029,7 +1030,7 @@ func fire_left() -> float:
 
 ## Lässt sich einsteigen? Nicht in ein brennendes Auto und in kein Wrack (Auftrag 66).
 func enterable() -> bool:
-	return not (burning or wrecked or has_exploded)
+	return not (burning or wrecked or has_exploded or flooded)
 
 
 ## Von außen anzünden (System `carfire`: zerschossener Motor, Kettenreaktion). Jedes brennende Auto explodiert, wenn niemand löscht.

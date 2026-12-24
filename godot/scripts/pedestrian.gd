@@ -584,6 +584,8 @@ func _apply_gravity(delta: float) -> void:
 func _catch_fall() -> void:
 	if WorldDepth.is_below(global_position) and global_position.y > WorldDepth.fall_limit(global_position):
 		return                                              # in der U-Bahn-Station liegt der Boden tiefer (Auftrag 62)
+	if WorldDepth.over_water(global_position):
+		return                                              # im Rhein schwimmt er (Auftrag 67, `RiverSwimmer`)
 	var up := NavPoints.closest_any(get_world_3d().navigation_map, Vector3(global_position.x, 0.0, global_position.z))
 	if Vector2(up.x - global_position.x, up.z - global_position.z).length() < 8.0:
 		global_position = up + Vector3(0.0, 0.05, 0.0)
