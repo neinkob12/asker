@@ -114,6 +114,7 @@ static func parts(name: String) -> Dictionary:
 	var body := root.find_child("Body", true, false) as MeshInstance3D
 	var body_mesh := (body.mesh as ArrayMesh)
 	_replace_materials(body_mesh, dummy)
+	CarGlass.map_panes(body_mesh)              # Auftrag 67: vor der ersten Benutzung
 	info["body"] = body_mesh
 	info["size"] = body_mesh.get_aabb().size
 	info["aabb"] = body_mesh.get_aabb()

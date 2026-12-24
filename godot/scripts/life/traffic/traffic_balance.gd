@@ -124,6 +124,11 @@ const STUCK_SPEED := 0.3                  # langsamer gilt als stehend
 const STUCK_REMOVE := 25.0                # so lange stehen, außer Sicht herausnehmen (Auftrag 56: vorher 40)
 const STUCK_REMOVE_NEAR := 120.0          # in Sicht erst viel später
 const VISIBLE_RADIUS := 45.0
+# Auftrag 67: Der Fahrer ist tot, niemand bremst. Das Auto rollt aus; auf Gleisen und in Kreuzungen schleppt es sich noch heraus.
+const LIMP_DECEL := 2.4
+const LIMP_CREEP := 2.2                    # m/s
+const LIMP_CREEP_TIME := 9.0               # höchstens so lange (s)
+const LIMP_KERB := 0.55                    # so weit kommt es dabei über den Rand seiner Spur (m)
 const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so langer Zeit, wenn der Spieler weg ist
 
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---

@@ -276,6 +276,8 @@ static func is_downed(ped: Pedestrian) -> bool:
 static func melee_target(tree: SceneTree, space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float, arc_deg: float, exclude: Array = []) -> Dictionary:
 	var out := {"kind": "none", "ped": null, "pos": from + dir * reach, "dist": reach, "hit": {}}
 	var ray := cast(space, from, dir, reach, exclude)
+	if ray.has("entry"):
+		ray = ray["entry"]                              # die Klinge endet an Tür und Scheibe; durch ein offenes Fenster lässt der Wagen (`take_punch`)
 	var env_dist := INF
 	if not ray.is_empty():
 		var rp := ped_of(ray["collider"] as Node)

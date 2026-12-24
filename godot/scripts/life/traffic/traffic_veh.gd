@@ -84,6 +84,12 @@ var distance := 0.0
 var lead_gap := INF
 var refuse := ""                   # warum die Kreuzung zuletzt nicht frei gegeben wurde (zum Prüfen)
 var blocked_by := 0               # Kennung des Fahrzeugs, dessen Standfläche den Schritt verhindert hat
+# --- Leute im Wagen (Auftrag 67, `car_people.gd`): beides gehört dem Fahrzeug und bleibt, wenn der Körper in der Ferne verschwindet
+var people: CarPeople = null       # wer darin sitzt, null = noch nicht ausgewürfelt (oder Bus, Zweirad)
+var glass: CarGlass = null         # Zustand der Scheiben
+var vacant := false                # alle, die noch leben, sind ausgestiegen
+var limp := false                  # der Fahrer ist tot: Der Wagen rollt aus und bleibt liegen
+var limp_t := 0.0
 var node: Node3D = null            # Darstellung (gehört dem System, nicht der Simulation)
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Sonderrecht, Ziel, Warten am Einsatzort
 var siren := false                 # Blaulicht und Sirene an: andere weichen aus, Vorfahrt wird genommen

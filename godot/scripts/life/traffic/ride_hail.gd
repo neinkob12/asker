@@ -121,6 +121,24 @@ func try_stop(v: TrafficVeh) -> bool:
 	return false
 
 
+## Sitzt gerade ein Fahrgast im Wagen (Auftrag 67)? Solange er als echte Figur in der Tür zu sehen ist, nein.
+func aboard(v: TrafficVeh) -> bool:
+	for r: Dictionary in rides:
+		if int(r["id"]) == v.id and String(r["kind"]) == "out" and String(r["phase"]) != "come" and (String(r["phase"]) != "open" or float(r["t"]) > 0.85):
+			return false
+	return int(_aboard.get(v.id, int(hash([v.seed_value, "gast"]) & 1))) > 0
+
+
+## Der Fahrgast ist nicht mehr da (geflohen, tot).
+func lose_guest(v: TrafficVeh) -> void:
+	_aboard[v.id] = 0
+
+
+## Wer geflohen ist, wird aufgeräumt wie ein ausgestiegener Fahrgast.
+func adopt(ped: Pedestrian) -> void:
+	strays.append({"ped": ped, "t": 0.0})
+
+
 func _wants(v: TrafficVeh) -> String:
 	if force != "":
 		return force
@@ -355,6 +373,7 @@ func _sit_down(ped: Pedestrian, v: TrafficVeh) -> void:
 	ped.seat = _seat_of(v)
 	ped.call("_begin_sit")
 	ped.act_time = 99.0
+	SeatGhost.add(ped, v)                                     # auch durch Tür und Scheibe treffbar (Auftrag 67)
 
 
 ## Jemand sitzt schon im Wagen und will hinaus.

@@ -25,6 +25,7 @@ var veh: TrafficVeh
 var system: Node
 var speed := 0.0                          # m/s, für Prüfungen und Geräusche
 var lod := -1
+var _body_mi: MeshInstance3D              # Karosserie der nahen Stufe (ihr Glas zeigt die Leute, Auftrag 67)
 var _near: Node3D                         # Karosserie ohne Räder + Räder einzeln
 var _mid: MeshInstance3D                  # volle Stufe, Räder eingebacken
 var _far: MeshInstance3D
@@ -204,6 +205,7 @@ func _build_car() -> void:
 	body.mesh = info["body"]
 	_paint_car(body)
 	_near.add_child(body)
+	_body_mi = body
 	for w in info["wheels"]:
 		var wheel := CarWheel.new()
 		_near.add_child(wheel)
