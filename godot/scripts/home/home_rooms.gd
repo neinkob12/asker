@@ -198,6 +198,7 @@ static func preview(node: Node3D, home: Dictionary, night: float, lights := "") 
 	cast_home(walls)
 	var lit := lights.is_empty() or lights == "an"
 	bows(walls, lit)
+	HomeBau.windows(node, home)
 	for k: String in ["room", "kitchen", "bath", "bau", "lamp_room_", "lamp_kitchen_", "lamp_bath_"]:
 		var lamp := k.begins_with("lamp_")
 		var part := add(make(k + (("on" if lit else "off") if lamp else ""), home), node, not lamp)

@@ -98,7 +98,7 @@ static func windows(root: Node3D, home: Dictionary) -> void:
 		var h := float(o[3]) - float(o[2])
 		var mid := (float(o[0]) + float(o[1])) * 0.5
 		var z: float = e[2]
-		for part: Array in ([[0.7, 0.0, milk], [0.3, 0.7, glass]] if e[0] == "kitchen" else [[1.0, 0.0, glass]]):
+		for part: Array in ([[0.57, 0.0, milk], [0.43, 0.57, glass]] if e[0] == "kitchen" else [[1.0, 0.0, glass]]):
 			var pane := MeshInstance3D.new()
 			var q := QuadMesh.new()
 			q.size = Vector2(w - 0.06, h * float(part[0]) - 0.06)
