@@ -105,18 +105,18 @@ static func add(made: Array, parent: Node3D, shadows := true) -> Node3D:
 	var node: Node3D = made[0]
 	parent.add_child(node)
 	HomeBuilder.batch_node(made[1], node, "Einfach", shadows)
-	if shadows and String(node.name) == NAMES["bau"]:
-		cast_hall(node)
+	if shadows:
+		cast_home(node)
 	return node
 
 
-## Nur Wände, Treppe und Türen werfen Schatten der Treppenhauslampe, nicht der ganze Häuserblock: der wäre sechsmal zu zeichnen.
-const HALL_SHADOW := 1 << 15
+## Für die Lampen der Wohnung werfen nur Wände, Möbel und Türen Schatten, nicht der ganze Häuserblock: der wäre je Lampe sechsmal zu zeichnen.
+const HOME_SHADOW := 1 << 15
 
 
-static func cast_hall(node: Node3D) -> void:
+static func cast_home(node: Node3D) -> void:
 	for g: GeometryInstance3D in ([node] if node is GeometryInstance3D else []) + node.find_children("*", "GeometryInstance3D", true, false):
-		g.layers |= HALL_SHADOW
+		g.layers |= HOME_SHADOW
 
 
 ## Wie viel vom hellen Laden sich in Chrom und Lack spiegelt: abends ohne Lampe fast nichts, sonst leuchten die Kanten im Dunkeln.
@@ -142,7 +142,6 @@ static func lamps(parent: Node3D) -> Dictionary:
 		"hall": [_lamp(parent, Vector3(19.55, 3.9, -1.35), Color(1.0, 0.84, 0.58), 1.15, 5.8, true), _lamp(parent, Vector3(18.75, 5.6, -3.0), Color(1.0, 0.84, 0.58), 0.8, 4.5, false),
 				_lamp(parent, Vector3(18.5, 1.7, -1.7), Color(1.0, 0.86, 0.64), 0.35, 3.2, false)],
 	}
-	(out["hall"][0] as OmniLight3D).shadow_caster_mask = HALL_SHADOW
 	return out
 
 
@@ -153,6 +152,7 @@ static func _lamp(parent: Node3D, pos: Vector3, color: Color, energy: float, rea
 	l.light_energy = energy
 	l.omni_range = reach
 	l.shadow_enabled = shadow
+	l.shadow_caster_mask = HOME_SHADOW
 	l.shadow_bias = 0.08
 	l.shadow_normal_bias = 2.0
 	l.visible = false
@@ -180,7 +180,7 @@ static func extras(root: Node3D) -> Array[Callable]:
 static func preview(node: Node3D, home: Dictionary, night: float, lights := "") -> void:
 	var sh := HomeShell.new()
 	HomeBuilder.shell(sh, home)
-	cast_hall(sh.commit(node, "Huelle"))
+	cast_home(sh.commit(node, "Huelle"))
 	var lit := lights.is_empty() or lights == "an"
 	for k: String in ["room", "kitchen", "bath", "bau", "lamp_room_", "lamp_kitchen_", "lamp_bath_"]:
 		var lamp := k.begins_with("lamp_")

@@ -269,7 +269,7 @@ func _plan_steps() -> void:
 	rooms.name = "Raeume"
 	root.add_child(rooms)
 	_steps = [
-		func() -> void: HomeRooms.cast_hall((_made["shell"] as HomeShell).commit(rooms, "Huelle")),
+		func() -> void: HomeRooms.cast_home((_made["shell"] as HomeShell).commit(rooms, "Huelle")),
 		func() -> void: _parts["room"] = HomeRooms.add(_made["room"], rooms),
 		func() -> void: _parts["kitchen"] = HomeRooms.add(_made["kitchen"], rooms),
 		func() -> void: _parts["bath"] = HomeRooms.add(_made["bath"], rooms),
