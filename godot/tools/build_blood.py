@@ -96,10 +96,10 @@ def disc(f, X, Y, x, y, r, stretch=1.0, ang=0.0):
     np.maximum(f, 1 - np.sqrt(u * u + v * v) / r * 0.5, out=f)
 
 
-def spread_disc(f, X, Y, x, y, r, stretch=1.0, ang=0.0):
+def spread_disc(f, X, Y, x, y, r, stretch=1.0, ang=0.0, pad=0.0):
     """Wie `disc`, rechnet nur im Ausschnitt um den Tropfen."""
     h, w = X.shape
-    R = r * stretch * 1.2 + 4.0 / w
+    R = r * stretch * 1.2 + 4.0 / w + pad       # `pad`: X und Y sind verzogen, der Ausschnitt muss weiter reichen
     x0, x1 = int(max(0, (x - R + 1) / 2 * w)), int(min(w, (x + R + 1) / 2 * w + 1))
     y0, y1 = int(max(0, (y - R + 1) / 2 * h)), int(min(h, (y + R + 1) / 2 * h + 1))
     if x1 > x0 and y1 > y0:
@@ -228,21 +228,85 @@ def make_spray(i):
     liquid("wand_%d" % i, m | (f > 0.5), 0.035 * n / 2)
 
 
-def make_print():
-    """Schuhsohle mit Profil, unvollständig abgedrückt (Ballen oben)."""
+def make_print(side, wear):
+    """Schuhsohle mit Profil (Ballen oben). `side` −1 links, 1 rechts; `wear` 0 satt und verschmiert, 1 klar, 2 fast leer (nur noch Kanten)."""
     w, h = 128 * SS, 288 * SS
-    rng = np.random.default_rng(210)
+    rng = np.random.default_rng(210 + wear * 10 + side)
     X, Y = grid(w, h)
+    X = X * side
     V = (Y + 1) / 2
     bend = 0.10 * np.sin(V * 3.0)
     front = ((X - bend) / 0.86) ** 2 + ((V - 0.30) / 0.285) ** 2 < 1
     waist = (np.abs(X - bend) < 0.46) & (V > 0.4) & (V < 0.75) & (X > -0.25)
     heel = ((X - bend) / 0.62) ** 4 + ((V - 0.83) / 0.145) ** 4 < 1
     sole = front | waist | heel
-    tread = np.abs(((V * 21 + 0.5 * np.abs(X - bend)) % 1) - 0.5) < 0.31
-    edge = ndi.distance_transform_edt(sole) < 5 * SS
-    m = sole & (tread | edge) & (noise((h, w), 16 * SS, rng) > -0.75) & (noise((h, w), 3 * SS, rng) > -1.25)
-    liquid("sohle", ndi.gaussian_filter(m.astype(float), 1.2 * SS) > 0.5, 7 * SS, noise((h, w), 20 * SS, rng) * 0.3)
+    tread = np.abs(((V * 21 + 0.5 * np.abs(X - bend)) % 1) - 0.5) < (0.40, 0.31, 0.24)[wear]
+    edge = ndi.distance_transform_edt(sole) < (9, 5, 3)[wear] * SS
+    big, small = noise((h, w), 16 * SS, rng), noise((h, w), 3 * SS, rng)
+    m = sole & (tread | edge) & (big > (-1.5, -0.75, -0.25)[wear]) & (small > (-2.0, -1.25, -0.5)[wear])
+    if wear == 0:                                 # satt: Pfützchen in der Sohle, seitlich herausgedrückt
+        m |= sole & (big > 0.5)
+        f = np.zeros((h, w))
+        for _ in range(26):
+            a = rng.uniform(0, 2 * np.pi)
+            spread_disc(f, X, Y, 0.9 * np.cos(a) * rng.uniform(0.8, 1.0), 0.93 * np.sin(a), rng.uniform(0.02, 0.06))
+        m |= f > 0.5
+    liquid("sohle_%s_%d" % ("l" if side < 0 else "r", wear), ndi.gaussian_filter(m.astype(float), 1.2 * SS) > 0.5, 7 * SS, noise((h, w), 20 * SS, rng) * 0.3)
+
+
+def make_fan(i):
+    """Schwall einer Schrotladung am Boden: vom Körper (unten) weg in einem Fächer nach −V, erst Klumpen, dann lange Striche und feine Tropfen."""
+    n = 512 * SS
+    rng = np.random.default_rng(500 + i)
+    X, Y = grid(n, n)
+    Uy = Y - 0.86
+    f = np.zeros((n, n))
+    U, V = X + noise((n, n), 22 * SS, rng) * 0.05, Uy + noise((n, n), 22 * SS, rng) * 0.05
+    for _ in range(26):                           # Klumpen nah am Ursprung
+        r, a = 0.06 + 0.42 * rng.beta(1.1, 2.4), rng.normal(0, 0.33)
+        spread_disc(f, U, V + 0.86, r * np.sin(a), 0.86 - r * np.cos(a), rng.uniform(0.03, 0.085), rng.uniform(1.2, 2.6), np.pi / 2 + a, 0.2)
+    for _ in range(620):
+        r, a = 0.12 + 1.62 * rng.beta(1.3, 2.3), rng.normal(0, 0.36)
+        s = min(0.0034 * (1 + rng.pareto(1.45)), 0.026)
+        spread_disc(f, X, Y, r * np.sin(a), 0.86 - r * np.cos(a), s, 1 + rng.uniform(1, 6) * min(r, 1.0), np.pi / 2 + a)
+    liquid("faecher_%d" % i, f > 0.5, 0.04 * n / 2, noise((n, n), 26 * SS, rng) * 0.12)
+
+
+def make_burst(i):
+    """Schwall einer Schrotladung an der Wand: große, zerrissene Mitte, dichter Kranz, viele Läufe."""
+    n = 640 * SS
+    rng = np.random.default_rng(560 + i)
+    X, Y = grid(n, n)
+    cy = -0.25
+    f = np.zeros((n, n))
+    U, V = X + noise((n, n), 26 * SS, rng) * 0.06, Y - cy + noise((n, n), 26 * SS, rng) * 0.06
+    m = blob(U, V, rng, 0.20, 0.34, 0.8, 22)
+    for _ in range(9):                            # mehrere Kugeln, mehrere Zentren
+        a, r = rng.uniform(0, 2 * np.pi), rng.uniform(0.12, 0.34)
+        spread_disc(f, U, V + cy, r * np.cos(a), cy + r * np.sin(a), rng.uniform(0.03, 0.09), pad=0.25)
+    for _ in range(900):
+        a, r = rng.uniform(0, 2 * np.pi), 0.14 + 0.62 * rng.beta(1.2, 2.5)
+        s = min(0.003 * (1 + rng.pareto(1.45)), 0.026) * (1.25 - 0.8 * r)
+        spread_disc(f, X, Y, r * np.cos(a), cy + r * np.sin(a), s, 1 + 4.0 * rng.random() * r, a)
+    for _ in range(12):
+        a, r = rng.uniform(0, 2 * np.pi), rng.uniform(0.02, 0.32)
+        x, y = r * np.cos(a), cy + r * np.sin(a) * 0.6
+        rivulet(f, X, Y, rng, x, y, rng.uniform(0.2, 0.85), rng.uniform(0.007, 0.018), 1)
+    liquid("schwall_%d" % i, m | (f > 0.5), 0.032 * n / 2, noise((n, n), 30 * SS, rng) * 0.12)
+
+
+def make_step(i):
+    """Tritt in die Lache: ein Kranz aus Spritzern um die Sohle, in der Mitte leer."""
+    n = 256 * SS
+    rng = np.random.default_rng(620 + i)
+    X, Y = grid(n, n)
+    f = np.zeros((n, n))
+    for _ in range(150):
+        a = rng.uniform(0, 2 * np.pi)
+        r = 0.36 + 0.55 * rng.beta(1.1, 2.6)
+        s = min(0.008 * (1 + rng.pareto(1.7)), 0.05) * (1.2 - 0.6 * r)
+        spread_disc(f, X, Y, 0.8 * r * np.cos(a), r * np.sin(a), s, 1 + 3 * rng.random() * r, a)
+    liquid("tritt_%d" % i, f > 0.5, 0.06 * n / 2)
 
 
 def make_track():
@@ -364,7 +428,8 @@ if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     os.makedirs(OUT, exist_ok=True)
     jobs = [(make_drop, i) for i in range(3)] + [(make_dash, i) for i in range(2)] + [(make_stain, i) for i in range(4)] + [(make_puddle, i) for i in range(3)]
-    jobs += [(make_spray, i) for i in range(3)] + [(make_smear, i) for i in range(2)] + [(make_soak, i) for i in range(3)] + [(make_print,), (make_track,), (make_mist,)]
+    jobs += [(make_spray, i) for i in range(3)] + [(make_smear, i) for i in range(2)] + [(make_soak, i) for i in range(3)] + [(make_print, s, k) for s in (-1, 1) for k in range(3)]
+    jobs += [(make_fan, i) for i in range(2)] + [(make_burst, i) for i in range(2)] + [(make_step, i) for i in range(2)] + [(make_track,), (make_mist,)]
     with ProcessPoolExecutor(3) as ex:
         for f in [ex.submit(*j) for j in jobs]:
             f.result()

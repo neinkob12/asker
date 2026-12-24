@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlb44eaejjcnt"
-path="res://.godot/imported/sohle.webp-65f9bbbfab8ac32477db0fed6962e42e.ctex"
+uid="uid://bgqidochwx1cs"
+path="res://.godot/imported/tritt_0.webp-9a6d9cb2f05c52e0914655509340b7a6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/blood/sohle.webp"
-dest_files=["res://.godot/imported/sohle.webp-65f9bbbfab8ac32477db0fed6962e42e.ctex"]
+source_file="res://assets/blood/tritt_0.webp"
+dest_files=["res://.godot/imported/tritt_0.webp-9a6d9cb2f05c52e0914655509340b7a6.ctex"]
 
 [params]
 
