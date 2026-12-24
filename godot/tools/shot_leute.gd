@@ -25,9 +25,22 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 }
 
 
+## Ein Aussehen dieser Rolle (Personal der Läden würfelt `ClerkLook` je Raum).
+func _look(q: int, role: String) -> Dictionary:
+	match role:
+		"streife":
+			return PersonLook.roll(q, "officer")
+		"einsatzzug":
+			return PersonLook.roll(q, "officer_team")
+		"latz", "halb", "kittel", "anzug":
+			var kinds := ClerkLook.ROOMS.keys()
+			return ClerkLook.make(kinds[q % kinds.size()], "laden%d" % q)
+	return PersonLook.roll(q, role if role != "" else "civil")
+
+
 func _initialize() -> void:
 	var out := "/tmp"
-	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "miene": "", "stufe": "", "roh": "1"}
+	var o := {"wer": "m1_1,f1_1", "blick": "ganz,gesicht", "anim": "gait/Stand", "t": "0.4", "licht": "tag", "alt": "", "blink": "0", "gaze": "0,0", "film": "", "nur": "", "schatten": "1", "wurf": "0", "handy": "0", "miene": "", "stufe": "", "abstand": "1.0", "roh": "1"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			o[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
@@ -45,7 +58,7 @@ func _initialize() -> void:
 	if o["roh"] != "0":              # Bilder unverdichtet: Der Software-Renderer entpackt sonst jeden Bildpunkt neu
 		LeuteModell.raw(int(o["roh"]))
 	var people: Array[Node3D] = []
-	var gap := 1.0
+	var gap := float(o["abstand"])
 	for i in who.size():
 		var look := PersonLook.roll(int(who[i]) if who[i] is int else 100 + i, "civil")
 		var p := PersonModel.instance(look)
@@ -55,11 +68,11 @@ func _initialize() -> void:
 		if who[i] is String:
 			var lk := look                       # ein Aussehen, zu dem diese Person gehört (Farben wie im Spiel)
 			for q in 4000:
-				if LeuteModell.id_of(lk) == who[i]:
+				lk = _look(q + int(o["wurf"]) * 4000, LeuteDaten.who(who[i])["role"])
+				if LeuteModell.pool_of(lk).has(who[i]) and LeuteModell.pool_of(lk)[hash("leute%d" % int(lk["seed"])) % LeuteModell.pool_of(lk).size()] == who[i]:
 					break
-				lk = PersonLook.roll(q + int(o["wurf"]) * 4000, "civil")
 			LeuteModell.dress(p, who[i], LeuteModell.colors_of(lk, who[i]))
-			if LeuteDaten.BODIES[LeuteDaten.PEOPLE[who[i]]["body"]]["sex"] == "f":
+			if LeuteDaten.who(who[i])["sex"] == "f":
 				p.scale = Vector3.ONE * 0.94
 			if o["nur"] != "":        # zum Suchen: nur diese Flächen zeigen
 				for mi: MeshInstance3D in PersonModel.lod_nodes(p):

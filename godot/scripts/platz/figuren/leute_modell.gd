@@ -10,6 +10,7 @@ const SHADER := {
 	"eye": preload("res://shaders/platz/leute_auge.gdshader"),
 	"hair": preload("res://shaders/platz/leute_haar.gdshader"),
 	"brow": preload("res://shaders/platz/leute_braue.gdshader"),
+	"zeug": preload("res://shaders/platz/leute_zeug.gdshader"),
 	"cloth": preload("res://shaders/platz/leute_stoff.gdshader"),
 	"fern": preload("res://shaders/platz/leute_fern.gdshader"),
 }
@@ -26,17 +27,20 @@ const SIDED := ["DEF-shoulder", "DEF-upper_arm", "DEF-forearm", "DEF-hand", "DEF
 const OLD := &"leute_alt"      # Marke am Knoten: was vorher dran war
 const GROUP := &"leute_modelle"
 const HULLS := DIR + "huellen.bin"
-## Wer das neue Aussehen bekommt (Kleidung der Rolle); Uniformen, Schürzen und Warnwesten bleiben, wie sie sind
-const OUTFITS := ["civil", "customer"]
+## Schürze, Kittel oder Jacke eines Mitarbeiters (`ClerkLook`, Ebene) -> Rolle der Leute
+const LAYERS := {"bib": "latz", "work": "latz", "apron": "latz", "half": "halb", "kittel": "kittel", "blazer": "anzug"}
+const COVERED := &"leute_deckt"   # Marke an Schrift und Ausrüstung, die das neue Aussehen schon im Netz hat
 
+const ZEUG_MITTE := 0.5
 const MUTE := 0.62                # echter Stoff ist blasser als die alten Figurenfarben
 
 static var active := OS.get_cmdline_user_args().has("--leute")     # sonst schaltet nur `scripts/platz/figuren.gd`; `-- --leute` für Prüf- und Bildskripte
 static var _hulls := {}
 static var _pools := {}
+static var _given := {}              # Seed einer Figur -> Person
 static var _skin: Skin
 static var _tex := {}
-static var _mesh := {}
+static var _mesh := {}                # Person -> Netze der vier Stufen
 
 
 ## Für Bilder ohne Grafikkarte (`shot_leute.gd`): Bilder entpackt und um `step` Stufen kleiner in den Zwischenspeicher legen.
@@ -59,10 +63,17 @@ static func tex(name: String) -> Texture2D:
 
 
 static func mesh(id: String, lv: int) -> ArrayMesh:
-	var k := "%s_%d" % [id, lv]
-	if not _mesh.has(k):
-		_mesh[k] = load(DIR + k + ".res")
-	return _mesh[k]
+	if not _mesh.has(id):
+		var f := FileAccess.open(DIR + id + ".netz", FileAccess.READ)
+		var size := f.get_64()
+		var lods: Array = bytes_to_var(f.get_buffer(f.get_length() - 8).decompress(size, FileAccess.COMPRESSION_ZSTD))
+		var out: Array[ArrayMesh] = []
+		for l: Array in lods:
+			var m := ArrayMesh.new()
+			m.set("_surfaces", l)
+			out.append(m)
+		_mesh[id] = out
+	return _mesh[id][lv]
 
 
 static func bone_names() -> Array:
@@ -102,15 +113,71 @@ static func hulls(id: String) -> Dictionary:
 	return _hulls.get(id, {})
 
 
-## Welcher Mensch zu diesem Aussehen gehört (fest aus dem Aussehen, gleicher Seed = gleiche Person), "" = keiner.
+## Wofür dieses Aussehen gedacht ist: "" Passanten, sonst die Rolle aus `LeuteDaten.PEOPLE`.
+static func role_of(look: Dictionary) -> String:
+	match String(look.get("outfit", "")):
+		"officer":
+			return "streife" if String(look.get("hat", "")) != "" else "einsatzzug"
+		"worker":
+			return String(look.get("crew", "worker"))
+		"driver":
+			return "driver"
+		"clerk":
+			return LAYERS.get(String(look.get("layer", "")), "")
+	return ""
+
+
+## Welcher Mensch zu diesem Aussehen gehört. Kunden und Personal stehen fest (gleicher Seed = gleiche Person); Passanten bekommen beim ersten
+## Mal, wer gerade am seltensten herumläuft, und behalten das, solange das Spiel läuft.
 static func id_of(look: Dictionary) -> String:
-	if not OUTFITS.has(String(look.get("outfit", ""))) or look.has("work"):
+	if look.is_empty():
 		return ""
-	var key := "%s%d%d" % [look["sex"], int(look["age"]), _shade_of(look)]
+	var seed_value := int(look["seed"])
+	var role := role_of(look)
+	var list := pool_of(look)
+	var at := hash("leute%d" % seed_value) % list.size()
+	if role != "" or String(look.get("outfit", "")) != "civil":
+		return list[at]
+	if not _given.has(seed_value) or not list.has(_given[seed_value]):
+		var used := _in_use()
+		var best := 1 << 30
+		for i in list.size():
+			var id: String = list[(at + i) % list.size()]
+			if int(used.get(id, 0)) < best:
+				best = int(used.get(id, 0))
+				_given[seed_value] = id
+	return _given[seed_value]
+
+
+static func pool_of(look: Dictionary) -> Array:
+	var role := role_of(look)
+	var key := "%s%s%d%d" % [role, look["sex"], int(look["age"]), _shade_of(look)]
 	if not _pools.has(key):
-		_pools[key] = _pool(String(look["sex"]), int(look["age"]), _shade_of(look))
-	var list: Array = _pools[key]
-	return list[hash("leute%d" % int(look["seed"])) % list.size()]
+		_pools[key] = _pool(role, String(look["sex"]), int(look["age"]), _shade_of(look))
+	return _pools[key]
+
+
+static func _in_use() -> Dictionary:
+	var out := {}
+	var tree := Engine.get_main_loop() as SceneTree
+	for m: Node in tree.get_nodes_in_group(GROUP):
+		var id := String(m.get_meta("leute", ""))
+		if id != "":
+			out[id] = int(out.get(id, 0)) + 1
+	return out
+
+
+## Zieht eine Passantin oder einen Passanten um: jemand, der in `near` (Kennung -> da) nicht vorkommt. Nur aufrufen, wenn es keiner sieht.
+static func change(model: Node, near: Dictionary) -> bool:
+	var look: Dictionary = model.get_meta("look", {})
+	if not active or not dressed(model) or String(look.get("outfit", "")) != "civil" or model.has_meta(&"leute_fest"):
+		return false
+	for id: String in pool_of(look):
+		if not near.has(id):
+			_given[int(look["seed"])] = id
+			dress(model, id, colors_of(look, id))
+			return true
+	return false
 
 
 ## Hautstufe 0 hell, 1 mittel, 2 dunkel.
@@ -119,15 +186,22 @@ static func _shade_of(look: Dictionary) -> int:
 	return 0 if l > 0.62 else (1 if l > 0.40 else 2)
 
 
-## Alle Menschen gleichen Geschlechts, die in Hautton und Alter am besten passen.
-static func _pool(sex: String, age: int, shade: int) -> Array:
-	var best := 99
+## Alle Menschen dieser Rolle, die am besten passen: erst das Geschlecht, dann der Hautton; beim Alter liegen Nachbarn mit im Topf,
+## Alte bleiben unter sich.
+static func _pool(role: String, sex: String, age: int, shade: int) -> Array:
+	var best := 1 << 30
 	var out := []
 	for id: String in LeuteDaten.PEOPLE:
-		var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
-		if b["sex"] != sex:
+		var b: Dictionary = LeuteDaten.who(id)
+		if b["role"] != role:
 			continue
-		var d := absi(int(b.get("shade", 0)) - shade) * 3 + absi(int(b.get("age", 1)) - age)
+		var d := (100 if b["sex"] != sex else 0) + absi(int(b.get("shade", 0)) - shade) * 10
+		if role == "":
+			d += 3 if (int(b.get("age", 1)) == 2) != (age == 2) else 0
+		elif role != "streife":
+			d = d / 100 * 100          # Personal gibt es wenige: Der Hautton entscheidet dort nicht
+		else:
+			d = 0
 		if d < best:
 			best = d
 			out.clear()
@@ -140,15 +214,17 @@ static func _pool(sex: String, age: int, shade: int) -> Array:
 static func colors_of(look: Dictionary, id: String) -> Dictionary:
 	var out := {}
 	var c: Dictionary = look["colors"]
-	var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
+	var b: Dictionary = LeuteDaten.who(id)
 	if int(b.get("shade", 0)) == 0 and not b.has("grey"):
 		var h: Color = c["hair"]
 		if h.g > h.r or h.b > h.g or h.s > 0.72:          # Blau, Grün, Pink: gefärbtes Haar sieht an diesen Köpfen nach Perücke aus
 			h = (b["hair"] as Color).linear_to_srgb()
 		out["hair"] = h.srgb_to_linear().lerp(b["hair"], 0.4).linear_to_srgb()
-	for k: String in LeuteDaten.PEOPLE[id].get("dye", {}):
-		var d: Color = c[LeuteDaten.PEOPLE[id]["dye"][k]]
-		out[k] = Color.from_hsv(d.h, d.s * MUTE, d.v * 0.92)
+	var p: Dictionary = LeuteDaten.PEOPLE[id]
+	for k: String in p.get("dye", {}):
+		var d: Color = c[p["dye"][k]]
+		out[k] = Color.from_hsv(d.h, d.s * (MUTE if role_of(look) == "" else 0.9), minf(d.v * 0.92, 0.78))
+	out.merge(p.get("fest", {}), true)
 	return out
 
 
@@ -166,9 +242,10 @@ static func sync(model: Node) -> void:
 		undress(model)
 		return
 	var look: Dictionary = model.get_meta("look", {})
+	if look.is_empty():
+		return
 	var id := id_of(look)
-	if id != "":
-		dress(model, id, colors_of(look, id))
+	dress(model, id, colors_of(look, id))
 
 
 static func materials_of(model: Node) -> Array:
@@ -205,7 +282,7 @@ static func shadow_mesh(id: String) -> ArrayMesh:
 
 ## Material der fernen Stufe: dieselben Farben wie nah, je Stück ein Eintrag in der Reihenfolge der Flächen des nahen Netzes.
 static func far_material(id: String, colors := {}) -> ShaderMaterial:
-	var b: Dictionary = LeuteDaten.BODIES[LeuteDaten.PEOPLE[id]["body"]]
+	var b: Dictionary = LeuteDaten.who(id)
 	var teil: Array[Vector4] = [Vector4(b["tone"].x, b["tone"].y, b["tone"].z, 0.0)]
 	var hair := (colors.get("hair", b["hair"]) as Color).srgb_to_linear()
 	teil.append(Vector4(hair.r, hair.g, hair.b, 0.0))
@@ -214,6 +291,12 @@ static func far_material(id: String, colors := {}) -> ShaderMaterial:
 	for i in m.get_surface_count():
 		var k := m.surface_get_name(i)
 		if k in ["skin", "eye", "brow", "hair"]:
+			continue
+		if k == "zeug":                # zwei Farben, zwei Einträge
+			for q: String in ["zeug", "zeug2"]:
+				var z := (colors.get(q, Color.WHITE) as Color).srgb_to_linear()
+				teil.append(Vector4(z.r, z.g, z.b, 1.0))
+				art.append(Vector2(ZEUG_MITTE, 0.8))
 			continue
 		var f: Dictionary = LeuteDaten.FABRICS.get(k, {})
 		var c := (colors.get(k, Color.WHITE) as Color).srgb_to_linear()
@@ -233,8 +316,7 @@ static func far_material(id: String, colors := {}) -> ShaderMaterial:
 
 ## Materialien einer Person: Fläche -> ShaderMaterial (je Figur eigene, wegen Nässe und Nacht).
 static func materials(id: String, kinds: Array, colors := {}) -> Dictionary:
-	var p: Dictionary = LeuteDaten.PEOPLE[id]
-	var b: Dictionary = LeuteDaten.BODIES[p["body"]]
+	var b: Dictionary = LeuteDaten.who(id)
 	var hair: Color = colors.get("hair", b["hair"])
 	var out := {}
 	for k: String in kinds:
@@ -265,6 +347,12 @@ static func materials(id: String, kinds: Array, colors := {}) -> Dictionary:
 				m.set_shader_parameter("bild", tex("brauen"))
 				m.set_shader_parameter("dichte", b.get("braue", 1.0))
 				m.set_shader_parameter("haar", hair)
+			"zeug":
+				m.set_shader_parameter("farbe", tex("stoff_zeug"))
+				m.set_shader_parameter("relief", tex("stoff_zeug_n"))
+				m.set_shader_parameter("mitte", ZEUG_MITTE)
+				m.set_shader_parameter("ton", colors.get("zeug", Color.WHITE))
+				m.set_shader_parameter("ton2", colors.get("zeug2", Color.WHITE))
 			_:
 				m.set_shader_parameter("farbe", tex("stoff_" + k))
 				m.set_shader_parameter("relief", tex("stoff_" + k + "_n"))
@@ -309,8 +397,16 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 	model.set_meta("leute", id)
 	sk.set_meta(&"leute", id)
 	model.set_meta("leute_mats", mats.values())
+	cover(model)
 	for m: ShaderMaterial in mats.values():
 		PersonModel.follow(m)
+
+
+## Schrift und Ausrüstung, die am alten Körper hängen und beim neuen schon im Netz stecken (Marke `COVERED`), aus- und wieder einblenden.
+static func cover(model: Node) -> void:
+	for n: Node in model.find_children("*", "Node3D", true, false):
+		if n.has_meta(COVERED):
+			(n as Node3D).visible = not dressed(model)
 
 
 ## Der Schatten hängt an einem eigenen Knoten; die beiden nahen Stufen werfen keinen. Die ferne wirft ihren eigenen.
@@ -391,3 +487,4 @@ static func undress(model: Node) -> void:
 	sk.remove_meta(&"leute")
 	model.remove_meta("leute")
 	model.remove_meta("leute_mats")
+	cover(model)

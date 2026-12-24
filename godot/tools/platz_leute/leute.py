@@ -69,6 +69,8 @@ CLOTHES = {
     "punkduck_comfortable_sneakers": dict(tex="sneaker", tris=3000, lay=0),
     "mindfront_shoes_oxford_male": dict(tex="oxford", tris=3000, lay=0, sub=0),
     "toigo_ankle_boots_female": dict(tex="stiefelette", tris=3000, lay=0, sub=0),
+    "toigo_male_suit_3": dict(tex="anzug", tris=9000, lay=2, sub=0),
+    "toigo_female_suit": dict(tex="kostuem", tris=9000, lay=2, sub=0),
     "punkduck_female_half-boots": dict(tex="halbstiefel", tris=3000, lay=0, sub=0),
 }
 
@@ -84,4 +86,89 @@ OUTFITS = {
     "f4": [["punkduck_female_tight_jeans", "toigo_basic_tucked_t-shirt", "punkduck_comfortable_sneakers"], ["toigo_wool_pants", "mindfront_knitted_sweater_01", "punkduck_female_half-boots"]],
 }
 
+# Weitere Leute mit denselben Körpern: `form` ändert Alter, Gewicht, Haar, Bart und Gesicht, `gear` ist Zubehör aus zeug.py
+# (Name der Methode und ihre Werte). Uniformen und Arbeitskleidung ebenso; welche Rolle wen bekommt, steht in leute_daten.gd (`role`).
+JEANS, GRAU, CARGO, WOLLE = "punkduck_male_classic_jeans", "mindfront_male_trousers_1", "cortu_cargo_pants", "toigo_wool_pants"
+ENG, BLAU = "punkduck_female_tight_jeans", "mindfront_female_trousers_1"
+SHIRT, POLO, HEMD, KAPUZE = "toigo_basic_tucked_t-shirt", "namuhekam_male_polo_shirt", "elvs_male_shirt_untucked_bd1", "elvs_hooded_sweat_jacket1"
+ZOPF, ZOPF2, RIPP, STRICK, VTOP = "mindfront_knitted_sweater_01", "mindfront_knitted_sweater_02", "toigo_fisherman_sweater", "mindfront_cardigan_long_open_front", "punkduck_v_neck_top"
+TURN, SNEAK, HALB, LEDER, STIEFEL = "punkduck_tennis_shoes", "punkduck_comfortable_sneakers", "shoes04", "shoes01", "toigo_ankle_boots_female"
+BRILLE = ["spamrakuen_tbm_glasses_frames_01", "spamrakuen_sagerfrogs_glasses_02", "spamrakuen_sagerfrogs_glasses_03", "toigo_round_glasses_leopard"]
+
+
+def brille(i, tint=0):
+    return ("glasses", BRILLE[i], tint)
+
+
+# Gesichter: Verformungen, die zu denen des Körpers dazukommen
+BREIT = {"head/head-square": 0.5, "chin/chin-width-incr": 0.5, "nose/nose-scale-horiz-incr": 0.5, "nose/nose-hump-incr": -0.3, "cheek/cheek-volume-incr": 0.3}
+SCHMAL = {"head/head-rectangular": 0.5, "head/head-square": -0.35, "chin/chin-width-decr": 0.5, "chin/chin-height-incr": 0.35, "nose/nose-scale-horiz-decr": 0.4, "cheek/cheek-bones-incr": 0.3}
+RUND = {"head/head-round": 0.6, "head/head-oval": -0.3, "cheek/cheek-volume-incr": 0.6, "nose/nose-scale-vert-decr": 0.4, "chin/chin-height-decr": 0.3, "mouth/mouth-scale-horiz-incr": 0.2}
+KANTIG = {"head/head-diamond": 0.5, "chin/chin-prominent-incr": 0.45, "nose/nose-scale-depth-incr": 0.4, "nose/nose-hump-incr": 0.35, "forehead/forehead-scale-vert-incr": 0.3, "eyes/eye-scale-decr": 0.2}
+HERZ = {"head/head-invertedtriangular": 0.55, "chin/chin-width-decr": 0.4, "eyes/eye-scale-incr": 0.25, "nose/nose-point-up": 0.4, "mouth/mouth-lowerlip-volume-incr": 0.35}
+LANG = {"head/head-oval": 0.4, "chin/chin-height-incr": 0.5, "nose/nose-scale-vert-incr": 0.4, "mouth/mouth-scale-horiz-decr": 0.25, "forehead/forehead-scale-vert-incr": 0.35}
+
+
+def wer(body, clothes, gear=(), face=None, **form):
+    return dict(body=body, clothes=clothes, gear=list(gear), face=face or {}, form=form)
+
+
+MORE = {
+    # Passanten
+    "m1_3": wer("m1", [JEANS, SHIRT, KAPUZE, SNEAK], [("cap", 1)], BREIT, age=0.68, weight=0.70, muscle=0.45, hair="duenn", beard=0.12),
+    "m1_4": wer("m1", [GRAU, POLO, TURN], [brille(0), ("backpack", 1)], SCHMAL, age=0.52, weight=0.40, hair="wuschel"),
+    "m2_3": wer("m2", [WOLLE, HEMD, HALB], [brille(1)], BREIT, age=0.68, weight=0.64, beard=0.35),
+    "m2_4": wer("m2", ["male_casualsuit05", TURN], [("beanie", 1)], SCHMAL, weight=0.40),
+    "m3_3": wer("m3", [WOLLE, ZOPF2, LEDER], [("felt_hat", 1), ("scarf", 2)], LANG, weight=0.42, beard=0.0),
+    "m4_3": wer("m4", [JEANS, RIPP, HALB], [("satchel", 1)], SCHMAL, age=0.64, weight=0.44, hair="wuschel", beard=0.0),
+    "m4_4": wer("m4", [CARGO, SHIRT, SNEAK], [("cap", 1, True)], RUND, age=0.50, weight=0.66, hair="kurz", beard=0.16),
+    "f1_3": wer("f1", [ENG, SHIRT, KAPUZE, SNEAK], [("cap", 1)], HERZ, hair="zopf", weight=0.42),
+    "f1_4": wer("f1", [BLAU, ZOPF2, STIEFEL], [brille(2), ("scarf", 1)], RUND, age=0.70, weight=0.68, hair="kurzwellig"),
+    "f2_3": wer("f2", [ENG, ZOPF, TURN], [("backpack", 1)], HERZ, age=0.51, weight=0.46, hair="zopf"),
+    "f3_3": wer("f3", [BLAU, RIPP, LEDER], [brille(3), ("satchel", 1)], RUND, hair="kurzwellig", weight=0.70),
+    "f4_3": wer("f4", [GRAU, VTOP, TURN], [("backpack", 1)], RUND, hair="zopf"),
+    "f4_4": wer("f4", [WOLLE, SHIRT, STRICK, STIEFEL], [brille(0)], LANG, age=0.66, weight=0.54, hair="dutt"),
+    # Polizei: Streife mit Mütze, Einsatzzug ohne (den Helm setzt team_kit.gd auf)
+    "p_1": wer("m1", [CARGO, HEMD, HALB], [("vest",), ("belt",), ("uniform_cap",)], KANTIG, weight=0.55, muscle=0.66, hair="kurz"),
+    "p_2": wer("m4", [CARGO, HEMD, HALB], [("vest",), ("belt",), ("uniform_cap",)], BREIT, weight=0.60, muscle=0.62, hair="kurz2", beard=0.0),
+    "p_3": wer("m2", [CARGO, HEMD, HALB], [("vest",), ("belt",), ("uniform_cap",)], KANTIG, weight=0.52, muscle=0.70),
+    "p_4": wer("m1", [CARGO, HEMD, HALB], [("vest",), ("belt",)], BREIT, weight=0.60, muscle=0.75, hair="stoppel"),
+    # Rettung, Feuerwehr, Bauhof
+    "r_1": wer("m4", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "rettung")], SCHMAL, hair="kurz", beard=0.18),
+    "r_2": wer("f1", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "rettung")], KANTIG, age=0.60, weight=0.52, hair="zopf"),
+    "w_1": wer("m1", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "feuerwehr"), ("helmet", True, 1)], SCHMAL, muscle=0.70, hair="kurz"),
+    "w_2": wer("m2", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "feuerwehr"), ("helmet", True, 1)], RUND, muscle=0.70),
+    "b_1": wer("m4", [CARGO, SHIRT, KAPUZE, HALB], [("stripes",), ("helmet", False, 1)], BREIT, age=0.70, weight=0.70, beard=0.4),
+    "b_2": wer("f2", [CARGO, SHIRT, KAPUZE, HALB], [("stripes",), ("helmet", False, 1)], BREIT),
+    # Bahnfahrer
+    "d_1": wer("m1", [WOLLE, HEMD, HALB], [("uniform_cap", 1, "tuch")], LANG, age=0.72, weight=0.62, hair="duenn"),
+    "d_2": wer("f1", [WOLLE, HEMD, HALB], [("uniform_cap", 1, "tuch")], LANG, age=0.68, weight=0.55, hair="dutt"),
+    # Läden: Schürze mit Latz, halbe Schürze, Kittel, Anzug
+    "l_1": wer("m4", [JEANS, HEMD, SNEAK], [("apron", True)], RUND, age=0.62, weight=0.62, hair="kurz", beard=0.35),
+    "l_2": wer("f1", [ENG, POLO, SNEAK], [("apron", True)], RUND, age=0.56, hair="dutt"),
+    "l_3": wer("m2", [JEANS, POLO, SNEAK], [("apron", True)], RUND, age=0.60),
+    "l_4": wer("f4", [ENG, HEMD, SNEAK], [("apron", True)], HERZ, hair="zopf"),
+    "l_5": wer("m1", [GRAU, POLO, HALB], [("apron", False)], RUND, age=0.64, weight=0.68, hair="kurz2", beard=0.10),
+    "l_6": wer("f2", [ENG, POLO, SNEAK], [("apron", False)], SCHMAL, weight=0.50, hair="zopf"),
+    "k_1": wer("m1", [WOLLE, HEMD, HALB], [("coat",), brille(0)], LANG, age=0.70, hair="seite"),
+    "k_2": wer("f4", [WOLLE, HEMD, HALB], [("coat",)], SCHMAL, age=0.62, hair="bob"),
+    "k_3": wer("f1", [WOLLE, HEMD, HALB], [("coat",), brille(1)], SCHMAL, age=0.66, hair="kinn"),
+    "a_1": wer("m4", ["toigo_male_suit_3", LEDER], [], LANG, age=0.64, hair="seite", beard=0.0),
+    "a_2": wer("f1", ["toigo_female_suit", STIEFEL], [], KANTIG, age=0.64, hair="bob"),
+}
+
 PEOPLE = {"%s_%d" % (b, i + 1): dict(body=b, clothes=c) for b, l in OUTFITS.items() for i, c in enumerate(l)}
+PEOPLE.update(MORE)
+
+
+def body_of(person):
+    """Körper einer Person: der des Menschen mit ihren Änderungen."""
+    b = dict(BODIES[person["body"]])
+    b.update(person.get("form", {}))
+    f = dict(b["face"])
+    for k, v in person.get("face", {}).items():
+        v += f.get(k, 0.0)
+        if abs(v) > 0.02:
+            f[k] = v
+    b["face"] = {k: v for k, v in f.items() if v > 0}
+    return b

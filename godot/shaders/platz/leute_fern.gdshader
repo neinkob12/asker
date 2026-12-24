@@ -24,7 +24,7 @@ void vertex() {
 		c = mix(max(teil[1].rgb, vec3(0.026, 0.0175, 0.0125)) * mix(1.15, 1.5, UV.y), vec3(0.36, 0.35, 0.33), grau * 0.85) * mix(0.72, 1.0, COLOR.g);
 		c *= min(1.0, 0.34 / max(max(c.r, max(c.g, c.b)), 0.001));
 	} else {
-		c = mix(c, teil[k].rgb * (dot(c, vec3(0.30, 0.59, 0.11)) / art[k].x), teil[k].a);
+		c = mix(c, teil[k].rgb * (dot(c, vec3(0.30, 0.59, 0.11)) / art[k].x), teil[k].a * UV2.y);
 	}
 	stoff = min(c * mix(0.42, 1.0, COLOR.a), vec3(0.72));
 }

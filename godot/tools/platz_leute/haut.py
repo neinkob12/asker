@@ -216,7 +216,7 @@ def skins(out, only):
         h = np.clip(hp, -0.35, 0.35) * 1.5 * (1 - k[..., 0]) + np.clip(hp2, -0.2, 0.2) * 0.8 * (1 - k[..., 0]) + po * 0.16
         n = normal_from(ndimage.gaussian_filter(h, 0.7), 5.0)
         save(a, out + "/haut_%s.webp" % name)
-        save(n[..., :3], out + "/haut_%s_n.webp" % name, 90)
+        save(n[..., :3], out + "/haut_%s_n.webp" % name, 76)
     save(be[::2, ::2], out + "/bart.webp", 85)
 
 
@@ -326,4 +326,9 @@ def textures(out, only):
         import haar
         save(haar.strand_atlas(1024).astype(np.float32) / 255, out + "/haar.webp", 92)
         small_hair(out)
+    if not only or "zeug" in only:
+        import zeug
+        c, n = zeug.atlas(2048)
+        save(c, out + "/stoff_zeug.webp", 90)
+        save(n, out + "/stoff_zeug_n.webp", 88)
     fabrics(out, only)

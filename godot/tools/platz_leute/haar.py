@@ -67,14 +67,14 @@ STYLES = {
     # wave: Wellen (Stärke, Länge), n: Karten, w: Breite, back: nach hinten gekämmt, rand: Unordnung
     "kurz": dict(len=(0.045, 0.017, 0.015), thick=0.014, lift=0.45, part=None, grav=0.35, wave=(0.002, 0.05), n=2900, w=0.0105, back=-0.35, rand=0.28),
     "seite": dict(len=(0.064, 0.022, 0.018), thick=0.015, lift=0.42, part=0.040, grav=0.45, wave=(0.0025, 0.06), n=3000, w=0.0085, back=0.42, rand=0.20),
-    "zurueck": dict(len=(0.095, 0.032, 0.035), thick=0.022, lift=0.40, part=None, grav=0.25, wave=(0.003, 0.08), n=2200, w=0.012, back=1.6, rand=0.22),
+    "zurueck": dict(len=(0.095, 0.032, 0.035), thick=0.018, lift=0.16, part=None, grav=0.55, wave=(0.003, 0.08), n=2200, w=0.012, back=1.6, rand=0.22),
     "kurz2": dict(len=(0.040, 0.015, 0.013), thick=0.013, lift=0.42, part=None, grav=0.35, wave=(0.002, 0.05), n=3100, w=0.0080, back=-0.10, rand=0.24),
     "duenn": dict(len=(0.040, 0.018, 0.016), thick=0.009, lift=0.22, part=0.042, grav=0.50, wave=(0.002, 0.06), n=2300, w=0.0085, back=0.60, rand=0.18),
-    "wuschel": dict(len=(0.085, 0.030, 0.026), thick=0.020, lift=0.30, part=-0.030, grav=0.45, wave=(0.0050, 0.045), n=2900, w=0.011, back=0.45, rand=0.24),
+    "wuschel": dict(len=(0.085, 0.030, 0.026), thick=0.020, lift=0.16, part=-0.030, grav=0.75, wave=(0.0050, 0.045), n=2900, w=0.011, back=0.45, rand=0.24),
     "kinn": dict(len=(0.170, 0.135, 0.110), thick=0.019, lift=0.5, part=-0.032, grav=0.85, wave=(0.008, 0.070), n=2100, w=0.013, back=0.28, rand=0.20),
     "stoppel": dict(len=(0.009, 0.005, 0.005), thick=0.004, lift=1.1, part=None, grav=0.0, wave=(0.001, 0.01), n=5200, w=0.0045, back=0.0, rand=0.5),
     "locken": dict(len=(0.070, 0.045, 0.045), thick=0.040, lift=1.1, part=None, grav=0.10, wave=(0.012, 0.028), n=2400, w=0.012, back=0.0, rand=0.8),
-    "kurzwellig": dict(len=(0.095, 0.075, 0.055), thick=0.034, lift=0.75, part=-0.03, grav=0.55, wave=(0.007, 0.05), n=2300, w=0.013, back=0.35, rand=0.35),
+    "kurzwellig": dict(len=(0.095, 0.075, 0.055), thick=0.030, lift=0.40, part=-0.03, grav=0.95, wave=(0.007, 0.05), n=2300, w=0.013, back=0.35, rand=0.35),
     "afro": dict(len=(0.075, 0.065, 0.060), thick=0.070, lift=2.6, part=None, grav=0.0, wave=(0.010, 0.022), n=3000, w=0.013, back=0.0, rand=0.9),
     "bob": dict(len=(0.205, 0.165, 0.135), thick=0.014, lift=0.36, part=0.026, grav=1.0, wave=(0.003, 0.10), n=2100, w=0.014, back=0.20, rand=0.12),
     "lang": dict(len=(0.36, 0.33, 0.33), thick=0.014, lift=0.36, part=0.020, grav=1.0, wave=(0.009, 0.13), n=2100, w=0.014, back=0.30, rand=0.16),
@@ -137,7 +137,8 @@ def lt0(st):
 def grow(head, style, seed, share=1.0):
     st = dict(STYLES[style]) if isinstance(style, str) else dict(style)
     rng = np.random.default_rng(seed)
-    n = int(st["n"] * share * FEWER)
+    short = st["len"][0] < 0.066
+    n = int(st["n"] * share * (FEWER * 1.75 if short else FEWER))          # kurzes Haar: viele schmale Strähnen, breite sehen wie Federn aus
     pos, nor, den = head.sample(n, rng, power=0.7)
     if st["part"] is not None and style != "seite":                  # am Scheitel dichter, sonst liegt dort ein Streifen Kopfhaut frei
         a, b, c = head.sample(9000, rng, power=0.7)
@@ -155,7 +156,7 @@ def grow(head, style, seed, share=1.0):
         back = np.clip((head.c[2] - 0.02 - p[2]) / 0.05, 0, 1)
         ln = lt * (1 - low) + low * (lb * back + ls * (1 - back))
         ln *= rng.uniform(0.72, 1.08) if lt < 0.12 or rng.random() < 0.65 else rng.uniform(0.45, 0.85)      # Stufen und unruhige Spitzen
-        under = i % 4 == 0 and i > 150 and st["lift"] < 0.9 and lt < 0.12                 # Unterhaar: kurz und eng am Kopf, damit nirgends Haut durchscheint
+        under = i % 4 == 0 and i > (260 if short else 150) and st["lift"] < 0.9 and lt < 0.12                 # Unterhaar: kurz und eng am Kopf, damit nirgends Haut durchscheint
         if under:
             ln = min(ln, 0.030)
         edge = np.clip((den[i] - 0.45) / 0.4, 0, 1)            # am Haaransatz kürzer und lichter
@@ -185,7 +186,7 @@ def grow(head, style, seed, share=1.0):
             layer *= 0.5
         if under:
             layer = 0.0012
-        segs = 3 if ln < 0.035 else (4 if ln < 0.12 else 8)
+        segs = 2 if ln < 0.035 else (3 if ln < 0.06 else (4 if ln < 0.12 else 8))
         step = ln / segs
         q = p - nn * 0.002
         if st["part"] is not None and tie is None and p[1] > head.eye_y + 0.055 and abs(p[0] - st["part"]) < 0.010:
@@ -248,7 +249,7 @@ def grow(head, style, seed, share=1.0):
                 a[k], _ = _push(head.bvh, a[k], (layer * 0.8) * min(1.0, 0.10 + 0.9 * k / segs * ln / 0.045) + 0.001, 0.05)
             pts = list(a)
         col = int(rng.integers(0, 5)) if edge > 0.85 else int(rng.integers(3, COLS))
-        w = st["w"] * WIDER * rng.uniform(0.5, 1.2) * (0.5 + 0.5 * edge)
+        w = st["w"] * (WIDER * 0.5 if short else WIDER) * rng.uniform(0.5, 1.2) * (0.5 + 0.5 * edge)
         card(cards, pts, ns, w * 0.8, w * (0.75 if lt < 0.12 else 0.9), col, rng.random(), rng.random() < 0.5, rng.normal(0, 0.35))
     cards += fluff(head, st, seed + 5, share, tie, whorl)
     if tie is not None and "tail" in st:
@@ -349,12 +350,13 @@ def beard(v, tris, dens, seed, length=0.016, n=900, share=1.0):
         d = _norm(d - nn * (d @ nn))
         L = length * rng.uniform(0.6, 1.1) * (0.35 + 0.65 * k0)
         out = rng.uniform(0.15, 0.55)
-        q, pts, ns = pos[i] - nn * 0.0010, [], []
-        for k in range(3):
+        q, pts, ns = pos[i] - nn * 0.0006, [], []
+        for k in range(2):
             pts.append(q.copy())
             ns.append(nn)
-            q = q + _norm(d + nn * out * (1.0 - 0.4 * k)) * L / 2
-        card(cards, pts, ns, 0.0036 if k0 > 0.6 else 0.0024, 0.0023 if k0 > 0.6 else 0.0014, int(rng.integers(5, 8)) if k0 > 0.6 else int(rng.integers(6, 8)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.25))
+            q = q + _norm(d + nn * out) * L
+        w = rng.uniform(0.0009, 0.0015)
+        card(cards, pts, ns, w, w * 0.8, int(rng.integers(5, 7)), rng.random(), rng.random() < 0.5, rng.normal(0, 0.25))
     return cards
 
 

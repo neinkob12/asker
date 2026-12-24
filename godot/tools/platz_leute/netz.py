@@ -23,6 +23,7 @@ import haar
 import haut
 import leute
 import mh
+import zeug
 
 EYE_SEG, EYE_RING = 22, 9
 
@@ -279,7 +280,7 @@ def compact(s):
 
 def build(key, person, bp, out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    body = leute.BODIES[person["body"]]
+    body = leute.body_of(person)
     B = mh.Base.get()
     rest = {b: np.array(v) for b, v in bp.REST.items()}
     hang = {b: np.array(bp.hang_of(b)) for b in mh.BONES if bp.hang_of(b) is not None}
@@ -469,8 +470,31 @@ def build(key, person, bp, out):
         s.tris = c["spec"]["tris"]
         fab.append(s)
 
-    # --- Haar
+    # --- Zubehör und Uniform (Mütze, Weste, Schürze …): eine Fläche
     full_t = bt[isl]
+    z = None
+    if person.get("gear"):
+        av, at, aw, o = [vh], [bt], [B.w], len(vh)
+        for c in coats:
+            av.append(c["v"])
+            at.append(c["t"] + o)
+            aw.append(c["w"])
+            o += len(c["v"])
+        kv = np.unique(full_t)
+        z = zeug.Zeug(F.dst, np.concatenate(av), np.concatenate(at), np.concatenate(aw), vh, full_t[np.isin(full_t, kv).all(1)], eye_y)
+        z.hc[2] = (vh[kv][:, 2].max() + vh[kv][:, 2].min()) / 2 - 0.008
+        z.coats = {c["name"]: (c["v"], c["t"][c["keep"]], c["w"]) for c in coats}
+        z.outer = coats[-1]["name"]
+        z.legs = next((c["name"] for c in coats if c["lay"] == 1), z.outer)
+        z.wear(person["gear"], H, F)
+        q = z.parts()
+        t = q["t"]
+        t = np.where((outward(t, q["v"], q["n"]) < 0)[:, None], t[:, ::-1], t)
+        s = Surf("zeug", q["v"], q["n"], q["uv"], t, q["w"] / np.maximum(q["w"].sum(1, keepdims=True), 1e-9), q["col"])
+        s.tris = 9000
+        fab.append(s)
+
+    # --- Haar
     dens = np.zeros(len(vh))
     dens[ix] = skin.col[:, 1]
     # Dichte auch für verdeckte Stellen: von allen Kopfpunkten
@@ -506,10 +530,10 @@ def build(key, person, bp, out):
     hd = None
     if body["hair"]:
         hd = haar.Head(vh, full_t, dens, eye_y, solid_v, np.concatenate(so))
-        cards = haar.grow(hd, body["hair"], 7 + sum(map(ord, key)))
+        cards = zeug.cut_hair(haar.grow(hd, body["hair"], 7 + sum(map(ord, key))), z)
     center = np.array([0, eye_y + 0.02, balls[0][0][2] - 0.075])
     if body.get("beard", 0) > 0.02:
-        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.005 + 0.014 * body["beard"], n=3000)
+        cards = cards + haar.beard(vh, full_t, bd, 11, length=0.005 + 0.014 * body["beard"], n=6500)
 
     def hair_surf(thin):
         m = haar.mesh(cards, center, thin)
@@ -552,9 +576,9 @@ def build(key, person, bp, out):
 
     # --- Stufen
     lods = []
-    for lv, (sk, cf, thin) in enumerate(((1.0, 1.0, 1.0), (0.30, 0.28, 0.36), (0.07, 0.11, 0.09))):
+    for lv, (sk, cf, thin) in enumerate(((0.85, 1.0, 1.0), (0.30, 0.28, 0.36), (0.07, 0.11, 0.09))):
         L = []
-        s = skin if lv == 0 else reduce(skin, max(500, int(len(skin.t) * sk)), 0.02 if lv == 1 else 0.06)
+        s = reduce(skin, max(500, int(len(skin.t) * sk)), (0.004, 0.02, 0.06)[lv])
         L.append(s)
         if lv < 2:
             L.append(eye_near if lv == 0 else eye)
@@ -601,7 +625,7 @@ def far(parts, body):
     out, no = None, 2
     for s in parts:
         idx = {"skin": 0, "hair": 1}.get(s.kind, no)
-        no += idx == no
+        no += (idx == no) * (2 if s.kind == "zeug" else 1)          # Zubehör hat zwei Farben: Teil k und k + 1
         col = np.ones((len(s.v), 4))
         uv2 = np.zeros((len(s.v), 2))
         uv2[:, 0] = idx
@@ -613,7 +637,10 @@ def far(parts, body):
             y = np.clip((s.uv[:, 1] % 1.0001 * 128).astype(int), 0, 127)
             col[:, :3] = im[y, x]
             col[:, 3] = s.col[:, 0]
-            uv2[:, 1] = s.col[:, 1] if idx == 0 else 0
+            uv2[:, 1] = s.col[:, 1] if idx == 0 or s.kind == "zeug" else 1
+            if s.kind == "zeug":
+                uv2[:, 0] += (s.col[:, 2] > 0.5) & (s.col[:, 1] > 0.5)
+                s.v = s.v + s.n * ((s.col[:, 2] > 0.5) & (s.col[:, 1] < 0.5))[:, None] * 0.009          # Aufnäher über den groben Stoff
         t = s.tan if s.tan is not None else tangents(s)
         q = Surf("fern", s.v, s.n, s.uv if idx == 1 else s.uv * 0, s.t, s.w, col, s.blink * 0)
         q.tan, q.uv2 = t, uv2
@@ -629,6 +656,18 @@ def far(parts, body):
 
 def STY(body):
     return haar.STYLES[body["hair"]] if body["hair"] else {"len": (0, 0, 0)}
+
+
+def coarse(n, k):
+    """Richtungen auf k Schritte der Achteck-Abbildung runden, mit der Godot sie speichert (kleinere Dateien, unter 0,5 Grad Abweichung)."""
+    q = n / np.maximum(np.abs(n).sum(1, keepdims=True), 1e-9)
+    sg = np.where(q >= 0, 1.0, -1.0)
+    xy = np.where(q[:, 2:3] >= 0, q[:, :2], (1 - np.abs(q[:, [1, 0]])) * sg[:, :2])
+    xy = np.round((xy * 0.5 + 0.5) * k) / k * 2 - 1
+    z = 1 - np.abs(xy).sum(1)
+    f = np.maximum(-z, 0)[:, None]
+    out = np.concatenate([xy + np.where(xy >= 0, -f, f), z[:, None]], 1)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
 
 
 def finish(s, F):
@@ -650,6 +689,13 @@ def finish(s, F):
     alt = np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, [[0.0, 1.0, 0.0]], [[1.0, 0.0, 0.0]]))
     t = np.where(ln[:, None] < 1e-3, alt, t)
     t /= np.linalg.norm(t, axis=1, keepdims=True)
+    # auf 0,06 mm und 1/8192 Bild gerundet: kleinere Dateien, gleiche Ecken bleiben gleich
+    fine = s.kind in ("skin", "eye", "brow")
+    g = 16384 if fine else (4096 if s.kind in ("fern", "solid") else 8192)
+    v = np.round(v * g) / g
+    n, t = coarse(n, 511 if fine else (127 if g == 8192 else 63)), coarse(t, 63 if g == 4096 else 127)
+    w4 = np.round(w4 * 85) / 85
+    w4[:, 0] = 1 - w4[:, 1:].sum(1)
     # Godot zeichnet Vorderseiten im Uhrzeigersinn
     tr = s.t[:, ::-1]
     cr = np.cross(v[s.t[:, 1]] - v[s.t[:, 0]], v[s.t[:, 2]] - v[s.t[:, 0]])
@@ -657,8 +703,19 @@ def finish(s, F):
     tr = tr[ok]
     flat = tr.astype(np.uint32).ravel()
     opt = np.zeros_like(flat)
-    mo.optimize_vertex_cache(opt, flat, len(flat), len(v))
-    return dict(kind=s.kind, v=v, n=n, tan=np.concatenate([t, h[:, None]], 1), uv=s.uv, uv2=s.uv2 if getattr(s, "uv2", None) is not None else s.uv * 0, col=np.clip(s.col, 0, 1), blink=s.blink, b=ix, w=w4, t=opt.reshape(-1, 3))
+    if s.kind == "hair":                # Bänder liegen schon der Reihe nach
+        opt = flat
+    else:
+        mo.optimize_vertex_cache(opt, flat, len(flat), len(v))
+    out = dict(kind=s.kind, v=v, n=n, tan=np.concatenate([t, h[:, None]], 1), uv=np.round(s.uv * 4096) / 4096, uv2=s.uv2 if getattr(s, "uv2", None) is not None else s.uv * 0, col=np.clip(s.col, 0, 1), blink=s.blink, b=ix, w=w4)
+    # Punkte in der Reihenfolge, in der die Dreiecke sie brauchen: schneller zu lesen und deutlich kleiner gepackt
+    seen, first = np.unique(opt, return_index=True)
+    order = seen[np.argsort(first)]
+    new = np.zeros(len(v), int)
+    new[order] = np.arange(len(order))
+    out = {k: (q[order] if isinstance(q, np.ndarray) else q) for k, q in out.items()}
+    out["t"] = new[opt].reshape(-1, 3)
+    return out
 
 
 def write(key, person, lods, out, balls):

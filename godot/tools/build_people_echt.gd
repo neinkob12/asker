@@ -1,9 +1,9 @@
 extends SceneTree
-## Vorzeige-Platz, Leute: macht aus den Rohnetzen von tools/build_people_echt.py gepackte Netze (`assets/platz/leute/<name>_<stufe>.res`).
+## Vorzeige-Platz, Leute: macht aus den Rohnetzen von tools/build_people_echt.py die Flächen, wie Godot sie im Speicher hält (alle Stufen einer
+## Person in `<quelle>/<name>.roh`); `build_people_echt.py --packen` drückt sie zu `assets/platz/leute/<name>.netz` zusammen.
 ##   godot --headless --path godot --script res://tools/build_people_echt.gd -- --quelle=/tmp/leute [--nur=m1_1,f1_1]
 
 const MORPH := 15                # Zahlen je Punkt: Lidschlag und vier Mienen (netz.py, MIENEN)
-const OUT := "res://assets/platz/leute/"
 
 
 func _initialize() -> void:
@@ -20,14 +20,18 @@ func _initialize() -> void:
 		var key := f.get_basename()
 		var j := JSON.parse_string(FileAccess.get_file_as_string(src.path_join(f))) as Dictionary
 		var bytes := FileAccess.get_file_as_bytes(src.path_join(key + ".bin"))
+		var all := []
 		for lv in (j["lods"] as Array).size():
 			var m := ArrayMesh.new()
 			for s: Dictionary in j["lods"][lv]:
 				_surface(m, s, bytes, lv)
-			m.set_meta("clothes", j["clothes"])
-			var path := OUT + "%s_%d.res" % [key, lv]
-			ResourceSaver.save(m, path, ResourceSaver.FLAG_COMPRESS)
-			print(path, " ", FileAccess.get_file_as_bytes(path).size() / 1024, " KB")
+			var raw: Array = m.get("_surfaces")
+			for q: Dictionary in raw:
+				q.erase("material")
+			all.append(raw)
+		var out := FileAccess.open(src.path_join(key + ".roh"), FileAccess.WRITE)
+		out.store_buffer(var_to_bytes(all))
+		out.close()
 	quit()
 
 
@@ -52,8 +56,8 @@ func _surface(m: ArrayMesh, s: Dictionary, bytes: PackedByteArray, lv: int) -> v
 	a[Mesh.ARRAY_WEIGHTS] = (cut.call(n * 16) as PackedByteArray).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = (cut.call(int(s["t"]) * 12) as PackedByteArray).to_int32_array()
 	var kind := String(s["kind"])
-	if kind == "solid":            # nur Schatten: Ort und Knochen genügen
-		for k: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+	if lv == 3:                    # nur Schatten: Ort und Knochen genügen, beim Haar auch das Bild
+		for k: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR] + ([Mesh.ARRAY_TEX_UV] if kind == "solid" else []):
 			a[k] = null
 	var flags := 0           # keine verdichteten Eckpunkte: Damit rechnet das Skelett falsch (Punkte fliegen durchs Bild)
 	var moves := false

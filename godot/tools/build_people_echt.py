@@ -4,8 +4,9 @@
 Baut aus MakeHuman-Daten (Grundnetz, Formen, Häute: CC0; einzelne Kleider CC BY, siehe assets/LIZENZ.md) Menschen an unserem Skelett:
   python3 godot/tools/build_people_echt.py --ziel=/tmp/leute [--nur=m1,f2] [--texturen]
   godot --headless --path godot --script res://tools/build_people_echt.gd -- --quelle=/tmp/leute
+  python3 godot/tools/build_people_echt.py --ziel=/tmp/leute --packen [--nur=…]
 Umgebung: MH_DIR (Ordner mit den entpackten Paketen von files.makehumancommunity.org/asset_packs), MPFB_DATA (data-Ordner von MPFB).
-Braucht bpy, numpy, scipy, pillow. Wer aussieht wie: tools/platz_leute/leute.py.
+Braucht bpy, numpy, scipy, pillow, meshoptimizer, zstandard. Wer aussieht wie: tools/platz_leute/leute.py.
 """
 import json
 import os
@@ -40,11 +41,25 @@ def one(job):
     return info
 
 
+def pack(key, src):
+    """`<name>.roh` -> `assets/platz/leute/<name>.netz`: 8 Byte Länge, dann Zstandard (Godots eigenes `.res` packt nur in 4-KB-Stücken)."""
+    import zstandard
+    raw = open(os.path.join(src, key + ".roh"), "rb").read()
+    out = zstandard.ZstdCompressor(level=19, write_content_size=True).compress(raw)
+    open(os.path.join(os.path.dirname(HERE), "assets/platz/leute", key + ".netz"), "wb").write(len(raw).to_bytes(8, "little") + out)
+    return len(out)
+
+
 if __name__ == "__main__":
     A = args()
     out = A["ziel"]
     os.makedirs(out, exist_ok=True)
     keys = [k for k in leute.PEOPLE if "nur" not in A or k.split("_")[0] in A["nur"].split(",") or k in A["nur"].split(",")]
+    if "packen" in A:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as ex:
+            print("%.1f MB" % (sum(ex.map(lambda k: pack(k, out), keys)) / 1e6))
+        sys.exit(0)
     if "texturen" in A:
         haut.textures(os.path.join(os.path.dirname(HERE), "assets/platz/leute"), A.get("nur", ""))
     if "netze" in A or "texturen" not in A:
