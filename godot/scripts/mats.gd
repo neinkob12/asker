@@ -58,17 +58,6 @@ static func curb_stone() -> ShaderMaterial:
 	return _ground["curb_stone"]
 
 
-## Erde in den Baumscheiben an der Straße (Auftrag 67). Steht bei den Böden, damit die Nässe ankommt.
-static func soil() -> ShaderMaterial:
-	if not _ground.has("soil"):
-		var m := ShaderMaterial.new()
-		m.shader = shader("wiese")
-		Wiese.dress(m)
-		m.set_shader_parameter("nur_erde", 1.0)
-		_ground["soil"] = m
-	return _ground["soil"]
-
-
 ## Belag der Bahnsteige (Auftrag 66, `bahnsteig.gdshader`): Noppenplatten, Rillenstreifen, Pflaster. Steht bei den Böden wegen der Nässe.
 const PLATFORM_KINDS := {"studs": 0, "groove": 1, "paver": 2}
 static func platform(src: StandardMaterial3D) -> ShaderMaterial:
