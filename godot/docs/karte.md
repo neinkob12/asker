@@ -47,6 +47,9 @@ Breite der Straßen sind echt (Overture), was darauf steht, folgt Regeln. Werte 
 - **Parkbuchten** (`parking_bays`): Wo am Fahrbahnrand niemand parkt und der Gehweg breit genug ist, schneidet das Skript 2,1 m tiefe Buchten in
   Großpflaster hinein (zwei bis drei Autos, dann eine Insel mit Baum oder Laterne). Dahinter bleiben 2,9 m Gehweg. Frei bleiben Einmündungen,
   Zebrastreifen, Haltestellen, Platz und Kirchplatz. Autos dort tragen in `placement.json` die Marke `bay`.
+- **Durchgang** (`tools/passage.py`, Auftrag 66): Neben jedem Ding bleibt auf dem Gehweg eine Gasse von 0,9 m. Ganz am Ende nimmt `build_world.py` weg, was sie
+  schließt (auf der ganzen Karte acht Dinge, zuerst Deko), `check_streets.py` prüft dasselbe an der fertigen Welt. Schmale Pfosten (Laternen, Schilder, Poller) bleiben stehen,
+  Tische und Stühle vor den Läden zählen nicht mit.
 - **Möbel** (`dress`): Bügelreihen, Bänke, Pflanzkästen, Automaten, Litfaßsäulen, Briefkästen, Poller an Ecken, Schilder (P, Halteverbot, Vorfahrt
   gewähren). Alles hält Türen und 1,6 m Gehweg frei. An gut der Hälfte der Bügel lehnt ein Rad (`BIKES_RACK` in `finds_balance.gd`).
 - **Markierungen** (`marks`): Querstriche der Parkplätze, Wartelinien vor Hauptstraßen, „30“ in Einfahrten.

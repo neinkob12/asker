@@ -82,6 +82,17 @@ static func platform(src: StandardMaterial3D) -> ShaderMaterial:
 	return _ground[key]
 
 
+## Erde in den Baumscheiben an der Straße (Auftrag 67). Steht bei den Böden, damit die Nässe ankommt.
+static func soil() -> ShaderMaterial:
+	if not _ground.has("soil"):
+		var m := ShaderMaterial.new()
+		m.shader = shader("wiese")
+		Wiese.dress(m)
+		m.set_shader_parameter("nur_erde", 1.0)
+		_ground["soil"] = m
+	return _ground["soil"]
+
+
 ## Material für einen Teil eines Welt-Meshes anhand seines Namens aus der GLB-Datei.
 static func world_material(material_name: String) -> Material:
 	match material_name:
