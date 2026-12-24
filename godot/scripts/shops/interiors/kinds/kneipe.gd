@@ -1,99 +1,138 @@
 class_name RoomKneipe
 extends RefCounted
-## Kneipe (Auftrag 64): dunkler Holztresen mit Messingstange, Zapfanlage und Kölschkränzen, Rückbuffet mit beleuchteten Flaschen, grüne Tresenlampen,
-## Barhocker, blanke Holztische mit Kerzen und Deckeln, Musikbox, Spielautomat, Dartscheibe, Garderobe. Stark abgenutzt.
+## Kneipe (Auftrag 64, nach Grundriss seit Auftrag 67): gern eine Winkeltheke mit Hockern, dahinter das Rückbuffet voller Flaschen, Zapfanlage und Kränze,
+## Tische mit Kerzen, Dart, Musikbox, in großen Räumen ein Billardtisch unter der Lampe. Der Name entscheidet über den Stil: Brauhaus (lange Tische,
+## Ofen, Fässer), Pub (Nischen, Fasstische), Fußballkneipe (Leinwand) oder Eckkneipe. Warenfächer: 0 Kölsch (Kranz) und 1 Halve Hahn auf der Theke.
+
+@warning_ignore_start("integer_division")
+
+const LOOKS := [        # Boden, Wand oben, Akzentwand, Täfelung, Theke, Verkleidung, Platte, Polster
+	["nuss", "#a8875a", "", "#4a2e1d", "#6b4228", "holz", "nuss", "#7a3a2a"], ["diele", "#8f7a4e", "#5e3a2a", "#5a3a24", "#5a3a24", "latten", "holz", "#8c5a34"],
+	["schach", "#b59a72", "#6e2f28", "#5c2f26", "#7a3b2c", "holz", "nuss", "#8a2f2a"], ["klinker", "#c0a67c", "", "#6a4428", "#7a5230", "holz", "holz", "#5c6b40"],
+	["diele_quer", "#6f7d5c", "", "#2f4034", "#33483a", "holz", "nuss", "#4f7a5a"], ["stein", "#a99a80", "#3e4f5e", "#3a4654", "#44566a", "lack", "dunkel", "#44688a"],
+	["parkett", "#b98a5a", "#7c4a2a", "#5a3420", "#4a2c1c", "latten", "nuss", "#a0622c"], ["terrazzo_dunkel", "#93876f", "", "#50402e", "#5c4a34", "holz", "dunkel", "#7a5a3a"]]
+
+
+static func style_of(title: String) -> String:
+	var t := title.to_lower()
+	for q: Array in [["brauhaus", ["brau", "schank", "köbes"]], ["pub", ["pub", "irish"]], ["fussball", ["fußball", "abseits"]]]:
+		for w: String in q[1]:
+			if t.contains(w):
+				return q[0]
+	return "kneipe"
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := RoomKit.width(7.0)
-	var d := RoomKit.depth(9.0)
-	var h := 3.0
-	var b := RoomBatch.new()
-	var m := ShopModels.new(b)
-	m.worn = 1.0
-	var v := rng.randi() % 4
-	var upper: Color = [Color("#a3854c"), Color("#4c5a3a"), Color("#7a3a2a"), Color("#3c5262")][v]
-	var panel: Color = [Color("#5a3520"), Color("#6e4a2a"), Color("#3e281b")][rng.randi() % 3]
-	var shade: Color = [Color("#2f5a3a"), Color("#7a2a1e"), Color("#a97a2c")][rng.randi() % 3]
-	var deco := rng.randi() % 8
-	m.shell(root, w, d, h, {
-		"floor": {"art": 2, "farbe1": Color("#6a4a30"), "farbe2": Color("#80593a"), "mass": Vector2(2.2, 0.16), "rau": 0.45},
-		"wall": {"art": 0, "farbe1": upper, "farbe2": upper.darkened(0.35), "sockel_art": 2, "sockel_h": 1.3, "sockel1": panel, "sockel2": panel.lightened(0.05),
-			"sockel_mass": Vector2(1.6, 0.13), "sockel_rau": 0.35, "fett": 0.7},
-		"ceil": {"art": 0, "farbe1": Color("#8a7450"), "farbe2": Color("#5d4c33")},
-		"trim": Color("#2f1c11"), "weg": -1.1}, rng)
-	var st := []
-	var sp := []
-	var cz := RoomKit.from_back(-2.55, 9.0)
-	var back := -d * 0.5
-	var long := w - 0.95
-	var cx := -w * 0.5 + long * 0.5
-	m.counter(Vector3(cx, 0, cz), long, "holz", Color("#6b4228"), "nuss")
-	for i in int(ceil(long)):
-		m.put("fussstange", Vector3(-w * 0.5 + (i + 0.5) * long / ceilf(long), 0, cz + 0.44), 0.0, {"scale": Vector3(long / ceilf(long), 1, 1)})
-	var reg := Vector3(cx + long * 0.5 - 0.5, ShopModels.TOP, cz - 0.05)
-	m.put("kasse_alt", reg)
-	m.put("zapfanlage", Vector3(cx - 0.35, ShopModels.TOP, cz + 0.05))
-	m.put("glaeserspuele", Vector3(cx + 0.55, ShopModels.TOP, cz - 0.14))
-	m.put("kranz", Vector3(cx - 1.1, ShopModels.TOP, cz - 0.05), 0.3)
-	m.put("kranz", Vector3(cx - 1.5, ShopModels.TOP, cz - 0.1), 1.1)
-	m.put("erdnuesse", Vector3(cx + 0.95, ShopModels.TOP, cz + 0.2))
-	m.put("deckel_stapel", Vector3(cx + 0.35, ShopModels.TOP, cz + 0.28))
-	m.put("deckel_stapel", Vector3(cx - 0.95, ShopModels.TOP, cz + 0.26), 0.7)
-	for i in 5:
-		_beer(m, Vector3(-w * 0.5 + 0.55 + i * 0.62, ShopModels.TOP, cz + 0.29), rng, i != 1)
-	# Rückbuffet
-	var n := int((long - 0.1) / 1.2)
+	var L := RoomLayout.new(root, rng, rng.randf_range(0.55, 0.7), Vector3(6.5, 9.0, 3.0))
+	var v := L.style
+	var kind := style_of(title)
+	var k: Array = LOOKS[4 if kind == "pub" else (v * 3 + v / 8) % LOOKS.size()]
+	var panel := Color(k[3])
+	var front := Color(k[4])
+	var cloth := Color(k[7])
+	var look := {"floor": k[0], "wall": k[1], "base": "holz", "base_c": k[3], "base_h": [1.3, 1.05, 1.55, 1.2][v % 4], "ceil": ["#8a7450", "#a08c68", "#6e5c42"][v % 3], "fat": 0.7}
+	if k[2] != "":
+		look["accent"] = k[2]
+	RoomRestaurant.shell(L, look)
+	var c := L.counter({"len": Vector2(2.3, 5.2), "back": 0.55, "till": "kasse_alt", "face": k[5], "front": front, "top": k[6], "leg": true, "aisle": 0.92,
+		"where": {"hinten": 2.2, "seite": 3.0, "schraeg": 1.0, "quer": 1.0}})
+	if c != null:
+		c.items([RoomRestaurant.goods("kranz", 0, 0.1), {"key": "zapfanlage" if kind != "pub" or v % 2 == 0 else "zapfsaeule", "z": 0.05}, RoomRestaurant.goods("blech_belegte", 1, 0.16)])
+		c.items([RoomRestaurant.goods("teller_braten", 2, 0.12), RoomRestaurant.goods("flasche_wasser", 3, 0.2)])
+		c.items([{"key": "glaeserspuele", "z": -0.13}, {"key": "erdnuesse", "z": 0.2}, {"key": "kranz", "z": -0.05}, {"key": "deckel_stapel", "z": 0.24}, {"key": "servietten", "z": 0.2}], 4)
+		back_bar(L, c, "rueckbuffet" if v % 3 != 1 else "barregal_holz", Color(1.0, 0.72, 0.4))
+		rail(L, c)
+		RoomRestaurant.stools(L, c, ["barhocker_holz", "barhocker_polster", "barhocker"][v % 3], 6, cloth if v % 3 != 0 else Color(0, 0, 0, 0))
+		c.lamps("lampe_billard" if c.length > 2.6 and minf(c.gap.x, c.gap.y) > 0.4 and v % 2 == 0 else "lampe_schirm", 2, Color(1.0, 0.78, 0.48), 1.25, 5.0, {} if v % 2 == 0 else {"tint": front})
+		var glow := c.spot_root(0.0, -0.33 - c.stand * 0.5, 1.6)
+		RoomKit.lamp(root, glow, Color(1.0, 0.66, 0.32), 0.7, 3.2)
+	L.sign(title, panel.darkened(0.3).lerp(accent, 0.2), Color(0.98, 0.9, 0.7), "holz" if v % 4 != 3 else "blech", 2.2)
+	# Möbel
+	var chair: String = "stuhl_holz" if v % 3 != 2 else "stuhl_kaffeehaus"
+	var dish := "brauhaus" if kind == "brauhaus" else "kneipe"
+	var big := {"table": "tisch_holz", "chair": chair, "dish": dish}
+	var small := {"table": "tisch_wirt", "chair": chair, "dish": dish}
+	var barrel := {"table": "fass_tisch", "chair": "barhocker_holz", "dish": "kneipe", "high": true}
+	var list: Array = []
+	match kind:
+		"brauhaus":
+			big = {"table": "tisch_lang", "chair": chair, "dish": dish}
+			list.append_array([RoomRestaurant.booth("bank_eckig", cloth, small, {"must": true, "max": 4, "w": 2.0}), L.piece("kachelofen", {"must": L.area() > 32.0, "max": 1, "tint": RoomRestaurant.plush([Color("#4f7a5a"), Color("#8a4a34"), Color("#5a7486")][v % 3]), "front": 0.5}),
+				L.piece("fass", {"max": 2, "w": 1.2, "front": 0.3})])
+		"pub":
+			list.append_array([RoomRestaurant.booth("nischenbank", cloth, small, {"must": true, "max": 4, "w": 3.0}), RoomRestaurant.at_wall(barrel, {"max": 2, "w": 1.5})])
+		"fussball":
+			list.append(L.piece("tvwand", {"at": 1.55, "must": true, "max": 1, "far": L.door}))
+			list.append(RoomRestaurant.at_wall(barrel, {"max": 2, "w": 2.0, "must": true}))
+		_:
+			list.append(RoomRestaurant.booth(["bank_eckig", "nischenbank", "nischenbank_kurz"][v % 3], cloth, small, {"must": v % 2 == 0, "max": 3, "w": 1.8}))
+	var pool := L.area() > 40.0 and kind != "brauhaus" and v % 3 != 1
+	list.append(L.mod(0.96, 0.3, func(R: RoomLayout, _l: float) -> void:
+		var box := ShopModels.size_of("dartscheibe")
+		R.m.put("dartscheibe", Vector3(-(box.position.x + box.end.x) * 0.5, 1.73, 0.004 - box.position.z)), {"y": 1.3, "h": 2.2, "front": 1.5, "must": kind != "brauhaus" and L.area() > 34.0 and v % 2 == 1, "max": 1, "w": 0.9, "far": L.door, "name": "dart"}))
+	L.walls_with(list + [
+		RoomRestaurant.at_wall(big, {"must": minf(L.w, L.d) > 5.0 and L.area() > 34.0, "max": 2, "w": 2.6, "name": "wandtisch"}), RoomRestaurant.at_wall(small, {"max": 3, "w": 2.6}),
+		L.piece("musikbox", {"max": 1, "w": 1.6 if kind != "brauhaus" else 0.4, "front": 0.6, "more": func(R: RoomLayout, _l: float) -> void: RoomKit.lamp(R.root, R.m.at() * Vector3(0, 1.1, 0.9), Color(1.0, 0.5, 0.35), 0.4, 2.0)}),
+		L.piece("spielautomat", {"max": 2, "w": 1.0 if kind in ["kneipe", "fussball"] else 0.0, "run": Vector2i(1, 2), "front": 0.6}), L.piece("garderobe", {"at": 1.72, "max": 1, "w": 1.0}),
+		L.piece("fass", {"max": 1, "w": 0.7, "front": 0.3}), L.piece("schirmstaender", {"max": 1, "w": 0.4, "front": 0.0}), L.piece("leergut", {"max": 1, "w": 0.4}), L.piece("kiste_bier", {"max": 1, "w": 0.3, "front": 0.2}),
+		L.piece("pflanze_gummibaum", {"max": 1, "w": 0.4, "front": 0.0})] + ([L.piece("queues", {"at": 0.35, "must": true, "max": 1, "far": L.door, "solid": false})] if pool else []), {"gap": 0.12, "share": 0.95})
+	if pool:
+		L.islands([L.mod(2.02, 1.14, func(R: RoomLayout, _l: float) -> void:
+			R.m.put("billardtisch", Vector3(0, 0, 0.57), 0.0, {"solid": true, "tint": RoomRestaurant.plush([Color("#2f7a45"), Color("#2f5f8f"), Color("#8f2f30")][v % 3])})
+			R.m.lamp(R.root, "lampe_billard", Vector3(0, R.h, 0.57), Color(1.0, 0.86, 0.6), 1.3, 3.8)
+			R.spot(1.14, 0.5), {"h": 1.1, "max": 1, "name": "billard"})], {"n": 1, "aisle": 0.8})
+	var free: Array = [RoomRestaurant.island(big, 4, {"w": 2.0 if kind != "pub" else 0.6}), RoomRestaurant.island(small, 2), RoomRestaurant.island(barrel, 2, {"w": 2.0 if kind in ["pub", "fussball"] else 0.8, "max": 2})]
+	RoomRestaurant.fill_floor(L, free, clampi(int(L.area() / 9.0), 2, 7))
+	L.window([RoomRestaurant.sill(panel.lightened(0.12), ["pokal", "pflanze_klein", "kerze", "flasche_bier_a", "pflanze_kaktus", "kranz"])])
+	RoomRestaurant.pictures(L, {"brauhaus": ["gtafel_brauhaus", "wandbild_hopfen", "wandbild_fluss"], "pub": ["neon_glas", "wandbild_berge", "gtafel_bar"], "fussball": ["neon_bier", "gtafel_brauhaus"]}.get(kind,
+		[["kreide_kneipe", "neon_bier"], ["wandbild_fluss", "kreide_kneipe"], ["gtafel_brauhaus"], ["wandbild_hopfen", "neon_bier"]][v % 4]), 8)
+	L.lamps({"key": ["lampe_schirm", "lampe_billard", "lampe_kugel", "lampe_birne"][(v + v / 4) % 4], "n": 3, "more": 2, "each": 8.0, "color": Color(1.0, 0.74, 0.44), "energy": 1.35, "reach": 5.6,
+		"opt": {"tint": front} if (v + v / 4) % 4 == 0 else {}})
+	return L.finish()
+
+
+## Rückbuffet hinter der Theke, voller Flaschen und Gläser. `key`: rueckbuffet | barregal_holz | barregal (mit Licht).
+static func back_bar(L: RoomLayout, c: RoomLayout.Counter, key: String, light := Color(1, 1, 1)) -> void:
+	var deep := ShopModels.size_of(key).size.z + 0.012
+	if deep > c.back_depth + 0.02:
+		key = "barregal_holz" if key == "rueckbuffet" else key
+		deep = ShopModels.size_of(key).size.z + 0.012
+	var one := L.mod(1.2, deep, func(R: RoomLayout, _l: float) -> void:
+		var box := ShopModels.size_of(key)
+		var o := {"solid": true}
+		if key != "rueckbuffet":
+			o["tint"] = light
+		R.m.put(key, Vector3(0, 0, 0.005 - (box.position.z if key != "rueckbuffet" else 0.0)), 0.0, o)
+		if key == "rueckbuffet":
+			var i := R.rng.randi() % 3
+			R.m.put(["flaschenreihe", "flaschenreihe_b", "flaschenreihe"][i], Vector3(0, 1.70, 0.135))
+			R.m.put(["flaschenreihe_b", "glaeserreihe", "flaschenreihe_b"][i], Vector3(0, 1.29, 0.135))
+			R.m.put(["glaeserreihe", "flaschenreihe", "flaschenreihe_b"][i], Vector3(0, 0.898, [0.28, 0.2, 0.2][i]))
+			if R.h > 2.6:
+				R.m.put("pokal", Vector3(R.rng.randf_range(-0.35, 0.35), 2.245, 0.18), R.rng.randf() * 0.6), {"h": 2.3, "w": 3.0, "name": "rueckbuffet"})
+	c.back([one, L.piece("fass", {"max": 0 if key == "barregal" else 1, "w": 0.6, "front": 0.0}),
+		L.mod(1.0, 0.25, func(R: RoomLayout, _l: float) -> void:
+			for y: float in [1.25, 1.65]:
+				R.m.put("wandbord_dunkel", Vector3(0, y, 0.003))
+				R.m.put("flaschenreihe" if y < 1.5 else "glaeserreihe", Vector3(0, y, 0.125)), {"y": 1.1, "h": 2.0, "max": 2, "w": 1.0, "name": "bord"})])
+	if not RoomRestaurant.has(L, "rueckbuffet"):                       # zu eng dahinter: hohes Bord über der Theke, das Regal steht daneben an der Wand
+		c.back([L.mod(1.0, 0.25, func(R: RoomLayout, _l: float) -> void:
+			R.m.put("wandbord_dunkel", Vector3(0, 1.86, 0.003))
+			R.m.put("flaschenreihe", Vector3(0, 1.86, 0.125)), {"y": 1.82, "h": 2.25, "max": 3, "w": 1.0, "name": "bord"})])
+		var other := one.duplicate()
+		other.merge({"must": true, "max": 1, "front": 0.4, "w": 0.0}, true)
+		L.walls_with([other], {"share": 0.0})
+		L.missing.erase("rueckbuffet")
+		L.problems.append("kein Flaschenregal hinter der Theke")
+
+
+## Fußstange vor der Theke.
+static func rail(L: RoomLayout, c: RoomLayout.Counter) -> void:
+	var n := maxi(int(round(c.length)), 1)
+	L.m.push(c.xf.origin, c.yaw)
 	for i in n:
-		var bx := -w * 0.5 + 0.65 + i * 1.2
-		var at := Vector3(bx, 0, back + 0.01)
-		m.put("rueckbuffet", at, 0.0, {"solid": true})
-		m.put("flaschenreihe" if i % 2 == 0 else "flaschenreihe_b", at + Vector3(0, 1.70, 0.13))
-		m.put("flaschenreihe_b" if i % 3 == 0 else ("glaeserreihe" if i % 3 == 1 else "flaschenreihe"), at + Vector3(0, 1.29, 0.13))
-		if i % 2 == 0:
-			m.put("glaeserreihe", at + Vector3(0, 0.898, 0.28))
-		else:
-			m.put("flaschenreihe", at + Vector3(0, 0.898, 0.2))
-		m.put("pokal", at + Vector3(rng.randf_range(-0.35, 0.35), 2.245, 0.18), rng.randf() * 0.6)
-	RoomKit.lamp(root, Vector3(cx, 1.55, back + 1.0), Color(1.0, 0.66, 0.32), 0.9, 4.2)
-	m.put("fass", Vector3(w * 0.5 - 0.42, 0, back + 0.45), 0.3, {"solid": true})
-	m.put("kreide_kneipe", Vector3(w * 0.5 - 0.5, 1.75, back + 0.01))
-	for i in int((w * 0.5 - 0.55 - 0.8) / 0.72) + 1:             # vor der Kasse bleibt es frei
-		m.put("barhocker_holz", Vector3(-w * 0.5 + 0.55 + i * 0.72, 0, cz + 0.9), rng.randf(), {"solid": true})
-	m.lamp(root, "lampe_billard", Vector3(cx - 1.1, h, cz + 0.15), Color(1.0, 0.8, 0.5), 0.0)
-	RoomKit.lamp(root, Vector3(cx + 0.4, 2.1, cz + 0.35), Color(1.0, 0.8, 0.5), 1.3, 5.6)
-	m.lamp(root, "lampe_billard", Vector3(cx + 1.0, h, cz + 0.15), Color(1.0, 0.8, 0.5), 0.0)
-	# Tische links und rechts, die Mitte bleibt frei
-	var aside := w * 0.5 - 1.0
-	if RoomKit.door_x() + 0.95 > aside:
-		aside = minf(aside, RoomKit.door_x() - 0.95)                # Tür am Rand: die Tische daneben, zur Mitte hin
-	for i in 4:
-		var at := Vector3((-w * 0.5 + 1.0) if i < 2 else aside, 0, 1.0 + (i % 2) * 2.3)
-		m.put("tisch_holz", at, PI * 0.5, {"solid": true})
-		for s: float in [-1.0, 1.0]:
-			m.put("stuhl_holz", at + Vector3(rng.randf_range(-0.05, 0.05), 0, s * 0.74), (PI if s > 0.0 else 0.0) + rng.randf_range(-0.2, 0.2), {"solid": true})
-		m.put("kerze", at + Vector3(0.02, 0.75, 0.0))
-		_beer(m, at + Vector3(0.16, 0.75, 0.3), rng, i != 2)
-		_beer(m, at + Vector3(-0.14, 0.75, -0.32), rng, i == 1)
-		m.put("deckel_stapel", at + Vector3(-0.2, 0.75, 0.05), 0.5)
-		m.lamp(root, "lampe_schirm", at + Vector3(0, h, 0), Color(1.0, 0.68, 0.38), 1.05, 4.4, {"tint": shade})
-	m.lamp(root, "lampe_schirm", Vector3(0, h, -0.1), Color(1.0, 0.7, 0.4), 0.95, 5.0, {"tint": shade})
-	# Wände
-	m.put("musikbox", Vector3(-w * 0.5 + 0.3, 0, -0.55), PI * 0.5, {"solid": true})
-	RoomKit.lamp(root, Vector3(-w * 0.5 + 1.1, 1.1, -0.55), Color(1.0, 0.5, 0.35), 0.45, 2.2)
-	m.put("spielautomat", Vector3(w * 0.5 - 0.24, 0, -1.15), -PI * 0.5, {"solid": true})
-	m.put("spielautomat", Vector3(w * 0.5 - 0.24, 0, -0.45), -PI * 0.5, {"solid": true})
-	m.put("dartscheibe", Vector3(-w * 0.5 + 0.01, 1.73, 0.55), PI * 0.5)
-	m.put("garderobe", Vector3(w * 0.5 - 0.01, 1.75, 0.35 + 1.9), -PI * 0.5)
-	for i in 3:
-		m.put("bild_%d" % ((i * 2 + deco) % 8), Vector3(-w * 0.5 + 0.01, 1.85, 1.55 + i * 0.95), PI * 0.5)
-	m.put("plakat_%02d" % ((deco * 5 + 1) % 12), Vector3(w * 0.5 - 0.01, 1.9, 3.5), -PI * 0.5)
-	m.put("uhr_2", Vector3(w * 0.5 - 0.01, 2.35, -0.8), -PI * 0.5)
-	m.put("schirmstaender", Vector3(w * 0.5 - 0.25, 0, d * 0.5 - 0.3), 0.0, {"solid": true})
-	RetailProps.title(root, m, title, Vector3(-w * 0.5 + 0.01, 2.5, 2.4), accent.darkened(0.35), Color(0.98, 0.92, 0.76), "holz", PI * 0.5, 2.4)
-	m.commit(root)
-	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.7, 0.0, cz - 0.8), "clerk_yaw": PI, "stations": st, "spots": sp}
+		L.m.put("fussstange", Vector3((i + 0.5) * c.length / n - c.length * 0.5, 0, 0.42), 0.0, {"scale": Vector3(c.length / n, 1, 1)})
+	L.m.pop()
 
 
 static func _beer(m: ShopModels, at: Vector3, rng: RandomNumberGenerator, full := true) -> void:

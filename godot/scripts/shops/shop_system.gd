@@ -402,7 +402,10 @@ func _build_room(p: ShopPlace) -> void:
 	ShopRoom.lock_builder()                      # baut gerade ein Thread einen Raum im Haus, wartet dieser hier hinter dem Schwarzbild
 	RoomKit.light_factor = _lamp_factor()
 	RoomKit.daylight = _daylight()
+	RoomKit.solids = []
 	_room_info = Rooms.build(ShopKinds.interior(p.data, p.kind_def), _room, p.title, rng, accent)
+	_room.add_child(RoomKit.body_of(RoomKit.solids))      # Boden, Wände und Decke
+	RoomKit.solids = []
 	RoomKit.lock.unlock()
 	# Tür nach draußen
 	var door := RoomDoor.new()
@@ -538,7 +541,7 @@ func _add_house_nav() -> void:
 		link.end_position = r.to_room(NavPoints.closest(map, r.door_at(ShopBalance.HOUSE_OUT + 0.3)))
 		r.add_child(link)
 		NavPoints.rooms.append({"xf": r.global_transform, "inv": r.global_transform.affine_inverse(), "rects": rects, "id": id,
-				"hx": float(plan["w"]) * 0.5 + 0.1, "z0": -float(plan["d"]) * 0.5 - 0.1, "z1": float(plan["d"]) * 0.5 + RoomPlan.wall})
+				"hx": float(plan["w"]) * 0.5 + 0.1, "z0": -float(plan["d"]) * 0.5 - 0.1, "z1": float(plan["d"]) * 0.5 + RoomPlan.wall, "plan": plan})
 
 
 func _tick_house(delta: float) -> void:

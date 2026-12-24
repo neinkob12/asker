@@ -81,7 +81,7 @@ um einen Zylinder (ab 30 dessen senkrechte Drähte).
   OpenStreetMap, 11 neben Bänken sind erfunden, 2 hat die Regel des Weltbaus gesetzt. Von dessen 357 Eimern fallen 265 weg, weil in der Nähe ein echter
   steht; 92 bleiben.
 
-Die Lage der Funde irrt um ein paar Meter, jeder rückt auf den nächsten freien Platz (am Bordstein bzw. neben dem Weg).
+Die Lage der Funde irrt um ein paar Meter, jeder rückt auf den nächsten freien Platz (am Bordstein bzw. neben dem Weg). Vor jeder Ladentür bleiben 2,6 m geradeaus frei (`DOOR_WAY`).
 
 **Nach jedem Neubau der Welt**: `park_benches.py`, `litter_bins.py`, `build_wiese.py`, dann `--import`. `check_wiesen` merkt veraltete Listen.
 

@@ -80,7 +80,7 @@ vec3 bretter(vec2 p, vec2 m, vec3 a, vec3 b, inout vec2 n, out float spalt, floa
 void fragment() {
 	vec3 an = abs(v_n);
 	bool liegt = an.y > 0.5;
-	vec3 u_achse = liegt || an.z > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+	vec3 u_achse = liegt || an.z > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-v_n.z, 0.0, v_n.x));      // an schiefen Wänden läuft das Muster mit
 	vec3 v_achse = liegt ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
 	vec2 p = vec2(dot(v_ort, u_achse), dot(v_ort, v_achse));
 	float nah = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z);

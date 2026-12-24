@@ -1391,10 +1391,11 @@ func _sidestep(tv: Vector3, delta: float) -> Vector3:
 	if _side_t < 0.0:
 		_side_t = minf(_side_t + delta, 0.0)
 		return tv.rotated(Vector3.UP, _side_a)
-	if steps.kind != "":
-		return tv                                        # dreht sich gerade um oder läuft los
+	if steps.kind != "" and steps.kind != "start":
+		return tv                                        # dreht sich gerade um oder hält an
 	_side_t = _side_t + delta if speed_now < 0.25 * tv.length() else maxf(_side_t - 2.0 * delta, 0.0)
-	if _side_t > 0.5:
+	# Wer festhängt, läuft immer wieder neu los: Das zählt mit, nur mit etwas mehr Geduld für den ersten Schritt
+	if _side_t > (0.9 if steps.kind == "start" else 0.5):
 		_side_t = -0.6
 		_side_a = 1.25 if _side_a <= 0.0 else -1.25      # abwechselnd links und rechts
 	return tv

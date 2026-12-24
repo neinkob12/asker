@@ -3,7 +3,7 @@
 Zerlegt jedes Modell in seine Einzelteile und verbindet Teile, die sich berühren (Abstand bis TOL) oder durchdringen. Jede Gruppe muss am größten
 Teil hängen oder auf dem Boden stehen (bei `ground`). Was übrig bleibt, wird mit Lage und Lücke gemeldet; Ende mit Fehler, wenn es etwas gibt.
 
-  python3 tools/check_shop_joints.py [essen|handel|zimmer|kueche|bau] [modell …]
+  python3 tools/check_shop_joints.py [essen|handel|gastro|dienste|zimmer|kueche|bau] [modell …]
 """
 import hashlib
 import importlib
@@ -192,12 +192,12 @@ def load(src):
             if m in sys.modules:
                 MODS[m] = sys.modules[m]
         return
-    b = importlib.import_module({"essen": "build_shop_food", "handel": "build_shop_retail"}[src])
-    if src == "essen":
+    b = importlib.import_module({"essen": "build_shop_food", "gastro": "build_shop_gastro", "handel": "build_shop_retail", "dienste": "build_shop_dienste"}[src])
+    if src in ("essen", "gastro"):
         import shopkit
         sheet = shopkit.Sheet(16)
     else:
-        from shopretail_kit import make_sheet
+        make_sheet = importlib.import_module("shopdienste_base" if src == "dienste" else "shopretail_kit").make_sheet
         import shopkit
         shopkit.use_sheet(make_sheet())
     for m in getattr(b, "PARTS", None) or b.MODULES:
@@ -205,9 +205,9 @@ def load(src):
             MODS[m] = importlib.import_module(m)
         except ModuleNotFoundError:
             continue
-        if src == "essen":
+        if src in ("essen", "gastro"):
             MODS[m].cells(sheet)
-    if src == "essen":
+    if src in ("essen", "gastro"):
         sheet.pack()
         shopkit.use_sheet(sheet)
 

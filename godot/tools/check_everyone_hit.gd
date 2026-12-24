@@ -30,6 +30,9 @@ func ok(cond: bool, what: String) -> void:
 	print("  %s %s" % ["OK    " if cond else "FEHLER", what])
 
 
+const SHOT_RISE := 0.45                  # so viel höher steht der Schütze sechs Meter vor der Bahn (m)
+
+
 func _arg(n: String, fallback := "") -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + n + "="):
@@ -244,11 +247,20 @@ func _aim(p: Vector3) -> Vector3:
 	return (p - player.camera.global_position).normalized()
 
 
+## Ein sitzender Fahrgast. Lieber einer, den man von draußen durch die Scheibe sieht: Wer klein ist und am Fenster sitzt, hat die Brust hinter
+## dem Blech unter der Scheibe, dort bleibt zu Recht kein Loch im Glas.
 func _living(v) -> Variant:
+	var any: Variant = null
 	for r in v.riders.recs:
 		if r["fig"] != null and r["mode"] == "sit" and not bool(r["state"].get("dead", false)):
-			return (r["fig"] as Node).get_node("Treffbar")
-	return null
+			var who = (r["fig"] as Node).get_node("Treffbar")
+			var lp: Vector3 = v.to_lane(who.chest(), v.draw)
+			var wall: float = v.lay["hw"]
+			if lp.y + SHOT_RISE * (wall - absf(lp.x)) / (6.0 - absf(lp.x)) > float(_c("life/transit/transit_balance").GLASS_BAND["tram"][0]) + 0.03:
+				return who
+			if any == null:
+				any = who
+	return any
 
 
 func _shoot(who, from: Vector3) -> Dictionary:
@@ -268,7 +280,7 @@ func _part_tram() -> void:
 	ok(v.driver_body != null and v.riders.figures() > 0, "Fahrer und Fahrgäste sitzen im Wagen (%d)" % v.riders.figures())
 	var who = _living(v)
 	var lp: Vector3 = v.to_lane(who.chest(), v.draw)
-	var outside: Vector3 = v.to_world(Vector3(signf(lp.x) * 6.0, lp.y + 0.45, lp.z), v.draw)
+	var outside: Vector3 = v.to_world(Vector3(signf(lp.x) * 6.0, lp.y + SHOT_RISE, lp.z), v.draw)
 	var fled0: int = int(tram.stats.get("fled", 0))
 	var holes: int = v._holes.size()
 	var res := _shoot(who, outside)
@@ -480,10 +492,24 @@ func _to_till(clerk: Node3D) -> void:
 	player.velocity = Vector3.ZERO
 
 
+## Nach den Toten davor sucht die Polizei den Spieler. Hier geht es um den Verkäufer: Eine Festnahme läuft zu Ende, danach ist Ruhe.
+## (Wer am Boden liegt oder abgeführt wird, kann niemanden überfallen.)
+func _no_police() -> void:
+	main.patrol.enabled = false
+	await until(func() -> bool: return not main.busy_scene and not gs.down, 20.0)
+	main.systems["wanted"]._reset()
+	main.patrol.reset()
+	main.patrol.dismiss_reinforcements()
+	main.patrol.enabled = false
+	gs.set_attention(0.0)
+	heal()
+
+
 ## Ein neuer Verkäufer, der alte ist tot: Raum einmal ab- und wieder aufbauen.
 func _fresh_shop(id: String):
 	var shops = main.systems["shops"]
 	main.systems["crime"].robbery.reset()
+	await _no_police()
 	player.global_position = shops.rooms[id].door_at(2.5) + Vector3(0, 0.1, 0)
 	await wait(1.0)
 	player.global_position = Vector3(400, 3, 400)

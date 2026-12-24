@@ -1,112 +1,95 @@
 class_name RoomHaushalt
 extends RefCounted
-## Haushaltswaren (Auftrag 64): vollgestellte Holzregale mit Töpfen, Geschirr, Kerzen, Dosen und Werkzeug, Thementische, Grabbelkorb,
-## Besen, Eimer, Wäscheständer und viele bunte Lampen. Auch für Sonderposten. Warenfächer: 0 Becher, 1 Kerzen, 2 Taschen, 3 Süßes.
-## Modelle: tools/shopretail_technik.py.
+## Haushaltswaren und Sonderposten (Auftrag 64, nach Grundriss seit Auftrag 67): Töpfe, Geschirr, Deko, Putzmittel in Regalen nach Abteilungen, Thementische
+## in der Mitte, Pfannenwand hinter der Theke. Vier Arten: Küche, gedeckter Tisch, schöne Dinge (Vasen, Kerzen, Lampen) und Sonderposten (Körbe, Kartons, Metallregale).
+## Warenfächer: 0 Becher, 1 Kerze, 2 Stofftasche, 3 Schokolade (Sonderposten: Wundertüte, Socken, Kekse, Tasche in derselben Reihenfolge).
 
 const POP := [Color(0.72, 0.28, 0.22), Color(0.82, 0.6, 0.24), Color(0.32, 0.52, 0.42), Color(0.24, 0.42, 0.56), Color(0.74, 0.48, 0.5), Color(0.84, 0.8, 0.72), Color(0.5, 0.66, 0.66)]
-## Regalböden von unten nach oben, je Regalfeld (links und rechts).
-const LEFT := [
-	["kartons", "becher", "schuesseln", "vasen", "dosen"],
-	["kartons", "tuecher", "becher", "teller", "kartons"],
-	["kartons", "tuecher", "koerbe", "birnen", "kartons"],
-	["putzmittel", "birnen", "tuecher", "werkzeug", "vasen"]]
-const RIGHT := [
-	["kartons", "birnen", "vasen", "kerzen", "kartons"],
-	["birnen", "tuecher", "kerzen", "glaeser", "kartons"],
-	["kartons", "birnen", "werkzeug", "birnen", "dosen"],
-	["pfannen", "toepfe", "kartons", "dosen", "kartons"]]
+const COOK := ["hausreihe_toepfe", "hausreihe_pfannen", "hausreihe_schuesseln", "hausreihe_dosen"]
+const TABLE := ["hausreihe_teller", "hausreihe_glaeser", "hausreihe_becher", "hausreihe_tuecher"]
+const DECO := ["hausreihe_vasen", "hausreihe_kerzen", "hausreihe_koerbe", "hausreihe_tuecher"]
+const CLEAN := ["hausreihe_putzmittel", "hausreihe_kartons", "hausreihe_birnen", "hausreihe_werkzeug"]
+const LOOKS := [        # Wand, Akzentwand, Boden, Bodenart, Theke, Front, Platte, Regal, halbes Regal, Lampe
+	["#d9cdb6", "#8a3f2c", "#93714c", "dielen", "latten", "#6b472d", "holz", "regal_holz", "regal_holz_halb", "lampe_schirm"], ["#cdd6d6", "#2c5b62", "#a9a69e", "terrazzo", "lack", "#2c5b62", "stein", "regal_hell", "regal_hell_halb", "lampe_kugel"],
+	["#dcd3a8", "#a87a1c", "#b5afa2", "fliesen", "holz", "#b88a3a", "holz", "regal_metall", "regal_hell_halb", "lampe_feld"], ["#d6c8c8", "#74404c", "#6f543c", "parkett", "kachel", "#a86f78", "nuss", "regal_holz", "regal_holz_halb", "lampe_korb"],
+	["#c6d3bf", "#3e6a45", "#b9b4a6", "schach", "holz", "#3e6a45", "marmor", "regal_hell", "regal_hell_halb", "lampe_schiene"], ["#ccd1dc", "#39507d", "#8f8a80", "linoleum", "lack", "#d8d6cc", "holz", "regal_weiss", "regal_hell_halb", "lampe_schirm"],
+	["#e0d6c8", "#5a4a40", "#a88358", "parkett", "stahl", "#4a5054", "dunkel", "regal_holz", "regal_hell_halb", "lampe_schiene"]]
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := RoomKit.width(7.4)
-	var d := RoomKit.depth(7.4)
-	var h := 3.2
-	var b := RoomBatch.new()
-	var m := ShopModels.new(b)
-	m.worn = 0.4
-	var st := []
-	var sp := []
-	var v := rng.randi() % 3
-	var wood: Color = [Color(0.72, 0.54, 0.36), Color(0.5, 0.36, 0.25), Color(0.86, 0.76, 0.6)][v]
-	var wall_c: Color = [Color(0.76, 0.7, 0.6), Color(0.6, 0.68, 0.67), Color(0.74, 0.62, 0.55)][v]
-	RoomKit.shell(root, b, w, d, h, {
-		"floor": [2, Color(0.52, 0.4, 0.28), Color(0.45, 0.34, 0.23), Color(0.22, 0.16, 0.1), 0.18],
-		"wall": [11, wall_c, wall_c.darkened(0.15), wall_c.darkened(0.35), 0.14, 0.2],
-		"ceil": [0, Color(0.8, 0.77, 0.71), Color.WHITE, Color.WHITE, 1.0]}, rng)
-	m.corners(w, d, h)
-	var left := -w / 2.0 + 0.005
-	var right := w / 2.0 - 0.005
-	var back := -d / 2.0 + 0.005
+	var L := RoomLayout.new(root, rng, rng.randf_range(0.28, 0.42), Vector3(6.6, 7.2, 3.2))
+	var v := L.style
+	var k: Array = LOOKS[v % LOOKS.size()]
+	var lead := Color(k[1])
+	var focus := v % 3                      # 0 Küche, 1 gedeckter Tisch, 2 schöne Dinge, 3 Sonderposten
+	if title.contains("Sonder") or title.contains("Pfennig"):
+		focus = 3
+	elif title.contains("Tisch") or title.contains("Tafel"):
+		focus = 1
+	elif title.contains("Dinge"):
+		focus = 2
+	var main: Array = [COOK, TABLE, DECO, CLEAN][focus]
+	RetailProps.look(L, Color(k[0]), Color(k[2]), k[3], {"accent": lead, "ground2": Color(k[2]).darkened(0.16), "sockel": "holz" if v % 4 == 3 else "", "sockel_c": lead.lerp(Color("#5a402c"), 0.5)})
+	var c := L.counter({"len": Vector2(1.7, 2.6), "back": 0.36, "face": k[4], "front": Color(k[5]), "top": k[6]})
+	L.sign(title, lead.darkened(0.3).lerp(accent, 0.08), Color(0.96, 0.9, 0.72), "holz" if v % 2 == 0 else "blech", 2.6)
+	if c != null:
+		c.items([{"draw": func(R: RoomLayout, _l: float) -> void:
+			R.m.put("riegelauslage", Vector3(0, 0, 0.12))
+			R.station(3, 0.55, 0.36, 0.35, 0.14), "w": 0.54}, {"key": "handtuchstapel", "yaw": 0.25, "opt": {"scale": 0.85}}, {"key": "pflanze_klein"}])
+		if focus < 2:
+			c.back([L.piece(k[8], {"rack": [["hausreihe_kartons"], ["hausreihe_kartons"], main, main], "h": 1.5})])
+		else:
+			c.back([L.piece(k[7], {"rack": [["hausreihe_kartons"], main, DECO, main, DECO]})])
 
-	# Wandregale
-	var zs := [1.52, 0.5, -0.98, -2.0]
-	for i in 4:
-		for s: float in [-1.0, 1.0]:
-			var rows := []
-			for key: String in (LEFT if s < 0.0 else RIGHT)[i]:
-				rows.append(["hausreihe_" + key])
-			var x := left if s < 0.0 else right
-			RetailProps.rack(m, "regal_holz", Vector3(x, 0.0, zs[i]), -s * PI / 2.0, rows, rng)
-			if i == (1 if s < 0.0 else 2):
-				m.put("waeschekorb", Vector3(x - s * 0.17, 2.1, zs[i]), -s * PI / 2.0, {"scale": 0.8, "tint": POP[(i * 2 + v) % POP.size()]})
-			else:
-				m.put("kartonstapel", Vector3(x - s * 0.17, 2.1, zs[i] - s * (0.18 - 0.1 * (i % 3))), -s * PI / 2.0 + 0.04 * (i - 1), {"scale": 0.55 - 0.05 * (i % 2)})
-	for e: Array in [[-1.0, 1.0, 0, 2.0], [1.0, 1.0, 1, 2.0], [-1.0, -1.5, 2, 2.0], [1.0, -1.5, 0, 2.0]]:
-		var at := Vector3(e[0] * (w / 2.0 - 0.2), 0.0, e[1])
-		var yaw: float = -e[0] * PI / 2.0
-		RoomProps2.station(st, at, yaw, 0.2, e[3], 2.0, e[2])
-		RoomProps2.spot(sp, at, yaw, 0.2, 0.6)
-
-	# Vier Thementische in der Mitte
-	var off := rng.randi() % 3
-	for i in 4:
-		var s := -1.0 if i % 2 == 0 else 1.0
-		var at := Vector3(s * 1.62, 0.0, 1.55 - floorf(i / 2.0) * 1.75)
-		var ware := (i + off) % 3
-		m.push(at, -s * PI / 2.0)
-		m.put("thementisch", Vector3.ZERO, 0.0, {"tint": wood.lightened(0.1), "solid": true})
-		m.put("auslage_%d" % [0, 2, 1][ware], Vector3(0, 0.78, 0))
-		m.put("preis_%02d" % ((i * 7 + v) % 24), Vector3(0.0, 0.78, 0.36))
-		m.pop()
-		RoomProps2.station(st, at, -s * PI / 2.0, 0.43, 1.3, 0.5, ware, 0.9)
-		RoomProps2.spot(sp, at, -s * PI / 2.0, 0.43, 0.6)
-
-	# Theke, dahinter Regale mit Kartons, darüber die Pfannenstange
-	var cz := RoomKit.from_back(-1.9, 7.4)
-	var reg := m.counter(Vector3(0.0, 0.0, cz), 2.4, "latten", [Color(0.42, 0.3, 0.2), Color(0.24, 0.38, 0.38), Color(0.5, 0.28, 0.22)][v], "holz")
-	m.register(reg)
-	m.put("riegelauslage", Vector3(-0.35, 1.0, cz + 0.12))
-	m.put("handtuchstapel", Vector3(-0.92, 1.0, cz), 0.25, {"scale": 0.9})
-	m.put("schild_kasse", Vector3(0.0, 0.72, cz + 0.32))
-	st.append({"pos": Vector3(-0.35, 1.2, cz + 0.44), "yaw": 0.0, "size": Vector2(0.6, 0.35), "ware": 3})
-	for i in 3:
-		RetailProps.rack(m, "regal_holz_halb", Vector3(-1.02 + i * 1.02, 0.0, back), 0.0, [["hausreihe_kartons"], ["hausreihe_kartons"], ["hausreihe_kartons"], [["hausreihe_dosen", "hausreihe_kartons", "hausreihe_vasen"][i]]], rng)
-	m.put("pfannenwand", Vector3(-0.72, 2.2, back))
-	m.put("kreide_haushalt", Vector3(0.75, 1.86, back))
-	RetailProps.title(root, m, title, Vector3(0.0, 2.74, back + 0.02), Color(0.3, 0.17, 0.12), Color(0.96, 0.88, 0.68), "holz", 0.0, 2.6)
-
-	# Vorn: Grabbelkorb und die großen Sachen
-	var side := -1.0 if rng.randf() < 0.5 else 1.0
-	var gk := Vector3(side * 2.6, 0.0, d / 2.0 - 0.75)
-	m.put("grabbelkorb", gk, PI, {"solid": true})
-	m.put("haenge_sale", Vector3(gk.x, h, gk.z), PI)
-	RoomProps2.station(st, gk, PI, 0.32, 0.9, 0.3, 0, 0.75)
-	RoomProps2.spot(sp, gk, PI, 0.32, 0.6)
-	m.put("waeschestaender", Vector3(-side * 2.75, 0.0, d / 2.0 - 0.62), side * 0.12, {"solid": true})
-	m.put("eimerstapel", Vector3(-side * (w / 2.0 - 0.42), 0.0, 2.42), side * PI / 2.0 * 0.6, {"solid": true})
-	m.put("besenstaender", Vector3(side * (w / 2.0 - 0.32), 0.0, 2.38), 0.5, {"solid": true})
-	m.put("kartonstapel", Vector3(-w / 2.0 + 0.52, 0.0, back + 0.3), 0.06, {"solid": true})
-	m.put("kartonstapel", Vector3(w / 2.0 - 0.95, 0.0, back + 0.3), -0.05, {"solid": true})
-	m.put("teppich", Vector3(0.0, 0.0, 1.2), PI / 2.0, {"tint": Color(0.6, 0.42, 0.34)})
-	m.put("uhr_2", Vector3(left, 2.72, -0.24), PI / 2.0)
-
-	# Bunte Lampen
-	for i in 9:
-		var p := Vector3((i % 3 - 1) * 1.75 + (0.25 if (i / 3) % 2 == 1 else -0.1), h, -1.15 + floorf(i / 3.0) * 1.55)
-		m.put("lampenschirm_bunt", p, i * 0.7, {"tint": POP[(i * 3 + v) % POP.size()], "scale": [1.0, 0.86, 1.12][i % 3], "shadow": false})
-	for z in [-1.7, 0.4, 2.2]:
-		RoomKit.lamp(root, Vector3(0.0, h - 0.85, z), Rooms.WARM, 1.25, 7.0)
-	m.commit(root)
-	b.commit(root)
-	return {"w": w, "d": d, "h": h, "counter": reg, "clerk": Vector3(0.4, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	# Regale nach Abteilungen
+	var rack := func(goods: Array, opt := {}) -> Dictionary:
+		return L.piece(k[7], {"rack": [["hausreihe_kartons", "hausreihe_tuecher"], goods, goods, goods, ["hausreihe_kartons", "hausreihe_vasen", "hausreihe_birnen"]], "look": 0.62, "h": 2.15, "max": 2, "w": 2.0, "run": Vector2i(1, 2)}.merged(opt, true))
+	var low := func(goods: Array, opt := {}) -> Dictionary:
+		return L.piece(k[8], {"rack": [["hausreihe_kartons", "hausreihe_tuecher"], goods, goods, goods], "look": 0.6, "h": 1.5, "sh": 1.1, "mid": 0.8, "max": 1, "w": 1.6}.merged(opt, true))
+	RetailProps.one_of(L, [rack.call(TABLE, {"ware": 0, "name": "becher"}), low.call(TABLE, {"ware": 0, "name": "becher"})])
+	RetailProps.one_of(L, [low.call(DECO, {"ware": 1, "name": "kerzen"}), rack.call(DECO, {"ware": 1, "name": "kerzen"})])
+	RetailProps.one_of(L, [L.mod(1.02, 0.36, func(R: RoomLayout, _l: float) -> void:
+		RetailProps.flush(R.m, "bank_holz", Vector3(0, 0, 0.0), {"solid": true, "scale": Vector3(0.82, 1, 1)})
+		RetailProps.flush(R.m, "hausreihe_tuecher", Vector3(0, 0.46, 0.1), {"shadow": false})
+		R.m.put("wandbord", Vector3(0, 1.22, 0.004))
+		RetailProps.flush(R.m, "hausreihe_koerbe", Vector3(0, 1.22, 0.03), {"shadow": false})
+		R.m.put("wandbord", Vector3(0, 1.66, 0.004))
+		RetailProps.flush(R.m, "tragetaschen", Vector3(-0.24, 1.66, 0.02), {"scale": 0.95})
+		RetailProps.flush(R.m, "tragetaschen", Vector3(0.24, 1.66, 0.02), {"scale": 0.95})
+		R.station(2, 0.95, 0.36, 1.3, 1.0)
+		R.spot(0.36, 0.6), {"h": 2.1, "front": 0.7, "name": "taschen"})])
+	var bed := L.mod(1.36, 0.84, func(R: RoomLayout, _l: float) -> void:
+		var i := R.rng.randi() % 3
+		R.m.put("thementisch", Vector3(0, 0, 0.42), 0.0, {"solid": true})
+		R.m.put("auslage_%d" % i, Vector3(0, 0.78, 0.42))
+		R.station([0, 2, 1][i], 1.1, 0.84, 0.5, 0.95)
+		R.spot(0.84, 0.55), {"h": 1.45, "max": 3, "w": 2.6, "name": "thementisch"})
+	var bin := L.piece("grabbelkorb", {"max": 3 if focus == 3 else 1, "w": 3.0 if focus == 3 else 0.6, "ware": 0, "look": 0.6, "sh": 0.4, "mid": 0.75, "h": 0.8, "name": "grabbelkorb", "more": func(R: RoomLayout, _l: float) -> void:
+		R.m.put("haenge_sale", Vector3(0, R.h, 0.33))})
+	var both := func(a: Array, b: Array) -> Dictionary:
+		return L.mod(2.06, 0.74, func(R: RoomLayout, _l: float) -> void:
+			for x: float in [-0.51, 0.51]:
+				RetailProps.rack(R.m, k[8], Vector3(x, 0, 0.37), 0.0, [["hausreihe_kartons", "hausreihe_tuecher"], a, a, a], R.rng)
+				RetailProps.rack(R.m, k[8], Vector3(x, 0, 0.37), PI, [b, b, b, b], R.rng)
+			R.spot(0.74, 0.55, "browse", -0.5)
+			R.spot(0.74, 0.55, "browse", 0.5), {"h": 1.5, "max": 2, "w": 1.8, "name": "doppelregal"})
+	L.islands([bed, bin, both.call(main, DECO), both.call(COOK, TABLE).merged({"max": 1}, true), RetailProps.table(L, "tisch_lang", [TABLE, TABLE, DECO], {"w": 1.6 if focus == 1 else 0.6})], {"n": clampi(int(L.area() / 11.0), 2, 4), "aisle": 0.85})
+	var list: Array = [rack.call(main, {"max": 3, "w": 3.0}), rack.call([TABLE, DECO, COOK, COOK][focus], {"max": 3}), rack.call([DECO, COOK, TABLE, DECO][focus], {"max": 2}), rack.call(CLEAN, {"max": 2, "w": 1.0 if focus < 3 else 2.4}),
+		L.piece("eimerstapel", {"max": 1, "front": 0.2, "w": 0.7}), L.piece("besenstaender", {"max": 1, "front": 0.2, "w": 0.7}), L.piece("waeschestaender", {"max": 1, "front": 0.3, "w": 0.8}), L.piece("kartonstapel", {"max": 1, "front": 0.2, "w": 0.6}), L.piece("korb", {"max": 1, "front": 0.0, "w": 0.4})]
+	if focus == 2:
+		list.append_array([L.piece("kommode_0", {"w": 2.0, "front": 0.5, "max": 1, "h": 1.3, "more": func(R: RoomLayout, _l: float) -> void:
+			RetailProps.flush(R.m, "hausreihe_vasen", Vector3(0, 0.835, 0.12))}), L.piece("spiegel_gross", {"max": 1}), L.piece("stehlampe", {"max": 1, "front": 0.0})])
+	L.walls_with(list, {"gap": 0.08, "share": 0.96})
+	L.window([L.mod(1.24, 0.36, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("bank_holz", Vector3(0, 0, -0.19), 0.0, {"solid": true})
+		RetailProps.flush(R.m, main[R.rng.randi() % main.size()], Vector3(0, 0.46, -0.3)), {"h": 0.85}), L.mod(0.6, 0.36, func(R: RoomLayout, _l: float) -> void: R.m.put("pflanze_bogenhanf", Vector3(0, 0, -0.18), 0.0, {"solid": true}), {"h": 0.75})])
+	L.hang([L.piece("pfannenwand", {"at": 1.9, "max": 1 if focus < 3 else 0, "w": 3.0}), L.piece("kreide_haushalt", {"at": 1.75, "max": 1, "w": 2.0}), RetailProps.boards(L, [main, DECO], 1.35, 0.42, {"max": 3, "w": 3.0}), L.piece("uhr_2", {"at": 2.3, "max": 1}), L.piece("bild_%d" % (v % 8), {"at": 1.7, "max": 1}), L.piece("bild_%d" % ((v + 3) % 8), {"at": 1.7, "max": 1}),
+		L.piece("zeiten_%d" % (v % 4), {"at": 1.6, "max": 1}), L.piece("wandspiegel", {"at": 1.6, "max": 1 if focus == 2 else 0})], 8, 0.18)
+	# Lampen zum Kaufen über der Theke oder in der Mitte
+	if focus != 3 and c != null and L.h > 2.75:
+		var n := 4 if focus == 2 else 3
+		for i in n:
+			var p := c.xf * Vector3((i - (n - 1) * 0.5) * 0.42, 0, 0.1)
+			L.m.put("lampenschirm_bunt", Vector3(p.x, L.h, p.z), i * 0.7, {"tint": POP[(i * 3 + v) % POP.size()], "scale": [0.8, 0.7, 0.9][i % 3], "shadow": false})
+	L.lamps({"key": k[9], "n": 4, "more": 3, "each": 8.0, "color": Rooms.WARM if v % 2 == 0 else Color(1.0, 0.95, 0.88), "energy": 1.15, "reach": 6.5, "opt": {"tint": POP[v % POP.size()]} if k[9] == "lampe_schirm" else {}})
+	return L.finish()

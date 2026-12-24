@@ -97,7 +97,7 @@ func stand_in_room(local: Vector3, look_at: Vector3) -> void:
 ## Stellt den Spieler vor die Theke und lässt ihn den Verkäufer ansehen (frei laut Wegprobe der Räume).
 func face_clerk(shop: Node) -> void:
 	var pl = main.player
-	pl.global_position = Vector3(shop.counter_pos.x, 0.1, shop.counter_pos.z + 1.05)
+	pl.global_position = shop.counter_pos * Vector3(1, 0, 1) + Vector3(0, 0.1, 1.05).rotated(Vector3.UP, float(sys._room_info.get("counter_yaw", 0.0)))
 	pl.velocity = Vector3.ZERO
 	var to_clerk: Vector3 = shop.clerk.global_position - pl.global_position
 	pl.rotation.y = atan2(-to_clerk.x, -to_clerk.z)

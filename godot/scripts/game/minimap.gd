@@ -139,7 +139,7 @@ func _draw() -> void:
 				MapDraw.cone(self, v, _dir_of(n, yaw), CONE_M * ppm, UiStyle.LAW if wanted == 0 else UiStyle.DANGER)
 	var taken: Array = []
 	var late: Array = []
-	for m in markers.all():
+	for m in markers.all(player, size.length() / ppm + 5.0):
 		var kind: String = m["kind"]
 		if kind == "mission" or kind == "waypoint" or kind == "police":
 			late.append(m)

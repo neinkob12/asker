@@ -289,7 +289,32 @@
    "hints": [],
    "hint_categories": [],
    "interior": "imbiss",
-   "wares": [],
+   "wares": [
+    {
+     "name": "Currywurst",
+     "price": 3.8,
+     "heal": 16,
+     "id": "currywurst",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Pommes",
+     "price": 3.2,
+     "heal": 12,
+     "id": "pommes",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Limo",
+     "price": 2.6,
+     "heal": 6,
+     "id": "limo",
+     "kind": "trinken",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -537,7 +562,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "restaurant",
    "wares": [
     {
      "id": "tagesgericht",
@@ -699,7 +724,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "eis",
    "wares": [
     {
      "id": "eis_waffel",
@@ -852,8 +877,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "metzger",
+   "wares": [
+    {
+     "name": "Mettbrötchen",
+     "price": 2.4,
+     "heal": 12,
+     "id": "mettbroetchen",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Frikadelle",
+     "price": 2.2,
+     "heal": 12,
+     "id": "frikadelle",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Kochwurst",
+     "price": 3.5,
+     "heal": 14,
+     "id": "kochwurst",
+     "kind": "essen",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -902,7 +952,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "feinkost",
    "wares": [
     {
      "id": "oliven",
@@ -1076,7 +1126,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "kneipe",
+   "interior": "bar",
    "wares": [
     {
      "name": "Kölsch",
@@ -1160,8 +1210,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "club",
+   "wares": [
+    {
+     "name": "Kölsch",
+     "price": 3.6,
+     "heal": 5,
+     "id": "koelsch",
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "name": "Mate",
+     "price": 3.8,
+     "heal": 7,
+     "id": "mate",
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "name": "Wasser",
+     "price": 3.0,
+     "heal": 4,
+     "id": "wasser",
+     "kind": "trinken",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -1788,7 +1863,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "schmuck",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -1971,7 +2046,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "kleidung",
+   "interior": "schuhe",
    "wares": [
     {
      "id": "hausschuhe",
@@ -2210,7 +2285,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "kosmetik",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2251,7 +2326,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "schluesseldienst",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2295,7 +2370,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "kneipe",
+   "interior": "shisha",
    "wares": [
     {
      "id": "minztee",
@@ -2363,7 +2438,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "reisebuero",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2545,7 +2620,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "reformhaus",
    "wares": [
     {
      "id": "muesliriegel",
@@ -2611,7 +2686,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "spielwaren",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2655,7 +2730,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "sonnenstudio",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2696,7 +2771,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "hoerakustik",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2736,7 +2811,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "post",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -2777,7 +2852,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "spaeti",
+   "interior": "wein",
    "wares": [
     {
      "id": "rotwein",
@@ -2846,7 +2921,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "kosmetik",
    "wares": [
     {
      "id": "handcreme",
@@ -2903,8 +2978,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "tee",
+   "wares": [
+    {
+     "name": "Becher Schwarztee",
+     "price": 2.6,
+     "heal": 6,
+     "id": "becher_schwarztee",
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "name": "Kandiszucker",
+     "price": 3.9,
+     "heal": 4,
+     "id": "kandiszucker",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Kekse zum Tee",
+     "price": 4.2,
+     "heal": 8,
+     "id": "kekse_zum_tee",
+     "kind": "essen",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -3017,7 +3117,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "pfandhaus",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -3060,8 +3160,33 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
-   "wares": [],
+   "interior": "kino",
+   "wares": [
+    {
+     "name": "Popcorn",
+     "price": 4.5,
+     "heal": 8,
+     "id": "popcorn",
+     "kind": "essen",
+     "stock": 6
+    },
+    {
+     "name": "Limo",
+     "price": 3.8,
+     "heal": 6,
+     "id": "limo",
+     "kind": "trinken",
+     "stock": 6
+    },
+    {
+     "name": "Nachos",
+     "price": 4.8,
+     "heal": 10,
+     "id": "nachos",
+     "kind": "essen",
+     "stock": 6
+    }
+   ],
    "has_sign": true,
    "max_count": 0,
    "templates": [
@@ -3103,7 +3228,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "elektro",
+   "interior": "foto",
    "wares": [
     {
      "id": "bilderrahmen",
@@ -3177,7 +3302,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "laden",
    "wares": [],
    "has_sign": true,
    "max_count": 0,
@@ -3657,7 +3782,7 @@
    ],
    "hints": [],
    "hint_categories": [],
-   "interior": "",
+   "interior": "hotel",
    "wares": [],
    "has_sign": true,
    "max_count": 0,

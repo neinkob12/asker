@@ -64,6 +64,9 @@ const ROOMS := {
 			"hats": ["", "", "bandana"], "hat_c": [Color(0.24, 0.42, 0.55)], "extras": {"towel": 0.8}, "stain": NONE, "dust": Color(0.90, 0.92, 0.94, 0.25)},
 }
 
+## Arten, die sich kleiden wie eine andere.
+const SAME := {"restaurant": "cafe", "bar": "kneipe", "club": "kneipe", "eis": "baeckerei", "feinkost": "baeckerei", "metzger": "imbiss", "wein": "cafe", "tee": "cafe", "shisha": "spaeti", "schmuck": "bank", "reisebuero": "optiker", "kosmetik": "apotheke", "foto": "elektro", "schuhe": "kleidung", "spielwaren": "haushalt", "hoerakustik": "optiker", "schluesseldienst": "fahrrad", "hotel": "bank", "kino": "elektro", "pfandhaus": "buecher", "post": "drogerie", "laden": "haushalt", "reformhaus": "drogerie", "sonnenstudio": "waschsalon"}
+
 const NAMES_M := ["Jupp", "Emre", "Matteo", "Henning", "Karim", "Lutz", "Piotr", "Tarek", "Niklas", "Volker", "Danilo", "Samuel", "Ruben", "Cem", "Holger", "Minh"]
 const NAMES_F := ["Marlene", "Aylin", "Giulia", "Svenja", "Leyla", "Uschi", "Kasia", "Nour", "Hanna", "Renate", "Milena", "Ada", "Ronja", "Selin", "Birgit", "Linh"]
 const BIG_HAIR := ["afro", "curly", "curly_long", "bun", "manbun", "quiff", "wavy", "braids", "pigtails", "undercut", "slick"]
@@ -88,7 +91,7 @@ static func cloth_accent(c: Color) -> Color:
 
 
 static func make(interior: String, shop_id: String, accent := Color(0.62, 0.14, 0.13)) -> Dictionary:
-	var spec: Dictionary = ROOMS.get(interior, ROOMS["kiosk"])
+	var spec: Dictionary = ROOMS.get(SAME.get(interior, interior), ROOMS["kiosk"])
 	var acc := cloth_accent(accent)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("mitarbeiter|" + shop_id)

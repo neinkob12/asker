@@ -33,6 +33,7 @@ SAME = 8.0                                  # so nah gelten zwei Angaben als der
 NEAR_REAL = 40.0
 GAP = 45.0
 REACH = 6.0
+DOOR_WAY = 2.6                              # so weit bleibt es vor jeder Ladentür frei
 EDGE = 0.45                                 # Abstand der Mitte zum Bordstein
 FOOT = {"litter": 0.30, "litter_park": 0.44}
 
@@ -58,6 +59,9 @@ class Town(parks.Ground):
         solid += [parks.box(x, z, a, 1.02, 0.36, 0.45) for x, z, a in self.benches]
         solid += [parks.box(c["x"], -c["y"], -c["yaw"], 1.0, 2.5, 2.5) for c in p["cars"]]
         solid += [Point(d[0], -d[1]).buffer(1.1) if isinstance(d, list) else Point(d["x"], -d["y"]).buffer(1.1) for d in p["doors"]]
+        for s in json.load(open(os.path.join(wiese.ROOT, "data", "shops.json")))["shops"]:          # wer aus dem Laden kommt, läuft geradeaus
+            (x, y), (nx, ny) = s["door"], s["facing"]
+            solid.append(shapely.LineString([(x, -y), (x + nx * DOOR_WAY, -y - ny * DOOR_WAY)]).buffer(0.8, cap_style="flat"))
         for s in p["shop_slots"]:                                         # dort stellt PhysProps den Aufsteller neben die Tür
             nx, nz = s["n"][0], -s["n"][1]
             solid += [Point(s["x"] + nx * 0.9 - nz * 1.3 * k, -s["y"] + nz * 0.9 + nx * 1.3 * k).buffer(0.45) for k in (-1, 1)]

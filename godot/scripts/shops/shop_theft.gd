@@ -68,11 +68,13 @@ func _physics_process(delta: float) -> void:
 		if _poll > 0.0:
 			return
 		_poll = 0.12
-		var to_door := float(customers.info["d"]) / 2.0 - customers.to_room(ppos).z
-		if to_door < -0.5:
+		var here := customers.to_room(ppos)
+		var line := float(customers.info["d"]) / 2.0
+		if line - here.z < -0.5:
 			return                               # schon draußen: `on_leave` rechnet ab
+		var to_door := Vector2(here.x, here.z).distance_to(Vector2(float(customers.info.get("door_x", 0.0)), line))      # Eckläden und Schläuche: der Weg zählt, nicht die Tiefe
 		var v: Vector3 = customers.xf.basis.inverse() * (game.player.velocity as Vector3)
-		var heading := v.z > 0.5                     # läuft zur Tür (der Raum öffnet nach +z)
+		var heading := Vector2(v.x, v.z).dot((Vector2(float(customers.info.get("door_x", 0.0)), line) - Vector2(here.x, here.z)).normalized()) > 0.5        # läuft zur Tür
 		if (to_door <= ShopBalance.THEFT_WATCH_NEAR or (heading and to_door <= ShopBalance.THEFT_WATCH_DOOR)) and customers.clerk_sees(ppos):
 			_alert()
 		return

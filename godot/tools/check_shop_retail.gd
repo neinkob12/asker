@@ -26,8 +26,8 @@ func _run() -> void:
 	ShopModels.warm()
 	_masse()
 	for r: String in rooms:
-		for sd: int in [7, 4711, 90210]:
-			_room(r, sd)
+		for s: Dictionary in shops_of(r, 3):
+			_room(s)
 			await process_frame
 	for r: String in rooms:
 		await _bau(r)
@@ -57,14 +57,15 @@ func _masse() -> void:
 
 
 func _bau(kind: String) -> void:
-	var node := Node3D.new()
+	var list := shops_of(kind, 1)
+	if list.is_empty():
+		return
+	var plan := RoomPlan.of(String(list[0]["id"]))
+	var r: Dictionary = Lab.build(list[0], plan, int(plan["salt"]))
+	var node: Node3D = r["node"]
 	root.add_child(node)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	ShopModels.protocol = []
-	var info: Dictionary = RoomsScript.build(kind, node, "Prüfung", rng, Color(0.7, 0.2, 0.15))
-	var puts: Array = ShopModels.protocol
-	ShopModels.protocol = null
+	var info: Dictionary = r["info"]
+	var puts: Array = r["puts"]
 	ok(puts.size() >= 12, "%s: nur %d neue Stücke, der Raum ist nicht neu eingerichtet" % [kind, puts.size()])
 	for k: String in ["w", "d", "counter", "clerk", "clerk_yaw", "stations", "spots"]:
 		ok(info.has(k), "%s: Angabe %s fehlt" % [kind, k])
@@ -77,13 +78,9 @@ func _bau(kind: String) -> void:
 	# Bauzeit: bester von drei Läufen, damit andere Programme auf dem Rechner nicht mitgemessen werden
 	var best := INF
 	for n in 3:
-		var probe := Node3D.new()
-		root.add_child(probe)
-		rng.seed = 7
-		var t := Time.get_ticks_usec()
-		RoomsScript.build(kind, probe, "Prüfung", rng, Color(0.7, 0.2, 0.15))
-		best = minf(best, (Time.get_ticks_usec() - t) / 1000.0)
-		probe.queue_free()
+		var probe: Dictionary = Lab.build(list[0], plan, int(plan["salt"]))
+		best = minf(best, float(probe["ms"]))
+		(probe["node"] as Node).free()
 		await process_frame
 	print("  %-15s Bauzeit %.1f ms" % [kind, best])
 	ok(best < BAUZEIT, "%s: Bauzeit %.1f ms (höchstens %.0f)" % [kind, best, BAUZEIT])
@@ -91,9 +88,9 @@ func _bau(kind: String) -> void:
 
 
 ## Schilder, Plakate und Preisleisten hängen nicht auf, sondern an etwas: von den Ecken der Rückseite trifft ein kurzer Strahl nach hinten ein Möbel.
-func _support(i: int, puts: Array, boxes: Array[AABB], w: float, d: float, h: float) -> float:
+func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array, h: float) -> float:
 	var key: String = puts[i][0]
-	if super(i, puts, boxes, w, d, h) == 0.0:
+	if super(i, puts, boxes, poly, h) == 0.0:
 		return 0.0
 	if HAELT.has(key):
 		for j in puts.size():

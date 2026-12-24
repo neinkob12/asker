@@ -37,19 +37,8 @@ KINDS_JSON = DATA / "shop_kinds.json"
 OUT = DATA / "shops.json"
 
 SEED = 54
-ENTER_RADIUS = 230.0        # betretbar: Läden mit Innenraum so nah am Platz (Mittelpunkt 0, 0), am Platz selbst alle
-ENTER_MAX_PER_KIND = 8      # je Art höchstens so viele (die am Platz und die nächsten zuerst)
 # Ein anderer Raum als der der Art (ShopKinds.interior)
 INTERIOR = {"chlodwigplatz-12-baeckerei": "baeckerei_cafe"}
-# Läden bis 100 m, deren Art keinen eigenen Raum hat, zu denen aber einer passt (Auftrag 62): zusätzlich betretbar, zählen nicht in die Grenzen.
-# Ohne passenden Raum bleiben Metzger (Kühltheke mit Fleisch), Reisebüro (Schreibtische) und die Bühne (Saal).
-NEAR_ROOMS = {
-    "severinstr-3-restaurant": "kneipe", "severinstr-10-restaurant": "kneipe", "kartaeuserwall-7-restaurant": "kneipe",
-    "imferkulum-18-restaurant": "cafe", "kartaeuserwall-12-restaurant": "cafe", "severinstr-19-eis": "cafe",
-    "severinstr-2-feinkost": "spaeti", "severinstr-16-reformhaus": "drogerie", "imferkulum-6-kosmetik": "friseur",
-}
-ENTER_TOTAL = 110           # insgesamt höchstens so viele
-
 # Ketten, Marken, Läden und Wörter, die nie in einem erfundenen Namen stehen (klein geschrieben, als Teil des Namens).
 BLOCKLIST = """
 rewe edeka aldi lidl netto penny kaufland real globus tegut denn's alnatura dm rossmann müller budni douglas tchibo
@@ -235,19 +224,12 @@ def main() -> None:
             shop["interior"] = INTERIOR[s["key"]]
         shops.append(shop)
 
-    def near(s):
-        return (s["street"] != "Chlodwigplatz", math.hypot(*s["door"]))
+    # Auftrag 67: Betretbar ist jeder Laden, dessen Art einen Raum hat. Was nicht offen ist (Leerstand, Baustelle), hat keinen Eintrag hier.
     taken = Counter()
-    for s in sorted(shops, key=near):
-        far, dist = near(s)
-        if (kinds_by_id[s["kind"]]["interior"] or "interior" in s) and (not far or dist <= ENTER_RADIUS and taken[s["kind"]] < ENTER_MAX_PER_KIND) \
-                and sum(taken.values()) < ENTER_TOTAL:
+    for s in shops:
+        if s.get("interior") or kinds_by_id[s["kind"]]["interior"]:
             s["enterable"] = True
             taken[s["kind"]] += 1
-    for s in shops:
-        if s["id"] in NEAR_ROOMS:
-            s["interior"] = NEAR_ROOMS[s["id"]]
-            s["enterable"] = True
 
     doc = {
         "hinweis": "Von tools/build_shops.py erzeugt. Alle Namen sind erfunden; die echten stehen nur in docs/recherche/.",

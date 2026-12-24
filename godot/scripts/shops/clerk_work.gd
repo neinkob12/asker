@@ -71,6 +71,30 @@ const ROOMS := {
 	"fahrrad": {"acts": {"wrench": 4.0, "wipe": 1.0, "lean": 1.5, "cross": 1.5}, "bench": "hub"},
 	"optiker": {"acts": {"specs": 3.0, "write": 2.0, "type": 1.0, "lean": 1.5}, "bench": "form"},
 	"bank": {"acts": {"write": 3.0, "count": 1.5, "type": 1.0, "lean": 1.5}, "bench": "form"},
+	"restaurant": {"acts": {"polish": 3.0, "wipe": 2.0, "write": 1.5, "lean": 1.5}, "bench": ""},
+	"bar": {"acts": {"polish": 4.0, "wipe": 2.0, "lean": 2.0, "cross": 1.0}, "bench": ""},
+	"club": {"acts": {"polish": 3.0, "wipe": 1.5, "cross": 2.0, "lean": 2.0}, "bench": ""},
+	"eis": {"acts": {"wipe": 3.0, "lean": 2.0, "type": 1.5, "cross": 0.6}, "bench": ""},
+	"feinkost": {"acts": {"cut": 3.0, "wipe": 2.0, "type": 1.0, "lean": 1.5}, "bench": "board_greens"},
+	"metzger": {"acts": {"cut": 4.0, "wipe": 2.0, "type": 1.0, "lean": 1.0}, "bench": "board_meat"},
+	"wein": {"acts": {"polish": 3.0, "write": 1.5, "lean": 2.0}, "bench": ""},
+	"tee": {"acts": {"wipe": 2.0, "write": 1.5, "lean": 2.0, "type": 1.0}, "bench": "form"},
+	"shisha": {"acts": {"wipe": 2.0, "polish": 2.0, "cross": 1.5, "lean": 2.0}, "bench": ""},
+	"schmuck": {"acts": {"wipe": 2.0, "write": 2.0, "lean": 2.0, "type": 1.0}, "bench": "form"},
+	"reisebuero": {"acts": {"write": 3.0, "type": 2.5, "lean": 1.5}, "bench": "form"},
+	"kosmetik": {"acts": {"fold": 2.0, "write": 2.0, "type": 1.0, "lean": 1.5}, "bench": "form"},
+	"foto": {"acts": {"wipe": 2.0, "type": 2.0, "lean": 2.0, "cross": 1.0}, "bench": ""},
+	"schuhe": {"acts": {"wipe": 2.0, "type": 1.5, "lean": 2.0, "cross": 1.0}, "bench": ""},
+	"spielwaren": {"acts": {"scan": 2.5, "type": 1.0, "lean": 2.0, "wipe": 1.0}, "bench": ""},
+	"hoerakustik": {"acts": {"write": 3.0, "type": 2.0, "lean": 1.5}, "bench": "form"},
+	"schluesseldienst": {"acts": {"wrench": 4.0, "wipe": 1.0, "lean": 1.5}, "bench": "hub"},
+	"hotel": {"acts": {"write": 3.0, "type": 2.5, "lean": 1.5}, "bench": "form"},
+	"kino": {"acts": {"type": 2.0, "wipe": 2.0, "count": 1.0, "lean": 2.0}, "bench": ""},
+	"pfandhaus": {"acts": {"count": 3.0, "write": 2.0, "cross": 1.0, "lean": 1.5}, "bench": "form"},
+	"post": {"acts": {"scan": 4.0, "write": 1.5, "type": 1.5, "lean": 1.0}, "bench": "form"},
+	"laden": {"acts": {"wipe": 2.0, "type": 1.0, "lean": 2.0, "cross": 1.0}, "bench": ""},
+	"reformhaus": {"acts": {"scan": 2.5, "write": 1.0, "wipe": 1.0, "lean": 1.5}, "bench": ""},
+	"sonnenstudio": {"acts": {"fold": 3.0, "type": 1.5, "lean": 2.0}, "bench": "shirt"},
 	"haushalt": {"acts": {"wipe": 2.0, "scan": 2.0, "type": 1.0, "cross": 1.0, "lean": 2.0}, "bench": ""},
 }
 
@@ -121,7 +145,6 @@ var _act_t := 0.0
 var _top := COUNTER_TOP                  # Oberkante der Theke in diesem Raum
 var _rest := 1.0
 var _near := false
-var _turned := false
 var _lean := 0.0
 var _twist := 0.0
 var _crossed := false
@@ -160,17 +183,20 @@ func _setup(info: Dictionary) -> void:
 	var at: Vector3 = info["clerk"]
 	var reg: Vector3 = info["counter"]
 	# Manche Räume stellen ihn weiter weg: an die Theke heran, sonst reichen die Arme nicht auf die Platte
-	if reg.z - at.z > STAND_OFF + 0.03:
-		at.z = reg.z - STAND_OFF
+	var turn := Basis(Vector3.UP, float(info.get("counter_yaw", 0.0)))      # Auftrag 67: Theken stehen auch quer im Raum
+	var rel := turn.inverse() * (reg - at)
+	if rel.z > STAND_OFF + 0.03:
+		at += turn.z * (rel.z - STAND_OFF)
+		rel.z = STAND_OFF
 		info["clerk"] = at
 		ped.position = Vector3(at.x, ped.position.y, at.z)
-	place = Transform3D(Basis.IDENTITY, at)
+	place = Transform3D(turn, at)
 	if reg.y > 0.85 and reg.y < 1.2:
 		_top = reg.y                                # der Kassenplatz liegt auf der Platte
-	edge = reg.z - at.z - COUNTER_HALF
-	var side := reg.x - at.x
+	edge = rel.z - COUNTER_HALF
+	var side := rel.x
 	if absf(side) < 0.34:
-		till = Vector3(side, reg.y + 0.14, reg.z - at.z - 0.128)
+		till = Vector3(side, reg.y + 0.14, rel.z - 0.128)
 	var sk := ped.skeleton
 	sk.add_child(self)
 	# Reihenfolge: Haltung und Atmung zuerst (sonst schieben sie die Hände in die Theke), dann die Arbeit, dann Blick und Hände hoch
@@ -195,7 +221,7 @@ func _setup(info: Dictionary) -> void:
 		bench = MeshInstance3D.new()
 		bench.name = "Arbeitsplatz"
 		bench.mesh = ClerkProps.mesh(kind)
-		bench.position = at + Vector3(float(_spec().get("bench_x", 0.0)), _top, edge + 0.20)
+		bench.transform = place * Transform3D(Basis.IDENTITY, Vector3(float(_spec().get("bench_x", 0.0)), _top, edge + 0.20))
 		bench.visibility_range_end = 16.0
 		_room.add_child(bench)
 	_prepare_fingers(sk)
@@ -215,13 +241,13 @@ func _may_work() -> bool:
 		return false
 	if ped.hands_layer != null and ped.hands_layer.active and ped.hands_layer.influence > 0.01 and ped.state == Pedestrian.State.THREAT:
 		return false
-	var off := ped.position - place.origin
+	var off := place.basis.inverse() * (ped.position - place.origin)
 	return absf(off.x) < 0.22 and absf(off.z) < 0.16
 
 
 ## Winkel zwischen Körper und Theke (0 = schaut zur Theke).
 func _away() -> float:
-	return absf(wrapf(ped.look_yaw - _room.global_rotation.y, -PI, PI))
+	return absf(wrapf(ped.look_yaw - _room.global_rotation.y - place.basis.get_euler().y, -PI, PI))
 
 
 # --- Takt ------------------------------------------------------------------------------------------------------------------------
