@@ -24,7 +24,7 @@ Himmel, Sonne, zurückfallendes Licht, Nacht, Regen und Kanten am Vorzeige-Platz
 
 - **VoxelGI statt SDFGI.** SDFGI liefert auf dem Software-Treiber dieser Umgebung Schwarz, auch in einer Szene aus zwei Kästen. Die schwarzen
   Schatten von früher lagen also nicht an der Stadt. Es ließ sich hier aber nicht beurteilen. VoxelGI steht fest in der Welt und zieht
-  beim Laufen nichts nach. Ein feines Netz liegt am Platz (250 m, Felder von 1 m), ein grobes rundherum (640 m, 5 m), damit am Platz keine Kante entsteht.
+  beim Laufen nichts nach. Ein feines Netz liegt am Platz (250 m, Felder von 2 m), ein grobes rundherum (640 m, 10 m), damit am Platz keine Kante entsteht.
   Zum Vergleich auf echter Hardware: `-- --licht_gi=sdfgi` oder `aus`.
 - **Nur die Sonne rechnet im VoxelGI mit.** Laternen und Scheinwerfer sind ausgenommen, sonst müsste das Netz jedes Bild neu beleuchtet werden.
 - **Kanten: MSAA 4× und SMAA.** TAA macht das Bild weicher und zieht an Fußgängern Schlieren. FSR 2 passte hier nicht in den Speicher und
@@ -48,11 +48,12 @@ Gemessen im Labor (960×540, Stufe hoch, nur diese Systeme: `life,shops,finds,pl
 
 | Blick | Dreiecke vorher → nachher | Zeichenaufrufe | Texturspeicher |
 |---|---|---|---|
-| p1 Tag | 1,06 → 1,01 Mio. | 1819 → 1802 | 398 → 1134 MB |
-| p1 Nacht | 0,48 → 0,48 Mio. | 888 → 907 | 398 → 1134 MB |
+| p1 Tag | 1,06 → 1,11 Mio. | 1819 → 1821 | 398 → 662 MB |
+| p1 Nacht | 0,48 → 0,47 Mio. | 888 → 877 | 398 → 662 MB |
 
-Der Zuwachs von rund 740 MB kommt fast ganz von VoxelGI (630 MB) und den Sonden (100 MB). Das ist mehr als das geplante Viertel von 2 GB. Wird der
-Speicher knapp, spart `SUBDIV_128` am Platz (`BOXES` in `build_licht.gd`) rund 380 MB. Neue Dateien: 25 MB.
+Der Zuwachs von 264 MB kommt vor allem von VoxelGI (155 MB) und den Sonden (rund 95 MB). Die Himmel sind BC6H und zusammen unter 30 MB groß.
+Kleine Unterschiede bei den Dreiecken sind Fußgänger. Mit doppelt so feinen Netzen waren es 1134 MB, an p1, p3 und p5 ohne sichtbaren Gewinn.
+Neue Dateien: rund 23 MB.
 
 ## Prüfen
 

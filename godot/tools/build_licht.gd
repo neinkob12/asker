@@ -6,8 +6,8 @@ extends SceneTree
 
 const BOXES := {
 	# Mitte, Größe, Feinheit (Felder an der langen Seite)
-	"platz": [Vector3(-3.0, 27.0, 18.0), Vector3(250.0, 60.0, 250.0), VoxelGI.SUBDIV_256],
-	"karte": [Vector3(20.0, 38.0, -40.0), Vector3(640.0, 82.0, 640.0), VoxelGI.SUBDIV_128],
+	"platz": [Vector3(-3.0, 27.0, 18.0), Vector3(250.0, 60.0, 250.0), VoxelGI.SUBDIV_128],
+	"karte": [Vector3(20.0, 38.0, -40.0), Vector3(640.0, 82.0, 640.0), VoxelGI.SUBDIV_64],
 }
 const LEVELS := 5.0                       # Farbstufen je Kanal
 
