@@ -614,6 +614,12 @@ func _flyer() -> void:
 	var fl: Node = sys.parts["flyers"]
 	var pl: Node = main.player
 	gs.hour = 13.0
+	fl.clear()                                             # die Würfe vorher können die Person verscheucht haben (dann macht sie Pause)
+	main.systems["life"].set_weather("clear")
+	for k in 60:
+		if sys.parts["air"].rain < 0.05:
+			break
+		await frames(20)
 	fl._maybe_come(Vector3(200, 0, 200))
 	ok(fl.home != Vector3.INF, "der Platz der Flyerverteilung liegt auf dem Gehweg %s" % [fl.home])
 	fl.appear()
