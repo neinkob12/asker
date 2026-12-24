@@ -7,8 +7,8 @@ var _loaded := false
 var _t := 0.0
 
 const TWINS_EVERY := 0.7          # s: so oft wird nach Doppelgängern gesehen
-const TWINS_NEAR := 16.0          # so nah beieinander darf niemand zweimal herumlaufen, m
-const TWINS_FAR := 55.0           # ab hier fällt ein Umzug auch im Blickfeld nicht auf, m
+const TWINS_NEAR := 24.0          # so nah beieinander darf niemand zweimal herumlaufen, m
+const TWINS_FAR := 45.0           # ab hier fällt ein Umzug auch im Blickfeld nicht auf, m
 
 
 ## Keine Zwillinge in einer Gruppe: Stehen zwei Passanten mit demselben Gesicht nah beieinander, zieht einer um, solange ihn niemand sieht.

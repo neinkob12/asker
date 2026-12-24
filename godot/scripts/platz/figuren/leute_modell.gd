@@ -38,6 +38,7 @@ static var active := OS.get_cmdline_user_args().has("--leute")     # sonst schal
 static var _hulls := {}
 static var _pools := {}
 static var _tags := {}
+static var _last: Array[String] = []   # die zuletzt vergebenen Personen
 static var _given := {}              # Seed einer Figur -> Person
 static var _skin: Skin
 static var _tex := {}
@@ -141,7 +142,7 @@ static func id_of(look: Dictionary) -> String:
 	var at := hash("leute%d" % seed_value) % list.size()
 	if role != "" or String(look.get("outfit", "")) != "civil":
 		return list[at]
-	if not _given.has(seed_value) or not list.has(_given[seed_value]):
+	if not _given.has(seed_value) or not _wide(look).has(_given[seed_value]):
 		var used := _in_use()
 		var best := 1 << 30
 		for i in list.size():
@@ -149,7 +150,26 @@ static func id_of(look: Dictionary) -> String:
 			if int(used.get(id, 0)) < best:
 				best = int(used.get(id, 0))
 				_given[seed_value] = id
+		if best > 0:                                  # alle Passenden sind schon da: lieber ein anderer Mensch als ein Zwilling
+			var wide := _wide(look)
+			for i in wide.size():
+				var id: String = wide[(at + i) % wide.size()]
+				if int(used.get(id, 0)) < best:
+					best = int(used.get(id, 0))
+					_given[seed_value] = id
+		_last.append(_given[seed_value])
+		if _last.size() > 12:
+			_last.pop_front()
 	return _given[seed_value]
+
+
+## Alle Passanten dieses Geschlechts, gleich welchen Alters und Hauttons.
+static func _wide(look: Dictionary) -> Array:
+	var key := "alle" + String(look["sex"])
+	if not _pools.has(key):
+		_pools[key] = LeuteDaten.PEOPLE.keys().filter(func(id: String) -> bool:
+			return LeuteDaten.who(id)["role"] == "" and LeuteDaten.who(id)["sex"] == look["sex"])
+	return _pools[key]
 
 
 static func pool_of(look: Dictionary) -> Array:
@@ -160,12 +180,16 @@ static func pool_of(look: Dictionary) -> Array:
 	return _pools[key]
 
 
+## Wer im Umkreis der Kamera herumläuft, wie oft; die zuletzt Vergebenen zählen mit (sie stehen oft noch nirgends).
 static func _in_use() -> Dictionary:
 	var out := {}
+	for id: String in _last:
+		out[id] = 1
 	var tree := Engine.get_main_loop() as SceneTree
-	for m: Node in tree.get_nodes_in_group(GROUP):
+	var cam := tree.root.get_camera_3d()
+	for m: Node3D in tree.get_nodes_in_group(GROUP):
 		var id := String(m.get_meta("leute", ""))
-		if id != "":
+		if id != "" and (cam == null or m.global_position.distance_to(cam.global_position) < 60.0):
 			out[id] = int(out.get(id, 0)) + 1
 	return out
 
@@ -175,7 +199,7 @@ static func change(model: Node, near: Dictionary) -> bool:
 	var look: Dictionary = model.get_meta("look", {})
 	if not active or not dressed(model) or String(look.get("outfit", "")) != "civil" or model.has_meta(&"leute_fest"):
 		return false
-	for id: String in pool_of(look):
+	for id: String in pool_of(look) + _wide(look):
 		if not near.has(id):
 			_given[int(look["seed"])] = id
 			dress(model, id, colors_of(look, id))
@@ -200,6 +224,7 @@ static func _pool(role: String, sex: String, age: int, shade: int) -> Array:
 			continue
 		var d := (100 if b["sex"] != sex else 0) + absi(int(b.get("shade", 0)) - shade) * 10
 		if role == "":
+			d = d if maxi(shade, int(b.get("shade", 0))) == 2 else (0 if d < 100 else 100)          # helle und mittlere Haut teilen sich einen Topf
 			d += 3 if (int(b.get("age", 1)) == 2) != (age == 2) else 0
 		elif role != "streife":
 			d = 0 if d < 100 else 100          # Personal gibt es wenige: Der Hautton entscheidet dort nicht

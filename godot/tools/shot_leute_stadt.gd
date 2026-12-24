@@ -10,12 +10,16 @@ const SPOTS := [[-0.75, 1.9, 2.8, false], [0.85, 2.6, 3.6, false], [-2.3, 4.2, 0
 		[-1.1, 7.5, 3.0, true], [1.5, 8.5, 0.2, true], [-4.0, 8.0, 2.4, true], [4.0, 9.5, 3.7, true]]
 
 
+const MORE := [[-1.5, 3.1, 3.3, false], [0.55, 6.0, 0.3, true], [2.9, 6.6, 3.0, true]]          # `--zwoelf=1`: eine dichte Gruppe, keine Zwillinge
+const ROLES := ["officer", "crew_ems", "crew_fire", "officer_team", "worker", "driver", "officer", "crew_ems", "civil"]          # `--rollen=1`
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	var o := {"ordner": "/tmp", "zeit": "13", "regen": "0", "ab": "300", "roh": "0", "platz": "figuren"}
+	var o := {"ordner": "/tmp", "zeit": "13", "regen": "0", "ab": "300", "roh": "0", "platz": "figuren", "rollen": "0", "zwoelf": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := String(a).trim_prefix("--").split("=", true, 1)
 		o[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -56,26 +60,27 @@ func _run() -> void:
 	var side := fw.cross(Vector3.UP)
 	var back := atan2(-fw.x, -fw.z)
 	var peds := []
-	for i in SPOTS.size():
+	var spots: Array = SPOTS + (MORE if o["zwoelf"] != "0" else [])
+	for i in spots.size():
 		var p: Node3D = (load("res://scripts/pedestrian.gd") as GDScript).new()
-		p.setup(int(o["ab"]) + i)
+		p.setup(int(o["ab"]) + i, {}, ROLES[i % ROLES.size()] if o["rollen"] != "0" else "civil")
 		main.add_child(p)
 		p.set_meta("keep_live", true)
-		p.global_position = CAM[0] * Vector3(1, 0, 1) + side * SPOTS[i][0] + fw * SPOTS[i][1] + Vector3.UP * 0.3
-		p.call("face", back + SPOTS[i][2])
-		p.call("stand_still", not SPOTS[i][3])
+		p.global_position = CAM[0] * Vector3(1, 0, 1) + side * spots[i][0] + fw * spots[i][1] + Vector3.UP * 0.3
+		p.call("face", back + spots[i][2])
+		p.call("stand_still", not spots[i][3])
 		peds.append(p)
 	for i in 60:
 		await process_frame
-	for i in SPOTS.size():
-		if SPOTS[i][3]:
-			var d := Vector3(sin(back + SPOTS[i][2]), 0, cos(back + SPOTS[i][2]))
+	for i in spots.size():
+		if spots[i][3]:
+			var d := Vector3(sin(back + spots[i][2]), 0, cos(back + spots[i][2]))
 			peds[i].call("go_to", peds[i].global_position + d * 12.0, 1.2)
 	for i in 45:
 		await process_frame
-	for i in SPOTS.size():
-		if not SPOTS[i][3]:
-			peds[i].call("face", back + SPOTS[i][2])
+	for i in spots.size():
+		if not spots[i][3]:
+			peds[i].call("face", back + spots[i][2])
 	for i in 3:
 		await process_frame
 	paused = true
@@ -83,10 +88,20 @@ func _run() -> void:
 	print("aufgestellt nach %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	root.get_viewport().disable_3d = false
 	var part: Node = main.systems["platz"].parts["figuren"]
+	if o["platz"] == "0":                    # Speicher ohne die neuen Leute, danach geladen
+		for i in 5:
+			await process_frame
+		print("ohne: Texturspeicher %.0f MB, Puffer %.0f MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0])
+		var t0 := Time.get_ticks_msec()
+		part._load_all()
+		print("ohne: Laden der Leute %d ms" % (Time.get_ticks_msec() - t0))
 	for on in [true, false]:
 		part.apply(on)
 		for i in 5:
 			await process_frame
+		var ids := peds.map(func(p: Node) -> String: return String(p.model.get_meta("leute", "alt")))
+		print("Wer: %s" % [ids])
 		root.get_viewport().get_texture().get_image().save_png("%s/leute_%s.png" % [o["ordner"], "neu" if on else "alt"])
 		print("%s: %.2f Mio. Dreiecke, %d Zeichenaufrufe, Texturspeicher %.0f MB, Puffer %.0f MB" % ["neu" if on else "alt",
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
