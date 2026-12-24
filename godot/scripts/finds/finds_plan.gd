@@ -229,7 +229,7 @@ func put(s: Sheet, key: String, x: float, z: float, yaw: float, r := 0.06, road 
 	ex = maxf(ex, 0.045)
 	ez = maxf(ez, 0.045)
 	var mid := bs * (Vector3(box.get_center().x, 0, box.get_center().z) * scale)
-	for c in [Vector3(ex, 0, ez), Vector3(-ex, 0, ez), Vector3(ex, 0, -ez), Vector3(-ex, 0, -ez)]:
+	for c in [Vector3.ZERO, Vector3(ex, 0, ez), Vector3(-ex, 0, ez), Vector3(ex, 0, -ez), Vector3(-ex, 0, -ez)]:
 		var q: Vector3 = bs * c + mid
 		var h := ground.ground(x + q.x, z + q.z)
 		if absf(float(h[0]) - float(g[0])) > (0.022 if big else 0.012) or String(h[1]) in FindsGround.SPECIAL:

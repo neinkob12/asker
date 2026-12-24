@@ -24,7 +24,7 @@ func _init(mesh: Mesh, hl: float, hw: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
-		PoolWait.done(_task)
+		PoolWait.on_delete(_task)
 
 
 func _part(c: Vector3) -> String:

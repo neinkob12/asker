@@ -37,6 +37,7 @@ static func run(src: Node3D, pos: Vector3, box: AABB, k := 1.0) -> void:
 		if p == null or not p.is_inside_tree() or p.is_queued_for_deletion() or p.global_position.distance_to(pos) > B.FEAR_BOOM * k:
 			continue
 		_person(src, p, pos, gap(src, box, p.global_position), k, world, skip)
+	tree.call_group("front_things", "wake_near", pos, B.BLAST_THROW * k + box.size.length() * 0.5)      # was vor den Läden steht, wird erst jetzt Körper
 	for group: String in ["physprops", "fallen_bikes", "car_parts"]:
 		for n in tree.get_nodes_in_group(group):
 			var b := n as RigidBody3D
@@ -46,6 +47,8 @@ static func run(src: Node3D, pos: Vector3, box: AABB, k := 1.0) -> void:
 			if s < B.BLAST_THROW * k:
 				b.sleeping = false
 				b.apply_central_impulse(((b.global_position - pos).normalized() + Vector3(0, 0.5, 0)).normalized() * b.mass * PhysicsBalance.EXPLODE_IMPULSE * k * (1.0 - s / (B.BLAST_THROW * k)))
+				if b.has_method("blasted"):
+					b.call("blasted", (b.global_position - pos).normalized(), clampf((1.0 - s / (B.BLAST_THROW * k)) * k, 0.0, 1.0))
 	for n in tree.get_nodes_in_group("vehicles"):
 		var other := n as RigidBody3D
 		if other == null or other == src:

@@ -11,3 +11,13 @@ static func done(task: int) -> void:
 		RenderingServer.force_sync()
 		OS.delay_usec(200)
 	WorkerThreadPool.wait_for_task_completion(task)
+
+
+## Beim Löschen eines zählenden Objekts (`NOTIFICATION_PREDELETE`), das selbst einen Auftrag laufen hat. Lässt der Hauptfaden es los, während der
+## Auftrag noch rechnet, hält ihn nur noch der Hilfsfaden, und gelöscht wird es dort, am Ende seines eigenen Auftrags. Wartete es dann auf sich
+## selbst, bliebe der Hilfsfaden für immer stehen. In dem Fall räumt der Hauptfaden den Auftrag später ab.
+static func on_delete(task: int) -> void:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		done(task)
+	else:
+		done.call_deferred(task)

@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lane_curves as lc  # noqa: E402
 import numpy as np  # noqa: E402
+import street_known  # noqa: E402
 from kiez_data import AREA, in_area, load_kiez  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -346,11 +347,8 @@ def parking_of(road, bus):
         return none
     need = 0 if road["class"] not in DRIVE_CLASSES else (ONEWAY_STRIP_MIN if road.get("oneway") else 2 * LANE_STRIP_MIN)
     both = (not bus) and road["width"] - 2 * PARK_DEPTH >= need
-    if both:
-        return (True, True)
-    if road["width"] - PARK_DEPTH >= need:
-        return (True, False)
-    return none
+    sides = street_known.lane_sides(road, both, road["width"] - PARK_DEPTH >= need)      # wie build_world.parking_sides
+    return (1 in sides, -1 in sides)
 
 
 def road_space(road, bus):

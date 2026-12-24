@@ -12,6 +12,11 @@ const RANGE := 55.0
 const CURB := 0.14
 
 
+## Name der Zelle als Marke am Knoten (Marken erlauben weder „|“ noch „-“).
+static func meta_key(key: String) -> String:
+	return key.replace("|", "_").replace("-", "m")
+
+
 static func build(parent: Node3D, placement: Dictionary, stream: StreamCells) -> Dictionary:
 	var stats := {"items": 0, "multimeshes": 0, "movable": 0}
 	var data: Dictionary = placement.get("shopfront", {})
@@ -70,6 +75,11 @@ static func build(parent: Node3D, placement: Dictionary, stream: StreamCells) ->
 				body.set_meta("mass", float(movable[kind]))
 				body.set_meta("kind", kind)
 				body.set_meta("instance", int(instance[kind]))
+				body.set_meta("home", t)                           # Auftrag 66: `FrontThings` macht Säcke und Kartons beim Anfahren lose
+				body.set_meta("mesh", meshes[kind])
+				body.set_meta("cell", meta_key(key))
+				body.set_meta("cell_index", (cells[key] as Array).size() - 1)
+				body.set_meta("cell_list", cells[key])
 				body.transform = Transform3D(t.basis, centre)
 				var cs := CollisionShape3D.new()
 				cs.shape = box
@@ -87,6 +97,8 @@ static func build(parent: Node3D, placement: Dictionary, stream: StreamCells) ->
 		var first := (list[0] as Transform3D).origin
 		stream.add_lazy(first, func() -> void:                  # Auftrag 56: erst in der Nähe
 			var mmi := WorldBuilder.multimesh_node(kind, meshes[kind], list)
+			mmi.set_meta("cell", meta_key(key))
+			root.set_meta(meta_key(key), mmi)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = RANGE
 			mmi.visibility_range_end_margin = 8.0
