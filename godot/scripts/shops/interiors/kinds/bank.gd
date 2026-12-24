@@ -32,7 +32,9 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 				var x := float(screens[i])
 				R.m.put("schalterscheibe", Vector3(x, L.TOP, 0.18))
 				R.m.put("geldzaehler", Vector3(x + 0.4, L.TOP, -0.12), PI)
-				R.m.put("haenge_kasse" if i == 0 else "haenge_beratung", Vector3(x, L.h, 0.45)), 1.0)
+				var p := c.xf * Vector3(x, 0, 0.45)
+				if not L.veils(Vector2(p.x, p.z)):                 # nicht vor dem Namen der Bank
+					R.m.put("haenge_kasse" if i == 0 else "haenge_beratung", Vector3(x, L.h, 0.45)), 1.0)
 		if L.h > 2.75:
 			c.back([L.mod(2.02, 0.28, func(R: RoomLayout, _l: float) -> void: R.m.put("tresortuer", Vector3(0.05, 1.1, 0.004), 0.0, {"solid": true}), {"must": true, "max": 1, "mid": true, "h": 2.1, "name": "tresor"} if c.length > 2.3 else {"max": 0, "h": 2.1}),
 				L.piece("schliessfaecher", {"max": 3})])

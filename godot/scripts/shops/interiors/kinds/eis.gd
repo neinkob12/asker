@@ -54,7 +54,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		small["top"] = front.lightened(0.35)
 	L.walls_with([RoomRestaurant.booth(["nischenbank", "nischenbank_kurz", "bank_eckig"][(v / 3) % 3], cloth, small, {"max": 3, "w": 2.4, "must": L.area() > 24.0}), RoomRestaurant.at_wall(small, {"max": 3, "w": 2.0}),
 		L.mod(0.6, 0.55, func(R: RoomLayout, _l: float) -> void: R.m.put("eistuete_gross", Vector3(0, 0, 0.28), 0.0, {"solid": true}), {"must": true, "max": 1, "h": 1.6, "front": 0.2, "near": L.door, "name": "eistuete"}),
-		RoomRestaurant.wallbar(front, "barhocker_holz", Color(0, 0, 0, 0), "eis", {"w": 1.4}), L.piece("kuehltruhe", {"max": 1, "w": 0.7}), L.piece("pflanze_palme", {"max": 1, "w": 0.7, "front": 0.0, "scale": 0.8}), L.piece("pflanze_gummibaum", {"max": 1, "w": 0.6, "front": 0.0})], {"gap": 0.12, "share": 0.9})
+		RoomRestaurant.wallbar(front, "barhocker_holz", Color(0, 0, 0, 0), "eis", {"w": 1.4}), L.piece("kuehltruhe", {"max": 1, "w": 0.7}),
+		L.mod(1.62, 0.33, func(R: RoomLayout, _l: float) -> void: R.m.put("bank_lang", Vector3(0, 0, 0.17), 0.0, {"solid": true}), {"max": 2, "w": 2.2 if L.area() < 22.0 else 0.2, "h": 0.6, "front": 0.45, "name": "wartebank"}), L.piece("pflanze_palme", {"max": 1, "w": 0.7, "front": 0.0, "scale": 0.8}), L.piece("pflanze_gummibaum", {"max": 1, "w": 0.6, "front": 0.0})], {"gap": 0.12, "share": 0.9})
 	RoomRestaurant.fill_floor(L, [RoomRestaurant.island(small, 2), RoomRestaurant.island(small, 3, {"w": 0.7})], clampi(int(L.area() / 9.0), 1, 4))
 	L.window([RoomRestaurant.sill(front, ["eisbecher", "waffelturm", "pflanze_klein", "eisbecher_b"])])
 	RoomRestaurant.pictures(L, [["wandbild_zitronen", "neon_eis"], ["wandbild_wellen", "neon_eis"], ["neon_herz", "wandbild_fluss"], ["gtafel_eis_b", "wandbild_formen"]][v % 4], 5)

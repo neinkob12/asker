@@ -682,6 +682,79 @@ func lamps(opt: Dictionary) -> void:
 				float(opt.get("reach", 5.5)), opt.get("opt", {}), float(opt.get("yaw", 0.0)))
 
 
+## Teppich auf freien Boden, möglichst auf dem Weg von der Tür zur Theke. Ist nirgends Platz, liegt keiner: nie halb unter einem Möbel.
+func rug(tint: Color) -> void:
+	var size := ShopModels.size_of("teppich").size
+	var want := door + Vector2(0, -1.9)
+	if till != null:
+		var c := till.xf * Vector3(till.till_x, 0, 1.3)
+		want = want.lerp(Vector2(c.x, c.z), 0.5)
+	var best := INF
+	var at := Vector3.ZERO
+	var x := -w * 0.5 + 0.6
+	while x < w * 0.5 - 0.5:
+		var z := -d * 0.5 + 0.6
+		while z < d * 0.5 - 0.5:
+			for turn: float in [0.0, PI * 0.5]:
+				var p := Vector2(x, z)
+				var far := p.distance_to(want) + (0.0 if (turn > 0.0) == (style % 2 == 0) else 0.3)
+				if far < best and _bare(rect(p, Vector2(size.x, size.z) * 0.5 + Vector2(0.06, 0.06), turn)):
+					best = far
+					at = Vector3(x, 0.031, z)
+					at_turn = turn
+			z += 0.2
+		x += 0.2
+	if best < 2.6:
+		m.put("teppich", at, at_turn, {"tint": tint})
+
+
+var at_turn := 0.0
+
+
+## Die größte leere Stelle im Raum: [Mitte, Abstand zum nächsten Möbel oder zur Wand]. Der Weg von der Tür zählt mit, er ist immer frei.
+func _hole() -> Array:
+	var best := 0.0
+	var at := Vector2.ZERO
+	var x := -w * 0.5 + 0.4
+	while x < w * 0.5 - 0.3:
+		var z := -d * 0.5 + 0.4
+		while z < d * 0.5 - 0.3:
+			var p := Vector2(x, z)
+			if Geometry2D.is_point_in_polygon(p, poly):
+				var r := minf(_wall_gap(p), p.distance_to(door))
+				for o: Array in bodies:
+					if r > best and float(o[1]) < 1.0:
+						r = minf(r, _gap_to(p, o[0]))
+				if r > best:
+					best = r
+					at = p
+			z += 0.25
+		x += 0.25
+	return [at, best]
+
+
+static func _gap_to(p: Vector2, q: PackedVector2Array) -> float:
+	if Geometry2D.is_point_in_polygon(p, q):
+		return 0.0
+	var best := INF
+	for i in q.size():
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, q[i], q[(i + 1) % q.size()])))
+	return best
+
+
+## Liegt dieses Stück Boden ganz frei (kein Möbel, keine Wand)?
+func _bare(q: PackedVector2Array) -> bool:
+	if not Geometry2D.intersect_polygons(q, rect(door + Vector2(0, -0.42), Vector2(float(plan["door_w"]) * 0.5, 0.4), 0.0)).is_empty():
+		return false                          # nicht auf die Fußmatte
+	for p in q:
+		if not Geometry2D.is_point_in_polygon(p, poly) or _wall_gap(p) < 0.05:
+			return false
+	for o: Array in bodies:
+		if float(o[1]) < 0.3 and not Geometry2D.intersect_polygons(q, o[0]).is_empty():
+			return false
+	return true
+
+
 func _wall_gap(p: Vector2) -> float:
 	var best := INF
 	for i in poly.size():
@@ -1189,6 +1262,8 @@ func finish() -> Dictionary:
 		var c := till.xf * Vector3(till.till_x, 0, 0.95)
 		if not reach_to(Vector2(c.x, c.z), 0.3):
 			problems.append("Kasse unerreichbar")
+		if not sees(door + Vector2(0, -0.4), Vector2(c.x, c.z)):
+			problems.append("Theke von der Tür nicht zu sehen")
 	out.merge(extra, true)
 	out["problems"] = problems
 	out["missing"] = missing
@@ -1196,6 +1271,7 @@ func finish() -> Dictionary:
 		out["bodies"] = bodies
 		out["path"] = path
 		out["used"] = used
+		out["hole"] = _hole()
 		var sum := 0.0
 		for wl in walls:
 			sum += float(wl["len"]) if wl["tag"] != "vorn" else 0.0

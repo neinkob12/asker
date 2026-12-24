@@ -69,6 +69,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	L.hang([wall_rack.call({"max": 2, "w": 2.6}), L.piece("uhrenwand", {"at": 1.7, "max": 3 if clocks else 0, "w": 4.0}), L.piece("gemaelde_%d" % (v % 8), {"at": 1.7, "max": 1}), L.piece("gemaelde_%d" % ((v + 3) % 8), {"at": 1.7, "max": 1}), L.piece("wandspiegel", {"at": 1.6, "max": 1}),
 		L.piece("uhr_%d" % (v % 4), {"at": 2.2, "max": 1}), L.piece("zeiten_%d" % (v % 4), {"at": 1.6, "max": 1}), L.piece("kamera", {"at": 2.55, "max": 1})], 7, 0.2)
 	if v % 2 == 0 and L.w > 3.9:
-		L.m.put("teppich", Vector3(L.door.x * 0.5, 0.031, L.d * 0.12), PI * 0.5 * (v / 2 % 2), {"tint": Color(0.7 + lead.r * 3.0, 0.7 + lead.g * 3.0, 0.7 + lead.b * 3.0)})
+		L.rug(Color(0.7 + lead.r * 3.0, 0.7 + lead.g * 3.0, 0.7 + lead.b * 3.0))
 	L.lamps({"key": k[7], "n": 3, "more": 2, "each": 5.5, "color": Rooms.WARM, "energy": 1.05, "reach": 5.5, "opt": {"tint": lead.lerp(Color.WHITE, 0.2)} if k[7] == "lampe_schirm" else {}})
 	return L.finish()

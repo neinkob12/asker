@@ -60,7 +60,7 @@ static func door(plan: Dictionary, out := 0.0) -> Vector3:
 
 
 ## Wo im Raum gegangen wird: Rechtecke (x, z) von vor der Tür bis vor die Theke, die sich an ganzen Kanten berühren. Der Raum hält diesen Weg frei
-## (`RoomLayout.path`), eingetragen hat ihn tools/plan_shops.gd --eintragen (`nav`).
+## (`RoomLayout.path`), eingetragen hat ihn tools/plan_shops.py (`nav`).
 const NAV_OUT := 0.75
 const NAV_HALF := 0.4
 

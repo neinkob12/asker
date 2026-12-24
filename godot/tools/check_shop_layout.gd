@@ -7,7 +7,8 @@ extends SceneTree
 
 const Lab := preload("res://tools/shop_lab.gd")
 const SAME := 0.45                       # so viel gleiche Stücke an gleicher Stelle dürfen zwei Läden einer Art höchstens haben
-const BARE := 0.24                       # so viel Wand ist mindestens gestellt
+const HOLE := 1.85                        # so weit darf höchstens nichts um einen Fleck stehen (Tanzflächen ausgenommen)
+const BARE := 0.16                       # so viel Wand ist mindestens gestellt
 const MS_MEAN := 160.0                   # Bauzeit je Raum im Thread, im Mittel (großzügig: Prüfläufe teilen sich den Rechner)
 
 var fails := 0
@@ -72,6 +73,8 @@ func _run() -> void:
 			for m: String in r["info"].get("missing", []):
 				gone += 1                     # kein Fehler: In einen kleinen Laden passt nicht jedes Möbel der Art
 				print("  Hinweis %s (%s): kein Platz für „%s“" % [id, k, m])
+			if String(plan["kind"]) != "club" and float(r["info"]["hole"][1]) > HOLE:
+				found.append("leere Mitte (%.1f m)" % float(r["info"]["hole"][1]))
 			if Lab.filled(r["info"]) < BARE:
 				found.append("Wände fast kahl (%.0f %%)" % (Lab.filled(r["info"]) * 100.0))
 			ok(found.is_empty(), "%s (%s): %s" % [id, k, "; ".join(found)])

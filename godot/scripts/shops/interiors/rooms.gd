@@ -25,7 +25,17 @@ static func build(interior: String, root: Node3D, title: String, rng: RandomNumb
 	TillSpot.placed = []
 	if not ROOMS.has(interior):
 		return {}
-	var info: Dictionary = _maker(interior).build(root, title, rng, accent)
+	var maker := _maker(interior)
+	if maker == null:
+		push_error("Raumart fehlt: " + interior)
+		maker = RoomLaden
+	var got: Variant = maker.build(root, title, rng, accent)
+	if not got is Dictionary or not (got as Dictionary).has("h"):      # der Bau ist abgebrochen: lieber ein einfacher Laden als eine tote Tür
+		push_error("Raum nicht fertig: " + interior)
+		for c in root.get_children():
+			c.free()
+		got = RoomLaden.build(root, title, rng, accent)
+	var info: Dictionary = got
 	info["till"] = TillSpot.find()                # Kasse und Platz fürs Geld (Überfall)
 	TillSpot.placed = []
 	# Füllicht mitten im Raum (Sonne und Mond sind drinnen aus, das Umgebungslicht ist nachts dunkel)

@@ -71,7 +71,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		L.piece("buchregal_schmal", {"rack": rows.call([]).map(func(_e: Array) -> Array: return []), "max": 0}),
 		L.piece("buchleiter", {"max": 1, "w": 0.6, "front": 0.2, "h": 2.45}), L.piece("pflanze_gummibaum", {"max": 1, "front": 0.0, "w": 0.7}), L.piece("schirmstaender", {"max": 1, "front": 0.0, "w": 0.5}), L.piece("tritthocker", {"max": 1, "front": 0.0, "w": 0.5})]
 	if old:
-		list.append_array([L.piece("vitrine_alt", {"max": 1, "w": 2.0}), L.piece("bilderstapel", {"max": 1, "front": 0.4}), L.piece("troedelkiste_0", {"max": 1, "front": 0.4})])
+		list.append_array([L.piece("bilderstapel", {"max": 1, "front": 0.4}), L.piece("troedelkiste_0", {"max": 1, "front": 0.4})])
 	L.walls_with(list, {"gap": 0.05, "share": 0.98})
 	var isle: Array = [_table(L, v, 0), _double(L, rows, k[10]), _double(L, rows, k[10]), L.piece("kartenstaender", {"max": 1, "w": 0.7, "aisle": 0.8})]
 	if comic:

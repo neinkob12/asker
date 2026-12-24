@@ -120,6 +120,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		[L.piece("pinnwand", {"at": 1.7, "max": 1}), L.piece("kalender", {"at": 1.6, "max": 1})], [L.piece("farbkarte", {"at": 1.6, "max": 1})], [L.piece("farbkarte", {"at": 1.6, "max": 1, "w": 3.0}), L.piece("gemaelde_%d" % ((v + 7) % 8), {"at": 1.7, "max": 1, "w": 2.0})]][f])
 	L.hang(hang, 7, 0.2)
 	if f in [0, 1, 3] and L.w > 3.9 and v % 2 == 1:
-		L.m.put("teppich", Vector3(L.door.x * 0.4, 0.031, L.d * 0.14), PI * 0.5 * (v / 2 % 2), {"tint": Color(0.7 + lead.r * 3.0, 0.7 + lead.g * 3.0, 0.7 + lead.b * 3.0)})
+		L.rug(Color(0.7 + lead.r * 3.0, 0.7 + lead.g * 3.0, 0.7 + lead.b * 3.0))
 	L.lamps({"key": k[5], "n": 3, "more": 2, "each": 6.5, "color": Rooms.WARM if f != 4 else Color(1.0, 0.96, 0.9), "energy": 1.1, "reach": 5.8, "opt": {"tint": lead.lerp(Color.WHITE, 0.2)} if k[5] == "lampe_schirm" else {}, "yaw": PI * 0.5 * (v % 2)})
 	return L.finish()

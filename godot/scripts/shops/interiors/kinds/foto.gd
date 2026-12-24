@@ -67,7 +67,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	if copy:
 		list.append_array([L.piece("regal_metall", {"rack": [["hausreihe_kartons"], PAPER, PAPER, ["hausreihe_kartons"]], "look": 0.6, "max": 3, "w": 2.6}), L.piece("papierrollen", {"max": 1, "front": 0.2}), L.piece("kartonstapel", {"max": 1, "front": 0.2, "w": 0.8}), L.piece("aktenschrank", {"max": 1, "front": 0.4, "w": 0.8})])
 	else:
-		list.append_array([L.piece("vitrine_alt", {"max": 1, "w": 1.4, "look": 0.6}), L.piece("kommode_0", {"max": 1, "front": 0.4, "w": 1.6, "h": 1.3, "more": func(R: RoomLayout, _l: float) -> void:
+		list.append_array([L.piece("kommode_0", {"max": 1, "front": 0.4, "w": 1.6, "h": 1.3, "more": func(R: RoomLayout, _l: float) -> void:
 			RetailProps.flush(R.m, "kameras", Vector3(0, 0.835, 0.1))}), L.piece("bilderstapel", {"max": 1, "w": 0.9, "front": 0.3}), L.piece("spiegel_gross", {"max": 1, "w": 0.6})])
 	L.walls_with(list, {"gap": 0.12, "share": 0.95})
 	L.islands([RetailProps.table(L, "falttisch", ["heftreihe", "papierreihe", "ordnerreihe_0"]) if copy else RetailProps.table(L, "vorfuehrtisch", [FRAMES, FRAMES, ["kameras"]], {"ware": 0})], {"n": 1, "aisle": 0.75})

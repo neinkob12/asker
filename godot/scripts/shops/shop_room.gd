@@ -193,7 +193,7 @@ func _make() -> void:
 	RoomKit.solids = []
 	var node := Node3D.new()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(place.shop_id) + int(plan.get("salt", 0))      # die Einrichtung, die am besten passt (tools/plan_shops.gd --eintragen)
+	rng.seed = hash(place.shop_id) + int(plan.get("salt", 0))      # die Einrichtung, die am besten passt (tools/plan_shops.py)
 	var accent := Color(String(place.kind_def["sign"]["bg"]))
 	var made := Rooms.build(ShopKinds.interior(place.data, place.kind_def), node, place.title, rng, accent)
 	_made = {"root": node, "info": made, "solids": RoomKit.solids}

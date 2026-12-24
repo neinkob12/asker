@@ -57,8 +57,8 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	else:
 		L.window([RoomRestaurant.sill(wood, ["pflanze_klein", "dose_b", "glas_gurken", "teekanne", "zitrone", "pflanze_kaktus", "becher_ayran"])])
 	RoomRestaurant.pictures(L, [["wandbild_fluss"], ["wandbild_formen"], ["neon_blitz"], ["wandbild_berge"], ["wandbild_zitronen"]][v % 5], 6)
-	L.lamps({"key": ["lampe_roehre", "lampe_laterne", "lampe_schirm", "lampe_birne"][(v + v / 4) % 4], "n": 3, "more": 1, "each": 6.5, "color": Color(1.0, 0.82, 0.58), "energy": 1.25, "reach": 5.0,
-		"opt": {"tint": Color("#e0a03a") if (v + v / 4) % 4 == 1 else front} if (v + v / 4) % 4 in [1, 2] else {}})
+	L.lamps({"key": ["lampe_roehre", "lampe_korb", "lampe_schirm", "lampe_birne"][(v + v / 4) % 4], "n": 3, "more": 1, "each": 6.5, "color": Color(1.0, 0.82, 0.58), "energy": 1.25, "reach": 5.0,
+		"opt": {"tint": front} if (v + v / 4) % 4 == 2 else {}})
 	return L.finish()
 
 

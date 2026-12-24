@@ -43,6 +43,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		posters.append(L.piece("filmplakat_%d" % ((v + i) % 8), {"at": 1.7, "max": 1, "w": 3.0}))
 	L.hang(posters, 9, 0.22)
 	if L.w > 3.9:
-		L.m.put("teppich", Vector3(L.door.x * 0.6, 0.031, L.d * 0.2), PI * 0.5, {"tint": Color(2.6, 0.7, 0.6)})
+		L.rug(Color(2.6, 0.7, 0.6))
 	L.lamps({"key": "lampe_kugel" if v % 2 == 0 else "lampe_schiene", "n": 5, "more": 3, "each": 8.0, "color": Color(1.0, 0.86, 0.66), "energy": 1.35, "reach": 6.4})
 	return L.finish()
