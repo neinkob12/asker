@@ -64,7 +64,7 @@ func setup(g: Node) -> void:
 		Controls.add_key("shove", KEY_F, "F  Schubsen (aus dem Lauf wirft es um)")
 		Controls.add_key("drop_item", KEY_G, "G  Ding in der Hand ablegen")
 		Controls.add_help("E  lose Dinge hochheben (Kasten, Stuhl, Tonne …): Schweres schleppen · linke Maustaste halten: werfen · rechte: als Deckung heben")
-		Controls.add_help("R mit einer Flasche in der Hand  Boden abschlagen")
+		Controls.add_help("R mit einer Flasche in der Hand  Boden abschlagen · mit Papier in der Hand: Flieger falten")
 		Controls.add_help("Linke Maustaste halten  schwerer Schlag · mit Flasche in der Hand: werfen")
 		Controls.add_help("E bei gezogener Waffe vor einer Figur mit erhobenen Händen  Ausrauben · E halten im Rücken einer Figur  Taschendiebstahl")
 		Controls.add_help("Q im Auto  Waffe ziehen, linke Maustaste schießt aus dem Fenster")
@@ -220,7 +220,8 @@ func _physics_process(delta: float) -> void:
 	if foot and Input.is_action_just_pressed("drop_item"):
 		throwing.drop_held()
 	if foot and InputMap.has_action("reload") and Input.is_action_just_pressed("reload"):
-		throwing.break_bottle()
+		if not throwing.break_bottle():
+			throwing.fold_paper()
 	_update_hint(delta, foot)
 
 

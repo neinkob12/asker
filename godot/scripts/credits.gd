@@ -77,6 +77,20 @@ const GROUPS := [
 		{"what": "Godot Engine", "by": "Juan Linietsky, Ariel Manzur und die Godot-Mitwirkenden", "use": "das Programm, in dem das Spiel läuft (Lizenztext unten)",
 			"src": "https://godotengine.org", "lic": ["MIT", "https://godotengine.org/license/"], "must": true},
 	]],
+	["Leute am Vorzeige-Platz", [
+		# Auftrag 68, Leute (figuren)
+		{"what": "MakeHuman und MPFB (Grundkörper, Formen, Gewichte, Haut, Augen, Brauen, Kleidung)", "by": "MakeHuman Team und Community; Kleidung von MRT, Namuhekam, cortu; Brillen von spamrakuen und MRT; Bartmaske von jartur69",
+			"use": "Körper, Gesichter und ein Teil der Kleidung der realistischen Leute. Alle Menschen sind erfunden.",
+			"src": "https://static.makehumancommunity.org", "lic": CC0, "must": false},
+		{"what": "MakeHuman-Kleidung: classic jeans, half-boots", "by": "punkduck", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": CC_BY, "must": true},
+		{"what": "MakeHuman-Kleidung: tight jeans, v-neck top, tennis shoes, comfortable sneakers", "by": "punkduck", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": ["CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"], "must": true},
+		{"what": "MakeHuman-Kleidung: knitted sweater 01 und 02, cardigan, male trousers 1, female trousers 1, oxford shoes", "by": "Mindfront (Sweden)",
+			"use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt", "src": "https://static.makehumancommunity.org", "lic": CC_BY, "must": true},
+		{"what": "MakeHuman-Kleidung: hooded sweat jacket, button-down shirt", "by": "Elvaerwyn", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": ["CC BY (ohne Versionsangabe)", "https://creativecommons.org/licenses/by/4.0/"], "must": true},
+	]],
 ]
 
 

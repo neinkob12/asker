@@ -355,6 +355,14 @@ func _multi(parent: Node3D, key: String, xfs: Array, tints: Array) -> void:
 	parent.add_child(mi)
 
 
+## Ein einzelnes Ding außerhalb eines Raums (Auftrag 69: was man in die Hand nimmt und wirft).
+static func dressed(key: String) -> ArrayMesh:
+	_enter()
+	var m := _dressed(key, _lib[key]["mesh"])
+	_lock.unlock()
+	return m
+
+
 ## Das Netz eines Modells mit unseren Materialien (fürs MultiMesh: Glas und Festes sind zwei Flächen).
 static func _dressed(key: String, mesh: ArrayMesh) -> ArrayMesh:
 	var entry: Dictionary = _lib[key]

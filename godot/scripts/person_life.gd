@@ -41,6 +41,7 @@ var _shielding := false                  # Arme sind gerade vor dem Gesicht
 var startles_total := 0
 var last_gaze_set := Vector2(9.0, 9.0)
 var eye_node: GeometryInstance3D
+var mimik: LeuteMimik                    # Miene der realistischen Köpfe (docs/platz/figuren.md), null bei den alten
 
 static var rain_now := false
 
@@ -106,6 +107,8 @@ func step(delta: float) -> void:
 		pose.weight = 0.0              # Fall, Ragdoll, Tod: die Schicht sofort weg (sonst dreht sie noch Knochen der Ragdoll)
 	else:
 		pose.weight = move_toward(pose.weight, want_w, delta * 3.0)
+	if not alive:
+		_face(delta)
 	if pose.weight <= 0.001 and want_w == 0.0:
 		# Fern, gefallen oder tot: ein offener Gruß darf nicht mit erhobener Hand stehen bleiben, bis die Figur wieder nah ist
 		if greet_left > 0.0 or nod_t >= 0.0:
@@ -168,6 +171,8 @@ func _walk_phase(delta: float) -> float:
 
 func _eyes(delta: float, alive: bool) -> void:
 	var near: bool = ped.cam_dist < FiguresBalance.EYE_RANGE
+	if not alive and mimik != null:
+		return
 	if not near or not alive:
 		if eyes_on:
 			eyes_on = false
@@ -209,9 +214,30 @@ func _eyes(delta: float, alive: bool) -> void:
 	gaze = gaze.lerp(gaze_goal, clampf(delta * FiguresBalance.EYE_SPEED, 0.0, 1.0))
 	if startle > 0.5:
 		blink = maxf(blink, startle)
+	var lids := _face(delta)
+	if lids > 0.0:
+		blink = lids + (1.0 - lids) * blink
 	if gaze.distance_to(last_gaze_set) > 0.01 or blink > 0.0:
 		last_gaze_set = gaze
 		PersonModel.set_eyes(eye_node, gaze, blink, right, up)
+
+
+## Miene der realistischen Köpfe; gibt zurück, wie weit die Lider von selbst zu sind. Wer liegt, bekommt sie hier samt Lidern gesetzt.
+func _face(delta: float) -> float:
+	if not skeleton.has_meta(&"leute") or ped.cam_dist > FiguresBalance.EYE_RANGE:
+		if mimik != null:
+			mimik.clear(eye_node)
+			mimik = null
+		return 0.0
+	if mimik == null:
+		mimik = LeuteMimik.new(int(look.get("seed", 1)))
+	var lids := mimik.tick(ped, S, eye_node, delta, startle)
+	var st: int = ped.state
+	if st == S.RAGDOLL or st == S.GETUP or st == S.KO or st == S.STAGGER or st == S.DEAD:
+		var rel := skeleton.get_bone_global_pose(head_bone).basis.orthonormalized() * skeleton.get_bone_global_rest(head_bone).basis.orthonormalized().inverse()
+		PersonModel.set_eyes(eye_node, Vector2(0.0, 0.15), lids, rel * Vector3.RIGHT, rel * Vector3.UP)
+		eyes_on = true
+	return lids
 
 
 ## Wohin schaut die Figur? Ein Gruß geht vor, dann der Spieler (wenn er nah ist und sie neugierig ist), sonst nichts (Vector3.INF).

@@ -31,3 +31,5 @@ func _process_modification() -> void:
 		var g := sk.get_bone_global_pose(i)
 		g.basis = Basis(Vector3.UP, deg_to_rad(float(s[2]) * amount)) * Basis(Vector3.RIGHT, deg_to_rad(float(s[1]) * amount)) * g.basis
 		sk.set_bone_global_pose(i, g)
+	if sk.has_meta(&"leute"):                    # Auftrag 68: realistische Leute halten es in der Handfläche
+		LeuteHandy.hold(sk, amount)

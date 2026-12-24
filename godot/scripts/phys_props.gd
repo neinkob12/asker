@@ -670,6 +670,9 @@ static func play_impact(body: PropBody, dv: float) -> void:
 	_sound_budget += 1
 	body.last_sound_ms = now
 	var vol := clampf(-14.0 + dv * 1.4, -14.0, -2.0)
+	if LosesAudio.current != null and ThrowList.sound_of(body.kind) != "":              # Auftrag 69: jedes Ding hat seinen Klang
+		LosesAudio.current.impact(ThrowList.sound_of(body.kind), body.global_position, dv * 1.4, "earth" if Sfx.surface_at(body.global_position) == "grass" else "")
+		return
 	if body.kind == "bottle":
 		Sfx.play_at("click", body.global_position, vol + 4.0)
 	else:
