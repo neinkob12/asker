@@ -683,6 +683,10 @@ Vor den Läden (Nachtrag): Schirme, Auslagen, Säcke und Kartons sind Bild im Ne
 `check_contacts` rot. Prüfung `check_front_things`, Bilder `shot_wreck.gd --was=parasol,…` und in der Stadt `shot_terrace_hit.gd`.
 **Wer Autos aus Daten aufstellt** (Spielstand, Hof), ruft danach `CarSpot.settle(v)`: Liegt der Platz nach einem Umbau in einer Mauer, drückt die Physik das Auto sonst durch den Boden.
 Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Prüfung `check_car_spot` (`godot/docs/spielstaende.md`).
+Auftrag 66, Session E „Rettungsdienst und Feuerwehr“ (23.12.2026, `godot/docs/rettung.md`): Einsätze werden wirklich ausgespielt (Trage, Verbinden, Wiederbelebung, Schlauch, Feuerlöscher), alles als
+Daten in `scripts/rescue/rescue_tasks.gd` (Aufgabe → Phasen → Schritte je Rolle). **Neue Aufgaben nur dort**, dazu eine Zeit in `check_rescue.gd` (`TEMPO`). Führt ein Einsatz eine Figur, muss am Ende `release()` laufen. Gerät und
+Wagen aus `tools/build_rescue.py`, `build_ambulance.py`, `build_firetruck.py`, danach `--import` und `build_outlines.gd`. Prüfung `check_rescue` (`--fixed-fps 60`), Bilder `film_rescue.gd`, `shot_rescue_live.gd`. In Prüfräumen ohne
+Stadt immer eine eigene Kamera zu den Leuten stellen: Ab 30 m Abstand zur Kamera werden Füße absichtlich nicht mehr geheftet.
 Auftrag 66, Session D „Feuer“ (23.12.2026, `godot/docs/autobrand.md`): Feuer ist ein eigener Knoten `Blaze` (Gruppe `fires`) mit Schaden nach Abstand; gelöscht wird nur über das Ereignis `fire_douse`. Autos brennen in 8 s
 sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein Gerippe (`CarWreck`, Bus `BusWreck`). **Ablauf und Teile sind Daten in `wreck_balance.gd`**, Schaden in `fire_balance.gd`; nach einem neuen Automodell
 `check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.

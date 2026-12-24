@@ -215,8 +215,6 @@ const EMS_RETURN_TIMEOUT := 18.0         # so lange darf der Rückweg zum Wagen 
 const EMS_SCAN := 1.0                    # so oft sucht das System nach Verletzten
 const EMS_FORGET := 120.0                # so lange wird ein Verletzter, der nicht versorgt werden kann, noch gemerkt
 const EMS_SEED := 55021
-const BLANKET_COLOR := Color(0.78, 0.72, 0.5)    # Rettungsdecke (silbrig gelb)
-const BLANKET_SIZE := Vector3(0.75, 0.06, 1.85)
 
 # --- Feuerwehr ---
 const FIRE_DELAY := 9.0                  # so lange nach dem Brandbeginn bis der Wagen losfährt

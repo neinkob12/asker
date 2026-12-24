@@ -4,7 +4,7 @@ extends SceneTree
 ## Teile: `--teil=1/3` (Autos des Spielers), `--teil=verkehr` (Verkehr und Streifen gegen alle Pfosten).
 ## Jedes Modell fährt mit 30, 60, 100 und 140 km/h mittig und mit der Ecke dagegen. „Tiefe“: so weit steckt der stehende Mast im Wagen.
 
-const MODELS := ["klein", "van", "suv", "taxi", "mannschaftswagen", "firetruck"]
+const MODELS := ["klein", "van", "suv", "taxi", "mannschaftswagen", "firetruck", "rettungswagen"]
 const SPEEDS := [30.0, 60.0, 100.0, 140.0]
 const RUN := 9.0
 const DEEP := 0.8                       # tiefer als eine Knautschzone: hindurch; ebenso, wer am stehenden Mast mehr als 60 % seines Tempos behält

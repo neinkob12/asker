@@ -12,6 +12,7 @@ var ped: Pedestrian
 var weight := 0.0
 var flinch := 0.0                        # 0 .. 1, gesetzt von `PersonLife`
 var hurry := 1.0                         # > 1: setzt schneller und in größeren Schritten nach (hastige Seitschritte beim Überfall)
+var measure := false                     # eine andere Haltung führt die Beine (`RescuePose`): selbst messen, welcher Fuß trägt, statt die Schrittaufnahme zu fragen
 var time := 0.0                          # läuft in `Pedestrian._physics_process` mit
 var locks := 0                           # Zähler für Prüfskripte
 var resteps := 0
@@ -180,7 +181,7 @@ func _plan(sk: Skeleton3D, xf: Transform3D, s: String, dt: float, body: float) -
 		f["turn"] = 0.0
 		f["step"] = -1.0
 	var low := toe.origin.y < float(f["toe_y"]) + FiguresBalance.FOOT_LOW and foot.origin.y < float(f["foot_y"]) + 0.14
-	var stands := ped.steps.planted(s == "R") if ped.steps != null else -1
+	var stands := ped.steps.planted(s == "R") if ped.steps != null and not measure else -1
 	if bool(f["done"]):                                               # hat losgelassen: erst der nächste Auftritt zählt wieder
 		if stands == 1 or stands < 0 and low:
 			stands = 0

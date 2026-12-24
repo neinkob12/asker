@@ -136,13 +136,13 @@ const WRECK_REMOVE := 75.0                # Unfallauto verschwindet nach so lang
 # --- Maße (halbe Länge, halbe Breite; ohne Spiegel) und Aussehen ---
 const DIMS := {
 	"klein": [1.965, 0.95], "kombi": [2.34, 0.97], "limousine": [2.365, 0.98], "suv": [2.265, 1.0],
-	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26], "mannschaftswagen": [3.02, 1.05],
+	"van": [2.74, 1.1], "taxi": [2.365, 0.98], "bus_solo": [6.04, 1.30], "firetruck": [3.95, 1.26], "mannschaftswagen": [3.02, 1.05], "rettungswagen": [3.05, 1.05],
 	"kompakt": [2.15, 0.98], "coupe": [2.28, 1.03],          # Auftrag 56
 	"minivan": [2.375, 1.0],
 	"bike": [0.9, 0.3], "scooter": [0.75, 0.28], "motorbike": [1.05, 0.4],
 }
 # --- Einsatzfahrzeuge (Auftrag 55, System `wanted`): Streifenwagen, Rettungswagen, Feuerwehr ---
-const EM_MODEL := {"police": "limousine", "ambulance": "van", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
+const EM_MODEL := {"police": "limousine", "ambulance": "rettungswagen", "fire": "firetruck"}   # Karosserie je Art (Maße aus DIMS)
 const EM_PAINT := {"police": Color(0.86, 0.89, 0.95), "ambulance": Color(0.95, 0.95, 0.92), "fire": Color(0.72, 0.1, 0.08)}
 const TEAM_MODEL := "mannschaftswagen"    # Karosserie des Mannschaftswagens der Polizei (Auftrag 56, tools/build_teamvan.py)
 const EM_CREW := {"police": 3, "ambulance": 2, "fire": 3}   # so viele Einsatzkräfte sitzen drin, wenn er kommt

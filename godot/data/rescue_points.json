@@ -1,0 +1,744 @@
+{
+ "_hinweis": "Erzeugt von tools/build_rescue.py, build_ambulance.py und build_firetruck.py; Meter, y hoch, vorn -Z. Nicht von Hand ändern.",
+ "firetruck": {
+  "heck": {
+   "ebene_z": 3.685,
+   "griff_offen": [
+    0.0,
+    2.31,
+    3.732
+   ],
+   "griff_richtung": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "griff_zu": [
+    0.0,
+    1.21,
+    3.732
+   ],
+   "hub": 1.1,
+   "oberkante": 2.36,
+   "rueckwand_z": 3.14,
+   "unterkante": 1.12,
+   "x": [
+    -0.78,
+    0.78
+   ]
+  },
+  "kegel_oben": [
+   1.03,
+   2.177,
+   0.02
+  ],
+  "kegel_stapel": [
+   1.03,
+   1.587,
+   0.02
+  ],
+  "loescher": {
+   "dreh_y_grad": 90.0,
+   "halter_leer": [
+    1.06,
+    1.012,
+    0.185
+   ],
+   "halter_voll": [
+    1.06,
+    1.012,
+    -0.035
+   ]
+  },
+  "pumpe": {
+   "abgang": [
+    -0.36,
+    1.35,
+    3.54
+   ],
+   "abgang_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "handraeder": [
+    [
+     -0.6,
+     1.6,
+     3.508
+    ],
+    [
+     -0.12,
+     1.6,
+     3.508
+    ]
+   ],
+   "kupplung_radius": 0.045,
+   "manometer": [
+    [
+     -0.54,
+     2.075,
+     3.43
+    ],
+    [
+     -0.18,
+     2.075,
+     3.43
+    ]
+   ],
+   "schalthebel": [
+    -0.245,
+    1.51,
+    3.41
+   ],
+   "strahlrohr_ablage": [
+    0.445,
+    1.262,
+    3.42
+   ]
+  },
+  "schlauchrolle": [
+   1.125,
+   1.222,
+   0.61
+  ],
+  "seite": {
+   "ebene_x": 1.215,
+   "griff_offen": [
+    1.262,
+    2.15,
+    0.38
+   ],
+   "griff_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "griff_zu": [
+    1.262,
+    1.09,
+    0.38
+   ],
+   "hub": 1.06,
+   "oberkante": 2.2,
+   "rueckwand_x": 0.7,
+   "unterkante": 1.0,
+   "z": [
+    -0.14,
+    0.9
+   ]
+  },
+  "stand_heck": [
+   0.0,
+   0.0,
+   4.55
+  ],
+  "stand_seite": [
+   1.95,
+   0.0,
+   0.38
+  ]
+ },
+ "geraete": {
+  "Beutel": {
+   "griff": [
+    0.0,
+    0.0,
+    0.02
+   ],
+   "maske": [
+    0.0,
+    -0.103,
+    -0.118
+   ],
+   "maske_halten": [
+    0.0,
+    -0.055,
+    -0.118
+   ],
+   "maske_richtung": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "sauerstoff": [
+    0.02,
+    0.055,
+    0.16
+   ]
+  },
+  "Defi": {
+   "bildschirm": [
+    -0.04,
+    0.128,
+    0.089
+   ],
+   "bildschirm_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "griff": [
+    0.0,
+    0.268,
+    -0.004
+   ],
+   "griff_richtung": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "kabel": [
+    0.17,
+    0.2,
+    0.02
+   ]
+  },
+  "Elektrode": {
+   "kabel": [
+    -0.006,
+    0.004,
+    0.12
+   ]
+  },
+  "Infusion": {
+   "griff": [
+    0.0,
+    -0.112,
+    0.0
+   ],
+   "haken": [
+    0.0,
+    0.008,
+    0.0
+   ],
+   "schlauch_ende": [
+    0.0,
+    -0.56,
+    0.0
+   ]
+  },
+  "Kegel": {
+   "griff": [
+    0.0,
+    0.47,
+    0.0
+   ],
+   "hoehe": 0.5,
+   "stapel_abstand": 0.055
+  },
+  "Kupplung": {
+   "gegenseite": [
+    0.0,
+    0.0,
+    -0.03
+   ],
+   "radius": 0.045,
+   "schlauch": [
+    0.0,
+    0.0,
+    0.036
+   ]
+  },
+  "Loescher": {
+   "griff": [
+    0.0,
+    0.487,
+    -0.045
+   ],
+   "griff_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hebel": [
+    0.0,
+    0.533,
+    -0.045
+   ],
+   "hoehe": 0.55,
+   "radius": 0.075,
+   "schild_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "schlauch": [
+    0.042,
+    0.484,
+    0.0
+   ]
+  },
+  "Loescher_Duese": {
+   "griff": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "muendung": [
+    0.0,
+    0.0,
+    -0.08
+   ],
+   "schlauch": [
+    0.0,
+    -0.19,
+    0.25
+   ]
+  },
+  "Rucksack": {
+   "griff": [
+    0.0,
+    0.508,
+    -0.012
+   ],
+   "griff_richtung": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "groesse": [
+    0.35,
+    0.52,
+    0.25
+   ],
+   "gurte": [
+    [
+     -0.095,
+     0.32,
+     -0.124
+    ],
+    [
+     0.095,
+     0.32,
+     -0.124
+    ]
+   ],
+   "vorderseite": [
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  "Rucksack_Offen": {
+   "entnahme": [
+    [
+     -0.172,
+     0.1,
+     0.005
+    ],
+    [
+     0.172,
+     0.08,
+     0.155
+    ]
+   ],
+   "groesse": [
+    0.67,
+    0.12,
+    0.485
+   ]
+  },
+  "Schlauchrolle": {
+   "achse": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "breite": 0.09,
+   "radius": 0.21
+  },
+  "Strahlrohr": {
+   "anschluss": [
+    0.0,
+    0.105,
+    0.112
+   ],
+   "griff": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "griff_neigung_grad": 11.5,
+   "hebel": [
+    0.0,
+    0.185,
+    0.043
+   ],
+   "muendung": [
+    0.0,
+    0.105,
+    -0.212
+   ],
+   "zweite_hand": [
+    0.0,
+    0.105,
+    -0.177
+   ]
+  },
+  "Trage": {
+   "gelenk_ueber_boden": "LEG * sin(a) + radius",
+   "halbe_laenge": 0.65,
+   "hoehe_bei_grad": {
+    "0": 0.115,
+    "10": 0.3407,
+    "20": 0.5596,
+    "30": 0.765,
+    "35": 0.8606,
+    "40": 0.9506
+   },
+   "rahmen_ueber_gelenk": "LEG * sin(a) - laufschiene_y"
+  },
+  "Trage_BeinA": {
+   "drehung": "-a um x (Räder bei -z gehen nach unten)",
+   "gelenk": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gleitstueck": [
+    [
+     -0.22,
+     0.0,
+     0.65
+    ],
+    [
+     0.22,
+     0.0,
+     0.65
+    ]
+   ],
+   "rad": [
+    [
+     -0.262,
+     0.0,
+     -0.65
+    ],
+    [
+     0.262,
+     0.0,
+     -0.65
+    ]
+   ]
+  },
+  "Trage_BeinB": {
+   "drehung": "+a um x (Räder bei +z gehen nach unten)",
+   "gelenk": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gleitstueck": [
+    [
+     -0.18,
+     0.0,
+     -0.65
+    ],
+    [
+     0.18,
+     0.0,
+     -0.65
+    ]
+   ],
+   "rad": [
+    [
+     -0.262,
+     0.0,
+     0.65
+    ],
+    [
+     0.262,
+     0.0,
+     0.65
+    ]
+   ]
+  },
+  "Trage_Bett": {
+   "aussen_halbe_breite": 0.281,
+   "aussen_halbe_laenge": 1.19,
+   "griff_durchmesser": 0.041,
+   "griff_laenge": 0.14,
+   "griff_richtung": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "griffe": {
+    "fuss_links": [
+     -0.24,
+     0.0,
+     1.12
+    ],
+    "fuss_rechts": [
+     0.24,
+     0.0,
+     1.12
+    ],
+    "kopf_links": [
+     -0.24,
+     0.0,
+     -1.12
+    ],
+    "kopf_rechts": [
+     0.24,
+     0.0,
+     -1.12
+    ]
+   },
+   "kopf_z": -0.76,
+   "kopfteil_grad": 9.0,
+   "kopfteil_scharnier": [
+    0.0,
+    0.055,
+    -0.64
+   ],
+   "laufschiene_y": -0.04,
+   "polster_halbe_breite": 0.25,
+   "polster_oben": 0.09
+  },
+  "Trage_Decke": {
+   "haengt_bis_y": -0.06,
+   "halbe_breite": 0.31,
+   "z": [
+    -0.14,
+    0.955
+   ]
+  },
+  "Trage_Gurte": {
+   "brust_z": -0.33,
+   "hoehe": [
+    0.353,
+    0.31
+   ],
+   "schenkel_z": 0.24
+  },
+  "Trage_Rad": {
+   "achse": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gabel_oben": [
+    0.0,
+    0.103,
+    0.0
+   ],
+   "radius": 0.075
+  },
+  "Tuch": {
+   "groesse": [
+    0.85,
+    2.0
+   ],
+   "kopf_z": -0.76
+  },
+  "Verband": {
+   "ende": [
+    0.0,
+    0.0025,
+    0.085
+   ],
+   "griff": [
+    0.0,
+    0.0265,
+    0.0
+   ]
+  }
+ },
+ "rettungswagen": {
+  "aufschrift": {
+   "x": 1.05,
+   "y": 1.14,
+   "z": 1.55
+  },
+  "breite_frei_bei_offenen_tueren": 1.596,
+  "dach_y": 2.75,
+  "griff_aussen_knoten": {
+   "l": [
+    0.735,
+    1.425,
+    0.014
+   ],
+   "r": [
+    -0.735,
+    1.425,
+    0.014
+   ]
+  },
+  "griff_aussen_offen_105": {
+   "l": [
+    -1.0538,
+    1.425,
+    3.6183
+   ],
+   "r": [
+    1.0538,
+    1.425,
+    3.6183
+   ]
+  },
+  "griff_aussen_offen_180": {
+   "l": [
+    -1.585,
+    1.425,
+    2.898
+   ],
+   "r": [
+    1.585,
+    1.425,
+    2.898
+   ]
+  },
+  "griff_aussen_zu": {
+   "l": [
+    -0.115,
+    1.425,
+    2.926
+   ],
+   "r": [
+    0.115,
+    1.425,
+    2.926
+   ]
+  },
+  "griff_innen_knoten": {
+   "l": [
+    0.735,
+    1.26,
+    -0.107
+   ],
+   "r": [
+    -0.735,
+    1.26,
+    -0.107
+   ]
+  },
+  "griff_innen_offen_105": {
+   "l": [
+    -0.9369,
+    1.26,
+    3.6496
+   ],
+   "r": [
+    0.9369,
+    1.26,
+    3.6496
+   ]
+  },
+  "heck_z": 2.9,
+  "infusion_haken": [
+   -0.13,
+   2.423,
+   1.012
+  ],
+  "innenlicht": [
+   [
+    -0.34,
+    2.47,
+    1.42
+   ],
+   [
+    0.34,
+    2.47,
+    1.42
+   ]
+  ],
+  "ladeboden_y": 0.66,
+  "licht": {
+   "breite": 1.9,
+   "mitte_frei": 0.75,
+   "y": [
+    0.66,
+    2.5
+   ],
+   "z": [
+    0.0,
+    2.9
+   ]
+  },
+  "lichtbalken": [
+   0.0,
+   2.75,
+   0.0
+  ],
+  "oeffnung": {
+   "x": [
+    -0.85,
+    0.85
+   ],
+   "y": [
+    0.66,
+    2.42
+   ],
+   "z": 2.9
+  },
+  "rucksack": [
+   0.735,
+   0.672,
+   0.555
+  ],
+  "sauerstoff": [
+   0.8,
+   1.51,
+   0.135
+  ],
+  "scharnier_l": [
+   -0.85,
+   0.0,
+   2.912
+  ],
+  "scharnier_r": [
+   0.85,
+   0.0,
+   2.912
+  ],
+  "schiebetuer_rechts": {
+   "y": [
+    0.52,
+    2.34
+   ],
+   "z": [
+    -0.62,
+    0.46
+   ]
+  },
+  "schiene_y": 0.665,
+  "schienen_x": [
+   -0.262,
+   0.262
+  ],
+  "sitze": [
+   [
+    0.72,
+    1.11,
+    1.13
+   ],
+   [
+    0.72,
+    1.11,
+    1.68
+   ],
+   [
+    0.72,
+    1.11,
+    2.23
+   ]
+  ],
+  "trage_z": 1.52,
+  "tritt": {
+   "x": [
+    -0.6,
+    0.6
+   ],
+   "y": 0.541,
+   "z": [
+    2.9,
+    3.03
+   ]
+  },
+  "tuer_richtung": {
+   "l": -1.0,
+   "r": 1.0
+  }
+ }
+}

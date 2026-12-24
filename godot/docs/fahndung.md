@@ -27,10 +27,11 @@ Bisher merkte nur die Streife (Aufmerksamkeit 0 bis 100, `Patrol`), wenn der Spi
    halten, das Einsatzfahrzeug fährt links vorbei (`em_yield`, `em_pass` in `traffic_sim.gd`, `_em_prepass`). Wer ausweicht, bleibt
    rechts, bis das Einsatzfahrzeug ganz vorbei ist.
 6. **Rettungsdienst.** Wer schwer verletzt am Boden liegt (`stay_down`, nicht tot), wird nach 6 bis 11 s von einem
-   **Rettungswagen** versorgt: zwei Sanitäter steigen aus, laufen hin, behandeln 4,5 s, der Verletzte kommt mit halber Gesundheit
-   wieder hoch (Ereignis `ped_revived`). **Tote werden zugedeckt** (Rettungsdecke) und nach 22 s abgeräumt (nichts Grausames im Bild).
-7. **Feuerwehr.** Ein brennendes Auto (Ereignis `vehicle_burning`) bekommt nach 9 s ein Löschfahrzeug, die Mannschaft löscht in 6 s
-   (`Vehicle._extinguish`, das Feuer geht nicht wieder an).
+   **Rettungswagen** versorgt. Den Einsatz selbst spielt seit Auftrag 66 `scripts/rescue/` aus (untersuchen, verbinden, wiederbeleben, Trage,
+   einladen, Tote zudecken und abholen): **`rettung.md`**. Weit weg vom Spieler, auf Bahnsteigen und wo kein Platz ist, gilt der kurze Ablauf: hinlaufen,
+   4,5 s behandeln, der Verletzte kommt mit halber Gesundheit wieder hoch (Ereignis `ped_revived`), Tote bekommen ein Tuch und verschwinden nach 22 s.
+7. **Feuerwehr.** Ein brennendes Auto (Ereignis `vehicle_burning`) bekommt nach 9 s ein Löschfahrzeug. Schlauch, Strahlrohr, Feuerlöscher und Kegel
+   stehen in **`rettung.md`**, der kurze Ablauf (löschen in 6 s) gilt nur noch weit weg.
 8. **Anzeige.** Fünf Sterne oben rechts, „GESUCHT“ steht kurz daneben (`wanted_hud.gd`, Aussehen in `hud.md`); ab Stufe 3 ein Pfeil am Rand zur nächsten Streife
    (reine Funktion `arrow_for` und getestet). Bei Festnahme steht „Festnahme“.
 9. **Spielstand.** Abschnitt `wanted` (Wert, letzter bekannter Ort, Beschreibung, Zähler). Stufe und Wert bleiben beim Laden.
@@ -97,7 +98,7 @@ Teile mit `-- --only=lonely|witness|level|cars|ems`. Zusammen mit den anderen: `
 
 ## Bekannte Grenzen
 
-- Der Rettungsdienst belebt nur „stay_down“-Passanten, Tote kommen nicht zurück, nur Decke und Abräumen.
+- Der Rettungsdienst belebt nur „stay_down“-Passanten, Tote kommen nicht zurück (sie werden zugedeckt und abgeholt, `rettung.md`).
 - (Auftrag 65 erledigt: Gefallene Beamte heben die Lage über das Signal `Patrol.officer_down`.)
 - Sperren stehen nur an Ausfahrten des Spurnetzes (am Kartenrand), nicht mitten in der Stadt.
 - Hubschrauber, Verhör und Gefängnis gibt es hier nicht (Festnahme bleibt im Kern, `GameState.arrest`).
