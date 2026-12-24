@@ -18,6 +18,9 @@ var squat := 0.0
 var rate := 5.0                          # 1/s: so schnell laufen die Wünsche nach
 var paused := false                      # eine andere Haltung führt die Arme (Knien): nur noch die Dinge setzen
 
+var grips := {}                          # "L", "R" -> Griffpunkt der fertigen Hand (Skelettraum), solange `keep_grip` gilt: für die Leine
+var keep_grip := false
+
 var _bend := 0.0
 var _nod := 0.0
 var _turn := 0.0
@@ -94,6 +97,9 @@ func _process_modification() -> void:
 	for it: Dictionary in items:
 		if is_instance_valid(it["node"]):
 			_place(sk, it, dt)
+	if keep_grip:
+		for s: String in ["L", "R"]:
+			grips[s] = grip(sk, s)
 
 
 func _rot(sk: Skeleton3D, n: String, axis: Vector3, angle: float) -> void:

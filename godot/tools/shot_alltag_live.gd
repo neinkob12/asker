@@ -51,8 +51,11 @@ func _initialize() -> void:
 	gs.hour = main.day_night.hour
 	main.hud.visible = false
 	sys = main.systems["alltag"]
-	while not sys.ready_now:
-		await create_timer(0.1).timeout
+	print("Stadt steht nach ", Time.get_ticks_msec() / 1000, " s")
+	if sys._task >= 0:                                          # ohne Zeichnen leert niemand die Schlange der Grafik: gleich hier abholen
+		load("res://scripts/pool_wait.gd").done(sys._task)
+		sys._task = -1
+		sys.ready_now = true
 	cam = Camera3D.new()
 	cam.far = 900.0
 	main.add_child(cam)

@@ -50,6 +50,7 @@ func setup(g: Node) -> void:
 		parts[key].call("setup", self)
 		if parts[key].has_method("tick"):
 			_ticks.append([key, parts[key]])
+	_keep.append(load("res://assets/characters/people/rescue.res"))      # Knien beim Schuhebinden; im Hilfsfaden bleibt dieses Laden mit echtem Bild hängen
 	_task = PoolWait.add(_warm, "Alltag")
 	Events.on("cheats_collect", _on_cheats)
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
@@ -67,7 +68,6 @@ func _warm() -> void:
 	AlltagModels.warm_all()
 	for f in ResourceLoader.list_directory(AlltagAudio.DIR):
 		_keep.append(load(AlltagAudio.DIR + f))
-	_keep.append(load("res://assets/characters/people/rescue.res"))      # Knien beim Schuhebinden
 	if parts.has("animals"):
 		for k: String in AnimalData.COATS:
 			AlltagAnimal.load_kind(k)

@@ -12,6 +12,7 @@ var flocks := {}                         # Art -> {mm: [Rumpf, links, rechts], b
 var _river: PackedVector2Array
 var _t := 0.0
 var _next_flock := 3.0
+var _guest := 0.0                        # s, die Möwen aus dem Testmenü auch weitab vom Rhein bleiben
 var _next_theft := 12.0
 var _cry := 4.0
 
@@ -104,7 +105,10 @@ func _plan(pp: Vector3) -> void:
 	# Möwen
 	var gl: Dictionary = flocks["moewe"]
 	var bank := _bank(pp)
-	if bank == Vector3.INF or bank.distance_to(pp) > 95.0 or sys.indoors():
+	_guest = maxf(_guest - 0.5, 0.0)
+	if _guest > 0.0:
+		pass
+	elif bank == Vector3.INF or bank.distance_to(pp) > 95.0 or sys.indoors():
 		gl["birds"].clear()
 	elif gl["birds"].is_empty() and h > 5.5 and h < 21.5:
 		gulls_at(bank, int(D.MAX["gulls"][lv]))
@@ -382,7 +386,8 @@ func cheats(add: Callable) -> void:
 		sparrows_at(sys.player_pos() + Vector3(f.x, 0, f.z).normalized() * 5.0, 10)
 		return "Lauf hinein, dann fliegen sie auf.")
 	add.call("Alltag: Tiere", "Möwen hier, eine klaut Essen", func() -> String:
-		gulls_at(sys.player_pos() + Vector3(0, 0, 0), 5)
+		gulls_at(sys.player_pos(), 5)
+		_guest = 60.0
 		var carry: AlltagCarry = sys.part("carry")
 		for e: Array in sys.near(sys.player_pos(), 20.0):
 			if carry != null and sys.is_free(e[1]):

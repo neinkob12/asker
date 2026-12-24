@@ -600,6 +600,9 @@ func _dog_act(b: Dictionary, act: Dictionary, ped: Pedestrian, delta: float) -> 
 	act["t"] = float(act["t"]) + delta
 	var t := float(act["t"])
 	var over := false
+	if a.global_position.distance_to(ped.global_position) > 2.6 and ped.velocity.length() > 0.4:      # der Mensch geht weiter: hinterher
+		act["key"] = "ab"
+		over = true
 	match String(act["key"]):
 		"boden":
 			a.sniff = 1.0
@@ -736,7 +739,10 @@ func _draw_leashes() -> void:
 		var bone := ped.skeleton.find_bone("DEF-hand.R" if ped.main_right else "DEF-hand.L")
 		if bone < 0:
 			continue
-		var hand := ped.skeleton.global_transform * (ped.skeleton.get_bone_global_pose(bone) * Vector3(0, 0.07, 0.01))
+		var ap: AlltagPose = sys.poser(ped)
+		ap.keep_grip = true
+		var in_hand: Variant = ap.grips.get("R" if ped.main_right else "L")
+		var hand := ped.skeleton.global_transform * ((in_hand as Vector3) if in_hand != null else ped.skeleton.get_bone_global_pose(bone) * Vector3(0, 0.07, 0.01))
 		var col := a.collar()
 		var d := hand.distance_to(col)
 		var sag := sqrt(maxf(1.75 * 1.75 - d * d, 0.0)) * 0.36
