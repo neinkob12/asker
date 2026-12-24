@@ -33,8 +33,9 @@ const MOVE_MIN := 2.0
 const NEAR_RANGE := 300.0          # weiter vom Spieler weg wird die Höhe nicht geprüft
 ## Felder von Systemen, die kein Fehler sind, wenn sie auf Freigegebenes zeigen: Beschriftungen des Testmenüs (die Seite ist zu) und
 ## der Zwischenspeicher „Passanten dieses Bildes“ der Wirkung; Einsätze der Fahndung halten ein Ziel, das inzwischen weg sein darf
-## (die Einsatzlogik prüft es bei jedem Schritt).
-const DEAD_OK := ["cheats.status_label", "cheats.state_label", "impact._peds", "impact.last_hit", "wanted.units", "wanted.incidents"]
+## (die Einsatzlogik prüft es bei jedem Schritt). `saves._parked` hat feste Plätze: Ein geklautes oder weggeschobenes Auto (`anprall`) lässt
+## seinen Platz leer, und genau daran erkennt der Spielstand, dass es fehlt.
+const DEAD_OK := ["cheats.status_label", "cheats.state_label", "impact._peds", "impact.last_hit", "wanted.units", "wanted.incidents", "saves._parked"]
 
 
 func _init(t: SceneTree, m: Node) -> void:

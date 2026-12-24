@@ -56,13 +56,25 @@ static func _add_arcs(placement: Dictionary, curb: float) -> void:
 			list.append({"pos": Vector3(spot.x, curb + SEAT_TOP, spot.z) + front * SEAT_DEPTH, "front": front, "face": atan2(front.x, front.z), "taken": false})
 
 
+## Eine Bank ist umgefahren worden (`gone` = true) oder steht wieder: Auf ihre Plätze setzt sich so lange niemand.
+static func close_near(at: Vector3, gone: bool) -> void:
+	for s in list:
+		if Vector2((s["pos"] as Vector3).x - at.x, (s["pos"] as Vector3).z - at.z).length() < SEAT_SIDE + 0.25:
+			if gone:
+				s["taken"] = true
+				s["gone"] = true
+			elif s.has("gone"):
+				s.erase("gone")
+				s["taken"] = false
+
+
 ## Freier Platz, der am nächsten liegt (innerhalb `radius`), sonst leeres Dictionary. Nur auf demselben Stockwerk: Aus der U-Bahn-Station
 ## wollten sich sonst Leute auf die Bänke des Platzes darüber setzen und blieben stecken (Auftrag 63).
 static func nearest_free(from: Vector3, radius: float) -> Dictionary:
 	var best := {}
 	var best_d := radius
 	for s in list:
-		if s["taken"] or absf((s["pos"] as Vector3).y - from.y) > 2.0:
+		if s["taken"] or s.has("gone") or absf((s["pos"] as Vector3).y - from.y) > 2.0:
 			continue
 		var d := Vector2((s["pos"] as Vector3).x - from.x, (s["pos"] as Vector3).z - from.z).length()
 		if d < best_d:

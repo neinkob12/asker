@@ -18,7 +18,7 @@ var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 var phys_sources: Array = []
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "litter_park", "bin240", "signal", "sign_round",
-		"sign_triangle", "sign_square", "sign_wide", "stopsign", "glasscont"]
+		"sign_triangle", "sign_square", "sign_wide", "stopsign"]
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
 const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
 var _arc_lamp: ArrayMesh = null
