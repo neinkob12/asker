@@ -194,7 +194,6 @@ func _seek_signs(eye: Vector3) -> void:
 	for id: String in helfer.places:
 		var p: Dictionary = helfer.places[id]
 		var xf: Transform3D = p["xf"]
-		var def: Dictionary = p["def"]
 		if _neon.size() >= B.NEON_MAX or xf.origin.distance_to(eye) > B.NEON_RANGE or not B.NEON_WORDS.has(p["kind"]):
 			continue
 		if HauslebenSystem.luck(id, 71) > B.NEON_SHARE or _neon.any(func(q: Dictionary) -> bool: return q["id"] == id):

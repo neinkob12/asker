@@ -9,7 +9,9 @@ const KINDS := {"win": ["f_"], "balkon": ["b_eisen", "b_stein", "b_beton"], "tue
 
 var ready_ := false
 var count: int:
-	get: return _d.size() / 11
+	get:
+		@warning_ignore("integer_division")
+		return _d.size() / PART
 var _d := PackedFloat32Array()
 var _names := PackedStringArray()
 var _cells := {}                         # Art -> {Vector2i: PackedInt32Array}
