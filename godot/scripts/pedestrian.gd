@@ -1276,6 +1276,7 @@ func walk_path(points: PackedVector3Array, speed := WALK_SPEED) -> void:
 ## (nach Rolle aus `IdleActs`). `with_phone` = aufs Handy schauen.
 func stand_still(with_phone := false) -> void:
 	_clear_act()
+	_leave_seat_now()                  # wer sitzt, stößt an nichts: ohne das sank er später durch den Boden
 	if state == State.AIM or state == State.THREAT:
 		state = State.PAUSE
 	state = State.STAND

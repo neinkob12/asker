@@ -58,7 +58,7 @@ func _run() -> void:
 		if String(a).begins_with("--only="):
 			only = String(a).substr(7)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,crime,wanted,carjack,cheats", "nocustomers": "1", "hour": "12", "new": "1"}
+	main.args = {"systems": "traffic,crime,wanted,carjack,cheats,obstacles", "nocustomers": "1", "hour": "12", "new": "1"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 900:
