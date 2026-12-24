@@ -8,6 +8,8 @@ render_mode cull_back;
 #include "../common.gdshaderinc"
 #include "../material.gdshaderinc"
 #include "../bruch.gdshaderinc"
+#include "../platz.gdshaderinc"
+#include "spiegel.gdshaderinc"
 
 uniform sampler2DArray raum : source_color, filter_linear_mipmap, repeat_disable;             // A = Tiefe / TIEFE
 uniform sampler2DArray auslage : source_color, filter_linear_mipmap, repeat_disable;          // A = 0 leer, sonst 0,25 + 0,75 * Tiefe / VORN
@@ -130,7 +132,7 @@ void fragment() {
 	vec3 r = reflect(vw, normalize(nw + well + vec3(kaputt.zw, 0.0) * 0.6));
 	float f = schlick(0.07, dot(NORMAL, VIEW));
 	float staub = 0.05 * vnoise(UV * vec2(3.0, 9.0)) * vnoise(UV * 1.7) + 0.09 * exp(-max(v_ort.y - 0.72, 0.0) * 9.0);
-	vec3 spiegel = stadt_spiegel(r);
+	vec3 spiegel = platz_spiegel(r, v_ort, 0.5);
 	vec3 bildlicht = farbe * hell * (1.0 - f) + spiegel * f;
 	bildlicht = mix(bildlicht, vec3(0.5, 0.48, 0.44) * dot(probe_horizont, vec3(0.33)), staub * (1.0 - night));
 	if (kaputt.x > 0.5) {

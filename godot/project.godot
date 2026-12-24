@@ -93,6 +93,10 @@ platz_mat_flaeche={
 "type": "sampler2DArray",
 "value": "res://assets/platz/strasse/mat_flaeche.webp"
 }
+platz_rundum={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/rundum.webp"
+}
 platz_spuren={
 "type": "sampler2D",
 "value": "res://assets/platz/strasse/spuren.webp"

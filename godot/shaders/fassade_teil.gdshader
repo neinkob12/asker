@@ -5,6 +5,9 @@ render_mode cull_back;
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "platz.gdshaderinc"
+#include "platz/spiegel.gdshaderinc"
+#include "platz/strasse_mat.gdshaderinc"
 
 uniform float night = 0.0;
 uniform float lit_share = 0.55;
@@ -32,7 +35,7 @@ void fragment() {
 	if (glas > 0.5) {
 		vec3 V = normalize(CAMERA_POSITION_WORLD - v_w);
 		vec3 r = reflect(-V, nw);
-		EMISSION = stadt_spiegel(r) * schlick(0.1, dot(nw, V)) * probe_maske()
+		EMISSION = platz_spiegel(r, v_w, 1.0) * schlick(0.1, dot(nw, V)) * probe_maske()
 				+ vec3(1.0, 0.66, 0.34) * 0.26 * step(v_rnd, lit_share * 0.8) * smoothstep(0.3, 0.7, night);
 		rough = 0.12;
 	} else {
@@ -42,6 +45,24 @@ void fragment() {
 		c *= mix(1.0, 0.86, smoothstep(0.5, 0.95, nw.y));
 		c *= mix(1.0, 0.8, smoothstep(0.5, 0.95, -nw.y));
 		c *= mix(1.0, 0.7, leiste * exp(-max(v_w.y, 0.0) * 4.0) * (0.6 + 0.6 * n));       // Spritzwasser am Sockel
+		float neu = probe_maske() * platz_maske(v_w);
+		if (neu > 0.002) {
+			// Vorzeige-Platz (Auftrag 68): Stuck und Leisten aus gestrichenem Putz, Ruß in Läufen, Taubendreck und Moos oben drauf
+			vec2 q = abs(nw.y) > 0.6 ? v_w.xz : vec2(abs(nw.x) > abs(nw.z) ? v_w.z : v_w.x, -v_w.y);
+			vec2 dx = dFdx(q) / 1.4;
+			vec2 dy = dFdy(q) / 1.4;
+			vec4 t = platz_farbe(q / 1.4, P_PUTZ, dx, dy);
+			vec4 f = platz_flaeche(q / 1.4, P_PUTZ, dx, dy);
+			vec3 a = c * mix(vec3(1.0), t.rgb, 1.3);
+			float lauf = vnoise(vec2(q.x * 7.0, q.y * 0.6)) * 0.6 + vnoise(vec2(q.x * 19.0, q.y * 1.1)) * 0.4;
+			a *= mix(vec3(1.0), vec3(0.55, 0.52, 0.47), smoothstep(0.45, 0.8, lauf) * 0.65);
+			a = mix(a, vec3(0.13, 0.125, 0.1), smoothstep(0.7, 0.97, nw.y) * (0.35 + 0.5 * vnoise(q * 9.0)));
+			a *= mix(1.0, 0.72, smoothstep(0.6, 0.95, -nw.y));
+			c = mix(c, a, neu);
+			rough = mix(rough, clamp(f.z, 0.65, 1.0), neu);
+			vec3 seite = abs(nw.x) > abs(nw.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+			NORMAL = normalize((VIEW_MATRIX * vec4(nw + (abs(nw.y) > 0.6 ? vec3(f.x, 0.0, -f.y) : seite * f.x + vec3(0.0, f.y, 0.0)) * 0.7 * neu, 0.0)).xyz);
+		}
 		c *= 1.0 - wet * 0.16;
 		rough = mix(rough, 0.45, wet * 0.5);
 	}

@@ -2,7 +2,7 @@ extends Node
 ## Vorzeige-Platz, Teil „Straße und Häuser“ (Auftrag 68, docs/platz/strasse.md): hält die Stücke zusammen, jedes in einer eigenen Datei unter
 ## scripts/platz/strasse/ mit `setup(game)`, `apply(on)`, `tick(delta)` und `check()`.
 
-const PIECES := ["res://scripts/platz/strasse/fronten.gd"]
+const PIECES := ["res://scripts/platz/strasse/fronten.gd", "res://scripts/platz/strasse/kleinkram.gd"]
 
 var pieces: Array[Node] = []
 
