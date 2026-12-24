@@ -891,6 +891,9 @@ func _do_cross(delta: float) -> void:
 	var from: Vector3 = cross["from"]
 	var to: Vector3 = cross["to"]
 	cross["t"] = float(cross["t"]) + delta
+	if cross["phase"] != "go" and _flat_dist(global_position, to) > _flat_dist(from, to) + ActorBalance.CROSS_ASTRAY:
+		_leave_cross()                               # versetzt oder weggestoßen: Dieser Übergang ist nicht mehr seiner
+		return
 	match String(cross["phase"]):
 		"go":
 			_do_move(delta, WALK_SPEED * (1.0 - 0.4 * limp))
@@ -1421,6 +1424,11 @@ func _do_stand(delta: float) -> void:
 	if act_pending != "":
 		var pending := act_pending
 		act_pending = ""
+		# Kam er gar nicht an (Weg versperrt, Zeit um, versetzt), glitte er sonst quer durch die Stadt auf den Platz
+		var goal: Vector3 = seat.get("pos", global_position) if pending == "sit" else (lean_wall.get("feet", global_position) if pending == "lean" else global_position)
+		if _flat_dist(goal, global_position) > Balance.ACT_REACHED:
+			_free_seat()
+			pending = "idle"
 		if pending == "sit" and not seat.is_empty():
 			_begin_sit()
 			return

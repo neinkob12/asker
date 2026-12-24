@@ -300,10 +300,10 @@ func can_cross(a: Vector2, b: Vector2, need: float, may_stop: bool) -> int:
 		if room < 0.3:
 			return 0                                   # steht oder fährt gerade darauf
 		var to := mid - v.pos
-		if to.dot(v.dir) < -half - 1.0:
-			continue                                   # schon vorbei
+		if to.dot(v.dir) < -(half * absf(ab.dot(v.dir)) + 1.0) and v.rev_left <= 0.0:
+			continue                                   # schon vorbei (auch wenn er gleich dahinter in der Schlange steht)
 		var dist := maxf(to.length() - half - v.hl, room)
-		if v.speed < 0.4 and v.still > 1.0 and (dist > 1.0 or v.block_kind == "ped"):
+		if v.speed < 0.4 and v.still > 1.0 and not v.siren:
 			best = mini(best, 1)                       # wartet schon (hinter anderen, an einem Übergang)
 			continue
 		if dist > maxf(v.speed, 3.0) * (need + 0.5):

@@ -53,6 +53,7 @@ const CROSS_GIVE_UP := 25.0              # kommt er so lange nicht hinüber, lä
 const CORNER_PACE := 2.6                # wer rennt, nimmt eine Ecke im rechten Winkel höchstens so schnell (m/s) …
 const CORNER_BRAKE := 7.0               # … und bremst davor so stark (m/s²)
 const CROSS_RAIL_PATIENCE := 1.6         # … über die Gleise so viel länger (er sieht ja, warum: die Bahn steht noch da)
+const CROSS_ASTRAY := 5.0               # so weit (m) vom Übergang weg gilt die Querung als abgebrochen
 const CROSS_REST := 7.0                  # Pause (s) nach einer Querung, bis die nächste Gruppe Autos anhalten darf (sonst stünde der Verkehr)
 const YIELD_RANGE := 110.0               # so nah am Betrachter hält der Verkehr für sie (`TrafficSystem.HOLD_RANGE`); weiter weg nur in echte Lücken
 const STROLL_MAX := 2.3                  # wer mit Ziel langsamer geht, schaut am Bordstein auch; Laufende (Polizei, Verfolger) nicht

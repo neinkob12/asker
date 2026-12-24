@@ -152,6 +152,11 @@ fehlerfrei, in früheren Läufen verfehlt, auch vom alten Stand. Auf dem eingech
 
 **Gesehen:** Schäden an Rad, E-Roller und Motorrad als Standbilder, der Aufprall bei 45 km/h als Bildfolge, beides auf leerer Fläche. **Nur gemessen:** Vorbeifahrten, Mofa, Hof, Verkehr. Niemand hat es live gespielt, keine Bildrate, Klang nicht gehört.
 Rechenzeit vorher und nachher gleich (`perf_stress`, ruhig 9,2 und 10,2 ms vorher, 9,9 und 9,6 ms nachher).
+
+**Nachtrag: `check_crossing` (24.12.2026)**
+- Vorher auf `main` drei von drei Läufen rot. Ursachen: Das Ausweichen drängte Schlendernde vom Gehweg auf Fahrbahn und Gleis (an der Inselecke -11 / 95 und an anderen Ecken), und dort blieben sie stehen. Busse und Autos zwischen
+  45 und 90 m Abstand kannten die Leute nicht, konnten sie aber anfahren. Fahrer rechneten nur mit dem Ort, nicht mit dem Weg. Autos und Wartende warteten am Übergang aufeinander.
+- Behoben an der Ursache für die ganze Karte, keine Grenze geändert; neuer Prüfteil `--only=stay`. Beschreibung: `godot/docs/karte.md`, `godot/docs/verkehr.md`.
 ### D. Feuer und Explosionen (Zweig `claude/f66-feuer`)
 
 **Behoben**

@@ -2,7 +2,7 @@ extends SceneTree
 ## Prüft, dass Leute über die Straße kommen (Auftrag 56): Erreichbarkeit je Ort über das ganze Wegenetz, Schlendern bleibt auf dem Gehweg,
 ## Kosten der Wegsuche, ein Beamter holt den Spieler auf der anderen Straßenseite ein, Passanten queren einige Minuten lang heil,
 ## und der Verkehr staut sich dadurch nicht.
-##   godot --headless --path godot --script res://tools/check_crossing.gd      (Teile: -- --only=net,cop,stay,walk; --minutes=4)
+##   godot --headless --path godot --script res://tools/check_crossing.gd      (Teile: -- --only=net,cop,walk,stay; --minutes=4)
 
 const PLACES := [Vector3(0, 0, 0), Vector3(60, 0, 80), Vector3(0, 0, -150), Vector3(-180, 0, 60), Vector3(20, 0, 160), Vector3(300, 0, 50),
 	Vector3(-450, 0, -200), Vector3(520, 0, -180), Vector3(-300, 0, 200), Vector3(250, 0, -300)]
@@ -68,10 +68,10 @@ func _run() -> void:
 		_net()
 	if part("cop"):
 		await _cop()
-	if part("stay"):
-		await _stay()
 	if part("walk"):
 		await _walk()
+	if part("stay"):
+		await _stay()                        # zuletzt: Er stellt Leute auf die Fahrbahn, die Folgen gehören nicht in die Staumessung davor
 	print("%d Prüfungen, %d Fehler" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -226,6 +226,16 @@ func _stay() -> void:
 			time[id] = float(time.get(id, 0.0)) + 0.1 if astray else 0.0
 			worst = maxf(worst, time[id])
 	ok(worst < 2.0, "im Gedränge an der Inselecke bleibt niemand auf Fahrbahn oder Gleis (längstens %.1f s)" % worst)
+	# Wer auf dem Weg zu einer Bank versetzt oder aufgehalten wird, setzt sich nicht aus der Ferne hin
+	var sitter: Node = folk[0]
+	sitter.cross = {}
+	sitter.act = ""
+	sitter.seat = Seats.nearest_free(sitter.global_position + Vector3(120, 0, 0), 200.0)
+	sitter.state = S["STAND"]
+	sitter.act_pending = "sit"
+	var was: Vector3 = sitter.global_position
+	await frames(60)
+	ok(flat(sitter.global_position, was) < 3.0 and sitter.state != S["SIT"], "niemand gleitet durch die Stadt auf eine ferne Bank (%.1f m)" % flat(sitter.global_position, was))
 	main.player.global_position = home
 	await frames(20)
 
