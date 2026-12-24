@@ -612,11 +612,12 @@ func _variety() -> void:
 		worst = maxf(worst, ((tr["contact"] as Dictionary)["k"] as Vector2).length() * 50.0)
 	var least := 99.0
 	for a in 8:
-		for b in range(a + 1, 8):
+		# Aufnahmen gibt es sechs: Dieselbe darf wiederkommen, aber nie zweimal hintereinander
+		for b in range(a + 1, mini(a + 2, 8) if HandBox.enabled() else 8):
 			var d := 0.0
 			for n in 30:
 				d = maxf(d, (ways[a][n]["v"] as Vector3).distance_to(ways[b][n]["v"]))
 			least = minf(least, d)
 	hands.variation = false
-	ok(least > 0.004, "acht Haken: je zwei liegen mindestens %.0f mm auseinander" % (least * 1000.0))
+	ok(least > 0.004, "acht Haken: %s liegen mindestens %.0f mm auseinander" % ["zwei hintereinander" if HandBox.enabled() else "je zwei", least * 1000.0])
 	ok(worst <= 8.0, "und treffen trotzdem (höchstens %.1f %% der Bildhöhe daneben)" % worst)
