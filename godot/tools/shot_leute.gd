@@ -68,9 +68,10 @@ func _initialize() -> void:
 		if who[i] is String:
 			var lk := look                       # ein Aussehen, zu dem diese Person gehört (Farben wie im Spiel)
 			for q in 4000:
-				lk = _look(q + int(o["wurf"]) * 4000, LeuteDaten.who(who[i])["role"])
+				lk = _look(q + int(o["wurf"]) * 4000, String(LeuteDaten.who(who[i])["role"]).get_slice(" ", 0))
 				if LeuteModell.pool_of(lk).has(who[i]) and LeuteModell.pool_of(lk)[hash("leute%d" % int(lk["seed"])) % LeuteModell.pool_of(lk).size()] == who[i]:
 					break
+			p.set_meta("look", lk)
 			LeuteModell.dress(p, who[i], LeuteModell.colors_of(lk, who[i]))
 			if LeuteDaten.who(who[i])["sex"] == "f":
 				p.scale = Vector3.ONE * 0.94

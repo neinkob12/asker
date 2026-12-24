@@ -87,6 +87,8 @@ const PEOPLE := {
 	"p_2": {"body": "m4", "role": "streife", "fest": UNIFORM, "stubble": 0.35},
 	"p_3": {"body": "m2", "role": "streife", "fest": UNIFORM},
 	"p_4": {"body": "m1", "role": "einsatzzug", "fest": UNIFORM, "stubble": 0.45, "eye": 1},
+	"p_5": {"body": "m4", "role": "einsatzzug", "fest": UNIFORM, "stubble": 0.2},
+	"p_6": {"body": "f1", "role": "einsatzzug streife", "fest": UNIFORM, "hair": Color(0.13, 0.09, 0.06), "eye": 4},
 	"r_1": {"body": "m4", "role": "crew_ems", "dye": {"kapuzenjacke": "layer", "shirt": "top", "cargohose": "bottom"}},
 	"r_2": {"body": "f1", "role": "crew_ems", "dye": {"kapuzenjacke": "layer", "shirt": "top", "cargohose": "bottom"}, "eye": 4},
 	"w_1": {"body": "m1", "role": "crew_fire", "dye": {"shirt": "top", "cargohose": "bottom", "zeug": "hat"}, "fest": {"kapuzenjacke": NAVY}, "stubble": 0.5},

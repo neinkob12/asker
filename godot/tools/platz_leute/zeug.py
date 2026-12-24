@@ -547,9 +547,12 @@ class Zeug:
     def coat(self):
         """Kittel: der Schoß unter dem Hemd bis über die Knie, vorn offen, zwei Taschen (oben ist das Hemd selbst der Kittel)."""
         hip = self.J["hips"][1]
-        self.pad(8, 352, self.J["shin.L"][1] + 0.09, hip + 0.09, 0.024, "tuch", 1, 0.004, hang=True, w=self.fall, step=0.045, size=0.8)
+        self.pad(8, 352, self.J["shin.L"][1] + 0.09, hip + 0.09, 0.024, "glatt", 1, 0.004, hang=True, w=self.fall, step=0.045, size=0.8)
         for s in (-1, 1):
-            self.pad(*sorted((s * 30, s * 66)), hip - 0.14, hip + 0.02, 0.031, "tuch", 1, 0.005, hang=True, w=self.fall, size=0.8)
+            self.pad(*sorted((s * 30, s * 66)), hip - 0.14, hip + 0.02, 0.031, "glatt", 1, 0.005, hang=True, w=self.fall, size=0.8)
+        for k in range(len(self.out["col"])):          # Baumwolle, nicht Lack
+            q = self.out["col"][k]
+            q[:, 3] = np.where((q[:, 1] > 0.5) & (q[:, 3] < 0.4), 0.88, q[:, 3])
 
     def felt_hat(self, tint=1):
         """Filzhut mit Krempe und Band, Krone mit Kniff."""

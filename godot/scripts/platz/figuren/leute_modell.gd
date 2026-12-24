@@ -37,6 +37,7 @@ const MUTE := 0.62                # echter Stoff ist blasser als die alten Figur
 static var active := OS.get_cmdline_user_args().has("--leute")     # sonst schaltet nur `scripts/platz/figuren.gd`; `-- --leute` für Prüf- und Bildskripte
 static var _hulls := {}
 static var _pools := {}
+static var _tags := {}
 static var _given := {}              # Seed einer Figur -> Person
 static var _skin: Skin
 static var _tex := {}
@@ -94,7 +95,7 @@ static func joined(id: String) -> Array:
 	out[Mesh.ARRAY_BONES] = PackedInt32Array()
 	out[Mesh.ARRAY_INDEX] = PackedInt32Array()
 	for i in m.get_surface_count():
-		if m.surface_get_name(i) == "hair":
+		if m.surface_get_name(i) in ["hair", "zeug"]:
 			continue
 		var a := m.surface_get_arrays(i)
 		var base: int = out[Mesh.ARRAY_VERTEX].size()
@@ -119,7 +120,9 @@ static func role_of(look: Dictionary) -> String:
 		"officer":
 			return "streife" if String(look.get("hat", "")) != "" else "einsatzzug"
 		"worker":
-			return String(look.get("crew", "worker"))
+			if String(look.get("hat", "")) == "":          # nur die Rettung ist ohne Helm unterwegs; die Feuerwehr trägt dunkle Hosen
+				return "crew_ems"
+			return "crew_fire" if (look["colors"]["bottom"] as Color).is_equal_approx(Color(0.10, 0.12, 0.17)) else "worker"
 		"driver":
 			return "driver"
 		"clerk":
@@ -193,13 +196,13 @@ static func _pool(role: String, sex: String, age: int, shade: int) -> Array:
 	var out := []
 	for id: String in LeuteDaten.PEOPLE:
 		var b: Dictionary = LeuteDaten.who(id)
-		if b["role"] != role:
+		if not String(b["role"]).split(" ").has(role):
 			continue
 		var d := (100 if b["sex"] != sex else 0) + absi(int(b.get("shade", 0)) - shade) * 10
 		if role == "":
 			d += 3 if (int(b.get("age", 1)) == 2) != (age == 2) else 0
 		elif role != "streife":
-			d = d / 100 * 100          # Personal gibt es wenige: Der Hautton entscheidet dort nicht
+			d = 0 if d < 100 else 100          # Personal gibt es wenige: Der Hautton entscheidet dort nicht
 		else:
 			d = 0
 		if d < best:
@@ -397,6 +400,7 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 	model.set_meta("leute", id)
 	sk.set_meta(&"leute", id)
 	model.set_meta("leute_mats", mats.values())
+	_name_tag(model, id)
 	cover(model)
 	for m: ShaderMaterial in mats.values():
 		PersonModel.follow(m)
@@ -406,7 +410,54 @@ static func dress(model: Node, id: String, colors := {}) -> void:
 static func cover(model: Node) -> void:
 	for n: Node in model.find_children("*", "Node3D", true, false):
 		if n.has_meta(COVERED):
-			(n as Node3D).visible = not dressed(model)
+			(n as Node3D).visible = dressed(model) != bool(n.get_meta(COVERED))
+
+
+## Namensschild der Ladenleute: eine kleine Plakette auf der linken Brust, da, wo der Stoff dieser Person liegt (nur aus der Nähe zu sehen).
+static func _name_tag(model: Node, id: String) -> void:
+	var look: Dictionary = model.get_meta("look", {})
+	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if look.is_empty() or ClerkLook.tag_part(look) == "" or sk == null or sk.has_node("Schild"):
+		return
+	if not _tags.has(id):
+		var m := mesh(id, 0)
+		var best := Vector3(0.075, 1.32, 0.0)
+		for i in m.get_surface_count():
+			for p: Vector3 in m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				if absf(p.x - 0.085) < 0.035 and absf(p.y - 1.31) < 0.03 and p.z > best.z:
+					best.z = p.z
+		_tags[id] = best
+	var bone := sk.find_bone("DEF-spine.003")
+	var holder := BoneAttachment3D.new()
+	holder.name = "Schild"
+	holder.bone_name = "DEF-spine.003"
+	holder.set_meta(COVERED, false)
+	sk.add_child(holder)
+	var at := sk.get_bone_global_rest(bone).affine_inverse() * Transform3D(Basis(Vector3.UP, 0.22) * Basis(Vector3.RIGHT, -0.16), _tags[id] + Vector3(0.010, 0, 0.003))
+	var plate := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.062, 0.021, 0.003)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.86, 0.86, 0.84)
+	mat.roughness = 0.4
+	box.material = mat
+	plate.mesh = box
+	plate.transform = at
+	plate.visibility_range_end = 12.0
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(plate)
+	var l := Label3D.new()
+	l.text = look["tag_name"]
+	l.font_size = 48
+	l.outline_size = 0
+	l.pixel_size = 0.00033 if l.text.length() < 7 else 0.00026
+	l.modulate = Color(0.08, 0.09, 0.12)
+	l.shaded = true
+	l.double_sided = false
+	l.visibility_range_end = 4.0
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	l.transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0019))
+	holder.add_child(l)
 
 
 ## Der Schatten hängt an einem eigenen Knoten; die beiden nahen Stufen werfen keinen. Die ferne wirft ihren eigenen.

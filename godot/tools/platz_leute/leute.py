@@ -134,6 +134,8 @@ MORE = {
     "p_3": wer("m2", [CARGO, HEMD, HALB], [("vest",), ("belt",), ("uniform_cap",)], KANTIG, weight=0.52, muscle=0.70),
     "p_4": wer("m1", [CARGO, HEMD, HALB], [("vest",), ("belt",)], BREIT, weight=0.60, muscle=0.75, hair="stoppel"),
     # Rettung, Feuerwehr, Bauhof
+    "p_5": wer("m4", [CARGO, HEMD, HALB], [("vest",), ("belt",)], KANTIG, weight=0.62, muscle=0.72, hair="kurz2", beard=0.0),
+    "p_6": wer("f1", [CARGO, HEMD, HALB], [("vest",), ("belt",)], KANTIG, age=0.58, weight=0.52, muscle=0.62, hair="zopf"),
     "r_1": wer("m4", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "rettung")], SCHMAL, hair="kurz", beard=0.18),
     "r_2": wer("f1", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "rettung")], KANTIG, age=0.60, weight=0.52, hair="zopf"),
     "w_1": wer("m1", [CARGO, SHIRT, KAPUZE, HALB], [("stripes", "feuerwehr"), ("helmet", True, 1)], SCHMAL, muscle=0.70, hair="kurz"),

@@ -339,7 +339,6 @@ static func roll(seed_value: int, role := "civil") -> Dictionary:
 			hair = "short" if not female else "ponytail"
 		grime = rng.randf_range(0.55, 0.9)
 	if crew:
-		look["crew"] = role
 		var fire := role == "crew_fire"
 		hat = "hardhat" if fire else ""
 		hat_c = Color(0.80, 0.82, 0.74)

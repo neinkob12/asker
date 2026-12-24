@@ -209,4 +209,6 @@ static func add_name(model: Node3D, look: Dictionary) -> Label3D:
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.transform = sk.get_bone_global_rest(bone).affine_inverse() * at
 	holder.add_child(l)
+	holder.set_meta(LeuteModell.COVERED, true)          # Auftrag 68: Die realistischen Leute tragen ihr eigenes Schild
+	LeuteModell.cover(model)
 	return l
