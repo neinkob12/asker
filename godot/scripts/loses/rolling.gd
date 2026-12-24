@@ -75,6 +75,9 @@ func step(delta: float) -> void:
 		t.linear_damp = 1.4 if grass and t.get_contact_count() > 0 else 0.12
 		if speed > B.ROLL_MIN and t.get_contact_count() > 0:
 			rollers.append([t.global_position.distance_squared_to(me), t, t.kind, speed, grass])
+		if t.kind in ["ball", "tennis"] and speed > 0.9 and float(t.get_meta("gemeldet", 0.0)) < _clock:
+			t.set_meta("gemeldet", _clock + B.DOG_BALL)
+			get_node("/root/Events").call("send", "ball_rolls", {"ball": t, "kind": t.kind, "pos": t.global_position, "speed": speed})
 		if t.kind == "ball" and speed > 1.2 and speed < 9.0:
 			_maybe_return(t, me)
 		if t.kind in ["can", "cup_empty", "cup"] and not t.has_meta("platt"):

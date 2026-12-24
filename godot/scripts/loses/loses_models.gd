@@ -8,6 +8,25 @@ static var _meshes := {}
 static var _mats := {}
 
 
+static var _ready_made := {}             # Name → fertiges Ladennetz (`null` = gibt es nicht)
+
+
+## Ladenmodell, einmal geholt: `ShopModels` ist mit einer Sperre geschützt, und baut gerade ein Raum im Hintergrund, stünde das Spiel so lange.
+static func shop_mesh(key: String) -> ArrayMesh:
+	if not _ready_made.has(key):
+		_ready_made[key] = ShopModels.dressed(key) if ShopModels.has(key) else null
+	return _ready_made[key]
+
+
+## Alle auf einmal, im Hintergrund: erst sammeln, dann das ganze Verzeichnis tauschen (der Hauptfaden liest es ohne Sperre).
+static func warm_shop(keys: Array) -> void:
+	ShopModels.warm()
+	var all := {}
+	for key: String in keys:
+		all[key] = ShopModels.dressed(key) if ShopModels.has(key) else null
+	_ready_made = all
+
+
 ## Bild zu `view` aus `ThrowList.ITEMS`; `variant` wählt die Farbe (Farbdose).
 static func create(view: String, variant := 0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -17,8 +36,8 @@ static func create(view: String, variant := 0) -> MeshInstance3D:
 	var key := view.get_slice(":", 1)
 	match what:
 		"laden":
-			if ShopModels.has(key):
-				mi.mesh = ShopModels.dressed(key)
+			if shop_mesh(key) != null:
+				mi.mesh = shop_mesh(key)
 		"fund":
 			var fm: GDScript = load("res://scripts/finds/finds_models.gd")
 			fm.call("load_all")

@@ -718,6 +718,13 @@ Liegenden biegen (`scripts/wiese/`, Drücken mit `Halme.press`), Hecken als Käs
 (`check_wiesen`). `Halme.share` und `menge` in `halm.gdshader` immer zusammen ändern. Wind kommt aus dem globalen Shaderwert `wind` (`Wiese.set_wind`). Offen: nur Standbilder gesehen, keine Bildrate.
 Parkbänke (`bench_grid`) und Mülleimer (`litter` silbern, `litter_park` grün) stehen an echten Stellen aus OpenStreetMap und Straßenfotos: `tools/park_benches.py` und danach `tools/litter_bins.py`, **beide nach
 jedem Neubau der Welt und vor `build_wiese.py`**. `WorldBuilder` mischt sie erst beim Laden dazu: Wer Möbel sucht, liest `world.placement`, nie die Datei `placement.json`.
+Auftrag 68 (Godot: Vorzeige-Platz, 24.12.2026, `docs/auftraege/68-godot-vorzeige-platz.md`, `godot/docs/platz.md`): Realistisches Bild im Umkreis von 95 m um den Chlodwigplatz (HDR-Himmel, VoxelGI, 2K-Materialien,
+neue Bäume, Autos, Leute, Fronten), System `platz`, Pausenmenü „Vorzeige-Platz“, `-- --platz=0`. Wo das neue Bild gilt, sagt nur `PlatzLook`. Nach einem Neubau der Welt `tools/build_licht.gd` mit Vulkan laufen lassen. **Der Software-Treiber legt für jede
+Shader-Variante viel Speicher an**: Mit allen Teilen reichen 16 GB nur für ein Bild je Lauf (sofort speichern, `--systems=platz`), Umschalten im laufenden Spiel bricht hier ab. Offen: keine Bildrate, keine Bewegung gesehen.
+Auftrag 69 (Godot: Die Stadt lebt, 24.12.2026, `docs/auftraege/69-godot-stadt-lebt.md`): Systeme `hausleben` (Markisen, Rollgitter, Fenster), `loses` (Papier im Wind, Werfen, Treten), `anprall` (Gegenfahren, Aufräumen), `alltag` (Dinge in
+Händen, Rempeln, Tiere), `betrieb` (Müllabfuhr, Pakete, Baustellen, Himmel), Beschreibung je `godot/docs/<system>.md`, abschalten mit `-- --<system>=0`. **Ein Ding, das brechen kann, steht in `BREAK` (`obstacles_balance.gd`) und als „brechen“ in
+`throw_list.gd`**, sonst wird `check_loses` rot. Wer Passanten für sich nutzt, fragt vorher, ob sie frei sind (`is_free` in `alltag`, Marke `reserve`). Weltbau: nach `build_shops.py` auch `build_markisen.py`, nach `build_facades.py` auch
+`build_haustueren.py`. Tiere haben keinen Treffkörper, Kinder gibt es nicht als Figuren. Offen: Klang nicht gehört, keine Bildrate.
 
 ## Architektur in Kürze
 

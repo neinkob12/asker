@@ -184,11 +184,25 @@ func _offer(me: Vector3) -> void:
 		if _met.size() > 80:
 			_met.clear()
 		_reach(p.global_position)
-		if _rng.randf() < B.FLYER_TAKE:
+		if _hand_free(p) and _rng.randf() < B.FLYER_TAKE:
 			hand_to(p)
 		else:
 			refused += 1
 		return
+
+
+## Wer schon etwas in der Haupthand hat (Becher, Eis, Tüte, Leine, Telefon), greift nicht auch noch nach einem Flyer.
+func _hand_free(p: Pedestrian) -> bool:
+	if p.walk_call or String(p.layers.arm_want["main"]) != "" or String(p.look.get("carry", "")) == "coffee":
+		return false
+	var systems: Variant = _sys.get("game").get("systems")
+	var daily: Variant = (systems as Dictionary).get("alltag") if systems is Dictionary else null
+	var carry: Variant = (daily.get("parts") as Dictionary).get("carry") if daily != null else null
+	if carry != null:
+		for it: Dictionary in carry.call("items_of", p):
+			if String(it["side"]) in ["both", "R" if p.main_right else "L"]:
+				return false
+	return true
 
 
 func _reach(to: Vector3) -> void:
@@ -222,6 +236,9 @@ func _tick_carry(delta: float) -> void:
 		var p := instance_from_id(int(c["id"])) as Pedestrian
 		var at := c["node"] as Node3D if is_instance_valid(c["node"]) else null
 		if p == null or at == null:
+			if p != null:
+				p.layers.set_arm("main", "")
+			_drop_hand(at)
 			_carry.remove_at(i)
 			continue
 		if float(c["left"]) > 0.0 and p.on_feet() and p.state != Pedestrian.State.FLEE:
