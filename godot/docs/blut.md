@@ -79,6 +79,8 @@ Wunsch des Spielers: mehr Fußspuren, Schmierer und Flecken beim Durchlaufen, me
 - **Schleifspur:** Rutscht ein blutender Körper über den Boden, zieht er eine breite Bahn (`_drag`).
 - **Schrot** (`Gore.blast`, gerufen von `Armory.try_fire` einmal je getroffener Figur): Sprühstoß und Nebel, Fächer am Boden in Schussrichtung, über 30 Tropfen, großer Schwall mit Nebenspritzern an Wand oder Auto. Die Stärke ist der Anteil der Kugeln, die getroffen haben; unter 30 % bleibt es bei gewöhnlichen Spritzern.
 
+![Schrot und Gang durch die Lache, Tag und Nacht](bilder/blutspuren.jpg)
+
 ## Trefferreaktionen (`scripts/pedestrian.gd`, kleine Eingriffe)
 
 | Treffer | Folge |
