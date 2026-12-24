@@ -131,7 +131,7 @@ static func wash_mesh() -> ArrayMesh:
 			return Vector3(float(k[0]) + u * w, -down, line)
 		for y in ny:
 			for x in nx:
-				if k[3] == 2 and y > 1 and x == nx / 2 and y >= 2:
+				if k[3] == 2 and y > 1 and x == nx >> 1 and y >= 2:
 					continue                   # der Schlitz selbst
 				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 					st.set_color(Color(float(y + c.y) / ny, (n + 1) / 8.0, 0))
@@ -215,7 +215,7 @@ func _spread(me: Vector3, hour: float) -> void:
 		stats[kind] = list.size()
 		for i in list.size():
 			var w: Array = list[i][0]
-			var h: int = int(list[i][1]) / 10007
+			var h: int = int(float(list[i][1]) / 10007.0)
 			var across := (w[1] as Vector3).normalized()
 			var out := Vector3(-across.z, 0, across.x)
 			out = Vector3(sin(atan2(-across.z, across.x)), 0, cos(atan2(-across.z, across.x)))

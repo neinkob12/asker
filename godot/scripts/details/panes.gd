@@ -569,7 +569,7 @@ func _push() -> void:
 		list.append(Vector4(p["hw"], p["hh"], p["seed"], a[2]))
 		list.append(Vector4(a[0], a[1], b[0], b[1]))
 		list.append(Vector4(e[0], e[1], b[2], e[2]))
-	var n := list.size() / 4
+	var n := list.size() >> 2
 	if not _dirty and n == _shown:
 		return
 	_shown = n

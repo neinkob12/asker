@@ -137,7 +137,7 @@ func _two(w: Node3D, vel: Vector3) -> void:
 	for i in 2:
 		var z := (-0.55 if i == 0 else 0.55)
 		var right := w.global_basis.x
-		_wheel(w.get_instance_id() * 8 + i, w.global_position + w.global_basis.z * z, right * (1.0 if (Engine.get_physics_frames() / 8) % 2 == 0 else -1.0), vel, 0.06, i == 0)
+		_wheel(w.get_instance_id() * 8 + i, w.global_position + w.global_basis.z * z, right * (1.0 if (Engine.get_physics_frames() % 16) < 8 else -1.0), vel, 0.06, i == 0)
 
 
 func _traffic(body: Node3D, v: Object) -> void:
@@ -204,8 +204,8 @@ func _add_track(mid: Vector3, d: Vector3, width: float, wet: float) -> void:
 		return
 	var z := d.normalized()
 	var x := Vector3(z.z, 0, -z.x)
-	var len := d.length()
-	_tracks.set_instance_transform(_next, Transform3D(Basis(x * width, Vector3.UP, z * (len + 0.02)), Vector3(mid.x, mid.y + 0.024, mid.z)))
+	var long := d.length()
+	_tracks.set_instance_transform(_next, Transform3D(Basis(x * width, Vector3.UP, z * (long + 0.02)), Vector3(mid.x, mid.y + 0.024, mid.z)))
 	_life[_next] = wet
 	_tracks.set_instance_custom_data(_next, Color(wet, 0, 0, 0))
 	_next = (_next + 1) % B.TRACKS_MAX

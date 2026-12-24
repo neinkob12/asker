@@ -180,7 +180,7 @@ func _seen(at: Vector3) -> bool:
 	return cam != null and cam.global_position.distance_to(at) < B.FAR
 
 
-func _burst(key: String, at: Vector3, dir: Vector3, spread: float, v0: float, v1: float, life: float, box := Vector3.ZERO, scale := 1.0) -> void:
+func _burst(key: String, at: Vector3, dir: Vector3, spread: float, v0: float, v1: float, life: float, box := Vector3.ZERO, grow := 1.0) -> void:
 	var p := _take(key)
 	p.global_position = at
 	p.direction = dir
@@ -191,11 +191,11 @@ func _burst(key: String, at: Vector3, dir: Vector3, spread: float, v0: float, v1
 	p.gravity = Vector3(0, -9.8, 0) if key not in ["mist", "haze"] else Vector3(0, -2.2, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX if box != Vector3.ZERO else CPUParticles3D.EMISSION_SHAPE_POINT
 	p.emission_box_extents = box
-	p.scale_amount_min = 0.55 * scale
-	p.scale_amount_max = 1.25 * scale
+	p.scale_amount_min = 0.55 * grow
+	p.scale_amount_max = 1.25 * grow
 	if key in ["mist", "haze"]:
-		p.scale_amount_min = 0.7 * scale
-		p.scale_amount_max = 1.6 * scale
+		p.scale_amount_min = 0.7 * grow
+		p.scale_amount_max = 1.6 * grow
 	p.restart()
 
 

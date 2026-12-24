@@ -16,7 +16,6 @@ var _rain := 0.0
 var _wet := 0.0
 var _scan := 0.0
 var _near: Array = []                    # Vehicle in der Nähe
-var _on := {}                            # Netz → wischt gerade
 var stats := {"wiping": 0}
 
 

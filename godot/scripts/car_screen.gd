@@ -134,7 +134,7 @@ static func _with_wipers(arr: Array, f: Dictionary) -> Array:
 	for t in range(0, idx.size(), 3):
 		if out_of.has(_root(parent, weld[idx[t]])):
 			left.append_array([idx[t], idx[t + 1], idx[t + 2]])
-	f["taken"] = (idx.size() - left.size()) / 3
+	f["taken"] = int((idx.size() - left.size()) / 3.0)
 	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var cs := PackedColorArray()
 	if arr[Mesh.ARRAY_COLOR] != null:

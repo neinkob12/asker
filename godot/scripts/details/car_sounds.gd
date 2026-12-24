@@ -10,7 +10,7 @@ static var _live: Array = []
 
 static func play(host: Node, file: String, at: Vector3, volume_db := 0.0, reach := 45.0, pitch := 1.0) -> void:
 	var path := file if file.begins_with("res://") else DIR + file + ".wav"
-	_live = _live.filter(func(p: Variant) -> bool: return is_instance_valid(p))
+	_live = _live.filter(func(old: Variant) -> bool: return is_instance_valid(old))
 	if _live.size() >= MAX or not host.is_inside_tree() or not ResourceLoader.exists(path):
 		return
 	var p := AudioStreamPlayer3D.new()

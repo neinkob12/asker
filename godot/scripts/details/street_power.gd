@@ -89,9 +89,9 @@ func _on_fired(d: Dictionary) -> void:
 	var best := {}
 	var best_t := INF
 	for p: Dictionary in lanterns(from, B.LAMP_RANGE):
-		var head: Vector3 = (p["xf"] as Transform3D) * WorldBuilder.LAMP_HEAD
-		var t := (head - from).dot(dir)
-		if t > 0.5 and t < best_t and (from + dir * t).distance_to(head) < B.LAMP_AIM:
+		var lamp: Vector3 = (p["xf"] as Transform3D) * WorldBuilder.LAMP_HEAD
+		var t := (lamp - from).dot(dir)
+		if t > 0.5 and t < best_t and (from + dir * t).distance_to(lamp) < B.LAMP_AIM:
 			best = p
 			best_t = t
 	if best.is_empty():
