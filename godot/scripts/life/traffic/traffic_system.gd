@@ -409,7 +409,7 @@ func _bodies_allowed(me: Vector2) -> Dictionary:
 		var d := v.pos.distance_to(me)
 		var has_body: bool = v.node != null and is_instance_valid(v.node)
 		var radius := ActorBalance.TRAFFIC_BODY_RADIUS + (ActorBalance.TRAFFIC_BODY_HYST if has_body else 0.0)
-		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency():
+		if d <= radius or held_drivers.has(v.id) or v.state == "wreck" or _hazard_until.has(v) or v.is_emergency() or v.alarm:
 			out[v] = true
 		else:
 			order.append([d, v])
@@ -487,6 +487,78 @@ func brake_hit(v: TrafficVeh, hold := 6.0, honk := true, decel := 8.5) -> void:
 		_honk(v)
 
 
+## Gefahr im Bus (Auftrag 67, `traffic_bus_alarm.gd`): zügig bremsen, auch auf der Strecke die Türen auf. Lebt der Fahrer, geht es nach
+## `BUS_ALARM_WAIT` Sekunden weiter; ein herrenloser Bus rollt aus und bleibt liegen. Jeder weitere Schuss verlängert das Warten.
+func bus_alarm(v: TrafficVeh) -> void:
+	if not enabled or v == null or not sim.vehicles.has(v):
+		return
+	v.alarm = true
+	v.hazard = true
+	_hazard_until.erase(v)                   # der Warnblinker gehört jetzt dem Alarm
+	if v.state == "wreck":
+		return
+	if v.speed > 0.3:
+		v.halt = B.BUS_ROLL_OUT if v.no_driver else maxf(v.halt, B.BRAKE_BUS)
+		v.halt_hold = B.BUS_ALARM_WAIT
+	elif v.no_driver:
+		sim.wreck(v)
+	elif v.state == "dwell":
+		v.dwell = maxf(v.dwell, B.BUS_ALARM_WAIT)
+	else:
+		hit_stop(v, B.BUS_ALARM_WAIT, false)
+		_hazard_until.erase(v)
+
+
+## Der Fahrer lässt den Bus stehen und rennt durch die vordere Tür hinaus (verletzt, Auftrag 67).
+func bus_driver_leaves(body: TrafficBody, from: Vector3) -> void:
+	var t: Node3D = body.transit
+	var state: Dictionary = (t.driver_state as Dictionary).duplicate()
+	if t.riders == null or not t.riders.send_out(t.driver_seed(), t.driver_seat(), state):
+		bus_pax.fled(t.driver_seed(), _bus_front_door(body), from)
+	t.leave_driver()
+	body.veh.no_driver = true
+	stats["driver_out"] += 1
+	bus_alarm(body.veh)
+
+
+## Der Spieler setzt sich ans Steuer (Auftrag 67). Der begehbare Wagen zieht mit allem, was darin ist, in ein fahrbares Auto um
+## (`bus_vehicle.gd`), aus dem Verkehr verschwindet der Bus. Sitzt noch jemand am Steuer, wird er herausgezogen und steht draußen: ob er
+## flieht oder sich wehrt, entscheidet der Autoraub (`traffic_driver_out`).
+func take_bus(body: TrafficBody) -> Node3D:
+	var v := body.veh
+	if v == null or not sim.vehicles.has(v) or body.transit == null:
+		return null
+	var xf := body.global_transform
+	var cabin: Node3D = body.transit
+	var info := {"model": v.model, "paint": v.paint, "transform": xf, "kind": v.kind, "velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed}
+	if cabin.has_driver():
+		_driver_out(v, false, xf)
+	var pl: Node = game.get("player")
+	if pl != null and pl.get("ride") != null:
+		pl.get("ride").leave(false)
+	var gone: Array[RID] = [body.get_rid()]
+	body.collision_layer = 0
+	body.alarm.queue_free()
+	body.alarm = null
+	body.transit = null
+	held_drivers.erase(v.id)
+	bodies.erase(v.id)
+	v.node = null
+	sim.remove_vehicle(v, "hijack")
+	var bus: Node3D = game.spawn_vehicle(v.model, v.paint, xf, info["velocity"], gone, cabin)
+	body.queue_free()
+	bus.set_meta("stolen_from", "traffic")
+	stats["bus_taken"] = int(stats.get("bus_taken", 0)) + 1
+	game.enter_vehicle(bus)
+	Events.send("vehicle_entered", {"vehicle": bus, "source": "traffic", "first_time": true, "info": info})
+	return bus
+
+
+## Punkt auf der Straße neben der vorderen Tür.
+func _bus_front_door(body: TrafficBody) -> Vector3:
+	return body.global_transform * Vector3(body.veh.hw + 0.8, 0.1, _bus_door_z(body, 0))
+
+
 func _release_hazards() -> void:
 	for v in _hazard_until.keys():
 		if sim.time >= float(_hazard_until[v]):
@@ -557,7 +629,7 @@ func _check_contacts() -> void:
 	var impact: Node = get_tree().get_first_node_in_group("impact_player") if is_inside_tree() else null
 	var down: bool = impact != null and impact.player_is_down()
 	for v: TrafficVeh in sim.vehicles.duplicate():
-		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > 100.0:
+		if v.speed < HIT_SPEED or v.pos.distance_squared_to(me) > maxf(100.0, pow(v.hl + 4.0, 2.0)):
 			continue
 		if down and v.halt > 0.0:
 			continue                             # der ihn gerade getroffen hat, bremst schon: kein zweiter Treffer
@@ -618,7 +690,7 @@ func _check_rams(cv: Node3D) -> void:
 	pd = pd.normalized()
 	var pp := Vector2(cv.global_position.x, cv.global_position.z)
 	for v: TrafficVeh in sim.vehicles:
-		if v.state == "wreck" or v.pos.distance_squared_to(pp) > 100.0:
+		if v.state == "wreck" or v.pos.distance_squared_to(pp) > maxf(100.0, pow(v.hl + size.z * 0.5 + 3.0, 2.0)):
 			continue
 		# Räder und Roller schon kurz vor der Berührung und auch im Schritttempo (Auftrag 65): Ihr Kasten hielte das Auto sonst fest
 		var light: bool = v.kind in B.TWO_WHEELERS
@@ -708,6 +780,8 @@ func burn_out(body: TrafficBody) -> Dictionary:
 		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw, "hail": v.hail,
 		"velocity": Vector3(v.dir.x, 0.0, v.dir.y) * v.speed,
 	}
+	if v.kind == "bus" and body.transit != null and body.transit.riders != null:
+		empty_bus(body, body.global_position)        # wer noch drin ist, kommt im letzten Moment hinaus (Auftrag 67)
 	held_drivers.erase(v.id)
 	bodies.erase(v.id)
 	v.node = null
@@ -724,6 +798,16 @@ func evacuate(body: TrafficBody, count: int, from: Vector3) -> Array:
 	if v == null or not sim.vehicles.has(v):
 		return out
 	var held := held_drivers.has(v.id)
+	if v.kind == "bus" and body.transit != null and body.transit.riders != null and body.transit.riders.active:
+		# Die Leute darin rennen selbst durch die Türen (Auftrag 67), der Fahrer auch
+		for r: Dictionary in body.transit.riders.recs:
+			if r["mode"] != "dead":
+				out.append(r)
+		if body.transit.has_driver():
+			out.append(body.transit.driver_state)
+			body.alarm.flee_driver()
+		body.alarm.alarm(from)
+		return out
 	sim.wreck(v)
 	var xf := body.global_transform
 	for i in count:
@@ -744,6 +828,20 @@ func evacuate(body: TrafficBody, count: int, from: Vector3) -> Array:
 		ped.flee_min = 45.0
 		ped.call("_begin_flee")
 	return out
+
+
+## Wer noch lebend im Bus ist, steht draußen neben den Türen und flieht (der Wagen verschwindet gleich aus dem Verkehr).
+func empty_bus(body: TrafficBody, from: Vector3) -> void:
+	var t: Node3D = body.transit
+	var seeds: Array = []
+	for r: Dictionary in t.riders.recs:
+		if r["mode"] != "dead":
+			seeds.append(r["seed"])
+	if t.has_driver():
+		seeds.append(t.driver_seed())
+		t.leave_driver()
+	for i in seeds.size():
+		bus_pax.fled(int(seeds[i]), body.global_transform * Vector3(body.veh.hw + 0.8 + 0.6 * floorf(i / 3.0), 0.1, _bus_door_z(body, i)), from)
 
 
 ## Ein Rad oder Roller verlässt den Verkehr, weil sein Fahrer abgeworfen wurde (Auftrag 55, `riders`): raus aus der Rechnung
@@ -772,14 +870,14 @@ func _xf_of(v: TrafficVeh) -> Transform3D:
 
 
 ## Ein neuer Passant als Fahrer an der Tür (ohne Verhalten; das entscheidet der Aufrufer).
-func _spawn_driver(v: TrafficVeh, door: Vector3) -> Pedestrian:
+func _spawn_driver(v: TrafficVeh, door: Vector3, seed_value := -1) -> Pedestrian:
 	var peds_node: Node = game.get("peds")
 	if peds_node == null:
 		return null
 	var driver := Pedestrian.new()
 	driver.name = "Fahrer%d" % v.id
 	peds_node.add_child(driver)
-	driver.setup(v.seed_value ^ 0x5bd1e995)
+	driver.setup(v.seed_value ^ 0x5bd1e995 if seed_value < 0 else seed_value)
 	driver.global_position = door
 	return driver
 
@@ -791,8 +889,19 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 	if xf == Transform3D.IDENTITY:
 		xf = _xf_of(v)
 	var door := _door_of(v, xf)
-	if game.get("peds") == null:
-		return
+	if game.get("peds") == null or v.no_driver:
+		return                                     # tot oder längst geflohen (Bus, Auftrag 67)
+	var seed_value: int = v.seed_value ^ 0x5bd1e995
+	if v.kind == "bus":
+		# Er kommt aus der vorderen Tür, und es ist der, der eben noch am Steuer saß
+		v.no_driver = true
+		var bus := v.node as TrafficBody
+		if bus != null and is_instance_valid(bus) and bus.transit != null:
+			door = _bus_front_door(bus)
+			seed_value = bus.transit.driver_seed()
+			bus.transit.leave_driver()
+			if rammed and bus.alarm != null:
+				bus.alarm.alarm(xf.origin - xf.basis.z * v.hl)
 	var driver: Pedestrian = null
 	var was_held := false
 	var kept: Variant = held_drivers.get(v.id)
@@ -807,7 +916,7 @@ func _driver_out(v: TrafficVeh, rammed: bool, xf := Transform3D.IDENTITY) -> voi
 		driver = kept as Pedestrian
 		was_held = true
 	else:
-		driver = _spawn_driver(v, door)
+		driver = _spawn_driver(v, door, seed_value)
 		_carry_wounds(driver, hurt)
 		stats["driver_out"] += 1
 	held_drivers.erase(v.id)
@@ -1292,7 +1401,7 @@ func _follow_engines() -> void:
 
 
 ## Türklang eines Busses (Auftrag 56): „Ding-dong“ beim Öffnen, Piepen beim Schließen; nur nahe am Betrachter.
-func door_sound(body: TrafficBody, opening: bool) -> void:
+func door_sound(body: Node3D, opening: bool) -> void:
 	if _door_player == null:
 		return
 	var me := _viewer()

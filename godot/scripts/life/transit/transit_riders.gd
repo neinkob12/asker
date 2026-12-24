@@ -387,6 +387,24 @@ func _tick_fear(delta: float) -> void:
 			_run_out(r)
 
 
+## Noch jemand rennt aus dem Wagen: der Fahrer von seinem Platz `lp` aus. false, wenn es hier gerade keine Figuren gibt.
+func send_out(seed_value: int, lp: Vector3, state: Dictionary) -> bool:
+	if not active:
+		return false
+	fear = maxf(fear, FEAR_TIME * 0.5)
+	var rec := {"seed": seed_value, "spot": -1, "mode": "out", "fig": null, "ap": null, "lp": lp, "yaw": PI, "path": [], "done": Callable(), "door": -1,
+		"lean": 0.0, "k": 1.0, "state": state}
+	recs.append(rec)
+	_run_out(rec)
+	_make_figure(rec)
+	return true
+
+
+## Lebende an Bord.
+func living() -> int:
+	return recs.size() - dead_count()
+
+
 func _run_out(r: Dictionary) -> void:
 	var lp: Vector3 = r["lp"]
 	var fl: float = v.lay["floor"]

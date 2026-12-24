@@ -1067,6 +1067,9 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			return
 		v.halt = 0.0
 		v.speed = 0.0
+		if v.no_driver:                      # ausgerollt, niemand fährt ihn weiter (Auftrag 67)
+			wreck(v)
+			return
 		if v.state == "drive":
 			v.state = "dwell"
 			v.dwell = v.halt_hold
@@ -1081,6 +1084,9 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 			v.dwell -= dt
 		if v.dwell <= 0.0:
 			v.state = "drive"
+			if v.alarm:                          # die Angst ist vorbei, der Fahrer fährt weiter (Auftrag 67)
+				v.alarm = false
+				v.hazard = false
 			if v.hail_stop >= 0.0:
 				v.hail_stop = -1.0               # Fahrdienst: Gast ist drin oder draußen, weiter
 				v.hazard = false
@@ -1430,7 +1436,7 @@ func _react_to_horn(v: TrafficVeh, dt: float) -> void:
 		v.wait += B.YIELD_PATIENCE                # wartet an der Kreuzung: er traut sich früher
 	if v.held_up > 0.0:
 		v.held_up = maxf(v.held_up, B.PASS_WAIT)  # steht hinter etwas: gleich daran vorbei
-	if v.state == "dwell" and v.dwell_total <= 0.0:
+	if v.state == "dwell" and v.dwell_total <= 0.0 and not v.alarm:
 		v.dwell = minf(v.dwell, 0.5)              # steht nach einem Schreck (`hit_stop`), nicht an der Haltestelle
 
 
@@ -1949,7 +1955,7 @@ func _cleanup() -> void:
 	for v: TrafficVeh in list:
 		var far := v.pos.distance_to(viewer) > B.VISIBLE_RADIUS and not (seen_fn.is_valid() and bool(seen_fn.call(v.pos)))
 		if v.state == "wreck":
-			if v.wreck_age > B.WRECK_REMOVE and far:
+			if v.wreck_age > B.WRECK_REMOVE and far and not v.ride_lock and not v.ride_hold:      # der Spieler ist noch darin (Auftrag 67)
 				stats["removed_wreck"] += 1
 				remove_vehicle(v, "wreck")
 			continue

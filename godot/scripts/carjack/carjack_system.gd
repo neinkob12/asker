@@ -85,6 +85,8 @@ func _alive(p: Variant) -> bool:
 
 ## Tür des Fahrers an einem fahrbaren Auto (Weltpunkt, links vorn, knapp neben dem Wagen).
 func door_of(car: Node3D) -> Vector3:
+	if car.has_method("driver_door"):
+		return car.call("driver_door")                  # Bus: vorn rechts (Auftrag 67)
 	var size: Vector3 = car.get("size") if car.get("size") != null else Vector3(1.9, 1.4, 4.4)
 	return car.global_transform * Vector3(-(size.x * 0.5 + 0.55), 0.0, -size.z * 0.08)
 

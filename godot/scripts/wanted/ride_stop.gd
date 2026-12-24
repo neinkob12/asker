@@ -228,7 +228,8 @@ func _physics_process(delta: float) -> void:
 		GameState.toast.emit("Sie haben den Wagen verloren.", "good")
 	else:
 		w.last_known = _stop_place()
-	if knows and phase == "" and _clock >= _retry_at and _clock - _force_at < 0.5:
+	# Im eigenen, geklauten Bus gibt es niemanden, der für die Polizei anhält (`vehicle` leer, Auftrag 67)
+	if knows and phase == "" and ride.vehicle.vehicle != null and _clock >= _retry_at and _clock - _force_at < 0.5:
 		_begin()
 	_tick_blocked(delta)
 
@@ -258,7 +259,7 @@ func _begin() -> void:
 
 func _held() -> bool:
 	var veh: Object = _v.vehicle
-	return _v.door > 0.9 and (veh.state == "dwell" or bool(veh.get("hand")) and _v.speed < 0.1)       # oder nach einer Notbremsung (Auftrag 67)
+	return _v.door > 0.9 and (veh.state in ["dwell", "wreck"] or bool(veh.get("hand")) and _v.speed < 0.1)       # oder nach einer Notbremsung, "wreck": herrenloser Bus (Auftrag 67)
 
 
 ## Hält den Wagen an und offen. Der Bus bekommt einen Halt außer der Reihe, die Bahn bleibt am Bahnsteig stehen.
