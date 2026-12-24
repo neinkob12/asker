@@ -7,7 +7,7 @@ und Material nach dem Ausziehen mit dem Stand davor.
 
 | | |
 | --- | --- |
-| Zwölf Leute am Platz, neues Licht | ![Gruppe](bilder/leute_neues_licht.jpg) |
+| Zwölf Leute am Platz mit neuem Licht und neuer Straße | ![Gruppe](bilder/leute_neues_licht.jpg) |
 | Uniformen am Platz, neues Licht | ![Uniformen](bilder/leute_uniformen.jpg) |
 | Gesichter | ![neu](bilder/gesichter_neu.jpg) |
 | Mimik: ruhig, bewusstlos, froh, wütend, erschrocken, Schmerz | ![Mimik](bilder/leute_mimik.jpg) |

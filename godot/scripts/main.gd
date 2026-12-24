@@ -68,6 +68,11 @@ const SYSTEMS := [
 	["climb", "res://scripts/climb/climb_system.gd"],              # Klettern: drüberschwingen, hochdrücken, hochziehen (Leertaste vor einem Hindernis)
 	["details", "res://scripts/details/details_system.gd"],        # Brechende Scheiben, Bremsspuren, Wasser, Fontänen, Strom (Auftrag 67)
 	["messfahrt", "res://scripts/messfahrt/messfahrt_system.gd"],  # Messfahrt im Pausenmenü: Bildrate auf dem eigenen Rechner messen (Auftrag 67)
+	["hausleben", "res://scripts/hausleben/hausleben_system.gd"],        # Läden und Fenster haben einen Tag: Markisen, Rollgitter, Licht, Balkone (Auftrag 69)
+	["loses", "res://scripts/loses/loses_system.gd"],                # Papier im Wind, Flyer, Werfen, Treten, Rollen (Auftrag 69)
+	["anprall", "res://scripts/anprall/anprall_system.gd"],            # Gegenfahren: jedes Ding antwortet, danach wird aufgeräumt (Auftrag 69)
+	["alltag", "res://scripts/alltag/alltag_system.gd"],              # Was Leute und Tiere nebenbei tun (Auftrag 69)
+	["betrieb", "res://scripts/betrieb/betrieb_system.gd"],            # Müllabfuhr, Paketbote, Baustelle, Himmel, Stadtklang (Auftrag 69)
 	["platz", "res://scripts/platz/platz_system.gd"],              # Vorzeige-Platz: neues Bild am Chlodwigplatz, Schalter im Pausenmenü (Auftrag 68)
 	["saves", "res://scripts/saves/saves_system.gd"],              # Spielstände: Laden im Spiel, Ladeseite, Hauptmenü, Autos und Wetter (Auftrag 56); immer zuletzt
 ]

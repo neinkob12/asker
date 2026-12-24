@@ -9,6 +9,9 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
 #include "bruch.gdshaderinc"
+#include "platz.gdshaderinc"
+#include "platz/spiegel.gdshaderinc"
+#include "platz/wand.gdshaderinc"            // Auftrag 68, nur im Kreis um den Platz
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform float lit_share : hint_range(0.0, 1.0) = 0.55;
@@ -562,6 +565,7 @@ void fragment() {
 	alter = 0.1 + 0.8 * alter * alter;
 	if (frei > 0.01) {
 		vec2 neig = relief;
+		vec3 wand_roh = albedo;
 		if (ziegel && probe < 0.5) {
 			vec2 bq = vec2(u / 0.25, v / 0.083);
 			bq.x += 0.5 * mod(floor(bq.y), 2.0);
@@ -601,6 +605,17 @@ void fragment() {
 			albedo = mix(albedo, albedo * c, probe * frei);
 			rough = mix(rough, clamp(s.z, 0.6, 1.0), probe * frei);
 		}
+		float neu = probe * platz_maske(v_w);
+		if (neu > 0.002) {
+			vec3 a3 = wand_roh;
+			float r3 = rough;
+			vec2 n3b = relief;
+			platz_wand(vec2(u, v), seed, ziegel, kind == 3.0, alter, top, px, a3, r3, n3b);
+			a3 *= mix(1.0, 0.6, clamp(fahnen, 0.0, 1.0) * (0.4 + 0.6 * alter));
+			albedo = mix(albedo, a3, neu * frei);
+			rough = mix(rough, r3, neu * frei);
+			neig = mix(neig, n3b, neu);
+		}
 		float spritz = exp(-v * 1.6) * (0.5 + 0.7 * vnoise(vec2(u * 2.2, v * 3.0) + shift));
 		albedo *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), clamp(spritz, 0.0, 1.0) * 0.7 * frei);
 		// Verdeckung unter dem Traufgesims
@@ -619,7 +634,7 @@ void fragment() {
 		vec3 rr = reflect(-V, normalize(v_n + schief));
 		float nah = mix(0.6, 1.0, AO);
 		if (probe > 0.002) {
-			emit += stadt_spiegel(rr) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
+			emit += platz_spiegel(rr, v_w, 0.0) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
 		}
 	}
 	emit += mix(probe_horizont * 0.6 + 0.08, vec3(0.1, 0.09, 0.08), probe_nacht) * kaputt.y;
