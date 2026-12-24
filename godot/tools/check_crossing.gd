@@ -236,6 +236,29 @@ func _stay() -> void:
 	var was: Vector3 = sitter.global_position
 	await frames(60)
 	ok(flat(sitter.global_position, was) < 3.0 and sitter.state != S["SIT"], "niemand gleitet durch die Stadt auf eine ferne Bank (%.1f m)" % flat(sitter.global_position, was))
+	# Wer frontal gegen etwas läuft, das dem Wegenetz fehlt, geht daran entlang vorbei
+	var walker: Node = folk[1]
+	var block := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.4, 1.2, 1.8)
+	shape.shape = box
+	block.add_child(shape)
+	main.add_child(block)
+	block.global_position = Vector3(6.4, 0.7, 69.75)
+	walker.cross = {}
+	walker.act = ""
+	walker.act_pending = ""
+	walker.global_position = Vector3(5.4, 0.15, 69.6)
+	walker.state = S["WANDER"]
+	walker.wander_time = 0.0
+	walker.agent.target_position = Vector3(12.5, 0.3, 70.6)
+	var past := false
+	for i in 540:
+		await physics_frame
+		past = past or walker.global_position.x > 7.2
+	ok(past, "um ein Hindernis, das das Wegenetz nicht kennt, geht man herum (steht bei %s)" % walker.global_position.snapped(Vector3.ONE * 0.1))
+	block.queue_free()
 	main.player.global_position = home
 	await frames(20)
 

@@ -298,7 +298,10 @@ func can_cross(a: Vector2, b: Vector2, need: float, may_stop: bool) -> int:
 			continue
 		var room := TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw + 0.3, mid, ab, half, 1.0)
 		if room < 0.3:
-			return 0                                   # steht oder fährt gerade darauf
+			# Er steht oder fährt gerade darauf. Ragt ein Wartender nur knapp heran (ein Bus hält 1 m davor), ist noch Platz zum Gehen:
+			# Sonst wartete er auf den Fußgänger und der Fußgänger auf ihn
+			if v.speed > 0.2 or v.still < 1.0 or v.siren or TrafficSim.obb_gap(v.pos, v.dir, v.hl, v.hw, mid, ab, half, 0.45) < 0.1:
+				return 0
 		var to := mid - v.pos
 		if to.dot(v.dir) < -(half * absf(ab.dot(v.dir)) + 1.0) and v.rev_left <= 0.0:
 			continue                                   # schon vorbei (auch wenn er gleich dahinter in der Schlange steht)

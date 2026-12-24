@@ -654,6 +654,48 @@ func _curb_help(from_pos: Vector3, wanted: Vector3, delta: float) -> void:
 	velocity.y = 0.0
 
 
+var _wall_t := 0.0                        # so lange drückt er schon gegen etwas (s)
+var _wall_press := 0.0
+var _wall_side := 1.0                     # auf dieser Seite geht er daran entlang (1 oder -1)
+var _wall_left := 0.0                     # noch so lange (s)
+var _wall_try := 0
+var _wall_n := Vector3.ZERO
+var _wall_from := Vector3.ZERO
+
+
+## Steht etwas im Weg, das das Wegenetz nicht kennt (Bank, Kasten, Aufsteller, eine zu knapp genommene Ecke), geht er daran entlang, statt auf
+## der Stelle zu laufen: zuerst zu der Seite, auf der sein Ziel liegt, danach zur anderen. Kostet nur etwas, wenn er wirklich an einer Wand hängt.
+func _along_wall(want: Vector3, delta: float) -> Vector3:
+	var speed := Vector2(want.x, want.z).length()
+	if speed < 0.3:
+		return want
+	if _wall_t > 0.0 and _flat_dist(global_position, _wall_from) > ActorBalance.WALL_FREE:
+		_wall_t = 0.0                                     # er ist wieder unterwegs
+		_wall_try = 0
+	if is_on_wall():
+		var n := get_wall_normal()
+		n.y = 0.0
+		if n.length() > 0.1:
+			_wall_n = n.normalized()
+	var along := Vector3(-_wall_n.z, 0.0, _wall_n.x)
+	if _wall_left > 0.0:
+		_wall_left -= delta
+		_wall_t += delta
+		return (along * _wall_side + _wall_n * 0.25).normalized() * speed
+	if not is_on_wall() or speed_now > speed * 0.4:
+		return want
+	if _wall_t == 0.0:
+		_wall_from = global_position
+	_wall_t += delta
+	_wall_press += delta
+	if _wall_press > ActorBalance.WALL_AFTER:
+		_wall_press = 0.0
+		_wall_try += 1
+		_wall_side = -_wall_side if _wall_try > 1 else (1.0 if along.dot(want) >= 0.0 else -1.0)
+		_wall_left = ActorBalance.WALL_ALONG * _wall_try          # zurück an der Stelle vorbei dauert es länger
+	return want
+
+
 ## Fortschrittswache der Flucht: Kommt ein Fliehender 0,5 s nicht voran, sucht er ein neues Ziel (ohne Ausweichen); nach 1,5 s macht er einen kurzen
 ## Satz entlang des Wegs auf einen Punkt des Navigationsnetzes, statt stehen zu bleiben.
 func _watch_flee(delta: float) -> void:
@@ -1075,7 +1117,17 @@ func _do_move(delta: float, speed: float) -> void:
 	dir = WalkBlocks.steer(self, dir, next)          # um Tonnen, Räder und Masten herum (Auftrag 63)
 	var target_vel := _avoid(dir * sp)
 	if state == State.WANDER:
-		target_vel = _stay_on_walk(target_vel)
+		target_vel = _along_wall(_stay_on_walk(target_vel), delta)
+		if _wall_t > ActorBalance.WALL_GIVE_UP:
+			_wall_t = 0.0                                 # hier geht es nicht weiter: umdrehen und woanders hin
+			if not cross.is_empty():
+				Crossings.active.stats["gave_up"] += 1
+				cross = {}
+			_wall_left = 0.0
+			_wall_try = 0
+			state = State.PAUSE
+			pause_time = rng.randf_range(0.2, 0.8)
+			return
 	if state == State.FLEE and flee_min > 0.0 and dir != Vector3.ZERO and target_vel.length() < sp * 0.35:
 		target_vel = dir * sp        # das Ausweichen bremst einen Flüchtenden nicht auf null (Auftrag 55, carjack2)
 	_steer(target_vel, 5.0, delta, state == State.WANDER)
