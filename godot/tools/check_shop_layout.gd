@@ -7,6 +7,7 @@ extends SceneTree
 
 const Lab := preload("res://tools/shop_lab.gd")
 const SAME := 0.45                       # so viel gleiche Stücke an gleicher Stelle dürfen zwei Läden einer Art höchstens haben
+const BARE := 0.24                       # so viel Wand ist mindestens gestellt
 const MS_MEAN := 160.0                   # Bauzeit je Raum im Thread, im Mittel (großzügig: Prüfläufe teilen sich den Rechner)
 
 var fails := 0
@@ -55,6 +56,7 @@ func _run() -> void:
 	load_.fill(0)
 	var sum := 0.0
 	var n := 0
+	var gone := 0
 	for k: String in kinds:
 		var t: int = load_.find(load_.min())
 		load_[t] += (by_kind[k] as Array).size()
@@ -68,7 +70,10 @@ func _run() -> void:
 			var r: Dictionary = Lab.build(s, plan, int(plan["salt"]))
 			var found: Array[String] = Lab.faults(r, plan)
 			for m: String in r["info"].get("missing", []):
-				found.append("es fehlt: " + m)
+				gone += 1                     # kein Fehler: In einen kleinen Laden passt nicht jedes Möbel der Art
+				print("  Hinweis %s (%s): kein Platz für „%s“" % [id, k, m])
+			if Lab.filled(r["info"]) < BARE:
+				found.append("Wände fast kahl (%.0f %%)" % (Lab.filled(r["info"]) * 100.0))
 			ok(found.is_empty(), "%s (%s): %s" % [id, k, "; ".join(found)])
 			bad += int(not found.is_empty())
 			if r["info"].has("path"):
@@ -93,6 +98,7 @@ func _run() -> void:
 			seen.append([id, marks])
 			(r["node"] as Node).free()
 		print("  %-15s %2d Läden, %d mit Mängeln" % [k, (by_kind[k] as Array).size(), bad])
+	ok(only != "" or gone <= n / 8 + 3, "in %d von %d Läden fehlt ein Möbel, das zur Art gehört" % [gone, n])
 	ok(n == 0 or sum / n < MS_MEAN, "Bauzeit im Mittel %.0f ms" % (sum / maxf(n, 1)))
 	print("%d Läden gebaut, im Mittel %.0f ms, %d Prüfungen, %d Fehler" % [n, sum / maxf(n, 1), checks, fails])
 	quit(1 if fails > 0 else 0)

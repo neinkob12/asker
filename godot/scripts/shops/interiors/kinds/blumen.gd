@@ -3,6 +3,8 @@ extends RefCounted
 ## Blumenladen (Auftrag 64, nach Grundriss seit Auftrag 67): Stufenregale voller Eimer, Tisch mit Topfpflanzen, Bindeplatz an der Theke, Borde mit Töpfen,
 ## Kränze, Hängepflanzen. Schwerpunkte je Laden: Schnittblumen, Topfpflanzen oder Binderei mit großem Arbeitstisch. Warenfächer: 0 Rose, 1 Strauß, 2 Topfpflanze.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Wand, Akzentwand, Boden, Bodenart, zweite Bodenfarbe, Theke, Front, Platte, Lampe
 	["#c3cdb0", "#5c7350", "#80735f", "fliesen", "#8c7f6b", "holz", "#9eae8f", "holz", "lampe_korb"], ["#dfc3b6", "#9c5a5a", "#5f5a55", "schach", "#d5ccbc", "lack", "#e8dccd", "marmor", "lampe_kugel"],
 	["#b9cbca", "#2f5552", "#8f6f4c", "dielen", "#7a5d3e", "latten", "#6c4c30", "nuss", "lampe_schirm"], ["#ddd6c4", "#3d4a3a", "#a59f94", "terrazzo", "#948e83", "holz", "#4c5a44", "stein", "lampe_korb"],

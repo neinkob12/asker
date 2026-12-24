@@ -191,11 +191,9 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		s = opt["scale"] if opt["scale"] is Vector3 else Vector3.ONE * float(opt["scale"])
 		basis = basis * Basis.from_scale(s)
 	var xf := _xf * Transform3D(basis, pos)
-	if not RoomKit.plan.is_empty() and not RoomKit.plan.has("poly") and _in_the_way(key, xf, opt.get("solid", false)):
-		return
 	TillSpot.note(key, xf)
 	if protocol != null:
-		protocol.append([key, RoomKit.side_xf(xf), owner_id, opt.get("solid", false)])
+		protocol.append([key, xf, owner_id, opt.get("solid", false)])
 	var tint: Color = opt.get("tint", Color(0, 0, 0, 0))
 	if float(opt.get("spin", 0.0)) != 0.0:
 		_spins.append([key, xf, float(opt["spin"]), tint])
@@ -209,28 +207,6 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		solids(key, pos, yaw, s)
 	if opt.get("shadow", i.has("ground")) and i.has("foot"):
 		_shadow_of(i, xf, s)
-
-
-## Räume im echten Haus (Auftrag 65, `RoomKit.fits`): Möbel, für das kein Platz ist, oder etwas, das auf so einem Möbel läge.
-func _in_the_way(key: String, xf: Transform3D, solid: bool) -> bool:
-	if RoomKit.is_gone(xf.origin):
-		return true
-	var size := size_of(key)
-	if info(key).has("foot") and size.position.y > -0.05:      # Pflanzen und Schirme: Es zählt, was unten steht, die Blätter dürfen überstehen
-		var f: Array = info(key)["foot"]
-		size = AABB(Vector3(f[0], size.position.y, f[1]), Vector3(float(f[2]) - float(f[0]), size.size.y, float(f[3]) - float(f[1])))
-	if xf.origin.y < 0.3 and (xf * size_of(key)).end.z > RoomKit.depth(0.0) * 0.5 + 0.12:
-		return true                                              # Blätter wüchsen durch die Scheibe auf die Straße
-	var tall := size.size.y > 0.12 and xf.origin.y < 0.3
-	if not solid and not tall:
-		var hx := RoomKit.width(0.0) * 0.5 + 0.03
-		var hz := RoomKit.depth(0.0) * 0.5 + 0.03
-		return absf(xf.origin.x) > hx or absf(xf.origin.z) > hz
-	var box := xf * size
-	if RoomKit.fits(box):
-		return false
-	RoomKit.gone.append([box, key])
-	return true
 
 
 ## Nur die Körper eines Modells (`put` ruft das mit `solid`).
@@ -264,24 +240,6 @@ func shade(at: Vector3, size: Vector2, soft: float, strength := 0.55, yaw := 0.0
 	_shade.append([Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.002, 0)), size, soft, strength])
 
 
-## Dunkle Ecken des Raums: am Boden, an der Decke und in den vier senkrechten Kanten. Wie `RoomKit.shell`: Breite, Tiefe, Höhe.
-func corners(w: float, d: float, h: float, strength := 0.4) -> void:
-	var r := 0.42
-	for y: float in [0.004, h - 0.004]:
-		var up := y > 1.0
-		var k := strength * (0.8 if up else 1.0)
-		for s: float in [-1.0, 1.0]:
-			_strip(Vector3(0, y, s * d * 0.5), Vector3.RIGHT, Vector3(0, 0, -s), w, r, k)
-			_strip(Vector3(s * w * 0.5, y, 0), Vector3.BACK, Vector3(-s, 0, 0), d, r, k)
-	for sx: float in [-1.0, 1.0]:
-		_strip(Vector3(sx * w * 0.5, h * 0.5, -d * 0.5 + 0.004), Vector3.UP, Vector3(-sx, 0, 0), h, r, strength * 0.7)
-		_strip(Vector3(sx * (w * 0.5 - 0.004), h * 0.5, -d * 0.5), Vector3.UP, Vector3(0, 0, 1), h, r, strength * 0.7)
-		_strip(Vector3(sx * (w * 0.5 - 0.034), 0.0, 0.0), Vector3.BACK, Vector3.UP, d, r * 0.8, strength * 0.7)
-		_strip(Vector3(sx * (w * 0.5 - 0.004), h, 0.0), Vector3.BACK, Vector3.DOWN, d, r, strength * 0.6)
-	_strip(Vector3(0, 0.0, -d * 0.5 + 0.034), Vector3.RIGHT, Vector3.UP, w, r * 0.8, strength * 0.7)
-	_strip(Vector3(0, h, -d * 0.5 + 0.004), Vector3.RIGHT, Vector3.DOWN, w, r, strength * 0.6)
-
-
 var _strips: Array = []
 
 
@@ -293,15 +251,6 @@ func _strip(edge: Vector3, along: Vector3, inward: Vector3, length: float, reach
 
 ## Hängt alles in den Raum. Muss vor `RoomBatch.commit` kommen (die Körper stehen im Batch).
 func commit(parent: Node3D) -> void:
-	if RoomKit.flipped():
-		for key: String in _puts:
-			var xs: Array = _puts[key][0]
-			for i in xs.size():
-				xs[i] = RoomKit.side_xf(xs[i])
-		for q: Array in _spins:
-			q[1] = RoomKit.side_xf(q[1])
-		for s: Array in _shade:
-			s[0] = RoomKit.side_xf(s[0])
 	var near := {}                                   # Quelle|Glas -> Weld
 	var far := {}
 	for key: String in _puts:
@@ -494,39 +443,6 @@ func _commit_shadows(parent: Node3D) -> void:
 
 
 # ------------------------------------------------------------------------------------------------ Hülle
-
-## Boden, Wände und Decke mit echten Fliesen, Dielen oder Putz (shaders/shop_shell.gdshader) statt der einfachen Muster. Baut `RoomKit.shell` und
-## tauscht nur die Materialien. `style`: floor, wall, ceil = Dictionary mit den Uniformen des Shaders (art, farbe1, farbe2, fuge, mass, reihe, rau,
-## sockel_…); trim = Farbe der Leisten; weg = Querweg z der Laufspur (Standard Mitte). Vorher `worn` setzen. Ruft auch `corners`.
-func shell(root: Node3D, w: float, d: float, h: float, style: Dictionary, rng: RandomNumberGenerator) -> void:
-	var wall: Dictionary = style["wall"]
-	var trim: Color = style.get("trim", (wall["farbe1"] as Color).darkened(0.45))
-	RoomKit.shell(root, _batch, w, d, h, {"floor": [0, Color.GRAY], "wall": [0, Color.GRAY], "ceil": [0, Color.GRAY], "trim": trim}, rng)
-	var door := Vector2(RoomKit.side(Vector3(RoomKit.door_x(), 0, 0)).x, d * 0.5)
-	var mats := {}
-	for part: String in ["floor", "wall", "ceil"]:
-		var m := ShaderMaterial.new()
-		m.resource_name = "huelle_" + part
-		m.shader = preload("res://shaders/shop_shell.gdshader")
-		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
-		m.set_shader_parameter("oberflaechen", load(DIR + "oberflaechen.jpg"))
-		m.set_shader_parameter("putz", load("res://assets/materials/farbe.jpg"))
-		m.set_shader_parameter("putz_relief", load("res://assets/materials/flaeche.jpg"))
-		for key: String in style[part]:
-			m.set_shader_parameter(key, style[part][key])
-		if part == "floor":
-			m.set_shader_parameter("weg", Vector4(door.x, door.y, float(style.get("weg", RoomKit.plan.get("lane_z", 0.0))), 1.0))
-		mats[part] = m
-	var old: Shader = RoomKit.surface(0, Color.GRAY).shader
-	for n in root.get_children():
-		var mi := n as MeshInstance3D
-		if mi == null or not mi.material_override is ShaderMaterial or (mi.material_override as ShaderMaterial).shader != old:
-			continue
-		mi.material_override = mats["floor" if mi.position.y < 0.0 else ("ceil" if mi.position.y > h else "wall")]
-		mi.set_instance_shader_parameter("versatz", mi.position)
-		mi.set_instance_shader_parameter("spuren", worn)
-	corners(w, d, h)
-
 
 # ------------------------------------------------------------------------------------------------ Fertige Bausteine
 

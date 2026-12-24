@@ -106,29 +106,6 @@ static func arrange(L: RoomLayout, title: String, accent: Color, cafe: bool) -> 
 	return L.finish()
 
 
-## Ein Meter Kuchenvitrine: `kind` 0 Torten, 1 Blechkuchen und Belegtes, 2 selbst bestückt (gewürfelt).
-static func vitrine(m: ShopModels, at: Vector3, kind: int, front: Color, rng: RandomNumberGenerator) -> void:
-	if kind < 2:
-		m.put("kuchenvitrine_torten" if kind == 0 else "kuchenvitrine_snacks", at, 0.0, {"tint": front, "solid": true})
-		return
-	m.put("kuchenvitrine", at, 0.0, {"tint": front, "solid": true})
-	var trays := ["blech_schnecken", "butterkuchen_blech", "blech_donuts", "streuselkuchen_blech"]
-	var first := rng.randi() % 4
-	for i in 4:
-		var y: float = [0.507, 0.507, 0.779, 0.779][i]
-		m.put(trays[(first + i) % 4], at + Vector3(-0.24 + 0.48 * (i % 2), y, 0.07 if i < 2 else 0.02), 0.0, {"shadow": false})
-	for i in 5:
-		if rng.randf() < 0.75:
-			m.put(["kuchenstueck", "kuchenstueck_c", "muffin", "berliner"][rng.randi() % 4], at + Vector3(-0.38 + 0.19 * i, 1.029, -0.01), rng.randf_range(-0.3, 0.3), {"shadow": false})
-
-
-## Leuchttafel an der Wand: Das Kabel endet in einer Dose statt frei an der Wand.
-static func menu_board(m: ShopModels, b: RoomBatch, model: String, at: Vector3) -> void:
-	m.put(model, at)
-	var top := ShopModels.size_of(model).end.y
-	b.box(Vector3(0.085, 0.085, 0.034), at + Vector3(0.392, top + 0.03, 0.012), Color(0.86, 0.84, 0.78), 0.0, false)
-
-
 ## Tisch mit dem, was Gäste stehen lassen: Tasse (voll oder leer), Teller, Zucker, Servietten. Gibt eine freie Stelle der Platte zurück.
 static func table_top(m: ShopModels, at: Vector3, top: float, model: String, rng: RandomNumberGenerator) -> Vector3:
 	m.put(model, at, rng.randf_range(-0.1, 0.1), {"solid": true})

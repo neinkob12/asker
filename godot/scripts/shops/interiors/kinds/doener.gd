@@ -3,6 +3,8 @@ extends RefCounted
 ## Döner-Imbiss (Auftrag 64, nach Grundriss seit Auftrag 67): hinter der Theke der Drehspieß vor glühendem Grill, Brot, Fritteuse und Spüle, in der Theke die Salate.
 ## Der Name bestimmt den Spieß mit: Falafel und Tantuni haben Pfanne und Fritteuse vorn. Warenfächer: Döner, Dürüm, Pommes (Theke), Ayran (Kühlschrank).
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Verkleidung, Platte, Stoff
 	["schach_rot", "#e2d3b4", "", "metro", "#8c2a20", "#8c2a20", "kachel", "stahl", "#a83a2c"], ["stein", "#d5c7a4", "#1f5a5c", "mosaik", "#2f7a7c", "#1f5a5c", "kachel", "stein", "#2f7a7c"],
 	["terrakotta", "#e6cf9f", "#b98a3a", "", "", "#7a4a2c", "latten", "holz", "#b98a3a"], ["zement", "#c3c0b2", "#3c4038", "metro", "#d9d3c4", "#3f5a34", "lack", "stahl", "#5f7a4a"],
@@ -31,11 +33,9 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	if c != null:
 		c.items([RoomRestaurant.goods("doener_fertig", 0, 0.17), RoomRestaurant.goods("fladenbrot", 1, 0.12, {"scale": 0.75}), RoomRestaurant.goods("pommes_schale", 2, 0.18)])
 		c.items([{"key": "servietten", "z": 0.2}, {"key": "trinkgeldglas", "z": 0.2}, {"key": "sossen", "z": 0.1}, {"key": "karte_hand", "z": 0.2}], 2)
-		c.lamps(["lampe_schirm", "lampe_kugel", "lampe_birne"][v % 3], 2, Color(1.0, 0.8, 0.55), 1.15, 4.4, {"tint": front} if v % 3 == 0 else {})
 		if c.length > 2.9:                        # große Leuchttafel über der Theke
-			L.m.push(c.xf.origin, c.yaw)
-			L.m.put("tafel_doener", Vector3(0, L.h - 0.62, -0.38), 0.0, {"tilt": 0.1, "scale": minf(1.0, (c.length - 0.1) / 2.97)})
-			L.m.pop()
+			c.screen("tafel_doener", -0.38, {"tilt": 0.1, "scale": minf(1.0, (c.length - 0.1) / 2.97)})
+		c.lamps(["lampe_schirm", "lampe_kugel", "lampe_birne"][v % 3], 2, Color(1.0, 0.8, 0.55), 1.15, 4.4, {"tint": front} if v % 3 == 0 else {})
 	L.sign(title, front.darkened(0.42).lerp(accent, 0.12), Color(0.98, 0.92, 0.76), "blech" if v % 3 != 2 else "holz", 2.0)
 	if c != null:
 		RoomImbiss.boards(L, c, ["gtafel_tageskarte"] if c.length <= 2.9 else [])
@@ -62,31 +62,3 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	return L.finish()
 
 
-static func _fridge(m: ShopModels, b: RoomBatch, st: Array, sp: Array, at: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
-	if ShopModels.has("kuehlschrank_getraenke"):
-		m.put("kuehlschrank_getraenke", at, yaw, {"solid": true})
-	else:
-		RoomProps.fridge(b, at, yaw, 0.7, 1.9, rng, RoomProps.PRODUCTS, Color(0.85, 0.87, 0.9), 4)
-	RoomProps2.station(st, at, yaw, 0.36, 0.7, 1.4, 3, 1.0)
-	RoomProps2.spot(sp, at, yaw, 0.36, 0.8)
-
-
-static func _high_table(m: ShopModels, b: RoomBatch, at: Vector3, rng: RandomNumberGenerator) -> void:
-	if ShopModels.has("stehtisch"):
-		m.put("stehtisch", at, 0.0, {"solid": true})
-	else:
-		RoomProps.table(b, at, Vector2(0.6, 0.6), Color(0.45, 0.33, 0.22), true, true)
-	m.put("pommes_schale" if rng.randf() < 0.6 else "servietten", at + Vector3(0.05, 1.08, 0.08), rng.randf() * TAU, {"shadow": false})
-
-
-## Schmales Metallregal mit Knabberzeug und Dosen, Fach für `ware`.
-static func _snacks(m: ShopModels, st: Array, sp: Array, at: Vector3, yaw: float, ware: int) -> void:
-	m.push(at, yaw)
-	m.put("regal_metall", Vector3.ZERO, 0.0, {"solid": true})
-	var rows := [["reihe_dosen", "reihe_dosen_b"], ["reihe_chips", "reihe_chips_b"], ["reihe_chips_b", "reihe_chips"], ["reihe_limo", "reihe_wasser"]]
-	for r in 3:
-		for k in 2:
-			m.put(rows[r][k], Vector3(-0.24 + k * 0.47, [0.104, 0.664, 1.224][r], 0.22))
-	m.pop()
-	RoomProps2.station(st, at, yaw, 0.41, 1.0, 1.3, ware, 0.9)
-	RoomProps2.spot(sp, at, yaw, 0.41, 0.75)

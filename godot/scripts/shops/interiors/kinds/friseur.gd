@@ -4,6 +4,8 @@ extends RefCounted
 ## Frisurenbilder, Warteecke. Drei Arten von Spiegelplatz, zehn Farbwelten; Barbierläden sind dunkel mit Kommoden und Barbierstange.
 ## Warenfächer: 2 Haarwachs, 3 Shampoo (Schnitt und Rasur gibt es an der Kasse).
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Wand, Akzentwand, Boden, Bodenart, zweite Bodenfarbe, Stuhl, Theke, Front, Platte
 	["#a99c8c", "#4d5b58", "#b4aea2", "schach", "#33332f", "#212123", "#4d3323", "latten", "marmor"], ["#c4cfc8", "#3d6a62", "#a48663", "dielen", "#8c7050", "#6b2126", "#e2ddd2", "lack", "holz"],
 	["#d9cbb8", "#9a5a42", "#8b6a4a", "parkett", "#745638", "#4d3321", "#6b4a30", "holz", "marmor"], ["#d8d6d2", "#2b2d33", "#8f8d88", "fliesen", "#84827c", "#c0b6a4", "#2b2d33", "lack", "stein"],

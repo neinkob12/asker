@@ -605,11 +605,11 @@ Auftrag 62, Teil A (Godot: U-Bahn, 22.12.2026, `docs/auftraege/62-godot-ubahn-un
 Platz ohne Taste und ohne Ladebild begehbar (Halle −5,2 m, Bahnsteig −14,6 m, Rolltreppen, Aufzug, Leute), Züge kommen in Schritt 2. Die Station ist
 ein Python-Skript mit vorausberechnetem Licht (`tools/underground_suedtor.py`, danach `--import` und `underground_nav.gd`). **Wer flach misst (x, z), fragt
 `WorldDepth.apart(a, b)`**, sonst trifft er durch die Decke; tiefer als −3 m darf man nur in der Station sein. Prüfung `check_underground`.
-Teil B (Läden ohne Ladebild, 23.12.2026, `godot/docs/laeden.md`): 114 von 119 betretbaren Läden (bis 100 m alle) stehen als echter Raum im Haus, man läuft durch die Tür hinein
-(`tools/build_shop_rooms.py`, `RoomPlan`, `ShopRoom`); fünf in zu engen Häusern gehen weiter mit E, `-- --laeden=alt` schaltet alle zurück. **Maße kommen je Laden aus der Hausform**, manche Räume stehen
-spiegelverkehrt: im Raum immer `RoomKit.width/depth/from_back` nehmen, nie feste Zahlen, und die Lage aus `room.global_transform`, nie aus `ROOM_ORIGIN`. Räume entstehen und verschwinden nach
+Teil B (Läden ohne Ladebild, 23.12.2026, `godot/docs/laeden.md`): Läden stehen als echter Raum im Haus, man läuft durch die Tür hinein
+(`tools/build_shop_rooms.py`, `RoomPlan`, `ShopRoom`);
+`-- --laeden=alt` schaltet alle auf Taste E zurück. **Maße kommen je Laden aus der Hausform**, die Lage aus `room.global_transform`, nie aus `ROOM_ORIGIN`. Räume entstehen und verschwinden nach
 Abstand, Blick und Tempo (`ShopSystem._pick_rooms`, Werte `HOUSE_*`): Ein Laden kann also zu sehen sein, ohne dass jemand darin steht. **In einem Thread nie einen Shader mit `load` holen** (hängt nur
-mit echtem Bild, headless nicht), sondern `preload`. `build_shop_rooms.py` und danach `plan_shops.gd -- --aus=<datei> --eintragen` laufen nach `build_shops.py` und vor `shop_city.py` und
+mit echtem Bild, headless nicht), sondern `preload`. `build_shop_rooms.py` und danach `plan_shops.py` laufen nach `build_shops.py` und vor `shop_city.py` und
 `build_facades.py --alles`. Prüfung `check_shop_doors` (`--nur=alle --teil=1/3` geht durch jeden Laden).
 Auftrag 64 (Godot: Läden von innen, 23.12.2026, `docs/auftraege/64-godot-laeden-innen.md`, `godot/docs/laeden-innen.md`, Mitarbeiter `laeden-mitarbeiter.md`): Alle Räume neu aus echten Modellen: `ShopModels`
 (`put`, `counter`, `register`, `shell`, `lamp`) setzt Stücke aus `assets/shops/essen.glb` (`tools/build_shop_food.py`, Teile `shopfood_*.py`) und `handel.glb`, Baukasten `tools/shopkit.py`, danach `--import`. Modellnamen
@@ -679,6 +679,10 @@ Wer den Häuserblock der Wohnung ändert, zieht `HomeBalance.YARD_CARS` nach. Pr
 Auftrag 66, Session D „Feuer“ (23.12.2026, `godot/docs/autobrand.md`): Feuer ist ein eigener Knoten `Blaze` (Gruppe `fires`) mit Schaden nach Abstand; gelöscht wird nur über das Ereignis `fire_douse`. Autos brennen in 8 s
 sichtbar ab (`CarBurn`) und zerfallen in vier Explosionen in echte Teile und ein Gerippe (`CarWreck`, Bus `BusWreck`). **Ablauf und Teile sind Daten in `wreck_balance.gd`**, Schaden in `fire_balance.gd`; nach einem neuen Automodell
 `check_fire` laufen lassen. Kinder von `main.vehicles` sind nicht nur `Vehicle`, dort liegen auch lose Teile. Flammenbilder rechnet `tools/sim_fire.py`. Ansehen mit `film_fire.gd` (`--mode=wrack|knall|bus|person`), in der Stadt `shot_fire_live.gd`.
+Auftrag 67, Session F „Läden“ (24.12.2026, `godot/docs/laeden-grundriss.md`, Mängelliste `docs/auftraege/67-godot-laeden.md`): Alle 379 Läden der Karte haben einen Raum im Haus, geschnitten aus der Hausform (`build_shop_rooms.py`, 46 Raumarten).
+**Eine Raumart nennt nur Möbel als Bausteine, `RoomLayout` stellt sie auf: nie feste Koordinaten, nie annehmen, dass der Raum ein Rechteck ist oder die Theke zur Tür zeigt** (`info["counter_yaw"]`, `spot["yaw"]`, `RoomPlan.contains`, `way_end`).
+Nach jeder Änderung an Raum oder Modell `python3 tools/plan_shops.py [--nur=<art>]` (sucht je Laden die beste Aufstellung, merkt sich `salt` und Laufweg), dann `check_shop_layout` (vier Teile), `check_shop_models -- --alle`. Der Boden ist auf 0,03 gezeichnet:
+Teppiche darüber legen. `plan_shops.gd -- --eintragen` und das Spiegeln von Räumen gibt es nicht mehr. Offen: nur Standbilder gesehen, keine Bildrate.
 Auf Aufträge im Hintergrund wartet der Hauptfaden nur mit `PoolWait.done(task)`, nie direkt mit `WorkerThreadPool.wait_for_task_completion` (Godot, 23.12.2026): Sonst friert das Spiel
 ein, wenn davor in der Schlange ein Laden-Raum Netze oder Texturen anlegt. Prüfung `check_car_spot`. In `NOTIFICATION_PREDELETE` stattdessen `PoolWait.on_delete(task)`: Das Objekt kann im Hilfsfaden gelöscht werden und wartete dort auf sich selbst.
 

@@ -4,6 +4,8 @@ extends RefCounted
 ## Winkekatze. Der Name bestimmt Küche und Einrichtung: Sushi hell und ruhig, Ramen dunkel mit rotem Papier, Korea mit Grilltischen.
 ## Warenfächer: Nudelsuppe, gebratene Nudeln, Frühlingsrollen (Tresen), Grüner Tee (Kanne auf dem Tresen).
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand, Akzentwand, Täfelung, Theke, Verkleidung, Platte, Stoff, Papier der Laternen
 	["nuss", "#c9a672", "#8c2f24", "#4c3022", "#6b4228", "latten", "holz", "#a03a2a", "#d92c1a"], ["eiche", "#dfd8c6", "", "", "#b08a5c", "latten", "holz", "#5c7a86", "#eadbb0"],
 	["schiefer", "#3f6a5c", "", "#2c3a34", "#3a2c24", "latten", "nuss", "#4f8a74", "#e6a23a"], ["terrazzo_dunkel", "#b98a68", "#2c3338", "#2c3338", "#33383c", "lack", "dunkel", "#c05a3a", "#d92c1a"],
@@ -38,9 +40,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			RoomRestaurant.goods("teekanne", 3, 0.12)])
 		c.items([{"key": "sojaflasche", "z": 0.15}, {"key": "staebchen", "z": 0.15}, {"key": "nudelschale", "z": 0.18}, {"key": "sojaflasche", "z": 0.12}], 3)
 		if c.length > 2.7:
-			L.m.push(c.xf.origin, c.yaw)
-			L.m.put("tafel_nudel", Vector3(0, L.h - 0.62, -0.4), 0.0, {"tilt": 0.08})
-			L.m.pop()
+			c.screen("tafel_nudel", -0.4, {"tilt": 0.08})
 	L.sign(title, front.darkened(0.45).lerp(accent, 0.15), Color(0.98, 0.92, 0.76), "holz", 2.0)
 	if c != null:
 		c.back([L.mod(1.2, 0.25, func(R: RoomLayout, _l: float) -> void:

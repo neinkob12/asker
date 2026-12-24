@@ -33,7 +33,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		R.m.put("hoergeraete", Vector3(-0.22, 0.835, 0.26))
 		R.m.put("pflanze_klein", Vector3(0.36, 0.835, 0.24))
 		R.m.put("gemaelde_%d" % (v % 8), Vector3(0, 1.75, 0.004))}), L.piece("regal_hell_halb", {"rack": [["etuireihe"], ["medreihe_2"], ["etuireihe"], ["pflanze_klein"]], "look": 0.6, "max": 1, "h": 1.5}), L.piece("prospektstaender", {"max": 1, "front": 0.5}), L.piece("aktenschrank", {"max": 1, "front": 0.4}), L.piece("wasserspender", {"max": 1, "front": 0.4}),
-		L.piece("pflanze_gummibaum", {"max": 1, "front": 0.0}), L.piece("pflanze_bogenhanf", {"max": 1, "front": 0.0}), L.piece("vitrine_alt", {"max": 1, "w": 0.6})], {"gap": 0.16, "share": 0.94})
+		L.piece("pflanze_gummibaum", {"max": 1, "front": 0.0}), L.piece("pflanze_bogenhanf", {"max": 1, "front": 0.0})], {"gap": 0.16, "share": 0.94})
 	L.islands([RetailProps.table(L, "tisch_rund", ["hoergeraete"], {})], {"n": 1, "aisle": 0.75})
 	L.window([L.mod(1.24, 0.36, func(R: RoomLayout, _l: float) -> void:
 		R.m.put("bank_holz", Vector3(0, 0, -0.19), 0.0, {"solid": true})

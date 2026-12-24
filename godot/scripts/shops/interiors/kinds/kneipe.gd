@@ -4,6 +4,8 @@ extends RefCounted
 ## Tische mit Kerzen, Dart, Musikbox, in großen Räumen ein Billardtisch unter der Lampe. Der Name entscheidet über den Stil: Brauhaus (lange Tische,
 ## Ofen, Fässer), Pub (Nischen, Fasstische), Fußballkneipe (Leinwand) oder Eckkneipe. Warenfächer: 0 Kölsch (Kranz) und 1 Halve Hahn auf der Theke.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand oben, Akzentwand, Täfelung, Theke, Verkleidung, Platte, Polster
 	["nuss", "#a8875a", "", "#4a2e1d", "#6b4228", "holz", "nuss", "#7a3a2a"], ["diele", "#8f7a4e", "#5e3a2a", "#5a3a24", "#5a3a24", "latten", "holz", "#8c5a34"],
 	["schach", "#b59a72", "#6e2f28", "#5c2f26", "#7a3b2c", "holz", "nuss", "#8a2f2a"], ["klinker", "#c0a67c", "", "#6a4428", "#7a5230", "holz", "holz", "#5c6b40"],

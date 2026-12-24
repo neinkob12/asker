@@ -3,6 +3,8 @@ extends RefCounted
 ## Eisdiele (Auftrag 67, docs/laeden-innen.md): Eistheken mit Wannen als vorderer Teil der Theke, Waffeltürme, Softeis und Espressomaschine dahinter, kleine Marmortische
 ## und Bänke. Acht Farbwelten: Pistazie, Erdbeere, Zitrone, Himmelblau, Schokolade, Minze, Vanille, Lavendel. Warenfächer: 0 Waffel, 1 Eisbecher, 2 Espresso.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Verkleidung, Platte, Polster, Stuhl, Lampe
 	["schach_gruen", "#e0dcc0", "#9dbd8a", "metro", "#a9c49a", "#8fb07c", "kachel", "marmor", "#8fb07c", "stuhl_kaffeehaus", "lampe_kugel"], ["terrazzo", "#efd3c8", "#d98a8c", "", "", "#d07f84", "lack", "marmor", "#c9666e", "stuhl_polster", "lampe_schirm"],
 	["fliese", "#f0dfa6", "#e0b24a", "", "", "#d9a83e", "latten", "holz", "#4f8f9a", "stuhl_bistro", "lampe_korb"], ["schach", "#cfdfe2", "#6fa6b8", "holz", "#7fb2c0", "#6fa6b8", "holz", "marmor", "#c9584e", "stuhl_schale", "lampe_kugel"],

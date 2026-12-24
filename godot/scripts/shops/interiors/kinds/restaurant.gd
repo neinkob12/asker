@@ -3,6 +3,8 @@ extends RefCounted
 ## Restaurant und der gemeinsame Baukasten der Gastronomie (Auftrag 67, docs/laeden-innen.md). Oben stehen Böden, Wände und Tischgruppen, die alle Ess-
 ## und Trinkläden benutzen (`shell`, `island`, `at_wall`, `booth`, `stools`, `lay`), darunter das Restaurant selbst in acht Stilen.
 
+@warning_ignore_start("integer_division")
+
 const FLOOR_Y := 0.03      # so hoch zeichnet die Raumhülle den Boden: Was flach darauf liegt (Teppich, Tanzfläche), muss darüber
 const FLOORS := {                      # Bodenart, zwei Töne, Fuge, Maß, dazu Versatz, Schachbrett, Rauheit
 	"diele": [2, "#a8774c", "#8a5e3a", "#2c1b11", Vector2(1.8, 0.13), 0.0, 0.0, 0.46], "diele_quer": [2, "#96694a", "#7c5338", "#2a1a10", Vector2(0.14, 1.6), 0.0, 0.0, 0.44],
@@ -144,7 +146,7 @@ static func island(set_: Dictionary, n := 2, opt := {}) -> Dictionary:
 	for g: Vector2 in guests:
 		wide = maxf(wide, absf(g.x) * 2.0 + 0.5)
 		deep = maxf(deep, absf(g.y) * 2.0 + 0.5)
-	return RoomLayout.mod(wide, deep, func(R: RoomLayout, _l: float) -> void:
+	return RoomLayout.module(wide, deep, func(R: RoomLayout, _l: float) -> void:
 		table(R, Vector3(0, 0, deep * 0.5), set_, guests), {"h": 1.1, "name": "tischgruppe", "aisle": 0.62, "ends": 0.6}.merged(opt, true))
 
 
@@ -164,7 +166,7 @@ static func at_wall(set_: Dictionary, opt := {}) -> Dictionary:
 			guests.append_array([Vector2(-wide * 0.5 - 0.17, z), Vector2(wide * 0.5 + 0.17, z)])
 	else:
 		guests = [Vector2(-wide * 0.5 - 0.17, 0.0), Vector2(wide * 0.5 + 0.17, 0.0)]
-	return RoomLayout.mod(wide + 0.86, deep, func(R: RoomLayout, _l: float) -> void:
+	return RoomLayout.module(wide + 0.86, deep, func(R: RoomLayout, _l: float) -> void:
 		table(R, Vector3(0, 0, deep * 0.5 + 0.01), s, guests), {"h": 1.1, "front": 0.5, "name": "wandtisch"}.merged(opt, true))
 
 
@@ -176,7 +178,7 @@ static func booth(bench: String, tint: Color, set_: Dictionary, opt := {}, chair
 	var deep := z0 + box.z * 0.5 + (0.42 if chairs else 0.02)
 	var one := set_.duplicate()
 	var guests: Array = [Vector2(0, box.z * 0.5 + 0.17)] if chairs else []
-	return RoomLayout.mod(maxf(b.x, box.x + 0.06), deep, func(R: RoomLayout, _l: float) -> void:
+	return RoomLayout.module(maxf(b.x, box.x + 0.06), deep, func(R: RoomLayout, _l: float) -> void:
 		R.m.put(bench, Vector3(0, 0, 0.004 - ShopModels.size_of(bench).position.z), 0.0, {"solid": true, "tint": plush(tint)})
 		table(R, Vector3(R.rng.randf_range(-0.05, 0.05), 0, z0), one, guests), {"h": 1.15, "front": 0.5, "name": "bank", "run": Vector2i(1, 3)}.merged(opt, true))
 
@@ -240,13 +242,13 @@ static func stools(L: RoomLayout, c: RoomLayout.Counter, key: String, most: int,
 
 ## Brett an der Wand mit Hockern davor, zum Essen im Stehen oder Sitzen.
 static func wallbar(wood: Color, chair: String, tint: Color, dish: String, opt := {}) -> Dictionary:
-	return RoomLayout.mod(Vector2(1.2, 2.5), 0.78, func(R: RoomLayout, l: float) -> void:
+	return RoomLayout.module(Vector2(1.2, 2.5), 0.78, func(R: RoomLayout, l: float) -> void:
 		_bar_board(R, l, 0.0, wood, chair, tint, dish), {"h": 1.3, "front": 0.4, "max": 1, "w": 2.0, "name": "wandbrett"}.merged(opt, true))
 
 
 ## Dasselbe im Schaufenster (für `L.window`): Man sitzt mit dem Rücken zum Raum.
 static func windowbar(wood: Color, chair: String, tint: Color, dish: String) -> Dictionary:
-	return RoomLayout.mod(Vector2(0.9, 2.6), 0.8, func(R: RoomLayout, l: float) -> void:
+	return RoomLayout.module(Vector2(0.9, 2.6), 0.8, func(R: RoomLayout, l: float) -> void:
 		R.m.push(Vector3.ZERO, PI)
 		R.b.push(Vector3.ZERO, PI)
 		_bar_board(R, l, 0.03, wood, chair, tint, dish)
@@ -256,7 +258,7 @@ static func windowbar(wood: Color, chair: String, tint: Color, dish: String) -> 
 
 ## Fensterbrett mit Kleinigkeiten (für `L.window`).
 static func sill(wood: Color, things: Array) -> Dictionary:
-	return RoomLayout.mod(Vector2(0.6, 2.6), 0.36, func(R: RoomLayout, l: float) -> void:
+	return RoomLayout.module(Vector2(0.6, 2.6), 0.36, func(R: RoomLayout, l: float) -> void:
 		var top := clampf(float(R.plan["sill"]) + 0.02, 0.3, 0.7)
 		R.b.box(Vector3(l, 0.035, 0.32), Vector3(0, top - 0.018, -0.17), wood)
 		for s: float in [-1.0, 1.0]:

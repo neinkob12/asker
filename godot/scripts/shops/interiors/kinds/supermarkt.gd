@@ -4,6 +4,8 @@ extends RefCounted
 ## Acht Farbwelten, davon drei als Bioladen mit Holzregalen und warmem Licht. Warenfächer: Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3.
 ## `shelf_row`, `stocked` und `cold_wall` nutzen auch Kiosk und Späti.
 
+@warning_ignore_start("integer_division")
+
 const DRY := [["reihe_packungen", "reihe_muesli", "reihe_suppe", "reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
 	["reihe_chips", "reihe_keks", "reihe_chips_b", "reihe_muesli", "reihe_brot"],
 	["reihe_saft", "reihe_wasser", "reihe_wein", "reihe_wein_b", "reihe_limo", "reihe_mate", "reihe_dosen_c"]]

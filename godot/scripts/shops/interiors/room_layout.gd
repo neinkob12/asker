@@ -17,6 +17,8 @@ extends RefCounted
 ## Freie Plätze sind Intervalle auf einer Linie: Wand, Möbel, Türzone und Laufweg werden in die Linie projiziert, was übrig bleibt, ist frei. Deshalb
 ## steckt nichts ineinander und nichts versperrt den Weg, egal wie der Raum geschnitten ist. `finish` geht den Raum am Ende noch einmal ab.
 
+@warning_ignore_start("integer_division")
+
 const TOP := ShopModels.TOP
 const REACH := 0.75                         # so viel bleibt vor einem Regal frei
 const AISLE := 0.85                         # Gang um ein Möbel mitten im Raum
@@ -198,7 +200,12 @@ func _spans(q: Dictionary, line: Transform3D, from: float, to: float) -> Array[V
 # ------------------------------------------------------------------------------------------------ Möbel
 
 ## Kurzform: L.mod(1.0, 0.4, func(l, len): …, {"front": 0.7})
-static func mod(length: Variant, depth: float, draw: Callable, opt := {}) -> Dictionary:
+func mod(length: Variant, depth: float, draw: Callable, opt := {}) -> Dictionary:
+	return module(length, depth, draw, opt)
+
+
+## Wie `mod`, für Bausteine ohne Raum zur Hand.
+static func module(length: Variant, depth: float, draw: Callable, opt := {}) -> Dictionary:
 	var q := opt.duplicate()
 	q["len"] = length
 	q["d"] = depth
@@ -311,12 +318,23 @@ func text(txt: String, pos: Vector3, pixel := 0.006, color := Color(0.95, 0.9, 0
 func sign(txt: String, face: Color, ink := Color(0.96, 0.9, 0.74), kind := "holz", widest := 2.3) -> void:
 	if txt == "":
 		return
+	if not screened.is_empty():
+		keep.append(screened)
+	_sign_on(txt, face, ink, kind, widest)
+	if not screened.is_empty():
+		keep.pop_back()
+
+
+var screened: Array = []                   # Wandstück hinter einer Leuchttafel über der Theke (wie in `bodies`)
+
+
+func _sign_on(txt: String, face: Color, ink: Color, kind: String, widest: float) -> void:
 	var y := minf(h - 0.36, 2.55)
 	var q := mod(Vector2(1.0, widest), 0.05, func(L: RoomLayout, l: float) -> void:
 		L.title(txt, Vector3(0, y, 0.006), face, ink, kind, l), {"y": y - 0.24, "h": y + 0.24, "front": 0.0, "name": "schild"})
 	if till != null:
 		var lo := maxf(till.from, 0.0)
-		for s in free_spans(till.line, lo, minf(till.from + till.length, till.wall_len), 0.0, 0.05, y - 0.24, y + 0.24, [bodies]):
+		for s in free_spans(till.line, lo, minf(till.from + till.length, till.wall_len), 0.0, 0.05, y - 0.24, y + 0.24, [bodies, [screened] if not screened.is_empty() else []]):
 			var l := minf(s.y - s.x, widest)
 			if l >= 1.0:
 				place(q, till.line, (s.x + s.y) * 0.5, l)
@@ -331,6 +349,19 @@ func sign(txt: String, face: Color, ink := Color(0.96, 0.9, 0.74), kind := "holz
 
 func title(txt: String, pos: Vector3, face: Color, ink := Color(0.96, 0.9, 0.74), kind := "holz", width := 2.2) -> void:
 	RetailProps.title(root, m, txt, pos, face, ink, kind, 0.0, width)
+	if _sign.is_empty():
+		var x := m.at()
+		var a := x * (pos - Vector3(width * 0.5 + 0.2, 0, 0))
+		var c := x * (pos + Vector3(width * 0.5 + 0.2, 0, 0))
+		_sign = PackedVector2Array([door + Vector2(0, -0.5), Vector2(a.x, a.z), Vector2(c.x, c.z)])
+
+
+## Hinge hier etwas von der Decke, verdeckte es von der Tür aus das Ladenschild.
+func veils(p: Vector2) -> bool:
+	return not _sign.is_empty() and Geometry2D.is_point_in_polygon(p, _sign)
+
+
+var _sign := PackedVector2Array()          # Blick von der Tür auf das Schild (Dreieck)
 
 
 func _length(q: Dictionary, room: float) -> float:
@@ -627,6 +658,9 @@ func lamps(opt: Dictionary) -> void:
 		x += 0.4
 	if cand.is_empty():
 		cand.append(door + Vector2(0, -1.5))
+	var clear := cand.filter(func(p: Vector2) -> bool: return not veils(p))
+	if clear.size() > 3:
+		cand.assign(clear)
 	var want := mini(n + more, maxi(1, int(area() / float(opt.get("each", 5.0)))))
 	# weitest weg von allen bisherigen und von der Wand
 	for i in want:
@@ -1028,12 +1062,28 @@ class Counter:
 		return xf * Vector3(x, y, z)
 
 	## Lampen über der Theke: `n` Stück, die erste mit Licht.
+	## Große Leuchttafel über der Theke: Schild und Lampen weichen ihr aus.
+	func screen(key: String, z: float, opt := {}) -> void:
+		var half := ShopModels.size_of(key).size.x * 0.5 * float(opt.get("scale", 1.0)) + 0.1
+		L.m.push(xf.origin, yaw)
+		L.m.put(key, Vector3(0, L.h - 0.62, z), 0.0, opt)
+		L.m.pop()
+		var pts := PackedVector2Array()
+		for q: Vector2 in [Vector2(-half, z), Vector2(half, z), Vector2(half, -3.5), Vector2(-half, -3.5)]:
+			var at := xf * Vector3(q.x, 0, q.y)
+			pts.append(Vector2(at.x, at.z))
+		L.screened = [pts, L.h - 1.2, L.h]
+
+
 	func lamps(key: String, n := 2, color := Color(1.0, 0.78, 0.5), energy := 1.1, reach := 4.0, lamp_opt := {}, z := 0.05, drop := 0.0) -> void:
+		if not L.screened.is_empty():                      # vor der Leuchttafel hinge jede Lampe im Bild: nur ihr Schein
+			RoomKit.lamp(L.root, xf * Vector3(0, L.h - 0.75, 0.1), color, energy, reach)
+			return
 		L.m.push(xf.origin, yaw)
 		for i in n:
 			var x := (float(i) - float(n - 1) * 0.5) * (length - 0.5) / maxf(float(n) - 1.0, 1.0)      # außen, damit sie das Schild in der Mitte nicht verdecken
 			var p := xf * Vector3(x, 0, z)
-			if L._wall_gap(Vector2(p.x, p.z)) < 0.22:
+			if L._wall_gap(Vector2(p.x, p.z)) < 0.22 or i != n / 2 and L.veils(Vector2(p.x, p.z)):
 				continue
 			L.m.lamp(L.root, key, Vector3(x, L.h - drop, z), color, energy if i == n / 2 else 0.0, reach, lamp_opt)
 		L.m.pop()

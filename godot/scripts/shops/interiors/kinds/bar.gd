@@ -4,6 +4,8 @@ extends RefCounted
 ## entscheidet: Weinstube (Holz, Weinregale, Kerzen), Tapasbar (Fliesen, Fässer, Schinkenbrett), Cocktailbar (Samt und Neon) oder Bar um die Ecke.
 ## Warenfächer auf der Theke: 0 Kölsch, 1 Nüsschen, 2 Mineralwasser.
 
+@warning_ignore_start("integer_division")
+
 const STYLES := {      # Farbwelten: Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Verkleidung, Platte, Polster, Regallicht, Decke
 	"wein": [["nuss", "#9c7f58", "#5c2430", "holz", "#4a2e20", "#5a3524", "holz", "nuss", "#7a2f3c", "#ffb866", "#6e5c42"], ["klinker", "#c2a67a", "", "holz", "#5e4028", "#6b4a2c", "latten", "holz", "#5f6b3c", "#ffc47a", "#8a7450"]],
 	"tapas": [["terrakotta", "#d9a862", "#a8402c", "mosaik", "#2f7480", "#8c3a28", "kachel", "holz", "#a8402c", "#ffb05a", "#b89a68"], ["schach_gruen", "#cdb98c", "#40604a", "metro", "#40604a", "#40604a", "kachel", "marmor", "#5f7a3c", "#ffd08a", "#a89670"],

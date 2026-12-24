@@ -4,6 +4,8 @@ extends RefCounted
 ## Pommes und Wurst, Hähnchen und Burger, asiatisch, Salat und Saft, belegte Brote. Die Küchenzeile (`gear`) nutzen auch Döner, Nudelladen und Restaurant.
 ## Warenfächer: 0 Hauptgericht und 1 Beilage auf der Theke, 2 Limo im Kühlschrank.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Verkleidung, Platte, Stoff
 	["fliese", "#d9c9a4", "#b8452f", "fliese", "#e4dccb", "#b8452f", "kachel", "stahl", "#b8452f"], ["schach_rot", "#e2d6bb", "", "metro", "#dcd6c8", "#7a3a2a", "holz", "stein", "#a33b2c"],
 	["zement", "#c9c4b6", "#3f6a5c", "metro", "#3f6a5c", "#8a6440", "latten", "stahl", "#c8923e"], ["terrakotta", "#e3c99c", "#7f8f4e", "", "", "#7a4a2c", "holz", "holz", "#6f8048"],
@@ -38,7 +40,6 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 	var gears: Array = {"pizza": ["steinofen" if v % 3 != 1 else "pizzaofen", "kartons", "spuele"], "asia": ["wok", "friteuse", "spuele"], "frisch": ["obst", "spuele", "brett"],
 		"brot": ["platte", "brett", "spuele"], "grill": ["rost", "platte", "spuele"], "pommes": ["rost", "brett", "spuele"]}[kind]
 	line(L, c, gears)
-	L.sign(title, front.darkened(0.4).lerp(accent, 0.15), Color(0.98, 0.92, 0.76), "blech" if v % 2 == 0 else "holz", 2.0)
 	if c != null:
 		if kind == "pizza":
 			c.items([RoomRestaurant.goods("pizza_margherita" if v % 2 == 0 else "pizza_salami", 0, 0.12), RoomRestaurant.goods("korb_broetchen_halb", 1, 0.12, {"scale": 0.8})])
@@ -47,11 +48,12 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			c.items([RoomRestaurant.goods("currywurst", 0, 0.18), RoomRestaurant.goods("pommes_schale", 1, 0.18)])
 			c.items([{"key": "sossen", "z": 0.12}, {"key": "servietten", "z": 0.2}, {"key": "trinkgeldglas", "z": 0.2}, {"key": "karte_hand", "z": 0.2}], 3)
 		if c.length > 3.05 and kind in ["pommes", "grill"]:
-			L.m.push(c.xf.origin, c.yaw)
-			L.m.put("tafel_imbiss", Vector3(0, L.h - 0.62, -0.35), 0.0, {"tilt": 0.1})
-			L.m.pop()
+			c.screen("tafel_imbiss", -0.35, {"tilt": 0.1})
+		L.sign(title, front.darkened(0.4).lerp(accent, 0.15), Color(0.98, 0.92, 0.76), "blech" if v % 2 == 0 else "holz", 2.0)
 		boards(L, c, {"pizza": ["gtafel_pizza", "gtafel_pizza_b"], "asia": ["tafel_nudel"], "frisch": ["gtafel_tageskarte"]}.get(kind, ["gtafel_tageskarte"]))
 		c.lamps(["lampe_schirm", "lampe_birne", "lampe_kugel"][v % 3], 2, Color(1.0, 0.8, 0.55), 1.1, 4.6, {"tint": front} if v % 3 == 0 else {})
+	else:
+		L.sign(title, front.darkened(0.4).lerp(accent, 0.15), Color(0.98, 0.92, 0.76), "blech" if v % 2 == 0 else "holz", 2.0)
 	# Gäste
 	var chair: String = ["stuhl_holz", "stuhl_schale", "stuhl_bistro"][(v + v / 3) % 3] if kind != "pizza" else ["stuhl_holz", "stuhl_kaffeehaus", "stuhl_polster"][(v + v / 3) % 3]
 	var dish: String = {"pizza": "pizza", "asia": "asia"}.get(kind, "imbiss")

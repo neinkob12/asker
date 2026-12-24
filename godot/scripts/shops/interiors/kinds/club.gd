@@ -4,6 +4,8 @@ extends RefCounted
 ## leuchtendem Regal, Sitznischen am Rand. Der Name entscheidet: Bühne (Podest, Vorhanglicht), Tanzhaus (Parkett, Kugeln, warm), Musikbar (klein, Sofas),
 ## Club (Neon). Warenfächer auf der Theke: 0 Kölsch, 1 Mate, 2 Wasser.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Boden, Wand, Akzentwand, Theke, Verkleidung, Polster, Licht 1, Licht 2, Licht 3
 	["schwarz", "#2c2638", "#4a2458", "#2a2236", "lack", "#6a2f7a", "#ff4fa8", "#5a6cff", "#b45aff"], ["terrazzo_dunkel", "#22343a", "#1c4c50", "#1c3034", "latten", "#1f6a6c", "#3fe0d0", "#ff8a4a", "#4a9cff"],
 	["schiefer", "#3a2422", "#6a2420", "#2c1c1a", "stahl", "#8a2a24", "#ff4a3a", "#ff9a3a", "#ff4f8a"], ["zement", "#2e3338", "#22303c", "#2a2e32", "stahl", "#3a4a5a", "#6ab0ff", "#c8e0ff", "#5a7aff"],

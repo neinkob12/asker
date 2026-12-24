@@ -3,6 +3,8 @@ extends RefCounted
 ## Fahrradladen (Auftrag 64, nach Grundriss seit Auftrag 67): Räder in einer Reihe und an der Wand, hinten die Werkstatt mit Werkbank, Lochwand und Rad im
 ## Montageständer, Zubehör in Metallregalen, Helme. Warenfächer: 0 Klingel, 1 Fahrradlicht, 2 Fahrradschloss, 3 Flickzeug.
 
+@warning_ignore_start("integer_division")
+
 const PAINT := [Color(0.16, 0.36, 0.5), Color(0.62, 0.16, 0.13), Color(0.2, 0.4, 0.28), Color(0.78, 0.56, 0.2), Color(0.17, 0.18, 0.2), Color(0.78, 0.75, 0.68), Color(0.45, 0.62, 0.66)]
 const BIKES := ["rad_holland", "rad_diamant", "rad_kind"]
 const LOOKS := [["#a9a79c", "#2b5a3c", "#6b6b6a", "linoleum", "#46362a"], ["#93a698", "#8f4426", "#8a6f50", "dielen", "#2f4a38"], ["#a5aeb8", "#2a4d78", "#7d7c78", "terrazzo", "#5a3f2a"]]

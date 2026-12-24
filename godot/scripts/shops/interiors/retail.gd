@@ -29,37 +29,6 @@ static func rack(m: ShopModels, key: String, pos: Vector3, yaw: float, rows: Arr
 	m.pop()
 
 
-## Einzelstücke dicht an dicht auf Fach `i`: je Sorte ein Block von `block` Stück nebeneinander, `deep` hintereinander, vorn das Preisschild.
-static func facing(m: ShopModels, key: String, pos: Vector3, yaw: float, i: int, goods: Array, rng: RandomNumberGenerator, block := 3, deep := 1, prices := true, width := 0.94) -> void:
-	m.push(pos, yaw)
-	var at := board(key, i)
-	var edge := mark(key, "kante%d" % i, at + Vector3(0, -0.012, ShopModels.size_of(key).end.z - at.z))
-	var front := edge.z - 0.03
-	var x := -width * 0.5
-	var k := rng.randi() % goods.size()
-	while true:
-		var good: String = goods[k % goods.size()]
-		k += 1
-		var s := ShopModels.size_of(good).size
-		var step := s.x + 0.006
-		if x + step > width * 0.5:
-			break
-		var x0 := x
-		for q in block:
-			if x + step > width * 0.5:
-				break
-			var gone := rng.randf() < 0.07                      # verkauft: eine Lücke oder weiter hinten
-			for r in deep:
-				if gone and r == 0:
-					continue
-				m.put(good, Vector3(x + step * 0.5 + rng.randf_range(-0.002, 0.002), at.y, front - s.z * 0.5 - r * (s.z + 0.004) - rng.randf_range(0.0, 0.012)), rng.randf_range(-0.05, 0.05), {"shadow": false})
-			x += step
-		if prices:
-			m.put("preis_%02d" % (rng.randi() % 24), Vector3((x0 + x) * 0.5, edge.y - 0.018, edge.z + 0.002), 0.0, {"shadow": false, "scale": 0.7})
-		x += 0.008
-	m.pop()
-
-
 static func board(key: String, i: int) -> Vector3:
 	return mark(key, "boden%d" % i, Vector3(0, 0.1 + i * 0.35, 0.16))
 
@@ -222,12 +191,3 @@ static func desk(L: RoomLayout, i: int, side: bool, chair: String, tint: Color, 
 		R.m.pop(), q)
 
 
-## Eine Reihe Bilder an der Wand (Ursprung in der Bildmitte), `y` = Höhe der Mitte.
-static func pictures(L: RoomLayout, keys: Array, y: float, gap := 0.1, opt := {}) -> Dictionary:
-	var size := ShopModels.size_of(keys[0]).size
-	var wide := keys.size() * (size.x + gap)
-	var q := {"y": y - size.y * 0.5, "h": y + size.y * 0.5, "front": 0.0, "max": 1, "name": "bilder"}
-	q.merge(opt, true)
-	return L.mod(wide, 0.06, func(R: RoomLayout, _l: float) -> void:
-		for i in keys.size():
-			R.m.put(keys[i], Vector3((i - (keys.size() - 1) * 0.5) * (size.x + gap), y, 0.006)), q)

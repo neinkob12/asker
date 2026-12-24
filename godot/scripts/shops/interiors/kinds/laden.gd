@@ -3,6 +3,8 @@ extends RefCounted
 ## Der allgemeine kleine Laden (Auftrag 67, nach Grundriss) in sieben Schwerpunkten: Geschenke, Trödel, Musik und Platten, Einrichtung, Schreibwaren,
 ## Handarbeit und Künstlerbedarf. Der Name entscheidet, sonst der Laden selbst; Farben, Böden, Theken, Regale und Lampen wechseln dazu. Keine Warenfächer.
 
+@warning_ignore_start("integer_division")
+
 const GIFTS := ["geschenkreihe_0", "geschenkreihe_1", "hausreihe_kerzen", "rahmenreihe_0", "hausreihe_becher"]
 const JUNK := ["troedelreihe_0", "troedelreihe_1", "troedelreihe_2", "hausreihe_vasen", "silberreihe"]
 const HOME := ["hausreihe_vasen", "hausreihe_kerzen", "kissenreihe", "hausreihe_koerbe", "rahmenreihe_1"]

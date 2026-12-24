@@ -79,12 +79,3 @@ static func find() -> Dictionary:
 	for p: Array in pads.slice(0, 60):
 		best.append([frame * (p[1] as Vector3), p[2]])
 	return {"at": at.origin, "kind": kind, "top": top, "pads": best, "cost": pads[0][0], "yaw": frame.basis.get_euler().y}
-
-
-static func mirror(t: Dictionary) -> void:
-	if t.is_empty() or not RoomKit.flipped():
-		return
-	t["at"] = RoomKit.side(t["at"])
-	t["pads"] = (t["pads"] as Array).map(func(p: Array) -> Array: return [RoomKit.side(p[0]), p[1]])
-	if t.has("stand"):
-		t["stand"] = RoomKit.side(t["stand"])

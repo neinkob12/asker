@@ -4,6 +4,8 @@ extends RefCounted
 ## Farbwelten und sieben Schwerpunkte (Sesselecke, Sofa, lange Bank, Wiener Kaffeehaus, langer Tisch, viel Grün, Fensterbrett), unabhängig gewählt.
 ## Warenfächer: Kaffee und Milchkaffee (Selbstbedienung), Kuchenstück (Vitrine), belegtes Brötchen (Blech auf der Theke).
 
+@warning_ignore_start("integer_division")
+
 
 const LOOKS := [        # Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Platte, Verkleidung, Stoff, Lampe über den Tischen
 	["diele", "#c9b58f", "", "holz", "#7a5236", "#4a6e63", "nuss", "latten", "#6f9c84", "lampe_schirm"], ["schach", "#8f9c86", "#5f7560", "metro", "#d9d3c2", "#8a5438", "marmor", "holz", "#b8643e", "lampe_kugel"],

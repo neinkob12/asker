@@ -3,6 +3,8 @@ extends RefCounted
 ## Schmuck, Uhren und Goldschmieden (Auftrag 67, nach Grundriss): Theke aus Glasvitrinen, Schmuckwände über Kommoden, Schausäulen, Sessel zum Anprobieren.
 ## Goldschmieden haben den Werktisch im Raum und Gravuren, der Uhrenladen Wände voller Uhren und Standuhren. Keine Warenfächer.
 
+@warning_ignore_start("integer_division")
+
 const LOOKS := [        # Wand, Akzentwand, Boden, Bodenart, Front, Platte, Kommode, Lampe
 	["#d9cfc0", "#23314a", "#6e523a", "parkett", "#23314a", "nuss", 0, "lampe_kugel"], ["#d6dbd6", "#1f4d45", "#b7b3a9", "terrazzo", "#1f4d45", "marmor", 1, "lampe_schiene"], ["#dfc9c2", "#7a3141", "#5b4433", "dielen", "#4a2430", "holz", 0, "lampe_kugel"],
 	["#cfcfd4", "#2a2a2f", "#8d8d90", "fliesen", "#2a2a2f", "marmor", 1, "lampe_schiene"], ["#ddd0a9", "#8f6a1f", "#7d6146", "parkett", "#5b4320", "nuss", 0, "lampe_schirm"], ["#c9c2d6", "#4b3a6e", "#a39c94", "linoleum", "#4b3a6e", "stein", 1, "lampe_kugel"],
@@ -53,7 +55,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		R.seat(Vector3(-0.25, 0, 0.5), 0.0), {"h": 1.2, "front": 0.5, "max": 1, "w": 1.4, "name": "sessel"})
 	if L.area() > 17.0:
 		RetailProps.one_of(L, [chair], {"quiet": true})
-	L.walls_with([chest.call(1, {"max": 2}), glass.call(), L.piece("schmucksaeule", {"max": 1, "w": 1.0, "front": 0.6, "h": 2.05}), L.piece("vitrine_alt", {"max": 1, "w": 1.6, "front": 0.65, "look": 0.6}),
+	L.walls_with([chest.call(1, {"max": 2}), glass.call(), L.piece("schmucksaeule", {"max": 1, "w": 1.0, "front": 0.6, "h": 2.05}),
 		L.piece("standuhr", {"max": 3 if clocks else (1 if v % 3 == 0 else 0), "w": 2.0 if clocks else 0.8, "front": 0.5}), L.piece("spiegel_gross", {"max": 1, "w": 0.9}), L.piece("pflanze_gummibaum", {"max": 1, "front": 0.0, "w": 0.5, "scale": 0.85}), L.piece("pflanze_bogenhanf", {"max": 1, "front": 0.0, "w": 0.5})], {"gap": 0.16, "share": 0.95})
 	L.islands([L.mod(1.04, 0.66, func(R: RoomLayout, _l: float) -> void:
 		RetailProps.flush(R.m, "schmuckvitrine", Vector3(0, 0, 0.01), {"solid": true})
