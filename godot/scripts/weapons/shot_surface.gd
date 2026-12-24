@@ -37,6 +37,8 @@ static func of(hit: Dictionary) -> String:
 	for word: String in ["Staemme", "Baum"]:
 		if node.name.contains(word):
 			return "wood"
+	if node.name.begins_with("StopScheibe"):       # Scheiben der Wartehäuschen (Auftrag 69, `anprall`)
+		return "glass"
 	if node.name.contains("Rollgitter") or node.name.contains("Stop") or node.name.contains("Haltestelle"):
 		return "metal"
 	if n.y > 0.7:

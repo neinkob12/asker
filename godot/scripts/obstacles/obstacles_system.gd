@@ -3,7 +3,7 @@ extends Node
 ## System „Hindernisse“ (Auftrag 63, docs/hindernisse.md): Nichts am Straßenrand ist Luft.
 ##   1. Abgestellte Räder, Roller und Mopeds des Kleinlebens lassen sich klauen (`Riding.parked`: `nearest`, `take`).
 ##   2. Vor dem Auto des Spielers werden Räder, Container, Gitter und Gerümpel zu Körpern: Sie fallen um und fliegen weg.
-##   3. Laternen, Schilder, Abfalleimer und Briefkästen verbiegen, knicken oder reißen je nach Tempo (`ObstaclePoles`); Poller, Bäume, Bänke nie.
+##   3. Laternen, Schilder, Abfalleimer und Briefkästen verbiegen, knicken oder reißen je nach Tempo (`ObstaclePoles`), seit Auftrag 69 auch Poller, Bügel, Bänke, Automaten und Kästen.
 ##      Leichtes geht unter Fahrzeugen kaputt und hält keines auf (`RunOver`, Auftrag 65).
 ##   4. Leute gehen um alles herum (`WalkBlocks`, gefragt von `Pedestrian`).
 ## Redet mit den anderen nur über `game.systems`, Gruppen und Ereignisse; fehlt das Kleinleben, gilt der Rest trotzdem.
@@ -118,7 +118,12 @@ func _add_world() -> void:
 		else:
 			list.append(WalkBlocks.from_box(xf, boxes[kind]))
 		if B.BREAK.has(kind):
-			masts.add({"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false})
+			var pole := {"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false}
+			var mid: Vector3 = xf * (boxes[kind] as AABB).get_center()
+			pole["mid"] = Vector3(mid.x, pos.y, mid.z)
+			if kind == "bollard" and _gate_post(pos):
+				pole["hold"] = true                # die Reihe vor dem Tor sperrt den Platz für Autos: Sie verbiegt sich nur
+			masts.add(pole)
 	for e: Array in world.get("placement").get("solids", []):
 		var post := WorldBuilder.sign_post(e)
 		if post == Vector3.INF:
@@ -129,6 +134,11 @@ func _add_world() -> void:
 		var at := WorldBuilder.at(t["x"], t["y"], 0.0)
 		list.append(PackedFloat32Array([at.x, at.z, at.x, at.z, 0.35]))
 	WalkBlocks.put("welt", list)
+
+
+static func _gate_post(pos: Vector3) -> bool:
+	var row: Dictionary = WorldBuilder.GATE_ROW
+	return absf(pos.z - float(row["z"])) < 0.1 and pos.x > float(row["from"]) - 0.1 and pos.x < float(row["to"]) + 0.1
 
 
 func _on_cell_ready(c: Vector2i) -> void:
