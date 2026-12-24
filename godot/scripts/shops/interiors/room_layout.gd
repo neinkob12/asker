@@ -1156,7 +1156,18 @@ class Counter:
 		for i in n:
 			var x := (float(i) - float(n - 1) * 0.5) * (length - 0.5) / maxf(float(n) - 1.0, 1.0)      # außen, damit sie das Schild in der Mitte nicht verdecken
 			var p := xf * Vector3(x, 0, z)
-			if L._wall_gap(Vector2(p.x, p.z)) < 0.22 or i != n / 2 and L.veils(Vector2(p.x, p.z)):
+			if i == n / 2 and L.veils(Vector2(p.x, p.z)):       # die Hauptlampe rückt zur Seite, bis der Name des Ladens frei ist
+				for k in range(1, 40):
+					var side := x + (0.1 if k % 2 == 1 else -0.1) * float((k + 1) / 2)
+					var q := xf * Vector3(side, 0, z)
+					if absf(side) < length * 0.5 - 0.2 and L._wall_gap(Vector2(q.x, q.z)) > 0.3 and not L.veils(Vector2(q.x, q.z)):
+						x = side
+						p = q
+						break
+				if L.veils(Vector2(p.x, p.z)):                      # nirgends Platz: nur ihr Schein
+					RoomKit.lamp(L.root, Vector3(p.x, L.h - 0.75, p.z), color, energy, reach)
+					continue
+			if L._wall_gap(Vector2(p.x, p.z)) < 0.22 or L.veils(Vector2(p.x, p.z)):
 				continue
 			L.m.lamp(L.root, key, Vector3(x, L.h - drop, z), color, energy if i == n / 2 else 0.0, reach, lamp_opt)
 		L.m.pop()
