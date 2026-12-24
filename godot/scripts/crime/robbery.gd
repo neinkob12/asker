@@ -171,7 +171,7 @@ func _start_act() -> void:
 		clerk.holdup.cancel()
 	var spot: Dictionary = clerk.get_meta("till", {})
 	var room := clerk.get_parent() as Node3D
-	var grid: Variant = clerk.get_meta("grid", null)
+	var grid: Variant = clerk.get_meta("grid") if clerk.has_meta("grid") else null
 	act = TillAct.new()
 	act.begin(clerk, spot, room, grid as ShopGrid if grid is ShopGrid else null, clampi(11 + int(loot / 75.0), 12, 24))
 	if act.has_till:

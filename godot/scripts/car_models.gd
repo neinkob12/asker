@@ -286,35 +286,57 @@ static func _measure_reach(name: String, points: Array[Vector2], way: int) -> Pa
 	return out
 
 
-## Folie auf beiden Flanken zwischen den Höhen `y0` und `y1`: folgt Türen, Schulter und Radkästen, statt als Brett daneben zu stehen.
+const FOIL := 0.006                       # so weit liegt die Folie vor dem Blech (m)
+
+## Folie auf beiden Flanken zwischen den Höhen `y0` und `y1`: die Blechdreiecke selbst, an den Kanten sauber abgeschnitten. Sie folgt damit
+## jeder Wölbung und endet genau am Radkasten (vorher ein grobes Raster: am Kotflügel fehlten ganze Felder, und Blech stach durch).
 static func flank_strip(name: String, y0: float, y1: float, half_length: float) -> ArrayMesh:
-	const COLS := 26
-	const ROWS := 3
-	var pts: Array[Vector2] = []
-	for c in COLS + 1:
-		for r in ROWS + 1:
-			pts.append(Vector2(lerpf(-half_length, half_length, float(c) / COLS), lerpf(y0, y1, float(r) / ROWS)))
-	var x := flank(name, pts)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side: float in [1.0, -1.0]:
-		for c in COLS:
-			for r in ROWS:
-				var i := c * (ROWS + 1) + r
-				var q := [i, i + ROWS + 1, i + ROWS + 2, i + 1]
-				var ok := true
-				for k: int in q:
-					ok = ok and x[k] > 0.3
-				if not ok:
-					continue
-				var v: Array[Vector3] = []
-				for k: int in q:
-					v.append(Vector3(side * (x[k] + 0.008), pts[k].y, pts[k].x))
-				var order: Array = [0, 1, 2, 0, 2, 3] if side > 0.0 else [0, 2, 1, 0, 3, 2]
-				for o: int in order:
-					st.set_normal((v[2] - v[0]).cross(v[1] - v[0]).normalized() * side)
-					st.add_vertex(v[o])
+	var body: ArrayMesh = parts(name)["body"]
+	for s in body.get_surface_count():
+		if not is_paint(body.surface_get_material(s)):
+			continue
+		var arr := body.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		for k in range(0, idx.size(), 3):
+			var side := signf(vs[idx[k]].x)
+			var poly: Array = []
+			var out := 0.0
+			var near := INF
+			for t in 3:
+				var i := idx[k + t]
+				poly.append([vs[i], ns[i]])
+				out += ns[i].x * side / 3.0
+				near = minf(near, vs[i].x * side)
+			if out < 0.35 or near < 0.4:
+				continue
+			poly = _clip_foil(poly, 2, -half_length, 1.0)
+			poly = _clip_foil(poly, 2, half_length, -1.0)
+			poly = _clip_foil(poly, 1, y0, 1.0)
+			poly = _clip_foil(poly, 1, y1, -1.0)
+			for t in range(1, poly.size() - 1):
+				for c: Array in [poly[0], poly[t], poly[t + 1]]:
+					st.set_normal(c[1])
+					st.add_vertex((c[0] as Vector3) + (c[1] as Vector3) * FOIL)
 	return st.commit()
+
+
+static func _clip_foil(poly: Array, axis: int, at: float, side: float) -> Array:
+	var out: Array = []
+	for i in poly.size():
+		var a: Array = poly[i]
+		var b: Array = poly[(i + 1) % poly.size()]
+		var da := ((a[0] as Vector3)[axis] - at) * side
+		var db := ((b[0] as Vector3)[axis] - at) * side
+		if da >= 0.0:
+			out.append(a)
+		if (da >= 0.0) != (db >= 0.0):
+			var t := da / (da - db)
+			out.append([(a[0] as Vector3).lerp(b[0], t), (a[1] as Vector3).lerp(b[1], t).normalized()])
+	return out
 
 
 static func _replace_materials(mesh: ArrayMesh, lights: Array) -> void:

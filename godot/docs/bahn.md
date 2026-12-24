@@ -312,3 +312,8 @@ Daneben steht an jedem Bahnsteig ein rotes Stationsschild (`tram_signs.gd`, `SIG
 Wartet eine Bahn vor Leuten, klingelt sie und schickt das Ereignis `horn` (`who = "tram"`), dann gehen sie zur Seite. Wer am Übergang wartet und dabei
 im Lichtraum steht (`in_clearance`, `WAIT_CLEAR`), geht einen Schritt zurück: Sonst hielt die Bahn für ihn, er wartete auf die Bahn, und dahinter
 stand der ganze Platz (bis zu 33 % der Autos, jetzt unter 1 %).
+
+## Neue Bahnen ohne Zwischenhalt am Nullpunkt (Auftrag 67)
+
+Die Körper einer neuen Bahn werden erst an ihren Platz gestellt und dann in die Welt gehängt (`tram_view.gd`, `build`). Andersherum lagen sie
+einen Physikschritt lang am Nullpunkt der Karte und erfassten dort den Spieler. Das gilt für jeden Körper mit `sync_to_physics`.

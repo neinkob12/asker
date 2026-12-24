@@ -464,6 +464,8 @@ func s_tram_ped() -> void:
 	ped.stand_timer = 60.0      # sonst geht er nach 2 bis 4 s weiter, die Bahn kommt nach 2,5 s
 	var trn = tram.spawn_test_train(0, s0, 8.0)
 	trn.served = true
+	for part: Dictionary in trn.node.parts:
+		ok(part["body"].global_position.distance_to(sp) < 90.0, "die neue Bahn steht sofort im Gleis, nicht am Nullpunkt der Karte")
 	var n0 := hits()
 	var c0: int = EV.count("tram_crash")
 	var t := await until(func() -> bool: return hits() > n0, 400)
@@ -999,6 +1001,17 @@ func s_save_roundtrip() -> void:
 	ok(GS.load_game(), "Laden gelingt")
 	await frames(30)
 	var d2: Dictionary = GS._sections_to_dict()
+	for d: Dictionary in [d1, d2]:                    # gehupt wird auch in den Bildern nach dem Laden weiter, das ist kein Verlust
+		var tr: Variant = d.get("traffic")
+		if tr is Dictionary:
+			tr.erase("honks")
+			if tr.get("stats") is Dictionary:
+				(tr["stats"] as Dictionary).erase("honks")
+		var wo: Variant = d.get("world")                   # ebenso wäscht der Regen die Autos weiter
+		if wo is Dictionary:
+			for car: Variant in wo.get("vehicles", []):
+				if car is Dictionary:
+					car.erase("dirt")
 	var same := _print_diff("Stand", d1, d2) == 0
 	ok(same, "Rundlauf: Speichern, Laden, Speichern gibt dieselben Abschnitte")
 	if not same:
