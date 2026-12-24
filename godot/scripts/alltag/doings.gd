@@ -15,7 +15,6 @@ var _spots := {}                         # "ticket", "mailbox", "column", "litte
 var _windows: Array = []                 # [Platz davor, Blick zum Fenster]
 var _gate := Vector3.INF
 var _trams := {}                         # Gleis -> {pos, t}
-var _bus := {}
 var _on := {}
 
 

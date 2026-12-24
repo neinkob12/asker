@@ -36,7 +36,6 @@ var splats: Array = []                   # {node, t, life}
 var crumbs: Array = []                   # {pos, t}: Futter für Spatzen und Ratten
 var _shapes := {}
 var _scan := 0.0
-var _rain := 0.0
 
 
 func setup(s: AlltagSystem) -> void:

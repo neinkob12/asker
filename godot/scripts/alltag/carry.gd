@@ -11,7 +11,6 @@ var sys: AlltagSystem
 var has := {}                            # Kennung der Figur -> {ped, items: [Dictionary], state}
 var forced := ""                         # Testmenü: alle bekommen dieses Ding
 var _t := 0.0
-var _rolling: Array = []
 
 
 func setup(s: AlltagSystem) -> void:
@@ -128,7 +127,9 @@ func _fit(it: Dictionary, k: Dictionary) -> void:
 		"back":
 			it["off"] = Vector3(0, 0.02, -0.135)
 		"head":
-			it["off"] = {"narrenkappe": Vector3(0, 0.162, -0.008), "rote_nase": Vector3(0, 0.088, 0.120)}.get(it["kind"], Vector3(0, 0.075, 0.012))
+			it["off"] = {"narrenkappe": Vector3(0, 0.162, -0.008), "rote_nase": Vector3(0, 0.088, 0.120)}.get(it["kind"], Vector3(0, 0.112, 0.008))
+			# die Köpfe der realistischen Leute (Auftrag 68, Marke `leute` am Skelett) sitzen anders am Knochen: gemessen an 40 Personen
+			it["off_neu"] = {"narrenkappe": Vector3(0, 0.112, -0.004), "rote_nase": Vector3(0, 0.034, 0.133)}.get(it["kind"], Vector3(0, 0.062, 0.008))
 
 
 func items_of(ped: Pedestrian) -> Array:

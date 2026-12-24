@@ -251,9 +251,9 @@ func _place(sk: Skeleton3D, it: Dictionary, dt: float) -> void:
 		"back", "head":
 			var i := _bone(sk, "DEF-spine.003" if hold == "back" else "DEF-head")
 			var g := sk.get_bone_global_pose(i)
-			var rest := sk.get_bone_global_rest(i)
-			var b := g.basis.orthonormalized() * rest.basis.orthonormalized().inverse()
-			xf = Transform3D(b, g.origin + b * (it.get("off", Vector3.ZERO) as Vector3))
+			var rest0 := sk.get_bone_global_rest(i)
+			var b := g.basis.orthonormalized() * rest0.basis.orthonormalized().inverse()
+			xf = Transform3D(b, g.origin + b * (it.get("off_neu" if it.has("off_neu") and sk.has_meta(&"leute") else "off", Vector3.ZERO) as Vector3))
 			shrink = 1.0
 		"push":
 			xf = Transform3D(level, Vector3(0, 0, 0.44) * shrink)

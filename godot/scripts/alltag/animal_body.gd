@@ -327,11 +327,11 @@ func _leg(i: int, top: Vector3, ank: Vector3, pole: Vector3) -> void:
 	var lu := u.length()
 	var ll := l.length()
 	var d := ank - top
-	var len := clampf(d.length(), absf(lu - ll) * 1.02 + 0.0001, (lu + ll) * 0.998)
+	var long := clampf(d.length(), absf(lu - ll) * 1.02 + 0.0001, (lu + ll) * 0.998)
 	var dir := d.normalized()
 	var side := (pole - dir * pole.dot(dir)).normalized()
-	var ca := clampf((lu * lu + len * len - ll * ll) / (2.0 * lu * len), -1.0, 1.0)
+	var ca := clampf((lu * lu + long * long - ll * ll) / (2.0 * lu * long), -1.0, 1.0)
 	var knee := top + dir * lu * ca + side * lu * sqrt(1.0 - ca * ca)
-	var end := top + dir * len
+	var end := top + dir * long
 	_put(i, Basis(Quaternion(u / lu, (knee - top) / lu)), top)
 	_put(i + 1, Basis(Quaternion(l / ll, (end - knee).normalized())), knee)

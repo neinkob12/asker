@@ -158,16 +158,16 @@ func tick(delta: float) -> void:
 				_next_fox = 150.0 if _new_fox() else 8.0
 
 
-func spawn(kind: String, role: String, pos: Vector3, seed: int) -> Dictionary:
+func spawn(kind: String, role: String, pos: Vector3, number: int) -> Dictionary:
 	var r := RandomNumberGenerator.new()
-	r.seed = seed
+	r.seed = number
 	var a := AlltagAnimal.new()
 	add_child(a)
 	var coats: Array = D.COATS[kind]
 	a.setup(kind, coats[r.randi() % coats.size()], r.randf_range(0.93, 1.08))
 	a.global_position = pos
 	var b := {"a": a, "kind": kind, "role": role, "mode": "da", "t": 0.0, "goal": pos, "yaw": r.randf() * TAU, "v": 0.0, "acc": 0.0, "ray": 0.0, "y": pos.y, "slope": 0.0,
-		"seed": seed, "name": {"cat": "Katze", "fox": "Fuchs", "rat": "Ratte"}.get(role, "Hund"), "path": PackedVector3Array(), "life": 0.0, "body": null, "cd": 0.0, "male": r.randf() < 0.5, "art": r.randf()}
+		"seed": number, "name": {"cat": "Katze", "fox": "Fuchs", "rat": "Ratte"}.get(role, "Hund"), "path": PackedVector3Array(), "life": 0.0, "body": null, "cd": 0.0, "male": r.randf() < 0.5, "art": r.randf()}
 	a.rotation.y = b["yaw"]
 	beasts.append(b)
 	return b
@@ -398,8 +398,8 @@ func dog_for(ped: Pedestrian, kind := "") -> Dictionary:
 	if carry != null:
 		carry.strip(ped)
 		carry.has[ped.get_instance_id()] = {"ped": ped, "items": [], "state": ped.state}
-	var seed := hash([int(ped.look.get("seed", 1)), "wuff"])
-	var pick := posmod(seed, 135) / 10.0
+	var number := hash([int(ped.look.get("seed", 1)), "wuff"])
+	var pick := posmod(number, 135) / 10.0
 	var spec: Array = D.DOGS[0]
 	for d: Array in D.DOGS:
 		if kind == d[0]:
@@ -418,16 +418,16 @@ func dog_for(ped: Pedestrian, kind := "") -> Dictionary:
 	ped.set_meta("alltag_hund", true)
 	var f := Basis(Vector3.UP, ped.look_yaw)
 	var at := ped.global_position + f * Vector3(0.5 if ped.main_right else -0.5, 0, 0.35)
-	var b := spawn(spec[0], "dog", at, seed)
+	var b := spawn(spec[0], "dog", at, number)
 	b["owner"] = ped
-	b["name"] = D.NAMES[posmod(seed / 7, D.NAMES.size())]
+	b["name"] = D.NAMES[posmod(number >> 3, D.NAMES.size())]
 	b["voice"] = spec[2]
 	b["pitch"] = float(spec[3]) * lerpf(0.95, 1.06, float(b["art"]))
 	b["next"] = sys.rng.randf_range(3.0, 9.0)
 	b["act"] = {}
 	b["leash"] = true
 	b["yaw"] = ped.look_yaw
-	b["color"] = [Color(0.45, 0.06, 0.07), Color(0.05, 0.16, 0.28), Color(0.12, 0.10, 0.09), Color(0.08, 0.26, 0.20)][posmod(seed, 4)]
+	b["color"] = [Color(0.45, 0.06, 0.07), Color(0.05, 0.16, 0.28), Color(0.12, 0.10, 0.09), Color(0.08, 0.26, 0.20)][posmod(number, 4)]
 	return b
 
 
@@ -752,9 +752,9 @@ func _draw_leashes() -> void:
 			var p := hand.lerp(col, k) - Vector3(0, sag * 4.0 * k * (1.0 - k) * (0.6 + 0.8 * k), 0)
 			p.y = maxf(p.y, a.global_position.y + 0.012)
 			var y := p - last
-			var len := maxf(y.length(), 0.001)
-			var x := y.cross(Vector3.FORWARD if absf(y.z) < len * 0.9 else Vector3.RIGHT).normalized()
-			mm.set_instance_transform(n, Transform3D(Basis(x, y, x.cross(y / len)), (p + last) * 0.5))
+			var long := maxf(y.length(), 0.001)
+			var x := y.cross(Vector3.FORWARD if absf(y.z) < long * 0.9 else Vector3.RIGHT).normalized()
+			mm.set_instance_transform(n, Transform3D(Basis(x, y, x.cross(y / long)), (p + last) * 0.5))
 			mm.set_instance_color(n, b["color"])
 			last = p
 			n += 1
