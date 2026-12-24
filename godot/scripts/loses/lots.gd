@@ -15,6 +15,8 @@ var spots: Array = []                    # {id, kind, pos, yaw, look}
 var live := {}                           # id → Throwable
 var taken := {}                          # id → Tag
 var crates := {}                         # Gruppe → MeshInstance3D
+var _again := {}                         # verstellte Stelle → Zeit, ab der es noch einmal versucht wird
+var _clock := 0.0
 var spilled := 0
 var _sys: Node
 var _t := 0.0
@@ -97,6 +99,7 @@ func _plan(count := 0) -> void:
 
 func step(delta: float) -> void:
 	_t += delta
+	_clock += delta
 	if _t < 0.1:
 		return
 	_t = 0.0
@@ -128,14 +131,14 @@ func step(delta: float) -> void:
 		_ram(car)
 	if live.size() >= B.LOT_MAX:
 		return
-	for k in 40:
+	for k in mini(160, spots.size()):
 		_at = (_at + 1) % spots.size()
 		var s: Dictionary = spots[_at]
-		if live.has(s["id"]) or taken.has(s["id"]) or (s["door"] as Vector3).distance_squared_to(me) > B.LOT_RANGE * B.LOT_RANGE:
+		if live.has(s["id"]) or taken.has(s["id"]) or float(_again.get(s["id"], 0.0)) > _clock or (s["door"] as Vector3).distance_squared_to(me) > B.LOT_RANGE * B.LOT_RANGE:
 			continue
 		if _set_out(s):
 			return                                       # höchstens einer je Durchgang
-		taken[s["id"]] = _day
+		_again[s["id"]] = _clock + 12.0                      # da steht gerade jemand oder etwas: später noch einmal
 
 
 ## Stellt ein Ding neben die Tür an die Hauswand. Gibt false zurück, wenn dort kein Platz ist.
@@ -247,6 +250,7 @@ func _drop_all() -> void:
 
 
 func clear() -> void:
+	_again.clear()
 	_drop_all()
 	taken.clear()
 	_day = -1

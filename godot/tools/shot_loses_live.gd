@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bilder der losen Dinge im echten Spiel (Auftrag 69, docs/loses.md): Laubhaufen, Dinge vor den Läden, Flyerverteilung, Geldregen, Plakate.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --path godot --rendering-driver vulkan --fixed-fps 60 --resolution 640x360 \
-##     --script tools/shot_loses_live.gd -- --aus=/abs/ordner [--szene=haufen,laden,flyer,geld,plakat] [--stunde=15]
+##     --script tools/shot_loses_live.gd -- --aus=/abs/ordner [--szene=haufen,laden,flyer,geld,plakat,sammeln,tauben,umfahren,haengen,hund] [--stunde=15]
 
 var main: Node
 var now := ""
@@ -43,7 +43,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"new": "1", "systems": "loses,finds,actions,shops,obstacles,figures,life,details,crime,feel", "nopatrol": "1", "nocustomers": "1", "hour": opts["stunde"], "weather": opts["wetter"]}
+	main.args = {"new": "1", "systems": "alltag,loses,finds,actions,shops,obstacles,figures,life,details,crime,feel", "nopatrol": "1", "nocustomers": "1", "hour": opts["stunde"], "weather": opts["wetter"]}
 	root.add_child(main)
 	RenderingServer.render_loop_enabled = false
 	while not main.game_ready:
@@ -185,3 +185,92 @@ func _plakat() -> void:
 				await _go(16)
 				await _snap(xf.origin + n * 1.9 + side, xf.origin - Vector3(0, 0.15, 0))
 				return
+
+
+## Jemand Freies in der Nähe
+func _someone() -> Node3D:
+	for t in 60:
+		for p in get_nodes_in_group("pedestrians"):
+			if main.systems["alltag"].is_free(p) and p.skeleton != null and p.global_position.distance_to(main.player_pos()) < 38.0:
+				return p
+		await _go(20)
+	return null
+
+
+func _sammeln() -> void:
+	var ped: Node3D = await _someone()
+	var mo: Node = sys.parts["money"]
+	mo.rain(ped.global_position + Vector3(2.0, 2.0, 0.6), Vector3.ZERO)
+	for i in 80:
+		await _go(6)
+		if mo.grabbed > 0:
+			break
+	var at := ped.global_position
+	print("  eingesammelt ", mo.grabbed)
+	await _snap(at + Vector3(2.4, 1.5, 2.0), at + Vector3(0, 0.7, 0), 55.0)
+
+
+func _tauben() -> void:
+	var pig: Node = sys.parts["birds"]._pigeons()
+	var at: Vector3 = pig.homes[0]
+	_stand(at + Vector3(7, 0.2, 0))
+	await _go(90)
+	var bread: Node3D = sys.throwing().spawn("bread", at + Vector3(0.5, 0.1, 0.5), Vector3.ZERO)
+	bread.thrown = true
+	await _go(330)
+	at = bread.global_position if is_instance_valid(bread) else at
+	await _snap(at + Vector3(1.5, 0.9, 1.3), at + Vector3(0, 0.05, 0), 50.0)
+
+
+func _umfahren() -> void:
+	var lots: Node = sys.parts["lots"]
+	while lots._warm >= 0 or lots._more or lots.spots.is_empty():
+		await _go(5)
+	for s in lots.spots:
+		if not lots.crates.is_empty():
+			break
+		if s["crate"] != "" and s["slot"] == 0:
+			_stand((s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.1, 0))
+			await _go(80)
+	await _go(30)
+	var box: Node3D = lots.crates.values()[0]
+	var at := box.global_position
+	var out := -box.global_basis.z.normalized()
+	var along := box.global_basis.x.normalized()
+	await _snap(at + out * 2.4 + along * 0.8 + Vector3(0, 1.3, 0), at)
+	var car: Node3D = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(out, Vector3.UP, -along).orthonormalized(), at + out * 1.0 - along * 0.6 + Vector3(0, 0.3, 0)))
+	main.enter_vehicle(car)
+	car.linear_velocity = along * 6.0
+	await _go(26)
+	await _snap(at + out * 3.6 - along * 1.6 + Vector3(0, 1.7, 0), at + along * 1.2)
+	main.exit_vehicle()
+
+
+func _haengen() -> void:
+	await _go(120)
+	var pa: Node = sys.parts["papers"]
+	var n := 0
+	for s in pa.sheets:
+		if s.state == 3 and s.pos.y - main.player_pos().y > 0.9 and n < 2:
+			n += 1
+			await _snap(s.pos + s.n * 1.6 + Vector3(0.5, 0.2, 0.5), s.pos)
+
+
+func _hund() -> void:
+	var an: Node = main.systems["alltag"].part("animals")
+	while not an._ready_kinds:
+		await _go(10)
+	var ped: Node3D = await _someone()
+	var b: Dictionary = an.dog_for(ped, "labrador")
+	b["art"] = 0.3
+	_stand(ped.global_position + Vector3(5, 0.2, 3))
+	await _go(60)
+	b["act"] = {}
+	var dog: Node3D = b["a"]
+	var way := dog.global_position - ped.global_position
+	way.y = 0.0
+	way = way.normalized()
+	sys.throwing().spawn("ball", dog.global_position + way * 1.6 + Vector3(0, 0.12, 0), -way * 2.0)
+	await _go(34)
+	var at := dog.global_position
+	await _snap(at + way.cross(Vector3.UP) * 3.0 + Vector3(0, 1.4, 0), at + Vector3(0, 0.4, 0), 55.0)

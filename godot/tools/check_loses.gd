@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Auftrag 69, Strang F (docs/loses.md): Papier, Wurfliste, Treten und Rollen. Läuft ohne Bild:
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_loses.gd -- [--nur=papier,liste,wurf,rollen,flyer,plakat,haufen,geld]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_loses.gd -- [--nur=papier,liste,wurf,rollen,flyer,plakat,haufen,geld,hund,kiste,haengen]
 
 var fails := 0
 var checks := 0
@@ -39,14 +39,14 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"loses": "1", "systems": "loses,finds,actions,shops,life,crime,obstacles,details", "new": "1", "hour": "12", "nocustomers": "1", "nopatrol": "1"}
+	main.args = {"loses": "1", "systems": "alltag,loses,finds,actions,shops,life,crime,obstacles,details", "new": "1", "hour": "12", "nocustomers": "1", "nopatrol": "1"}
 	root.add_child(main)
 	while not main.game_ready:
 		await process_frame
 	sys = main.systems["loses"]
 	ev.on("crime", func(d: Dictionary) -> void: sent["crime"] = int(sent.get("crime", 0)) + 1)
 	ok(sys.parts.size() == _balance().PARTS.keys().filter(func(k: String) -> bool: return ResourceLoader.exists(_balance().PARTS[k]["file"])).size(), "alle Teile geladen: %s" % [sys.parts.keys()])
-	for part: String in ["papier", "liste", "wurf", "rollen", "flyer", "plakat", "haufen", "geld"]:
+	for part: String in ["papier", "liste", "wurf", "rollen", "flyer", "plakat", "haufen", "geld", "hund", "kiste", "haengen"]:
 		if want(part) and has_method("_" + part):
 			print(part.capitalize())
 			await call("_" + part)
@@ -634,10 +634,15 @@ func _flyer() -> void:
 	th.carried.clear()
 	th._refresh_held()
 	var n := 0
-	for p in get_nodes_in_group("pedestrians"):
-		if p.state == 0 and p.role == "civil" and p != fl.ped and p.skeleton != null and n < 6:
-			fl.hand_to(p)
-			n += 1
+	# nur Leute in der Nähe: Wer weit weg ist, wird vom Streamer weggeräumt und wirft dann nichts mehr weg
+	for tries in 40:
+		for p in get_nodes_in_group("pedestrians"):
+			if p.state == 0 and p.role == "civil" and p != fl.ped and p.skeleton != null and not p.has_meta("feel") and fl._hand_free(p) and p.global_position.distance_to(pl.global_position) < 45.0 and n < 4:
+				fl.hand_to(p)
+				n += 1
+		if n > 0:
+			break
+		await frames(30)
 	for c in fl._carry:
 		c["keep"] = false
 	var fly := _count("flyer")
@@ -672,16 +677,179 @@ func _geld() -> void:
 	th.throw_now(0.4)
 	await frames(60)
 	ok(mo.rains == 1 and _count("schein5") >= 6, "es regnet Fünfer (%d)" % _count("schein5"))
-	var ped: Node = null
-	for p in get_nodes_in_group("pedestrians"):
-		if p.state == 0 and p.role == "civil" and not p.is_protected() and p.skeleton != null and p.on_feet() and p.detail < 2:
-			ped = p
-			break
+	var ped: Node = await _near_free(38.0)                 # weiter weg räumt `papers` die Scheine ab
+	ok(ped != null, "jemand ist in der Nähe")
+	if ped == null:
+		return
 	mo.clear()
 	mo.rain(ped.global_position + Vector3(1.5, 2.0, 0), Vector3.ZERO)
 	ok(mo._keen.size() >= 1, "%d Leute wollen es haben" % mo._keen.size())
+	for e in mo._keen:
+		ok(instance_from_id(e["id"]).has_meta("feel"), "solange gehören sie dem Geldregen")
+		break
 	await frames(60 * 14)
-	ok(mo.grabbed > 0, "und stecken %d Scheine ein" % mo.grabbed)
+	ok(mo.grabbed >= 5, "und stecken %d Scheine ein" % mo.grabbed)
 	await frames(60 * 14)
 	ok(mo._keen.is_empty(), "danach gehen alle weiter")
 	mo.clear()
+	# verschwinden alle Scheine auf einmal, bleibt niemand belegt stehen
+	ped = await _near_free(38.0)
+	if ped != null:
+		mo.rain(ped.global_position + Vector3(1.5, 2.0, 0), Vector3.ZERO)
+		var who: Array = mo._keen.map(func(e: Dictionary) -> int: return e["id"])
+		await frames(80)
+		for n in mo._notes.duplicate():
+			sys.parts["papers"].remove(n)
+		await frames(30)
+		var stuck := 0
+		for id in who:
+			var q: Object = instance_from_id(id)
+			if q != null and (q.has_meta("feel") and q.get_meta("feel") == "geldregen" or q.has_meta("geldregen")):
+				stuck += 1
+		ok(who.size() > 0 and stuck == 0 and mo._keen.is_empty(), "verwehen alle Scheine, sind die %d Sammler wieder frei" % who.size())
+	mo.clear()
+
+
+func _near_free(reach: float) -> Node:
+	for tries in 60:
+		for p in get_nodes_in_group("pedestrians"):
+			if p.global_position.distance_to(main.player_pos()) < reach and main.systems["alltag"].is_free(p) and p.skeleton != null:
+				return p
+		await frames(30)
+	return null
+
+
+func _hund() -> void:
+	var al: Node = main.systems["alltag"]
+	var an: Node = al.part("animals")
+	var t0 := Time.get_ticks_msec()
+	while not (al.ready_now and an._ready_kinds) and Time.get_ticks_msec() - t0 < 60000:
+		await process_frame
+	var ped: Node = await _near_free(40.0)
+	ok(ped != null, "jemand ist da, der einen Hund ausführen kann")
+	if ped == null:
+		return
+	var b: Dictionary = an.dog_for(ped, "labrador")
+	b["art"] = 0.3
+	main.player.global_position = ped.global_position + Vector3(6, 0.2, 0)
+	await frames(60)
+	for i in 60:                                       # der Mensch muss gerade gehen oder stehen, nicht über die Straße müssen
+		if b["mode"] == "da" and ped.state in [0, 1, 6] and ped.cross.is_empty():
+			break
+		await frames(15)
+	b["act"] = {}
+	b["next"] = 20.0
+	var dog: Node3D = b["a"]
+	var way: Vector3 = dog.global_position - ped.global_position        # vom Menschen weg, dort steht niemand dazwischen
+	way.y = 0.0
+	way = way.normalized()
+	var ball: Node = _throw().spawn("ball", dog.global_position + way * 1.6 + Vector3(0, 0.12, 0), -way * 2.0)
+	var chased := false
+	var near := 99.0
+	for i in 420:
+		await physics_frame
+		chased = chased or String((b["act"] as Dictionary).get("key", "")) == "ball"
+		if is_instance_valid(ball):
+			near = minf(near, ball.global_position.distance_to(dog.global_position))
+	ok(chased, "ein rollender Ball weckt den Hund (%s, Zustand des Menschen %d)" % [b["mode"], ped.state])
+	ok(int(al.stats.get("nudged", 0)) > 0 or near < 0.8, "er läuft hin (bis %.2f m) und stupst ihn %d mal an" % [near, int(al.stats.get("nudged", 0))])
+	await frames(60 * 8)
+	ok(String((b["act"] as Dictionary).get("key", "")) != "ball", "danach geht es weiter")
+	ok(ped.state != 6 or ped.act != "alltag" or not (b["act"] as Dictionary).is_empty(), "und der Mensch bleibt nicht stehen (Zustand %d, %s)" % [ped.state, ped.act])
+	if is_instance_valid(ball):
+		ball.queue_free()
+
+
+func _kiste() -> void:
+	var lots: Node = sys.parts["lots"]
+	var t0 := Time.get_ticks_msec()
+	while (lots._warm >= 0 or lots._more or lots.spots.is_empty()) and Time.get_ticks_msec() - t0 < 60000:
+		await process_frame
+	var tries := 0
+	for s in lots.spots:
+		if not lots.crates.is_empty() or tries > 14:
+			break
+		if s["crate"] != "" and s["slot"] == 0:
+			tries += 1
+			main.player.global_position = (s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.2, 0)
+			await frames(60)
+	await frames(60)
+	ok(not lots.crates.is_empty(), "eine Kiste steht da (nach %d Läden)" % tries)
+	if lots.crates.is_empty():
+		return
+	var which: String = lots.crates.keys()[0]
+	var box: Node3D = lots.crates[which]
+	var at := box.global_position
+	var out := -box.global_basis.z.normalized()
+	var along := box.global_basis.x.normalized()
+	var things: Array = []
+	for s in lots.spots:
+		if s["crate"] == which and is_instance_valid(lots.live.get(s["id"])):
+			things.append(lots.live[s["id"]])
+	var was: Array = things.map(func(t: Node3D) -> Vector3: return t.global_position)
+	var car: Node = main.spawn_vehicle("klein", Color(0.2, 0.3, 0.6), Transform3D(Basis(out, Vector3.UP, -along).orthonormalized(), at + out * 1.0 + Vector3(0, 0.3, 0)))
+	main.enter_vehicle(car)
+	car.linear_velocity = along * 6.0
+	await frames(90)
+	ok(not lots.crates.has(which), "das Auto räumt die Kiste ab")
+	var moved := 0
+	for i in things.size():
+		if not is_instance_valid(things[i]) or (things[i] as Node3D).global_position.distance_to(was[i]) > 0.4:
+			moved += 1
+	ok(things.size() > 0 and moved * 2 >= things.size(), "%d von %d Dingen kullern davon oder platzen" % [moved, things.size()])
+	await frames(150)
+	ok(not lots.crates.has(which), "heute steht sie nicht wieder da")
+	main.exit_vehicle()
+	car.queue_free()
+
+
+func _haengen() -> void:
+	var pa: Node = sys.parts["papers"]
+	var t0 := Time.get_ticks_msec()
+	while not main.systems["finds"].ready_to_run and Time.get_ticks_msec() - t0 < 30000:
+		await process_frame
+	pa.clear()
+	await frames(150)
+	var high := 0
+	var top := 0.0
+	for s in pa.sheets:
+		if s.state == PaperSheet.HANGS:
+			var over: float = s.pos.y - main.player_pos().y
+			top = maxf(top, over)
+			if over > 0.8:
+				high += 1
+	ok(high >= 2, "%d Bögen hängen über Kniehöhe, der höchste auf %.1f m" % [high, top])
+	# vor einer Wand steigen sie im Wind und bleiben oben hängen
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(12, 9, 0.3)
+	shape.shape = slab
+	wall.add_child(shape)
+	main.add_child(wall)
+	var base: Vector3 = main.player.global_position + Vector3(0, 40, 0)
+	wall.global_position = base + Vector3(0, 0, -3)
+	var air: Object = pa._air
+	var gale := _gale()
+	pa._air = gale
+	var up := 0.0
+	var n := 0
+	var list: Array = pa.scatter("flyer", base, Vector3(0, 0, -4), 14, 1.0)
+	for i in 240:
+		await physics_frame
+	for s in list:
+		if s.slot >= 0 and s.state == PaperSheet.HANGS:
+			n += 1
+			up = maxf(up, s.pos.y - base.y)
+	ok(n >= 4 and up > 0.4, "im Wind bleiben %d von 14 an der Wand hängen, bis %.1f m höher als geworfen" % [n, up])
+	pa._air = air
+	gale.free()
+	wall.queue_free()
+	pa.clear()
+
+
+func _gale() -> Node:
+	var g := GDScript.new()
+	g.source_code = "extends Node\nvar rain := 0.0\nvar wet := 0.0\nfunc flow(_p: Vector3, _g := false) -> Vector3:\n\treturn Vector3(0.3, 0, -5.5)\n"
+	g.reload()
+	return g.new()

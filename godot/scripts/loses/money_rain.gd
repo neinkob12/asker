@@ -66,7 +66,7 @@ func step(delta: float) -> void:
 			_fly = 0
 			rain(b.global_position, b.linear_velocity)
 			b.queue_free()
-	if _notes.is_empty():
+	if _notes.is_empty() and _keen.is_empty():
 		return
 	_t += delta
 	if _t < 0.2:
@@ -74,8 +74,9 @@ func step(delta: float) -> void:
 	_t = 0.0
 	_notes = _notes.filter(func(s: PaperSheet) -> bool: return s.slot >= 0)
 	_collect(0.2)
-	if _notes.is_empty():
-		_keen.clear()
+	if _notes.is_empty():                                # alle weg (eingesteckt, verweht): jeden freigeben, nicht nur vergessen
+		for i in range(_keen.size() - 1, -1, -1):
+			_let_go(i, instance_from_id(int(_keen[i]["id"])) as Pedestrian)
 
 
 func rain(at: Vector3, vel: Vector3) -> void:
@@ -101,6 +102,8 @@ func rain(at: Vector3, vel: Vector3) -> void:
 	for e: Array in near.slice(0, B.MONEY_PEOPLE):
 		_keen.append({"id": (e[1] as Node).get_instance_id(), "goal": null, "wait": 0.5 + float(e[0]) * 0.06, "left": 25.0, "got": 0})
 		(e[1] as Pedestrian).set_meta("geldregen", true)
+		(e[1] as Pedestrian).set_meta("feel", "geldregen")      # solange lassen andere Systeme die Finger von ihr
+		(e[1] as Pedestrian).set_meta("keep_live", true)
 	get_node("/root/Events").call("send", "money_rained", {"pos": at, "amount": B.MONEY_COST, "people": _keen.size()})
 	var systems: Variant = _sys.get("game").get("systems")
 	var feel: Variant = (systems as Dictionary).get("feel") if systems is Dictionary else null
@@ -135,7 +138,7 @@ func _collect(dt: float) -> void:
 				_let_go(i, p)
 				continue
 		var to := Vector2(goal.pos.x - p.global_position.x, goal.pos.z - p.global_position.z).length()
-		if to < 0.75 and goal.pos.y - p.global_position.y < 1.9:
+		if to < 1.1 and goal.pos.y - p.global_position.y < 1.9:
 			p.face(p.yaw_to(goal.pos))
 			p.play_action(&"Interact")
 			papers.call("remove", goal)
@@ -158,7 +161,9 @@ func _wanted(s: PaperSheet, except: int) -> bool:
 func _let_go(i: int, p: Pedestrian) -> void:
 	_keen.remove_at(i)
 	if p != null:
-		p.remove_meta("geldregen")
+		for m in ["geldregen", "feel", "keep_live"]:
+			if p.has_meta(m):
+				p.remove_meta(m)
 		if p.state in [Pedestrian.State.ORDER, Pedestrian.State.STAND] and not p.dead:
 			p.state = Pedestrian.State.PAUSE                  # kurz stehen, dann weiter wie alle
 

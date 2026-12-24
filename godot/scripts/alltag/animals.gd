@@ -73,6 +73,7 @@ func setup(s: AlltagSystem) -> void:
 		"weapon_fired": func(d: Dictionary) -> void: scare(d.get("pos", Vector3.ZERO), 24.0 if bool(d.get("silent", false)) else 55.0),
 		"vehicle_exploded": func(d: Dictionary) -> void: scare(d.get("pos", Vector3.ZERO), 90.0),
 		"vehicle_crashed": func(d: Dictionary) -> void: scare(d.get("pos", sys.player_pos()), 18.0),
+		"ball_rolls": func(d: Dictionary) -> void: _ball(d),                # Auftrag 69 F: ein Ball rollt vorbei (System `loses`)
 		"horn": func(d: Dictionary) -> void: _horn(d.get("pos", Vector3.ZERO)),
 	}
 	for ev: String in _on:
@@ -596,6 +597,30 @@ func _dog_choose(b: Dictionary, ped: Pedestrian) -> void:
 	_owner_stop(b, true)
 
 
+## Ein Ball rollt vorbei: Wer nicht gerade etwas Wichtigeres tut, will ihn haben. Ängstliche weichen aus.
+func _ball(d: Dictionary) -> void:
+	var ball: Variant = d.get("ball")
+	if not is_instance_valid(ball) or not (d.get("pos") is Vector3):
+		return
+	for b: Dictionary in of("dog"):
+		var a: AlltagAnimal = b["a"]
+		if b["mode"] != "da" or float(b.get("ball_cd", 0.0)) > float(b["t"]) or not sys.alive(b.get("owner")):
+			continue
+		if String((b["act"] as Dictionary).get("key", "boden")) not in ["boden", "kratzen"] or a.global_position.distance_to(d["pos"]) > 8.0:
+			continue
+		var ped := b["owner"] as Pedestrian
+		if not ped.state in [S.WANDER, S.PAUSE, S.STAND] or not ped.cross.is_empty():
+			continue
+		a.rest()
+		b["act"] = {"key": "ball", "t": 0.0, "ball": (ball as Node).get_instance_id(), "slow": 0.0}
+		b["ball_cd"] = float(b["t"]) + 14.0
+		sys.count("balls")
+		_owner_stop(b, true)
+		if float(b["art"]) < 0.85:
+			bark(b, 2)
+			sys.say(ped, _lines(["Lass den Ball, %s!", "Der ist nicht für dich, %s.", "Bälle machen %s verrückt."], b), 9.0)
+
+
 func _dog_act(b: Dictionary, act: Dictionary, ped: Pedestrian, delta: float) -> void:
 	var a: AlltagAnimal = b["a"]
 	act["t"] = float(act["t"]) + delta
@@ -615,6 +640,39 @@ func _dog_act(b: Dictionary, act: Dictionary, ped: Pedestrian, delta: float) -> 
 			a.sit = 1.0
 			a.scratch = 1.0 if t > 0.8 and t < 3.0 else 0.0
 			over = t > 3.6
+		"ball":
+			var ball := instance_from_id(int(act["ball"])) as RigidBody3D
+			if ball == null or ball.is_queued_for_deletion():
+				over = true
+			else:
+				var at := ball.global_position
+				_look_at(b, at)
+				if float(b["art"]) >= 0.85:                      # ängstlich: hinter den Menschen, Ohren an
+					a.ears = -0.9
+					a.crouch = 0.6
+					_walk(b, ped.global_position + (ped.global_position - at).normalized() * 0.8, 1.8, delta, 0.25)
+					over = t > 3.5
+				else:
+					a.ears = 0.9
+					a.tail_up = 0.7
+					a.wag = 1.0
+					var off := at - ped.global_position           # weiter reicht die Leine nicht
+					off.y = 0.0
+					var goal := ped.global_position + off.limit_length(1.75)
+					goal.y = a.global_position.y
+					_walk(b, goal, 4.2, delta, 0.2)
+					var gap := Vector2(at.x - a.nose().x, at.z - a.nose().z).length()
+					if gap < 0.34 and t > float(act.get("nudge", 0.0)):       # mit der Nase angestupst
+						act["nudge"] = t + 0.9
+						ball.sleeping = false
+						ball.linear_velocity = (at - a.global_position).normalized() * 2.6 + Vector3(0, 0.7, 0)
+						sys.count("nudged")
+						Events.send("dog_ball", {"animal": b["kind"], "pos": at})
+					elif gap > 0.9 and int(b.get("barks", 0)) <= 0 and t > float(act.get("again", 2.2)):
+						act["again"] = t + 2.4
+						bark(b, 1)
+					act["slow"] = 0.0 if ball.linear_velocity.length() > 0.4 else float(act["slow"]) + delta
+					over = t > 9.0 or at.distance_to(a.global_position) > 9.0 or float(act["slow"]) > 2.5
 		"hallo":
 			var m: Variant = (act["mate"] as Dictionary)["a"]
 			if not is_instance_valid(m):
