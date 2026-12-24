@@ -15,6 +15,8 @@ uniform float grain = 0.0;                 // 1 = Holz: Maserung längs der lang
 
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
+#include "platz.gdshaderinc"
+#include "platz/strasse_mat.gdshaderinc"
 
 varying vec3 v_obj;
 varying vec3 v_nrm;
@@ -65,8 +67,48 @@ void fragment() {
 			NORMAL = mat_kippen(NORMAL, VERTEX, q, s.xy * probe);
 		}
 	}
+	float neu = near > 0.0 ? platz_maske(v_world) : 0.0;
+	float metall = metallic;
+	if (neu > 0.002) {
+		// Vorzeige-Platz (Auftrag 68): Wetter und Hände. Regenläufe, abgeplatzter Lack mit Rost, Kratzer, stumpfer Lack; Stein und Holz bekommen Fleisch
+		vec3 a = c;
+		float r = rough;
+		float hoch = 1.0 - smoothstep(0.5, 0.8, on.y);
+		vec2 w = q + v_world.xz * 0.31;
+		float lauf = vnoise(vec2(w.x * 26.0, w.y * 1.6)) * 0.6 + vnoise(vec2(w.x * 71.0, w.y * 3.0)) * 0.4;
+		a *= mix(1.0, 0.62, smoothstep(0.52, 0.85, lauf) * hoch * 0.75 * near);
+		vec2 kippe = vec2(0.0);
+		if (stoff > -0.5) {
+			vec2 dx = dFdx(q) / 0.9;
+			vec2 dy = dFdy(q) / 0.9;
+			vec4 k = platz_farbe(q / 0.9, P_GRANIT, dx, dy);
+			vec4 f = platz_flaeche(q / 0.9, P_GRANIT, dx, dy);
+			a *= mix(vec3(1.0), k.rgb, 0.45);
+			kippe = f.xy * 0.4;
+		} else {
+			float platz_n = vnoise(w * 19.0) * 0.55 + vnoise(w * 57.0 + 3.0) * 0.3 + vnoise(w * 140.0) * 0.15;
+			float unten = 1.0 - smoothstep(0.0, 0.5, v_obj.y);
+			float ab = smoothstep(0.765 - 0.13 * unten, 0.79 - 0.13 * unten, platz_n) * dirt * 1.4;
+			vec3 rost = mix(vec3(0.16, 0.065, 0.028), vec3(0.3, 0.125, 0.045), vnoise(w * 90.0));
+			a = mix(a, rost, clamp(ab, 0.0, 1.0) * near);
+			r = mix(r, 0.93, clamp(ab, 0.0, 1.0));
+			metall *= 1.0 - clamp(ab, 0.0, 1.0);
+			float rand = smoothstep(0.72 - 0.13 * unten, 0.765 - 0.13 * unten, platz_n) * (1.0 - clamp(ab, 0.0, 1.0));
+			a = mix(a, a * vec3(1.35, 1.1, 0.9) + vec3(0.02, 0.008, 0.0), rand * 0.6 * near * dirt);
+			// feine Kratzer
+			vec2 z = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88)) * w;
+			float kr = smoothstep(0.91, 0.96, vnoise(vec2(z.x * 6.0, z.y * 330.0))) * step(0.5, vnoise(w * 5.0));
+			a = mix(a, a * 1.5 + 0.03, kr * 0.5 * near);
+			r = clamp(r + (vnoise(w * 33.0) - 0.4) * 0.22, 0.12, 1.0);
+			kippe = (vec2(vnoise(w * 47.0), vnoise(w * 47.0 + 11.0)) - 0.5) * 0.10;
+		}
+		c = mix(c, a, neu);
+		rough = mix(rough, r, neu);
+		metall = mix(metallic, metall, neu);
+		NORMAL = mat_kippen(NORMAL, VERTEX, q, kippe * neu * near);
+	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
-	METALLIC = metallic;
+	METALLIC = metall;
 	SPECULAR = 0.42;
 }
