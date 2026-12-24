@@ -92,6 +92,7 @@ func _build(s: Dictionary) -> void:
 	s["task"] = -1
 	var it := _fronts(s["e"]).item(s["key"])
 	var xf := Transform3D(Basis(Vector3.UP, float(it["yaw"])), Vector3(float(it["x"]), 0.0, float(it["z"])))
+	var fresh := _platz_form(s, xf.origin)
 	for i in (s["solid"] as Array).size():
 		var q: Array = s["solid"][i]
 		var size := Vector3(q[3], q[4], q[5])
@@ -102,10 +103,38 @@ func _build(s: Dictionary) -> void:
 		mi.set_instance_shader_parameter("platz_teil", 2.0)
 		mi.transform = foot.affine_inverse()
 		pivot.add_child(mi)
+		if fresh:
+			mi.layers = 0
+			_dress(pivot, s["key"], q, foot)
 		pivot.global_transform = xf * foot
 		pivot.visible = s["job"] == "in"
 		s["pieces"].append({"node": pivot, "home": xf * foot, "size": size, "push": size.x > 1.0 or size.y > 1.0, "there": s["job"] == "in", "busy": false})
 	s["made"] = []
+
+
+## Zeigt der Vorzeige-Platz (Auftrag 68, `PlatzMoebel`) diese Auslage in neuer Form? Dann wird sie auch so getragen, sonst spränge sie beim Abstellen um.
+func _platz_form(s: Dictionary, at: Vector3) -> bool:
+	if not PlatzLook.on() or PlatzMoebel.meshes.is_empty() or PlatzMoebel._flat(at) >= PlatzMoebel.REACH:
+		return false
+	return (s["solid"] as Array).all(func(q: Array) -> bool:
+		return PlatzMoebel.stand_mesh(FrontThings.stand_kind(Vector3(q[3], q[4], q[5])), 0) != "")
+
+
+func _dress(pivot: Node3D, key: String, q: Array, foot: Transform3D) -> void:
+	var size := Vector3(q[3], q[4], q[5])
+	_platz_mesh(pivot, PlatzMoebel.stand_mesh(FrontThings.stand_kind(size), hash(key)), Transform3D.IDENTITY)
+	for c: Dictionary in _fronts({}).crates_of(key):
+		var xf: Transform3D = c["xf"]
+		if absf(xf.origin.x - float(q[0])) < size.x * 0.5:
+			_platz_mesh(pivot, "kiste_" + PlatzMoebel.fruit_of(int(c["variant"])), foot.affine_inverse() * xf)
+
+
+static func _platz_mesh(pivot: Node3D, what: String, at: Transform3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = PlatzMoebel.meshes[what]
+	mi.material_override = PlatzMoebel.material()
+	mi.transform = at
+	pivot.add_child(mi)
 
 
 # --- Ablauf ----------------------------------------------------------------------------------------------------------------------------------

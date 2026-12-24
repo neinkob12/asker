@@ -134,6 +134,10 @@ func _scene() -> void:
 		pf.setup(null)
 		pf.apply(true)
 		pf.finish()
+		var forms: Node3D = load("res://scripts/platz/strasse/moebel.gd").new()      # nur seine Formen, für getragene Auslagen
+		forms.apply(true)
+		forms.finish()
+		forms.free()
 	cam = Camera3D.new()
 	cam.fov = 60.0
 	cam.near = 0.05

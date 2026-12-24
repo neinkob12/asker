@@ -282,6 +282,26 @@ func _auslagen(part: Node) -> void:
 	part._finish(s)
 	await frames(240)
 	ok(held and (s["pieces"] as Array).is_empty(), "Abbruch beim Tragen räumt auf")
+	# Am Vorzeige-Platz haben Auslagen eine neue Form (Auftrag 68): Getragen wird dieselbe, die dann dort steht
+	hour(12.0)
+	put(Vector3(-3, 0.3, 18))
+	var pm: GDScript = load("res://scripts/platz/strasse/moebel.gd")
+	var forms: Node3D = pm.new()                       # das System `platz` läuft in dieser Prüfung nicht mit, gebraucht werden nur seine Formen
+	forms.apply(true)
+	forms.finish()
+	forms.free()
+	await frames(60)
+	var near: Array = part.states.values().filter(func(q: Dictionary) -> bool:
+		return q["on"] and q["job"] == "" and not (q["solid"] as Array).is_empty() and pm._flat(q["e"]["pos"]) < 80.0)
+	ok(not near.is_empty(), "Auslagen am Platz: %d" % near.size())
+	var fresh := 0
+	for q: Dictionary in near:
+		part._begin(q)
+		part._build(q)
+		if q["pieces"].all(func(w: Dictionary) -> bool: return (w["node"] as Node).get_child_count() > 1 and (w["node"].get_child(0) as MeshInstance3D).layers == 0):
+			fresh += 1
+		part._finish(q)
+	ok(fresh > 0, "davon %d in neuer Form getragen" % fresh)
 	part.clear()
 
 

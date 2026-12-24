@@ -36,7 +36,7 @@ hat Zeit, der Teil macht es allein. Hände greifen per IK (`HelferHand`, Haltung
 ## Auslagen (`auslagen.gd`) und Türschilder (`schilder.gd`)
 
 Kisten, Ständer und Aufsteller vor den Läden werden morgens einzeln hinaus- und abends hineingetragen oder gerollt. Ist der Spieler weit weg oder springt die
-Uhr, stehen sie gleich richtig. Hat jemand etwas umgeworfen oder herausgenommen, bleibt es beim Umschalten. Die Türschilder „Offen“ und „Geschlossen“ dreht
+Uhr, stehen sie gleich richtig. Hat jemand etwas umgeworfen oder herausgenommen, bleibt es beim Umschalten. Am Vorzeige-Platz wird die neue Form getragen (`_dress`). Die Türschilder „Offen“ und „Geschlossen“ dreht
 der Laden oder der Spieler (E); wer einen offenen Laden zudreht, hört davon.
 
 ## Fenster (`hausteile.gd`, `fenster.gd`, `hausleben_fenster.gdshader`)
