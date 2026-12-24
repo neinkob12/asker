@@ -785,10 +785,9 @@ func _new_cat() -> bool:
 		if ok and not (sys.in_view(spot) and spot.distance_to(pp) < 26.0):
 			cat_at(spot, atan2(p.x - at.x, p.z - at.z))
 			return true
-	for i in 5:                                                  # sonst eine freie Bank
-		if Seats.list.is_empty():
-			return false
-		var s: Dictionary = Seats.list[sys.rng.randi() % Seats.list.size()]
+	var from := sys.rng.randi()
+	for i in mini(Seats.list.size(), 160):                       # sonst eine freie Bank in der Nähe: je Versuch ein Viertel aller Plätze (0,25 ms)
+		var s: Dictionary = Seats.list[(from + i) % Seats.list.size()]
 		var at: Vector3 = s["pos"]
 		var d := at.distance_to(pp)
 		if not bool(s["taken"]) and d > 11.0 and d < 34.0 and not (sys.in_view(at) and d < 24.0):

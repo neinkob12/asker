@@ -11,6 +11,7 @@ var gs: Node
 var ev: Node
 var sys: Node
 var sent := {}
+var home := Vector3.ZERO               # wo das Spiel beginnt: dort gibt es Bänke und Mauern
 
 
 func ok(v: bool, what: String) -> void:
@@ -61,6 +62,7 @@ func _initialize() -> void:
 	while not sys.ready_now:
 		await create_timer(0.1).timeout
 	await frames(30)
+	home = main.player.global_position
 	ok(sys.parts.size() == 6, "alle sechs Teile laufen (%d)" % sys.parts.size())
 	for k: String in ["dinge", "rempeln", "hund", "katze", "voegel", "orte", "lauf"]:
 		if only.contains(k):
@@ -91,30 +93,27 @@ func _quiet() -> void:
 
 func _dinge() -> void:
 	var carry: Node = sys.part("carry")
-	var best: Node = null                                       # dorthin, wo die meisten Leute sind
-	var most := 0
-	for p in get_nodes_in_group("pedestrians"):
-		var n := 0
-		for q in get_nodes_in_group("pedestrians"):
-			n += 1 if q.global_position.distance_to(p.global_position) < 25.0 else 0
-		if n > most and p.global_position.y > -2.0:
-			most = n
-			best = p
-	main.player.global_position = best.global_position + Vector3(0.8, 0.2, 0)
-	await until(func() -> bool: return carry.has.size() >= 8, 25.0)
-	print("    %d Leute dort, %d gebaut in der Nähe" % [most, sys.near(sys.player_pos(), 34.0).size()])
-	var with := 0
-	for id: int in carry.has:
-		with += 1 if not carry.has[id]["items"].is_empty() else 0
-	ok(with >= 2, "%d von %d Leuten tragen etwas" % [with, carry.has.size()])
-	var ped: Node = await _someone()
+	var lucky := func() -> Array:                               # wer hat laut Los etwas dabei?
+		return get_nodes_in_group("pedestrians").filter(func(p: Node) -> bool: return sys.is_free(p) and p.global_position.y > -2.0 and carry._may_have(p) and not carry.roll(p).is_empty())
+	ok(await until(func() -> bool: return lucky.call().size() >= 2, 60.0), "in der Stadt tragen mehrere Leute etwas")
+	if lucky.call().is_empty():
+		return
+	var best: Node = lucky.call()[0]
+	best.set_meta("keep_live", true)                            # sonst räumt der Streamer sie mitten in der Prüfung weg
+	main.player.global_position = best.global_position + Vector3(6, 0.2, 0)
+	ok(await until(func() -> bool: return not is_instance_valid(best) or not carry.items_of(best).is_empty(), 8.0) and is_instance_valid(best), "sie hat es in der Nähe in der Hand")
+	if is_instance_valid(best):
+		best.remove_meta("keep_live")
+	var ped: Node = await _someone(4.0)
 	ok(ped != null, "eine freie Person gefunden")
 	ped.set_meta("keep_live", true)                             # sonst räumt der Streamer sie mitten in der Prüfung weg
 	carry.strip(ped)
 	carry.has[ped.get_instance_id()] = {"ped": ped, "items": [], "state": ped.state}
 	var it: Dictionary = carry.give(ped, "einkauf_papier")
 	await frames(20)
-	ok(not it.is_empty() and it["node"].global_position.distance_to(ped.global_position + Vector3(0, 0.9, 0)) < 0.9, "die Tüte hängt an der Person")
+	if not is_instance_valid(ped) or not is_instance_valid(it.get("node")):
+		print("    Person da: ", is_instance_valid(ped), ", Zustand ", ped.state if is_instance_valid(ped) else -1, ", trägt noch ", carry.has.get(ped.get_instance_id(), {}) if is_instance_valid(ped) else {})
+	ok(is_instance_valid(it.get("node")) and is_instance_valid(ped) and it["node"].global_position.distance_to(ped.global_position + Vector3(0, 0.9, 0)) < 0.9, "die Tüte hängt an der Person")
 	ped.remove_meta("keep_live")
 	var bad := 0
 	var dd: Node = sys.part("doings")
@@ -127,9 +126,9 @@ func _dinge() -> void:
 			continue
 		dd.stop(p)
 		await frames(2)
-		if is_instance_valid(p) and p.has_meta("alltag"):
+		if is_instance_valid(p) and String(p.get_meta("alltag", "")) == k:     # ein Hund oder eine Schlange darf sie gleich wieder nehmen
 			bad += 1
-			print("    bleibt hängen: ", k)
+			print("    bleibt hängen: ", k, " an ", p.get_meta("alltag"), ", laufend ", dd.active.map(func(a: Dictionary) -> String: return String(a.get("key", "?"))))
 	ok(bad == 0, "jede Handlung lässt sich starten und abbrechen, niemand bleibt belegt")
 
 
@@ -237,6 +236,7 @@ func _katze() -> void:
 	ok(an.of("fox").size() == 1, "der Fuchs läuft")
 	an.clear()
 	# von selbst: eine Katze auf einer Mauer oder einem Dach
+	main.player.global_position = home
 	an._next_cat = 0.0
 	ok(await until(func() -> bool: return not an.of("cat").is_empty(), 40.0), "eine Katze findet von selbst einen Platz")
 	if not an.of("cat").is_empty():

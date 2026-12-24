@@ -62,7 +62,8 @@ Im Spielstand stehen nur zwei Zähler: gegebenes Geld und gestreichelte Tiere. A
 
 ## Leistung
 
-Teile und Haltungen zusammen: im Mittel 0,14 bis 0,32 ms, Spitze 1,1 bis 1,4 ms (`check_alltag -- --nur=lauf`, ohne Grafik). Dafür sorgen: höchstens 14, 11 oder 6
+Teile und Haltungen zusammen: im Mittel 0,14 bis 0,32 ms, Spitze meist 0,9 bis 2,2 ms (`check_alltag -- --nur=lauf`, ohne Grafik;
+in 3 von rund 12 Läufen eine einzelne Spitze von 3 bis 13 ms, zweimal bei den Tieren, Ursache nicht gefunden). Dafür sorgen: höchstens 14, 11 oder 6
 Träger je Grafikstufe (`EQUIP_MAX`), Haltungen und Tiere nur im Blick (`sys.seen`, gröber als `in_view`, mit Rand), Finger nur bis 5,5 m (`FINGERS`).
 `AlltagPose.spent` zählt mit, was im Skelett gerechnet wird: Das steht in keinem Takt und war anfangs das Teuerste.
 
