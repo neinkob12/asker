@@ -236,6 +236,7 @@ func at_front_door(t, out := 1.0) -> void:
 
 
 func _part_aussen() -> void:
+	main.systems["carjack"].forced_type = "scared"         # ein Wütender zöge den Spieler mitten in der Prüfung wieder heraus
 	# herrenlos: E an der Tür
 	var bus = await bus_on_road(110.0, 5.0)
 	var t = bus.node.transit
@@ -282,11 +283,11 @@ func _part_aussen() -> void:
 		await wait(0.2)
 		hint = body.interact_hint(player)
 	ok(hint == "E  Fahrer herausziehen", "mit lebendem Fahrer: „%s“" % hint)
-	var peds0: int = get_nodes_in_group("pedestrians").size()
+	var before := get_nodes_in_group("pedestrians")
 	body.interact(player)
 	await wait(0.2)
 	b = _bus()
-	ok(b != null and bool(t.driver_state.get("gone", false)) and get_nodes_in_group("pedestrians").size() > peds0, "Bus genommen, der Fahrer steht draußen")
+	ok(b != null and bool(t.driver_state.get("gone", false)) and get_nodes_in_group("pedestrians").any(func(p): return not p in before and p.global_position.distance_to(player.global_position) < 8.0), "Bus genommen, der Fahrer steht draußen")
 	await wait(1.0)
 	if b != null:
 		main.exit_vehicle()
@@ -295,6 +296,7 @@ func _part_aussen() -> void:
 
 
 func _part_innen() -> void:
+	main.systems["carjack"].forced_type = "scared"
 	var bus = await bus_on_road(110.0, 5.0)
 	var t = bus.node.transit
 	ride._enter(t, Vector3(0.0, float(t.lay["floor"]), 3.2))
