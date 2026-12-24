@@ -37,6 +37,7 @@ var step := 0                               # Sprosse in LADDER
 var measuring := false
 var main: Node
 var gpu_ms := 0.0                           # Mittel der letzten Messung
+var _soft := -1                             # eingestellte Weichheit der Schatten
 var _sum := 0.0
 var _frames := 0
 var _t := 0.0
@@ -96,13 +97,18 @@ func _save() -> void:
 ## Stellt eine Sprosse ein. „hoch“ setzt genau die Werte aus project.godot und `main.gd`.
 func apply(i: int) -> void:
 	step = i
+	PoolWait.quiet()
 	var l: Dictionary = LADDER[i]
 	var vp := get_viewport()
 	vp.msaa_3d = l["msaa"]
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if float(l["scale"]) >= 1.0 else Viewport.SCALING_3D_MODE_FSR
 	vp.scaling_3d_scale = l["scale"]
 	RenderingServer.directional_shadow_atlas_set_size(l["atlas"], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(l["soft"])
+	# Die Weichheit steckt in jedem Shader: Ein Wechsel baut alle neu, und das hakt. Wählt der Spieler eine Stufe, darf es das; die Automatik
+	# behält mitten im Spiel, womit sie angefangen hat (Auftrag 67).
+	if _soft < 0 or choice != 0:
+		_soft = l["soft"]
+		RenderingServer.directional_soft_shadow_filter_set_quality(_soft)
 	var sun: DirectionalLight3D = main.sun
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(l["splits"]) == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = l["dist"]

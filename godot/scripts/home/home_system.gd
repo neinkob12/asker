@@ -219,7 +219,7 @@ func _begin() -> void:
 	# Baustoffe und Grundlagen hier anlegen, der Thread füllt nur Zahlenlisten
 	RoomBatch.material()
 	HomeShell.material()
-	_task = WorkerThreadPool.add_task(_fill, false, "Wohnung")
+	_task = PoolWait.add(_fill, "Wohnung")
 
 
 func _fill() -> void:

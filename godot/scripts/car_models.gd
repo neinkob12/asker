@@ -208,7 +208,17 @@ static func nose(name: String, points: Array[Vector2]) -> PackedFloat32Array:
 	return _reach(name, points, 1)
 
 
+## Gemerkt je Modell und Punkten (Auftrag 67): Jeder Streifenwagen maß Grill und Tür neu aus, rund 10 ms je Messung mitten in der Verfolgung.
+## Die Vorlagen beim Laden (`TrafficSystem._build_templates`) füllen den Speicher.
+static var _reached: Dictionary = {}
 static func _reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
+	var key := [name, way, PackedVector2Array(points)]
+	if not _reached.has(key):
+		_reached[key] = _measure_reach(name, points, way)
+	return (_reached[key] as PackedFloat32Array).duplicate()
+
+
+static func _measure_reach(name: String, points: Array[Vector2], way: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(points.size())
 	if points.is_empty():

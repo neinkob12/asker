@@ -108,7 +108,7 @@ func advance(full := true) -> bool:
 	var was: String = Step.keys()[step]
 	match step:
 		Step.EMPTY:
-			_task = WorkerThreadPool.add_task(_make, false, "Laden %s" % place.shop_id)
+			_task = PoolWait.add(_make, "Laden %s" % place.shop_id)
 			step = Step.RAW
 		Step.RAW:
 			if not WorkerThreadPool.is_task_completed(_task):

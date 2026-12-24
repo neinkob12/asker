@@ -6,6 +6,30 @@ extends RefCounted
 ## Spielstands an der Wohnung ein (Prüfung `check_car_spot`).
 
 
+## Aufträge, die Netze, Texturen oder Materialien anlegen und dabei den Hauptfaden brauchen. Wer so einen startet, nimmt `add`.
+static var _open: Array = []
+
+
+static func add(job: Callable, what: String) -> int:
+	_open = _open.filter(func(m: Array) -> bool: return not m[0])
+	var mark := [false]
+	_open.append(mark)
+	return WorkerThreadPool.add_task(func() -> void:
+		job.call()
+		mark[0] = true, false, what)
+
+
+## Wartet, bis keiner dieser Aufträge mehr läuft: vor Aufrufen, bei denen die Engine selbst auf den Hilfsfaden wartet (Güte der Schatten, sie
+## baut alle Shader neu). Entstand dabei gerade ein Laden, wartete der auf den Hauptfaden und der auf ihn: Das Bild blieb für immer stehen
+## (Auftrag 67, gefunden beim Wechsel der Grafikstufe am Platz).
+static func quiet() -> void:
+	for m: Array in _open:
+		while not m[0]:
+			RenderingServer.force_sync()
+			OS.delay_usec(200)
+	_open.clear()
+
+
 static func done(task: int) -> void:
 	while not WorkerThreadPool.is_task_completed(task):
 		RenderingServer.force_sync()

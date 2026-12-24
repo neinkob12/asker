@@ -19,7 +19,7 @@ func _init(mesh: Mesh, hl: float, hw: float) -> void:
 	for i in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(i)
 		_surfaces.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_INDEX], (mesh as ArrayMesh).surface_get_name(i)])
-	_task = WorkerThreadPool.add_task(_cut)
+	_task = PoolWait.add(_cut, "Buswrack")
 
 
 func _notification(what: int) -> void:
