@@ -125,4 +125,6 @@ const SIGN_REACH := 1.0                  # m: so weit vom Pfosten gehören Ecken
 const WALK_TICK := 0.2                   # so oft werden bewegte Dinge neu eingetragen
 const WALK_RANGE := 90.0
 const WALK_FRONT := 45.0                 # Tische und Stühle vor den Lokalen: nur in der Nähe
+const PARASOL_FOOT := 0.36                # Schirmfuß: 62 cm im Quadrat mit runden Ecken (tools/shop_fronts.py, umbrella)
+const WALK_GAP := 0.8                    # schmaler (m) geht vor den Läden niemand hindurch
 const WALK_MIN_HEIGHT := 0.45            # Niedrigeres (Dosen, Tüten) übersteigt jeder
