@@ -1748,7 +1748,8 @@ func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
 		"covered":
 			inc["state"] = "covered"
 			inc["blanket"] = j.take_sheet()
-			inc["remove_at"] = _clock + RescueB.JOB_TIMEOUT         # gilt ab der Abfahrt (`done`)
+			inc["covered_at"] = _clock
+			inc["remove_at"] = _clock + RescueB.JOB_TIMEOUT         # frühestens, wenn sie abfahren (`done`)
 			stats["covered"] += 1
 		"loaded":
 			var left: Variant = inc.get("blanket")
@@ -1764,7 +1765,7 @@ func _on_job(what: String, j: RescueJob, u: Dictionary) -> void:
 				stats["fires_out"] += 1
 				incidents.erase(inc)
 			if String(inc["state"]) == "covered":
-				inc["remove_at"] = _clock + B.EMS_REMOVE_AFTER     # erst fahren sie ab, dann kommt der Wagen zum Abholen
+				inc["remove_at"] = maxf(float(inc.get("covered_at", _clock)) + B.EMS_REMOVE_AFTER, _clock)     # gezählt ab dem Zudecken, aber erst fahren sie ab
 			for c in u["crew"]:
 				if is_instance_valid(c):
 					(c as Pedestrian).stand_still(false)

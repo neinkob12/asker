@@ -553,8 +553,14 @@ func _check_ems_more() -> void:
 			if inc["target"] == dead_ped and inc.has("blanket"):
 				blanket = inc["blanket"]
 		ok(blanket != null and is_instance_valid(blanket), "eine Decke liegt über ihm")
+		# erst packen die Sanitäter zusammen und laufen zum Wagen (am Platz hält er bis zu 80 m weg), dann wird abgeräumt
 		guard = 0
-		while w.stats["removed"] == removed0 and guard < 3000:
+		while w.units.any(func(u): return u["state"] == "job") and guard < 4000:
+			await lapse(1, 10)
+			guard += 1
+		ok(guard < 4000, "die Sanitäter fahren wieder ab (%d Bilder)" % guard)
+		guard = 0
+		while w.stats["removed"] == removed0 and guard < 1500:
 			await lapse(1, 10)
 			guard += 1
 		ok(w.stats["removed"] > removed0, "nach %.0f s ist er abgeräumt, kein langes Verweilen" % WB.EMS_REMOVE_AFTER)

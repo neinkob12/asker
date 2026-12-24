@@ -43,8 +43,8 @@ func _init(what := "water") -> void:
 		_tube.material_override = _mat
 		add_child(_tube)
 	_drops = GPUParticles3D.new()
-	_drops.amount = 160 if kind == "water" else 110
-	_drops.lifetime = 0.55 if kind == "water" else 0.9
+	_drops.amount = 160 if kind == "water" else 200
+	_drops.lifetime = 0.55 if kind == "water" else 1.1
 	_drops.local_coords = false
 	_drops.emitting = false
 	_drops.visibility_aabb = AABB(Vector3(-6, -4, -6), Vector3(12, 8, 12))
@@ -71,11 +71,11 @@ func _init(what := "water") -> void:
 		m.emission_sphere_radius = 0.3
 	_drops.process_material = m
 	var q := QuadMesh.new()
-	q.size = Vector2(0.09, 0.09) if kind == "water" else Vector2(0.09, 0.09)
+	q.size = Vector2(0.09, 0.09) if kind == "water" else Vector2(0.17, 0.17)
 	var s := StandardMaterial3D.new()
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s.albedo_color = Color(0.85, 0.92, 0.97, 0.75) if kind == "water" else Color(0.95, 0.95, 0.92, 0.3)
+	s.albedo_color = Color(0.85, 0.92, 0.97, 0.75) if kind == "water" else Color(0.95, 0.95, 0.92, 0.42)
 	s.albedo_texture = _dot()
 	q.material = s
 	_drops.draw_pass_1 = q
