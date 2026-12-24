@@ -8,7 +8,6 @@ const M := preload("res://scripts/finds/finds_models.gd")
 const Y := HomeBalance.FLOOR_Y
 const GROUND := 0.14
 const WALL := Color(0.91, 0.895, 0.86)
-const HALL := Color(0.87, 0.78, 0.57)
 const KITCHEN := Color(0.93, 0.84, 0.67)
 const WHITE := Color(0.9, 0.905, 0.9)
 
@@ -16,7 +15,6 @@ const GATE_H := 2.44
 const FOOT_LEAF := 1.31                  # Breite des Flügels für Fußgänger; der andere nimmt den Rest der Öffnung
 const HOUSE_LEAF := 0.9                  # aufgehender Flügel der Haustür
 const DOOR_Z := -0.405                   # Ebene der Haustür
-const STAIR_X := 18.65                   # rechte Kante der Treppe
 
 
 ## Lage des lokalen Systems in der Welt aus placement["home"].
@@ -222,7 +220,7 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 			[Vector3(-5.3, 0, 0.35), Vector3(-2.6, 1.2, 1.08)], [Vector3(-5.4, 0, 12.8), Vector3(-0.85, 1.5, 13.9)], [Vector3(-1.45, 0, 10.05), Vector3(-0.6, 1.2, 11.95)],
 			# Boden, Decken
 			[Vector3(17.2, -0.1, -6.1), Vector3(21.4, Y, -0.03)], [Vector3(20.95, -0.1, -4.2), Vector3(26.3, Y, -0.4)], [Vector3(22.8, -0.1, -0.5), Vector3(26.3, Y, 6.6)],
-			[Vector3(17.2, B.HALL_H, -6.1), Vector3(21.4, 14.2, -0.03)], [Vector3(21.05, B.FLAT_H, -4.2), Vector3(26.4, 14.2, -0.17)], [Vector3(B.WING_X, B.FLAT_H, -0.2), Vector3(26.4, 14.2, 5.5)],
+			[Vector3(17.2, HomeStairs.TOP, -6.1), Vector3(21.4, 14.2, -0.03)], [Vector3(21.05, B.FLAT_H, -4.2), Vector3(26.4, 14.2, -0.17)], [Vector3(B.WING_X, B.FLAT_H, -0.2), Vector3(26.4, 14.2, 5.5)],
 			# Nachbarräume
 			[Vector3(21.4, 0, -6.0), Vector3(26.4, 14.2, -4.2)]]:
 		HomeShell.solid(fixed, s[0], s[1])
@@ -238,11 +236,7 @@ static func _solids(fixed: StaticBody3D, home: Dictionary) -> void:
 	for e: Array in [["room", slant, 0.0], ["kitchen", B.FLAT, B.KITCHEN_Z1]]:
 		var o: Array = home["openings"][e[0]]
 		HomeShell.solid(fixed, Vector3(float(o[0]), float(o[2]), float(e[2]) + 0.17), Vector3(float(o[1]), float(o[3]), float(e[2]) + 0.27), e[1])
-	for st: Array in stairs():
-		HomeShell.solid(fixed, st[0], st[1])
-	HomeShell.solid(fixed, Vector3(STAIR_X, Y + 1.8, B.HALL_Z0), Vector3(STAIR_X + 0.05, Y + 2.8, -4.4))      # Geländer am Podest
-	for i in 10:
-		HomeShell.solid(fixed, Vector3(STAIR_X, Y + 0.18 * i, -2.15 - i * 0.25), Vector3(STAIR_X + 0.05, Y + 0.18 * i + 1.1, -1.9 - i * 0.25))
+	HomeStairs.solids(fixed)
 
 
 ## Türen in der Wohnung: Wohnungstür (ins Zimmer, Angel rechts wie im Video), Küchentür (in die Küche, vor das Ende der Zeile), Badtür (ins Bad).
@@ -280,6 +274,7 @@ static func walls(home: Dictionary) -> Array:
 	var o: Dictionary = home["openings"]
 	var pl := HomeShell.P.PLASTER
 	var ti := HomeShell.P.TILES
+	var da := HomeShell.P.DADO
 	var hd: Array = o["house_door"]
 	var fd := [B.FLAT_DOOR.x, B.FLAT_DOOR.y, 0.0, Y + 2.12]
 	var kd := [B.KITCHEN_DOOR.x, B.KITCHEN_DOOR.y, 0.0, Y + 2.1]
@@ -287,10 +282,10 @@ static func walls(home: Dictionary) -> Array:
 	var here := Transform3D.IDENTITY
 	var out := B.KITCHEN_Z1 + 0.33          # Außenseite der Küchenwand
 	return [
-		[Vector3(17.2, 0, B.HALL_Z1), Vector3(21.06, B.HALL_H, -0.03), 0, [[float(hd[0]) - 0.02, float(hd[1]) + 0.02, 0.0, float(hd[3]) + 0.02]], HALL, pl, 0.0, here],
-		[Vector3(17.2, 0, B.HALL_Z0), Vector3(B.HALL_X0, B.HALL_H, B.HALL_Z1), 2, [], HALL, pl, 0.0, here],
-		[Vector3(17.2, 0, B.HALL_Z0 - 0.15), Vector3(B.WALL_X, B.HALL_H, B.HALL_Z0), 0, [], HALL, pl, 0.0, here],
-		[Vector3(B.HALL_X1, 0, B.HALL_Z0), Vector3(B.WALL_X, B.HALL_H, -0.03), 2, [fd], HALL, pl, 0.0, here],
+		[Vector3(17.2, 0, B.HALL_Z1), Vector3(21.06, HomeStairs.TOP, -0.03), 0, [[float(hd[0]) - 0.02, float(hd[1]) + 0.02, 0.0, float(hd[3]) + 0.02]], HomeStairs.CREAM, da, Y + HomeStairs.SKIRT, here],
+		[Vector3(17.2, 0, B.HALL_Z0), Vector3(B.HALL_X0, HomeStairs.TOP, B.HALL_Z1), 2, [], HomeStairs.CREAM, da, Y + HomeStairs.SKIRT, here],
+		[Vector3(17.2, 0, B.HALL_Z0 - 0.15), Vector3(B.WALL_X, HomeStairs.TOP, B.HALL_Z0), 0, [], HomeStairs.CREAM, da, Y + HomeStairs.SKIRT, here],
+		[Vector3(B.HALL_X1, 0, B.HALL_Z0), Vector3(B.WALL_X, HomeStairs.TOP, -0.03), 2, [fd], HomeStairs.CREAM, da, Y + HomeStairs.SKIRT, here],
 		# ab hier in den Maßen der Wohnung
 		[Vector3(-0.2, 0, 0), Vector3(B.SLANT_LEN + 0.2, B.FLAT_H, 0.32), 0, [_wide(o["room"])], WALL, pl, 0.0, slant_frame()],
 		[Vector3(B.ROOM_X0 - 0.15, 0, B.ROOM_Z0 - 0.15), Vector3(B.KITCHEN_X0, B.FLAT_H, B.ROOM_Z0), 0, [], WALL, pl, 0.0, B.FLAT],
@@ -301,15 +296,6 @@ static func walls(home: Dictionary) -> Array:
 		[Vector3(B.KITCHEN_X1, 0, B.KITCHEN_Z0), Vector3(B.BATH_X0, B.FLAT_H, B.KITCHEN_Z1), 2, [bd], KITCHEN, pl, 0.0, B.FLAT],
 		[Vector3(B.END_X, 0, B.KITCHEN_Z0), Vector3(B.END_X + 0.2, B.BATH_H, B.KITCHEN_Z1), 2, [], WHITE, ti, 3.0, B.FLAT],
 	]
-
-
-## Stufen und Podest im Treppenhaus: [Ecke, Ecke]
-static func stairs() -> Array:
-	var out: Array = []
-	for i in 10:
-		out.append([Vector3(B.HALL_X0, 0.0, -1.9 - (i + 1) * 0.25), Vector3(STAIR_X, Y + 0.18 * (i + 1), -1.9 - i * 0.25)])
-	out.append([Vector3(B.HALL_X0, 0.0, B.HALL_Z0), Vector3(STAIR_X, Y + 1.8, -4.4)])
-	return out
 
 
 static func shell(sh: HomeShell, home: Dictionary) -> void:
@@ -339,7 +325,7 @@ static func shell(sh: HomeShell, home: Dictionary) -> void:
 	var white := Color(0.93, 0.92, 0.89)
 	var s0 := B.SLANT
 	var s1 := Vector2(B.SPLIT_X, B.SLANT.y - (B.SPLIT_X - B.SLANT.x))
-	for e: Array in [[0.02, Y, P.PLANKS, Color(0.55, 0.33, 0.23)], [B.FLAT_H, B.FLAT_H + 0.15, P.PLASTER, white]]:
+	for e: Array in [[0.02, Y, P.PARQUET, Color(0.55, 0.33, 0.23)], [B.FLAT_H, B.FLAT_H + 0.15, P.PLASTER, white]]:
 		sh.box(Vector3(B.ROOM_X0 - 0.1, e[0], B.ROOM_Z0 - 0.1), Vector3(s0.x, e[1], B.ROOM_Z1 + 0.2), e[2], e[3])
 		sh.box(Vector3(s0.x, e[0], B.ROOM_Z0 - 0.1), Vector3(25.18, e[1], s1.y), e[2], e[3])
 		sh.wedge(s0, s1, Vector2(s0.x, s1.y), e[0], e[1], e[2], e[3])
@@ -350,9 +336,8 @@ static func shell(sh: HomeShell, home: Dictionary) -> void:
 	# Treppenhaus
 	sh.xf = Transform3D.IDENTITY
 	sh.box(Vector3(17.2, 0.02, B.HALL_Z0), Vector3(21.3, Y, -0.04), P.TERRAZZO, Color(0.62, 0.58, 0.52))
-	sh.box(Vector3(17.2, B.HALL_H, -6.15), Vector3(B.WALL_X, B.HALL_H + 0.15, -0.03), P.PLASTER, HALL.lightened(0.3))
-	for st: Array in stairs():
-		sh.box(st[0], st[1], P.TERRAZZO, Color(0.5, 0.46, 0.4))
+	sh.box(Vector3(17.2, HomeStairs.TOP, -6.15), Vector3(B.WALL_X, HomeStairs.TOP + 0.15, -0.03), P.PLASTER, HomeStairs.PLASTER)
+	HomeStairs.shell(sh)
 	# Schwelle im Bogen
 	sh.box(Vector3(18.75, 0.1, -0.4), Vector3(20.25, Y - 0.004, 0.02), P.TERRAZZO, Color(0.66, 0.63, 0.57))
 

@@ -14,7 +14,7 @@ static func _rail(m: ShopModels, key: String, a: Vector2, c: Vector2) -> void:
 
 
 ## Leisten, Rahmen, Türen, Briefkästen, Fensterbänke, Schalter; die Türblätter hängen in ihren Angeln (`blade`).
-static func fill(m: ShopModels, b: RoomBatch, home: Dictionary) -> void:
+static func fill(m: ShopModels, home: Dictionary) -> void:
 	var f0 := (B.FLAT_DOOR.x + B.FLAT_DOOR.y) * 0.5
 	var k0 := (B.KITCHEN_DOOR.x + B.KITCHEN_DOOR.y) * 0.5
 	var b0 := (B.BATH_DOOR.x + B.BATH_DOOR.y) * 0.5
@@ -45,35 +45,18 @@ static func fill(m: ShopModels, b: RoomBatch, home: Dictionary) -> void:
 			m.pop()
 	m.pop()
 	m.put("bau_zarge_wohnung", Vector3((B.HALL_X1 + B.WALL_X) * 0.5, Y, f0), PI * 0.5)
-	# Treppenhaus: Steinsockel, Tür hinten im Gang (zu), Briefkästen, Aushang, Schalter, Matten
+	# Treppenhaus: Steinsockel, Briefkästen, Schalter, Matten
 	var od: Array = home["openings"]["house_door"]
 	for e: Array in [
-			[Vector2(B.HALL_X1, B.HALL_Z0), Vector2(B.HALL_X1, B.FLAT_DOOR.x - g)], [Vector2(B.HALL_X1, B.FLAT_DOOR.y + g), Vector2(B.HALL_X1, B.HALL_Z1)],
+			[Vector2(B.HALL_X1, B.FLAT_DOOR.y + g), Vector2(B.HALL_X1, B.HALL_Z1)],
 			[Vector2(B.HALL_X1, B.HALL_Z1), Vector2(float(od[1]) + 0.01, B.HALL_Z1)], [Vector2(float(od[0]) - 0.01, B.HALL_Z1), Vector2(B.HALL_X0, B.HALL_Z1)],
-			[Vector2(B.HALL_X0, B.HALL_Z1), Vector2(B.HALL_X0, -1.88)], [Vector2(HomeBuilder.STAIR_X, B.HALL_Z0), Vector2(19.9 - 0.54, B.HALL_Z0)], [Vector2(19.9 + 0.54, B.HALL_Z0), Vector2(B.HALL_X1, B.HALL_Z0)]]:
+			[Vector2(B.HALL_X0, B.HALL_Z1), Vector2(B.HALL_X0, HomeStairs.MID.y)]]:
 		_rail(m, "bau_sockel", e[0], e[1])
-	for at: Vector3 in [Vector3(19.9, Y, B.HALL_Z0), Vector3(18.0, Y + 1.8, B.HALL_Z0)]:
-		m.put("bau_zarge_nachbar", at + Vector3(0, 0, 0.0))
-		m.put("bau_tuer_nachbar", at + Vector3(-0.43, 0.01, 0.012))
 	for i in 6:
 		m.put("bau_briefkasten%d" % i, Vector3(20.75 - (i % 2) * 0.325, Y + 1.52 - floorf(i / 2.0) * 0.297, B.HALL_Z1), PI)
-	m.put("bau_aushang", Vector3(B.HALL_X1, Y + 1.55, -2.75), -PI * 0.5)
-	m.put("bau_schalter", Vector3(B.HALL_X1, Y + 1.12, B.FLAT_DOOR.x - 0.24), -PI * 0.5)
+	m.put("bau_schalter", Vector3(B.HALL_X1, Y + 1.10, B.FLAT_DOOR.x - 0.165), -PI * 0.5)
 	m.put("bau_fussmatte", Vector3(20.66, Y, f0), PI * 0.5)
-	# Geländer: dünne Stäbe, schwarzer Handlauf, unten in einem Bogen auslaufend
-	var iron := Color(0.2, 0.19, 0.17)
-	for i in 20:
-		var z := -1.96 - i * 0.125
-		var y := Y + 0.18 * (floorf(i * 0.5) + 1.0)
-		b.box(Vector3(0.014, 0.9 - 0.045 * (1 - i % 2) + 0.05, 0.014), Vector3(HomeBuilder.STAIR_X - 0.03, y + 0.46, z), iron)
-	b.rod(Vector3(HomeBuilder.STAIR_X - 0.03, Y + 1.02, -1.85), Vector3(HomeBuilder.STAIR_X - 0.03, Y + 1.8 + 0.98, -4.36), 0.022, 0.022, Color(0.07, 0.06, 0.055), 8)
-	b.rod(Vector3(HomeBuilder.STAIR_X - 0.03, Y + 1.02, -1.85), Vector3(HomeBuilder.STAIR_X - 0.03, Y + 0.72, -1.68), 0.022, 0.018, Color(0.07, 0.06, 0.055), 8)
-	b.rod(Vector3(HomeBuilder.STAIR_X - 0.03, Y + 0.72, -1.68), Vector3(HomeBuilder.STAIR_X - 0.03, Y, -1.72), 0.016, 0.016, iron, 8)
-	b.rod(Vector3(HomeBuilder.STAIR_X - 0.03, Y + 2.78, -4.36), Vector3(HomeBuilder.STAIR_X - 0.03, Y + 2.78, B.HALL_Z0), 0.022, 0.022, Color(0.07, 0.06, 0.055), 8)
-	for i in 13:
-		b.box(Vector3(0.014, 0.98, 0.014), Vector3(HomeBuilder.STAIR_X - 0.03, Y + 1.8 + 0.49, -4.42 - i * 0.125), iron)
-	for i in 10:          # Kantenschutz der Stufen
-		b.box(Vector3(HomeBuilder.STAIR_X - B.HALL_X0, 0.012, 0.03), Vector3((HomeBuilder.STAIR_X + B.HALL_X0) * 0.5, Y + 0.18 * (i + 1) + 0.002, -1.915 - i * 0.25), Color(0.2, 0.17, 0.14))
+	HomeStairs.models(m)
 
 
 ## Türblatt in seiner Angel: das Modell reicht nach +x, für Blätter nach −x steht es gedreht.

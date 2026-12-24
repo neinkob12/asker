@@ -4,11 +4,12 @@ Matten, Lampen, Schalter. Quelle „bau“ von build_home_models.py. Türen: Ang
 import math
 
 import numpy as np
+from shapely.geometry import Polygon
 
 import shopkit
-from shopkit import Shop, fit_text, mix, rot, rrect, seed
+from shopkit import Shop, disc, fit_text, mix, rot, rrect, seed
 
-FLUR = "#a39f93"                # Türen und Rahmen im Treppenhaus
+FLUR = "#928f7f"                # Türen und Rahmen im Treppenhaus
 WEISS = "#e6e3da"
 CREME = "#ead9b4"
 BRAUN = "#3a2a20"
@@ -44,22 +45,10 @@ def cells(s):
             d.ellipse((x - 9, y - 9, x + 9, y + 9), fill="#131415")
             d.arc((x - 12, y - 12, x + 12, y + 12), 190, 320, fill="#55575a", width=2)
     # Aushang im Treppenhaus: Putzplan ohne Namen, nur Kästchen
-    im, d = s.cell("bau_putzplan", 300, 400, "#f1eee4")
-    fit_text(d, (24, 18, 276, 62), "Treppenhaus putzen", "condensed", "#2a2c30")
-    for i in range(9):
-        y = 84 + i * 32
-        d.line((24, y, 276, y), fill="#9a9a94", width=2)
-        if i < 8:
-            d.rectangle((234, y + 7, 252, y + 25), outline="#55565a", width=2)
-            d.line((34, y + 18, 34 + 60 + (i * 53) % 90, y + 18), fill="#6d7076", width=4)
-            if i < 5:
-                d.line((236, y + 16, 242, y + 23, 254, y + 6), fill="#2c6b3c", width=4)
-    for x in (24, 220, 276):
-        d.line((x, 84, x, 340), fill="#9a9a94", width=2)
-    im, d = s.cell("bau_zettel", 200, 260, "#e9d98c")
-    fit_text(d, (18, 20, 182, 70), "Bitte Tür", "script", "#3b3a34")
-    fit_text(d, (18, 82, 182, 136), "leise zu!", "script", "#3b3a34")
-    d.line((60, 190, 90, 214, 140, 180), fill="#3b3a34", width=4)
+    im, d = s.cell("bau_zettel", 300, 200, "#e9e7e1")
+    fit_text(d, (24, 22, 276, 74), "Bitte die Haustür", "sans", "#2c2c2e")
+    fit_text(d, (24, 80, 276, 132), "immer schließen", "sans", "#2c2c2e")
+    fit_text(d, (24, 146, 160, 180), "Danke!", "sans", "#2c2c2e")
     # Schildchen am Briefkasten und an der Klingel: unleserliche Handschrift
     for k in range(6):
         im, d = s.cell(f"bau_schild{k}", 120, 36, ["#f0ede2", "#e7e4da", "#f3f1ea"][k % 3])
@@ -201,9 +190,9 @@ def blatt(name, w, h, color, felder, mat="lack", dick=0.036):
 
 
 def tuer_altbau(name, w, h, color, metall, mcolor, spion=False, zu=True):
-    fw = (w - 0.12 * 2 - 0.10) / 2
-    x = [(0.12, 0.12 + fw), (0.12 + fw + 0.10, w - 0.12)]
-    felder = [(a, y0, b, y1) for a, b in x for y0, y1 in ((0.24, 0.80), (1.16, h - 0.13))]
+    fw = (w - 0.118 * 2 - 0.095) / 2
+    x = [(0.118, 0.118 + fw), (0.118 + fw + 0.095, w - 0.118)]
+    felder = [(a, y0, b, y1) for a, b in x for y0, y1 in ((0.20, 0.84), (0.98, h - 0.12))]
     p = blatt(name, w, h, color, felder)
     garnitur(p, w - 0.058, 1.05, 0.036, metall=metall, color=mcolor)
     band(p, h, 0.014, metall if metall == "messing" else "chrom", mcolor)
@@ -227,12 +216,6 @@ def tuer_bad():
         rahmen(p, "lack", 0.10, 0.12, w - 0.10, h - 0.12, [(-0.018, 0.018), (-0.015, 0.0225), (-0.006, 0.0240), (0, 0.018)], CREME, z=s)
     garnitur(p, w - 0.052, 1.05, 0.036, bad=True)
     band(p, h, 0.014, "chrom", SILBER)
-    # Haken innen an der Tür (Badseite)
-    for x in (0.27, 0.42):
-        p.place((x, 1.72, -0.018), rot(180))
-        p.lathe("chrom", [(0.014, 0), (0.014, 0.003), (0.006, 0.006), (0, 0.006)], SILBER, seg=14, axis="z")
-        p.tube("chrom", [(0, 0, 0.004), (0, -0.004, 0.022), (0, 0.004, 0.036), (0, 0.020, 0.040)], [0.004, 0.004, 0.004, 0.0052], SILBER, sides=8)
-        p.place()
     return p
 
 
@@ -326,91 +309,123 @@ def schalter(name, dose=False):
 
 
 # ------------------------------------------------------------------------------------------------ Treppenhaus
-STUFE = (1.30, 0.25, 0.18)      # Breite, Auftritt, Steigung (HomeBuilder.stairs)
+# Gebogene Treppe: unten gerade, dann eine halbe Drehung nach links, oben ein kurzer gerader Lauf zum Podest an der Hofwand. Ursprung: Mitte des
+# Bogens auf dem Boden, Achsen wie das Haus (vorn +z). Dieselben Zahlen stehen in scripts/home/home_stairs.gd: beide zusammen ändern.
+T_INNEN, T_AUSSEN = 0.45, 1.80              # Radius des Auges und der runden Wand
+T_UNTEN, T_BOGEN, T_OBEN = 4, 10, 4         # Auftritte je Abschnitt
+T_TIEF, T_HOCH = 0.27, 0.175                # Auftritt im geraden Lauf, Steigung
+T_PODEST = 1.73                             # Tiefe des Podests bis zur Hofwand
+STEIN = "#a4947b"
+STAB = "#8d8570"
 
 
-def stufe():
-    """Trittplatte: Vorderkante z = 0 (vorn +z), Oberkante y = 0, 1,30 breit, mit eingelegter Gummikante."""
-    p = Shop("bau_stufe", ground=False, ao=0.10, split=0.35)
-    p.wear = 0.3
-    w, a, _ = STUFE
-    prof = [(0, -a), (0, 0.012)] + [(-0.019 + 0.019 * math.cos(t), 0.012 + 0.019 * math.sin(t)) for t in np.linspace(0.25, 2.9, 7)] + [(-0.038, 0.006), (-0.038, -0.03)]
-    pos, nrm, tri = [], [], []
-    for i, ((y0, z0), (y1, z1)) in enumerate(zip(prof, prof[1:])):
-        n = np.array([0, z1 - z0, -(y1 - y0)])
-        n = n / np.linalg.norm(n)
-        k = len(pos)
-        pos += [(-w / 2, y0, z0), (w / 2, y0, z0), (w / 2, y1, z1), (-w / 2, y1, z1)]
-        nrm += [n] * 4
-        tri += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
-    p.add("terrazzo", pos, nrm, tri, "#a29a8c")
-    for s in (-1, 1):
-        pts = [(s * w / 2, y, z) for y, z in prof]
-        p.add("terrazzo", pts, [(s, 0, 0)] * len(pts), [(0, i, i + 1) for i in range(1, len(pts) - 1)], "#a29a8c")
-    p.box("gummi", (0, 0.0008, -0.022), (w - 0.10, 0.0030, 0.034), "#3a3734", bevel=0.001)
-    for z in (-0.031, -0.022, -0.013):
-        p.box("gummi", (0, 0.0026, z), (w - 0.10, 0.0016, 0.0035), "#2c2a28", bevel=0)
+def lauf(u, r):
+    """Punkt (x, z) nach `u` Auftritten im Abstand `r` von der Mitte des Auges."""
+    if u <= T_UNTEN:
+        return r, (T_UNTEN - u) * T_TIEF
+    if u <= T_UNTEN + T_BOGEN:
+        a = math.pi * (u - T_UNTEN) / T_BOGEN
+        return r * math.cos(a), -r * math.sin(a)
+    return -r, (u - T_UNTEN - T_BOGEN) * T_TIEF
+
+
+def treppe():
+    """Tritt- und Setzstufen: abgetreten, mit deutlichem Überstand; seitlich am Auge stehen die Enden über die Wange."""
+    p = Shop("bau_treppe", ground=False, ao=0.0)
+    p.wear = 0.45
+    n = T_UNTEN + T_BOGEN + T_OBEN
+    dick, nase = 0.038, 0.032
+    for i in range(n + 1):
+        y = (i + 1) * T_HOCH
+        ri, ra = T_INNEN - 0.022, T_AUSSEN + 0.03
+        k = 4 if T_UNTEN <= i < T_UNTEN + T_BOGEN else 1
+        ende = i + 1.07 if i < n else n + T_PODEST / T_TIEF
+        innen = [lauf(i + (ende - i) * j / k, ri) for j in range(k + 1)]
+        aussen = [lauf(i + (ende - i) * j / k, ra) for j in range(k + 1)]
+        a, b = np.array(innen[0]), np.array(aussen[0])
+        q = (b - a) / np.linalg.norm(b - a)
+        vor = np.array([-q[1], q[0]]) * nase                 # nach vorn, dem Aufsteigenden entgegen
+        pts = [tuple(a + vor), *innen, *reversed(aussen), tuple(b + vor)]
+        poly = Polygon([(x, -z) for x, z in pts]).buffer(0)
+        if i == 0:                                           # die unterste Stufe läuft links rund um den Fuß des Handlaufs
+            m = ((a + vor)[1] + innen[-1][1]) / 2
+            h = abs((a + vor)[1] - innen[-1][1]) / 2
+            poly = poly.union(disc(h, 28, (T_INNEN - 0.13, -m))).union(Polygon([(T_INNEN - 0.13, -m - h), (T_INNEN + 0.1, -m - h), (T_INNEN + 0.1, -m + h), (T_INNEN - 0.13, -m + h)])).buffer(0)
+            p.lathe("terrazzo", [(h - nase, 0), (h - nase, y - dick + 0.002)], mix(STEIN, "#000000", 0.2), seg=28, center=(T_INNEN - 0.13, 0, m))
+        ton = mix(STEIN, "#a1968a", 0.25 + 0.2 * ((i * 7) % 5) / 5)
+        p.place((0, y - dick, 0), rot(0, -90))
+        p.plate("terrazzo", poly, 0, dick, ton, bevel=0.010)
+        p.place()
+        f = np.array([-q[1], q[0]])
+        y0, y1 = i * T_HOCH, y - dick + 0.004
+        a = np.array(lauf(i, T_INNEN))
+        v = [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])]
+        p.add("terrazzo", v, [(f[0], 0, f[1])] * 4, [(0, 1, 2), (0, 2, 3)], mix(ton, "#000000", 0.28))
+    p.marks["masse"] = (T_INNEN, T_AUSSEN, T_UNTEN, T_BOGEN, T_OBEN, T_TIEF, T_HOCH, T_PODEST)
     return p
 
 
-def wange():
-    """Seitliche Wange der Treppe mit Deckleiste: Ursprung unten am Anfang der ersten Stufe, Treppe steigt nach −z. Dicke in x von 0 bis 0,03."""
-    p = Shop("bau_wange", ground=False, ao=0.12, split=0.4)
-    p.wear = 0.25
-    a, s, n = STUFE[1], STUFE[2], 10
-    y1, z1, ende = n * s, n * a, 4.10                          # Podest bis zur Wand (z −6,0)
-    oben = lambda z: s * (z / a) + 0.235
-    poly = [(0.0, 0.0), (ende, 0.0), (ende, y1 + 0.06), (z1 - 0.22, y1 + 0.06), (z1 - 0.25, oben(z1 - 0.25)), (0.0, oben(0.0))]
-    p.place((0, 0, 0), rot(90))                               # x der Platte = −z des Hauses, Dicke in +x
-    p.plate("matt", poly, 0.0, 0.030, "#b7a982", bevel=0.003)
-    p.place()
-    # Deckleiste obenauf, Fußleiste unten
-    pfad = [(0.015, oben(0.0) + 0.004, 0.012), (0.015, oben(z1 - 0.25) + 0.004, -(z1 - 0.25)), (0.015, y1 + 0.066, -(z1 - 0.215)), (0.015, y1 + 0.066, -ende)]
-    p.tube("lack", pfad, 0.023, "#6b5a47", sides=8, flat=0.5)
-    p.box("lack", (0.034, 0.06, -ende / 2), (0.010, 0.12, ende), "#6b5a47", bevel=0.003)
-    return p
+def _handlauf():
+    """Höhe des Handlaufs je Auftritt, an den Übergängen geglättet: (u-Werte, y-Werte)."""
+    n = T_UNTEN + T_BOGEN + T_OBEN
+    u = np.linspace(-3, n + 3, 25 * (n + 6) + 1)
+    y = np.minimum((u + 1) * T_HOCH, (n + 1) * T_HOCH + 0.02)
+    k = np.hanning(41)
+    return u, np.convolve(np.pad(y, 20, mode="edge"), k / k.sum(), mode="valid") + 0.86
 
 
 def gelaender():
-    """Geländer auf der Wange (gleicher Ursprung): Stäbe mit Knoten, Untergurt, Handlauf aus Holz, unten Schnecke um den Anfangsstab."""
-    p = Shop("bau_gelaender", ground=False, ao=0.05)
+    """Dünne dunkle Stäbe in engem Abstand, schmaler Handlauf, der mitschwingt und unten im S-Bogen ausläuft. Kein Pfosten."""
+    p = Shop("bau_gelaender", ground=False, ao=0.0)
     p.wear = 0.25
-    a, s, n = STUFE[1], STUFE[2], 10
-    y1, z1, ende = n * s, n * a, 4.08
-    x = 0.015
-    gurt = lambda z: s * (z / a) + 0.235
-    lauf = lambda z: gurt(z) + 0.72
-    knoten = [(0, 0), (0.0065, 0.002), (0.011, 0.012), (0.0125, 0.020), (0.011, 0.028), (0.0065, 0.038), (0, 0.040)]
+    n = T_UNTEN + T_BOGEN + T_OBEN
+    r = T_INNEN + 0.040
+    uu, yy = _handlauf()
+    hoch = lambda u: float(np.interp(u, uu, yy))
 
-    def stab(z, y0, y2, zier):
-        p.rod("eisen", (x, y0, -z), (x, y2, -z), 0.0072, EISEN, sides=6, cap=False)
-        if zier:
-            m = y0 + (y2 - y0) * 0.56
-            p.lathe("eisen", knoten, EISEN, seg=8, center=(x, m, -z))
-            for q in (-1, 1):                                # Schnörkel links und rechts vom Knoten
-                pts = [(x, m + 0.02 + 0.13 * math.cos(t) * (1 - t / 12), -z + q * (0.036 * math.sin(t) * (1 - t / 9))) for t in np.linspace(0.15, 5.4, 13)]
-                p.tube("eisen", pts, 0.0042, EISEN, sides=5)
+    def stab(x, z, y0, y1):
+        p.rod("eisen", (x, y0, z), (x, y1, z), 0.0065, STAB, sides=6, cap=False)
+        p.lathe("eisen", [(0.014, 0), (0.012, 0.004), (0.0065, 0.007)], STAB, seg=8, center=(x, y0, z))
 
-    k = 0
-    z = 0.10
-    while z < z1 - 0.15:
-        stab(z, gurt(z) - 0.005, lauf(z), k % 4 == 2)
-        z += 0.125
-        k += 1
-    zp = z1 - 0.10
-    while zp < ende - 0.03:
-        stab(zp, y1 + 0.06, y1 + 0.99, k % 4 == 2)
-        zp += 0.125
-        k += 1
-    # Anfangsstab: gegossener Pfosten mit Kugel
-    p.lathe("eisen", [(0.036, 0.0), (0.036, 0.020), (0.026, 0.032), (0.022, 0.10), (0.028, 0.115), (0.022, 0.13), (0.017, 0.22), (0.015, 0.60), (0.018, 0.80), (0.026, 0.815), (0.018, 0.83), (0.016, 0.925), (0.0, 0.925)],
-            EISEN, seg=16, center=(x, gurt(0.02) - 0.004, -0.02))
-    # Handlauf: Buche dunkel gebeizt, unten in einer Schnecke auslaufend
-    c = (lauf(0.0) - 0.012, 0.055)
-    pts = [(x + 0.055 + r * math.cos(t), c[0] - 0.004, c[1] - 0.045 + r * math.sin(t)) for t, r in zip(np.linspace(-4.2, 3.14, 12), np.linspace(0.012, 0.055, 12))]
-    pts += [(x, lauf(0.06), -0.06), (x, lauf(0.25), -0.25), (x, lauf(z1 - 0.30), -(z1 - 0.30)), (x, y1 + 0.975, -(z1 - 0.18)), (x, y1 + 1.0, -(z1 - 0.06)), (x, y1 + 1.0, -ende)]
-    p.wear = 0.35
-    p.tube("nussbaum", pts, 0.0255, "#5d3a26", sides=12, flat=0.82)
+    for i in range(n):
+        for w in ((0.22, 0.62) if T_UNTEN <= i < T_UNTEN + T_BOGEN else (0.12, 0.45, 0.78)):
+            if i + w < 0.9:
+                continue
+            x, z = lauf(i + w, r)
+            stab(x, z, (i + 1) * T_HOCH, hoch(i + w))
+    top = (n + 1) * T_HOCH
+    z0 = T_OBEN * T_TIEF
+    m = int(T_PODEST / 0.092)
+    for i in range(m):
+        z = z0 + 0.03 + i * 0.092
+        stab(-r, z, top, hoch(n + (z - z0) / T_TIEF))
+    pts = []
+    vorn = T_UNTEN * T_TIEF
+    fuss = T_INNEN - 0.13
+    pts += [(fuss, T_HOCH - 0.002, vorn - 0.11), (fuss, 0.45, vorn - 0.11), (fuss, 0.70, vorn - 0.112), (fuss + 0.004, 0.83, vorn - 0.12), (fuss + 0.030, 0.925, vorn - 0.145), (fuss + 0.085, 1.01, vorn - 0.20), (r - 0.022, 1.10, vorn - 0.28)]
+    for u in np.concatenate([np.arange(1.55, T_UNTEN, 0.5), np.arange(T_UNTEN, T_UNTEN + T_BOGEN, 0.34), np.arange(T_UNTEN + T_BOGEN, n + 1.0, 0.4), [n + T_PODEST / T_TIEF - 0.02]]):
+        x, z = lauf(u, r)
+        pts.append((x, hoch(u), z))
+    q = np.array(pts)
+    rad = np.full(len(q), 0.0185)
+    rad[:4] = (0.0085, 0.010, 0.0125, 0.0155)
+    p.tube("lackholz", q, rad, "#241c17", sides=10)
+    return p
+
+
+def kammertuer():
+    """Schlichte kleine Tür der Abstellkammer unter der Treppe, flach auf der weißen Verkleidung. Unten Mitte im Ursprung, Rücken z = 0."""
+    p = Shop("bau_kammertuer", ground=False, ao=0.0)
+    p.wear = 0.25
+    w, h = 0.60, 1.62
+    c = "#e3e0d6"
+    rahmen(p, "lack", -w / 2, 0.02, w / 2, h, [(0.004, 0), (0.004, 0.014), (0.007, 0.017), (0.048, 0.017), (0.051, 0.014), (0.051, 0)], c, unten=False)
+    p.box("lack", (0, h / 2 + 0.012, 0.006), (w - 0.002, h - 0.024, 0.016), mix(c, "#ffffff", 0.15), bevel=0.002)
+    for y in (0.28, h - 0.24):
+        p.rod("eisen", (-w / 2 + 0.001, y - 0.035, 0.018), (-w / 2 + 0.001, y + 0.035, 0.018), 0.0055, SILBER, sides=8)
+    p.lathe("eisen", [(0.020, 0), (0.020, 0.004), (0.009, 0.007), (0.009, 0.036)], EISEN, seg=14, axis="z", center=(w / 2 - 0.05, 0.92, 0.014))
+    p.tube("eisen", [(w / 2 - 0.05, 0.92, 0.046), (w / 2 - 0.09, 0.920, 0.050), (w / 2 - 0.155, 0.914, 0.047)], 0.0065, EISEN, sides=8)
+    p.lathe("eisen", [(0.012, 0), (0.012, 0.003), (0, 0.003)], EISEN, seg=12, axis="z", center=(w / 2 - 0.05, 0.84, 0.014))
     return p
 
 
@@ -489,77 +504,52 @@ def gummimatte():
     return p
 
 
-def aushang():
-    """Schwarzes Brett hinter Glas mit Putzplan und Zettel, z = 0 an der Wand."""
-    p = Shop("bau_aushang", ground=False, ao=0.03)
-    w, h = 0.46, 0.60
-    p.box("karton", (0, 0, 0.008), (w - 0.01, h - 0.01, 0.012), "#b08a5c", bevel=0)
-    rahmen(p, "lackholz", -w / 2 + 0.03, -h / 2 + 0.03, w / 2 - 0.03, h / 2 - 0.03, [(0, 0.012), (0, 0.022), (0.003, 0.026), (0.022, 0.028), (0.030, 0.022), (0.030, 0)], "#7b5a3e")
-    p.place((-0.045, 0.03, 0.0148), rot(roll=1.5))
-    p.label("bau_putzplan", (0, 0, 0), (0.21, 0.28))
-    p.place((0.125, 0.15, 0.0150), rot(roll=-4))
-    p.label("bau_zettel", (0, 0, 0), (0.105, 0.137))
-    p.place()
-    for x, y, c in ((-0.05, 0.16, "#b8332c"), (0.128, 0.208, "#2f5f9a")):
-        p.lathe("plastik", [(0.0055, 0), (0.0055, 0.002), (0.0035, 0.004), (0.0048, 0.008), (0, 0.0095)], c, seg=10, axis="z", center=(x, y, 0.0148))
-    p.alpha = 0.06
-    return p
-
-
 # ------------------------------------------------------------------------------------------------ Haustür und Tor
-def riffel(p, x0, y0, x1, y1, z, color="#c9ae72", schritt=0.022, alpha=0.62):
-    """Riffelglas: senkrechte Rippen als Glas, von beiden Seiten gleich."""
-    p.alpha = alpha
-    n = max(int(round((x1 - x0) / schritt)), 1)
-    st = (x1 - x0) / n
+def milchglas(p, x0, y0, x1, y1, color="#e0d2a8"):
+    """Milchglas, von beiden Seiten gleich: man sieht nur Helligkeit."""
+    p.alpha = 0.95
     for s in (1, -1):
-        pos, nrm, tri = [], [], []
-        for i in range(n):
-            for j, (u, h, a) in enumerate(((0, 0, -0.75), (0.5, 0.004, 0), (1, 0, 0.75))):
-                for y in (y0, y1):
-                    pos.append((x0 + (i + u) * st, y, z + s * (0.002 + h)))
-                    nrm.append((math.sin(a), 0, s * math.cos(a)))
-            k = i * 6
-            tri += [(k, k + 2, k + 3), (k, k + 3, k + 1), (k + 2, k + 4, k + 5), (k + 2, k + 5, k + 3)]
-        p.add("glas", pos, nrm, tri, color)
+        p.add("glas", [(x, y, s * 0.003) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [(0, 0, s)] * 4, [(0, 1, 2), (0, 2, 3)], color)
 
 
 def haustuer(name, w, gang=True):
-    """Flügel der Haustür: Eiche dunkel gebeizt, zwei hohe Felder Riffelglas, unten Füllung mit Trittblech. Angel im Ursprung, Blatt nach +x."""
+    """Flügel der Haustür: dunkelbraunes Holz, Milchglas in schmalen Feldern (oben hoch, darunter kleiner), unten glattes Holz. Angel im Ursprung, Blatt nach +x."""
     h, d = 2.21, 0.050
-    p = Shop(name, ground=False, ao=0.10, split=0.4)
+    p = Shop(name, ground=False, ao=0.0, split=0.4)
     p.wear = 0.3
     c = BRAUN
-    f = 0.105
+    f, m = 0.090, 0.052
+    felder = ((0.80, 1.335), (1.375, h - 0.10))
+    spalten = [(f, w / 2 - m / 2), (w / 2 + m / 2, w - f)] if gang else [(f, w - f)]
     for x in (f / 2, w - f / 2):
         p.box("lackholz", (x, h / 2, 0), (f, h, d), c, bevel=0.003)
-    for y0, y1 in ((0, 0.20), (0.62, 0.74), (1.40, 1.47), (h - 0.11, h)):
-        p.box("lackholz", (w / 2, (y0 + y1) / 2, 0), (w - 2 * f + 0.004, y1 - y0, d - 0.001), c, bevel=0.003)
-    p.box("lackholz", (w / 2, 0.41, 0), (w - 2 * f, 0.42, 0.020), c, bevel=0)
-    for s in (1, -1):
-        fx0, fx1 = f, w - f
-        rahmen(p, "lackholz", fx0, 0.20, fx1, 0.62, [(-0.075, 0.018), (-0.070, 0.018), (-0.040, 0.010), (-0.028, 0.010), *bogen(-0.028, 0.012, -0.006, 0.026, 3), (0.003, 0.0265)], mix(c, "#7a5a40", 0.18), z=s)
-        q = [(fx0 + 0.075, 0.275), (fx1 - 0.075, 0.275), (fx1 - 0.075, 0.545), (fx0 + 0.075, 0.545)]
-        if fx1 - fx0 > 0.17:
-            p.add("lackholz", [(x, y, s * 0.018) for x, y in q], [(0, 0, s)] * 4, [(0, 1, 2), (0, 2, 3)], mix(c, "#7a5a40", 0.12))
-        for y0, y1 in ((0.74, 1.40), (1.47, h - 0.11)):       # Glasleisten
-            rahmen(p, "lackholz", fx0, y0, fx1, y1, [(-0.016, 0.004), (-0.014, 0.012), (-0.004, 0.022), (0.002, 0.0255)], mix(c, "#7a5a40", 0.18), z=s)
-    for y0, y1 in ((0.74, 1.40), (1.47, h - 0.11)):
-        riffel(p, f + 0.004, y0 + 0.004, w - f - 0.004, y1 - 0.004, 0)
+    p.box("lackholz", (w / 2, 0.40, 0), (w - 2 * f + 0.004, 0.80, d - 0.006), c, bevel=0.002)
+    p.box("lackholz", (w / 2, h - 0.05, 0), (w - 2 * f + 0.004, 0.10, d - 0.001), c, bevel=0.003)
+    p.box("lackholz", (w / 2, 1.355, 0), (w - 2 * f + 0.004, 0.040, d - 0.010), c, bevel=0.003)
     if gang:
-        p.box("messing", (w / 2, 0.095, 0.0262), (w - 0.06, 0.15, 0.0015), MESSING, bevel=0.0005)      # Trittblech außen
-        garnitur(p, w - 0.050, 1.08, d, metall="messing", color=MESSING)
-        band(p, h, 0.0, "messing", MESSING)
-        # Türschließer innen oben
-        p.box("alu", (0.20, h - 0.055, -0.0495), (0.23, 0.058, 0.050), "#8b8d8e", bevel=0.006, n=2)
-        p.tube("eisen", [(0.24, h - 0.024, -0.058), (0.24, h - 0.014, -0.060), (0.10, h - 0.013, -0.062), (0.02, h - 0.013, -0.052)], 0.006, "#6d7073", sides=6)
-        p.label("bau_zettel", (w / 2, 1.72, -0.0070), (0.10, 0.13), turn=rot(180, 0, 3))
+        p.box("lackholz", (w / 2, (0.80 + h - 0.10) / 2, 0), (m, h - 0.90, d - 0.004), c, bevel=0.003)
+    for x0, x1 in spalten:
+        for y0, y1 in felder:
+            for s in (1, -1):
+                rahmen(p, "lackholz", x0, y0, x1, y1, [(-0.010, 0.003), (-0.009, 0.010), (-0.002, 0.018), (0.002, 0.0205)], mix(c, "#7a5a40", 0.12), z=s)
+            milchglas(p, x0 - 0.002, y0 - 0.002, x1 + 0.002, y1 + 0.002)
+    if gang:
+        garnitur(p, w - 0.044, 1.04, d, metall="eisen", color="#6f6a60")
+        band(p, h, 0.0, "eisen", "#6f6a60")
+        # zwei Blätter, von außen an die Scheiben geklebt
+        x = (spalten[1][0] + spalten[1][1]) / 2
+        p.box("papier", (x + 0.006, 1.70, 0.0042), (0.210, 0.297, 0.0008), "#e4e4e6", bevel=0)
+        for s in (-1, 1):
+            p.place((x + 0.006 + s * 0.096, 1.842, 0.0050), rot(roll=-s * 42))
+            p.box("plastik", (0, 0, 0), (0.050, 0.018, 0.0005), "#9b9a94", bevel=0)
+        p.place()
+        p.label("bau_zettel", (x, 1.20, 0.0045), (0.255, 0.170))
     return p
 
 
 def hausrahmen():
     """Fester Rahmen der Haustür mit Oberlicht: Öffnung 1,50 breit, unten Mitte im Ursprung. Bogen darüber deckt die Mauer ab."""
-    p = Shop("bau_hausrahmen", ground=False, ao=0.12, split=0.5)
+    p = Shop("bau_hausrahmen", ground=False, ao=0.0, split=0.5)
     p.wear = 0.3
     c, w = BRAUN, 1.50
     top = 2.69
@@ -573,7 +563,7 @@ def hausrahmen():
         x0, x1 = (0.0225, w / 2 - 0.043) if s > 0 else (-w / 2 + 0.043, -0.0225)
         for q in (1, -1):
             rahmen(p, "lackholz", x0, 2.336, x1, 2.535, [(-0.014, 0.004), (-0.003, 0.020), (0.002, 0.028)], mix(c, "#7a5a40", 0.18), z=q)
-        riffel(p, x0 + 0.002, 2.337, x1 - 0.002, 2.534, 0)
+        milchglas(p, x0 + 0.002, 2.337, x1 - 0.002, 2.534)
     return p
 
 
@@ -634,9 +624,9 @@ BUILD = [
     _f(tuer_altbau, "bau_tuer_nachbar", 0.86, 2.02, FLUR, "messing", MESSING, True, False),
     _f(zarge, "bau_zarge_wohnung", 0.95, 2.12, 0.47, FLUR, 0), _f(zarge, "bau_zarge_kueche", 0.85, 2.10, 0.17, WEISS, 0), _f(zarge, "bau_zarge_bad", 0.75, 2.05, 0.17, CREME, 0),
     _f(zarge, "bau_zarge_nachbar", 0.90, 2.05, 0.06, FLUR, 0),
-    _f(leiste, "bau_leiste", 0.12, 0.018, WEISS), _f(leiste, "bau_sockel", 0.14, 0.014, "#7d766b", "terrazzo", True),
+    _f(leiste, "bau_leiste", 0.12, 0.018, WEISS), _f(leiste, "bau_sockel", 0.14, 0.014, "#77715f", "terrazzo", True),
     fensterbank, olive, _f(schalter, "bau_schalter"), _f(schalter, "bau_dose", True),
-    klingel, _f(flurlampe, True), _f(flurlampe, False), fussmatte, gummimatte, aushang,
+    treppe, gelaender, kammertuer, klingel, _f(flurlampe, True), _f(flurlampe, False), fussmatte, gummimatte,
     *[_f(briefkasten, k) for k in range(6)],
     _f(haustuer, "bau_haustuer", 0.90), _f(haustuer, "bau_haustuer_fest", 0.52, False), hausrahmen, _f(tor, "bau_tor_fuss", 1.31, True), _f(tor, "bau_tor_breit", 1.31, False),
 ]

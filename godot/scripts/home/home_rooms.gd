@@ -93,7 +93,7 @@ static func make(at: String, home := {}) -> Array:
 			"room": HomeZimmer.fill(m, b)
 			"kitchen": HomeKueche.fill(m, b)
 			"bath": HomeBad.fill(m, b)
-			"bau": HomeBau.fill(m, b, home)
+			"bau": HomeBau.fill(m, home)
 	var node := Node3D.new()
 	node.name = NAMES.get(at, at)
 	m.commit(node)
@@ -128,7 +128,8 @@ static func lamps(parent: Node3D) -> Dictionary:
 		"kitchen": [_lamp(parent, B.FLAT * at_kitchen(Vector3(26.7, 2.7, -2.2)), Color(1.0, 0.76, 0.42), 0.9, 4.6, true), _lamp(parent, B.FLAT * at_kitchen(Vector3(25.75, 1.62, -1.29)), Color(1.0, 0.95, 0.75), 0.4, 1.6, false),
 				_lamp(parent, B.FLAT * at_kitchen(Vector3(27.6, 2.78, -0.95)), Color(1.0, 0.68, 0.14), 0.7, 1.7, false)],
 		"bath": [_lamp(parent, B.FLAT * at_kitchen(Vector3(26.9, 2.35, -4.85)), Color(1.0, 0.98, 0.94), 0.8, 3.0, false)],
-		"hall": [_lamp(parent, Vector3(19.5, 3.7, -2.4), Color(1.0, 0.8, 0.48), 1.3, 5.6, false)],
+		"hall": [_lamp(parent, Vector3(19.55, 3.6, -1.35), Color(1.0, 0.84, 0.58), 1.1, 5.6, true), _lamp(parent, Vector3(18.75, 5.6, -3.0), Color(1.0, 0.84, 0.58), 0.8, 4.5, false),
+				_lamp(parent, Vector3(18.5, 1.7, -1.7), Color(1.0, 0.86, 0.64), 0.35, 3.2, false)],
 	}
 
 
@@ -151,7 +152,7 @@ static func probes(parent: Node3D) -> Array[ReflectionProbe]:
 	var corner := HomeBuilder.dark_room(parent, Vector3.ZERO, Vector3(B.SLANT_LEN, 3.6, 1.2), 0.3)          # Ecke an der Schräge
 	corner.transform = HomeBuilder.slant_frame() * Transform3D(Basis.IDENTITY, Vector3(B.SLANT_LEN * 0.5, 1.7, -0.5))
 	return [corner, HomeBuilder.dark_room(parent, B.FLAT * Vector3(21.8, 1.7, -0.35), Vector3(4.85, 3.6, 3.85), 0.3), HomeBuilder.dark_room(parent, B.FLAT * Vector3(24.45, 1.7, -1.05), Vector3(3.4, 3.6, 1.5), 0.3),
-			HomeBuilder.dark_room(parent, B.FLAT * Vector3(27.85, 1.7, -1.17), Vector3(3.0, 3.6, 5.3), 0.3), HomeBuilder.dark_room(parent, Vector3(19.15, 2.2, -3.2), Vector3(3.9, 4.7, 5.7), 0.3)]
+			HomeBuilder.dark_room(parent, B.FLAT * Vector3(27.85, 1.7, -1.17), Vector3(3.0, 3.6, 5.3), 0.3), HomeBuilder.dark_room(parent, Vector3(19.15, 3.2, -3.2), Vector3(3.9, 6.5, 5.7), 0.3)]
 
 
 ## Dinge aus den Modellen von `finds` und Schilder: kleine Schritte für den Haupt-Thread (teilen sich dort einen Speicher).
