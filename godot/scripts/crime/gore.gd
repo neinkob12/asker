@@ -455,8 +455,41 @@ func spurt(pos: Vector3, dir: Vector3, amount := 1.0) -> void:
 		_wall_splash(pos, dir, amount)
 
 
-func _throw_drops(pos: Vector3, dir: Vector3, amount: float) -> void:
-	var n := int(round(float(GoreBalance.DROPS_PER_SPURT) * _scale() * clampf(amount, 0.3, 1.6)))
+## Schrot aus der Nähe: Schwall hinter dem Getroffenen. `power` = Anteil der Kugeln, die getroffen haben (0 bis 1). Dichter Sprühstoß in der Luft,
+## Fächer am Boden in Schussrichtung, viele Tropfen und ein großer Schwall mit Nebenspritzern an der Wand dahinter.
+func blast(pos: Vector3, dir: Vector3, power: float) -> void:
+	if not blood_on or not GoreBalance.ENABLED or not is_inside_tree() or power < GoreBalance.BLAST_MIN:
+		return
+	var d := dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	var flat := Vector3(d.x, 0, d.z)
+	flat = flat.normalized() if flat.length() > 0.2 else Vector3.FORWARD
+	_burst("blast", pos + d * 0.15, d + Vector3(0, 0.12, 0))
+	if _allowed("mist"):
+		_burst("cloud", pos + d * 0.2, d)
+	if _allowed("drops"):
+		_throw_drops(pos, d + Vector3(0, 0.1, 0), power, GoreBalance.BLAST_DROPS, GoreBalance.BLAST_SPEED, GoreBalance.BLAST_CONE)
+	var space := get_world_3d().direct_space_state
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(pos, pos + d * GoreBalance.BLAST_WALL_RANGE, 1 | 4))
+	var free: float = pos.distance_to(wall["position"]) if not wall.is_empty() else 99.0
+	# Fächer am Boden: beginnt unter dem Getroffenen und endet vor der Wand
+	var length := minf(GoreBalance.BLAST_FAN.y * lerpf(0.65, 1.0, power), free * 1.05)
+	var hit := _ray_down(pos + flat * (0.25 + length * 0.45) + Vector3(0, 0.1, 0), 4.0)
+	if not hit.is_empty() and length > 0.6:
+		var normal: Vector3 = hit["normal"]
+		var size := Vector3(GoreBalance.BLAST_FAN.x * lerpf(0.7, 1.0, power), 1.0, length) * _size_scale()
+		_put(_acquire("stain", "fan%d" % (_rng.randi() % 2)), (hit["position"] as Vector3) + normal * 0.015, _heading_basis(normal, flat) * Basis.from_scale(Vector3(size.x, 1.0, size.z)), 0.55, 1.0, 0.18)
+	if not _allowed("walls"):
+		return
+	if not wall.is_empty():
+		_splash_on(wall, d, GoreBalance.BLAST_WALL * lerpf(0.6, 1.0, power) * lerpf(0.75, 1.0, clampf(free / 2.0, 0.0, 1.0)) * _size_scale(), "burst%d" % (_rng.randi() % 2))
+	var right := d.cross(Vector3.UP).normalized()
+	for i in 4:
+		var way := (d + right * _rng.randf_range(-0.45, 0.45) + Vector3.UP * _rng.randf_range(-0.2, 0.4)).normalized()
+		_splash_on(space.intersect_ray(PhysicsRayQueryParameters3D.create(pos, pos + way * GoreBalance.BLAST_WALL_RANGE, 1 | 4)), way, _rng.randf_range(0.35, 0.75) * _size_scale(), "")
+
+
+func _throw_drops(pos: Vector3, dir: Vector3, amount: float, count := GoreBalance.DROPS_PER_SPURT, speed := Vector2(GoreBalance.DROP_SPEED_MIN, GoreBalance.DROP_SPEED_MAX), cone := GoreBalance.DROP_CONE) -> void:
+	var n := int(round(float(count) * _scale() * clampf(amount, 0.3, 1.6)))
 	if n <= 0:
 		return
 	var hit := _ray_down(pos + Vector3(0, 0.1, 0), 4.5)
@@ -467,8 +500,8 @@ func _throw_drops(pos: Vector3, dir: Vector3, amount: float) -> void:
 	for i in n:
 		if _pending.size() >= GoreBalance.PENDING_MAX:
 			return
-		var v := (base + Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-0.4, 0.8), _rng.randf_range(-1.0, 1.0)) * GoreBalance.DROP_CONE).normalized()
-		v *= _rng.randf_range(GoreBalance.DROP_SPEED_MIN, GoreBalance.DROP_SPEED_MAX)
+		var v := (base + Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-0.4, 0.8), _rng.randf_range(-1.0, 1.0)) * cone).normalized()
+		v *= _rng.randf_range(speed.x, speed.y)
 		var h := maxf(pos.y - gy, 0.0)
 		var disc := v.y * v.y + 2.0 * 9.0 * h
 		var t := (v.y + sqrt(disc)) / 9.0
@@ -502,6 +535,11 @@ func _wall_splash(pos: Vector3, dir: Vector3, amount: float) -> void:
 	var d := dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
 	var q := PhysicsRayQueryParameters3D.create(pos, pos + d * GoreBalance.WALL_SPLASH_RANGE, 1 | 4)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	_splash_on(hit, d, GoreBalance.WALL_SPLASH_SIZE * (0.6 + 0.4 * clampf(amount, 0.0, 1.5)) * _size_scale(), "")
+
+
+## Spritzer an der getroffenen Fläche; `tex` leer = ein gewöhnlicher Wandspritzer
+func _splash_on(hit: Dictionary, d: Vector3, size: float, tex: String) -> void:
 	if hit.is_empty():
 		return
 	var n: Vector3 = hit["normal"]
@@ -509,12 +547,11 @@ func _wall_splash(pos: Vector3, dir: Vector3, amount: float) -> void:
 		return
 	var col := hit["collider"] as Node3D
 	var on_vehicle: bool = col is CollisionObject3D and (((col as CollisionObject3D).collision_layer & 4) != 0)
-	var size := GoreBalance.WALL_SPLASH_SIZE * (0.6 + 0.4 * clampf(amount, 0.0, 1.5)) * _size_scale()
 	var p: Vector3 = (hit["position"] as Vector3) + n * 0.01
 	if on_vehicle:
-		_blood_on_vehicle(col, p, n, size)
+		_blood_on_vehicle(col, p, n, minf(size, 0.9))
 		return
-	var m := _acquire("wall", "spray%d" % (_rng.randi() % 3))
+	var m := _acquire("wall", tex if tex != "" else "spray%d" % (_rng.randi() % 3))
 	_put(m, p, wall_basis(n), size * 0.6, size, 0.18)
 
 
@@ -581,7 +618,7 @@ func _make_source(kind: String) -> CPUParticles3D:
 	mesh.radial_segments = 4
 	mesh.rings = 2
 	match kind:
-		"blood":
+		"blood", "blast":
 			# runde, im Flug gestreckte Tropfen, viele winzig, wenige groß
 			p.amount = CrimeBalance.SPURT_PARTICLES
 			p.lifetime = 0.6
@@ -603,7 +640,14 @@ func _make_source(kind: String) -> CPUParticles3D:
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 			mat.albedo_color = Color(0.42, 0.012, 0.016)
 			mat.roughness = 0.25
-		"mist":
+			if kind == "blast":
+				p.amount = 90
+				p.lifetime = 0.8
+				p.spread = 21.0
+				p.initial_velocity_min = 1.2
+				p.initial_velocity_max = 9.0
+				p.scale_amount_max = 2.4
+		"mist", "cloud":
 			# feiner Nebel, nur einen Augenblick
 			p.amount = 7
 			p.lifetime = 0.2
@@ -633,6 +677,11 @@ func _make_source(kind: String) -> CPUParticles3D:
 			mat.vertex_color_use_as_albedo = true
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			if kind == "cloud":
+				p.amount = 16
+				p.lifetime = 0.34
+				p.initial_velocity_max = 5.0
+				p.scale_amount_max = 2.6
 			quad.material = mat
 			p.mesh = quad
 			return p
@@ -910,8 +959,10 @@ func _tick_victims(dt: float) -> void:
 				if ped.crawling and v.get("from") != null:
 					_smear(v["from"], pos)
 				else:
-					_trail_drop(pos, GoreBalance.TRAIL_SIZE)
+					_trail_drop(pos + Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.12, 0.12)), GoreBalance.TRAIL_SIZE * _rng.randf_range(0.35, 1.25))
 				v["from"] = pos
+		if ped.state == Pedestrian.State.RAGDOLL and _allowed("trail"):
+			_drag(v, pos)
 		if bleeding and _allowed("puddle") and (float(v["still"]) >= GoreBalance.PUDDLE_STILL_TIME or (ped.crawling and ped.state == Pedestrian.State.KO and speed < 0.05)):
 			_feed_puddle(v, ped)
 		elif ped.dead and v["puddle"] != null:
@@ -928,8 +979,22 @@ func _trail_drop(pos: Vector3, size: float) -> void:
 	_put(m, (hit["position"] as Vector3) + normal * (0.011 + _rng.randf() * 0.004), surface_basis(normal, _rng.randf() * TAU), d * 0.5, d, 0.1)
 
 
-## Schmierspur eines Kriechenden zwischen zwei Stellen
-func _smear(from: Vector3, to: Vector3) -> void:
+## Ein blutender Körper rutscht über den Boden: breite Schleifspur, solange er aufliegt.
+func _drag(v: Dictionary, pos: Vector3) -> void:
+	if v.get("drag") == null:
+		v["drag"] = pos
+		return
+	var from: Vector3 = v["drag"]
+	if Vector2(pos.x - from.x, pos.z - from.z).length() < GoreBalance.DRAG_STEP:
+		return
+	v["drag"] = pos
+	var hit := _ray_down(pos + Vector3(0, 0.2, 0), 3.0)
+	if not hit.is_empty() and pos.y - (hit["position"] as Vector3).y < GoreBalance.DRAG_HIGH:
+		_smear(from, pos, GoreBalance.DRAG_WIDTH)
+
+
+## Schmierspur zwischen zwei Stellen (Kriechende, geschleifte Körper, Ausrutscher)
+func _smear(from: Vector3, to: Vector3, wide := GoreBalance.SMEAR_WIDTH) -> void:
 	var way := to - from
 	way.y = 0.0
 	if way.length() < 0.1 or way.length() > 1.0:
@@ -940,7 +1005,7 @@ func _smear(from: Vector3, to: Vector3) -> void:
 	var normal: Vector3 = hit["normal"]
 	var m := _acquire("drop", "smear%d" % (_rng.randi() % 2))
 	m.alpha = 0.85
-	var wide := GoreBalance.SMEAR_WIDTH * _size_scale() * _rng.randf_range(0.85, 1.15)
+	wide *= _size_scale() * _rng.randf_range(0.85, 1.15)
 	_put(m, (hit["position"] as Vector3) + normal * (0.010 + _rng.randf() * 0.003), _heading_basis(normal, way.normalized()) * Basis.from_scale(Vector3(wide, 1.0, way.length() * 1.7)), 1.0, 1.0, 0.01)
 
 
@@ -1076,27 +1141,73 @@ func _tick_walkers(dt: float) -> void:
 		if step > 1.2 or step < 0.001:
 			continue                                  # Sprung (Teleport) oder Stillstand; im Auto läuft man nicht
 		var heading := Vector3(moved.x, 0, moved.y) / step
-		if float(w["blood"]) <= 0.0:
-			for mk in fresh:
-				var mark: Mark = mk
-				var rr := mark.size_now * 0.5
-				if Vector2(pos.x - mark.origin.x, pos.z - mark.origin.z).length() < rr and absf(pos.y - mark.origin.y) < 0.5:
-					w["blood"] = GoreBalance.PRINT_BLOOD_START
-					if node == player:
-						Events.send("player_bloody", {"amount": GoreBalance.PLAYER_BLOODY_STEPS})
-					break
+		var was_in: bool = w.get("in", false)
+		var fast := step / maxf(dt, 0.001) > 3.0
+		var pool: Mark = null
+		for mk in fresh:
+			var mark: Mark = mk
+			var rr := mark.size_now * (0.2 if mark.tex.begins_with("smear") else 0.5)      # Schmierer sind schmal, ihr „Durchmesser“ ist immer 1
+			if Vector2(pos.x - mark.origin.x, pos.z - mark.origin.z).length() < rr and absf(pos.y - mark.origin.y) < 0.5:
+				pool = mark
+				if mark.kind != "drop" and mark.size_now >= GoreBalance.STEP_MIN_SIZE:
+					break                             # die große Lache zählt, ein Tropfen daneben nicht
+		var deep := pool != null and pool.kind != "drop" and pool.size_now >= GoreBalance.STEP_MIN_SIZE and pool.age < pool.dry_time * GoreBalance.STEP_WET
+		if pool != null:
+			if float(w["blood"]) <= 0.0 and node == player:
+				Events.send("player_bloody", {"amount": GoreBalance.PLAYER_BLOODY_STEPS})
+			w["blood"] = GoreBalance.PRINT_BLOOD_START if deep or pool.kind == "stain" else maxf(float(w["blood"]), GoreBalance.PRINT_WEAR[1])
+		if deep and not was_in:
+			w["acc"] = 9.0                                # der erste Tritt spritzt sofort
+		elif was_in and not deep:
+			_slip(pos, heading, float(w["side"]), fast)
+			w["acc"] = 0.0
+		w["in"] = deep
 		if float(w["blood"]) > 0.0 and placed < GoreBalance.PRINTS_PER_TICK:
 			w["acc"] = float(w["acc"]) + step
-			var run := step / maxf(dt, 0.001) > 3.0
-			if float(w["acc"]) >= (GoreBalance.PRINT_STRIDE_RUN if run else GoreBalance.PRINT_STRIDE):
+			if float(w["acc"]) >= (GoreBalance.PRINT_STRIDE_RUN if fast else GoreBalance.PRINT_STRIDE):
 				w["acc"] = 0.0
 				w["side"] = -float(w["side"])
-				_print_at(pos, heading, float(w["side"]), float(w["blood"]))
+				if deep:
+					_step_splash(pos, heading, float(w["side"]), fast)
+				else:
+					_print_at(pos, heading, float(w["side"]), float(w["blood"]))
+					if float(w["blood"]) > float(GoreBalance.PRINT_WEAR[0]) and _rng.randf() < GoreBalance.SCUFF_CHANCE:
+						var foot := pos + Vector3(-heading.z, 0, heading.x) * float(w["side"]) * 0.1
+						_smear(foot + heading * 0.05, foot + heading * _rng.randf_range(0.2, 0.34), 0.1)
+					if float(w["blood"]) > float(GoreBalance.PRINT_WEAR[0]) and _rng.randf() < 0.6:      # es tropft noch vom Schuh
+						_trail_drop(pos + heading * _rng.randf_range(-0.3, 0.3) + Vector3(-heading.z, 0, heading.x) * float(w["side"]) * _rng.randf_range(0.12, 0.25), _rng.randf_range(0.025, 0.06))
 				placed += 1
 				w["blood"] = float(w["blood"]) - GoreBalance.PRINT_BLOOD_PER_STEP
 	for id in _walkers.keys():
 		if not keep.has(id) and float((_walkers[id] as Dictionary)["blood"]) <= 0.0:
 			_walkers.erase(id)
+
+
+## Tritt in eine nasse Lache: ein Kranz aus Spritzern um den Fuß, ein paar Tropfen fliegen nach vorn und zur Seite.
+func _step_splash(pos: Vector3, heading: Vector3, side: float, fast: bool) -> void:
+	var out := Vector3(-heading.z, 0, heading.x) * side
+	var at := pos + out * 0.1
+	var hit := _ray_down(at + Vector3(0, 0.6, 0), 2.0)
+	if hit.is_empty():
+		return
+	var normal: Vector3 = hit["normal"]
+	var ground: Vector3 = hit["position"]
+	var d := _rng.randf_range(0.5, 0.62) * (1.45 if fast else 1.0)
+	_put(_acquire("print", "step%d" % (_rng.randi() % 2)), ground + normal * 0.0135, _heading_basis(normal, heading), d * 0.7, d, 0.12)
+	for i in GoreBalance.STEP_DROPS * (2 if fast else 1):
+		if _pending.size() >= GoreBalance.PENDING_MAX:
+			break
+		var v := (heading * _rng.randf_range(-0.2, 1.0) + out * _rng.randf_range(-0.7, 1.0)) * (2.6 if fast else 1.5)
+		var up := _rng.randf_range(0.6, 1.6)
+		var t := up / 4.9
+		_pending.append({"t": t, "pos": ground + Vector3(v.x * t, 0, v.z * t), "size": lerpf(0.02, 0.07, pow(_rng.randf(), 2.0)), "dir": Vector3(v.x, 0, v.z)})
+
+
+## Der erste Schritt aus der Lache rutscht ein Stück: ein Schmierer in Laufrichtung.
+func _slip(pos: Vector3, heading: Vector3, side: float, fast: bool) -> void:
+	var at := pos + Vector3(-heading.z, 0, heading.x) * side * -0.1
+	var length := GoreBalance.SLIP_LENGTH * (2.0 if fast else 1.0) * _rng.randf_range(0.8, 1.2)
+	_smear(at - heading * length * 0.5, at + heading * length * 0.5, GoreBalance.SLIP_WIDTH)
 
 
 func _print_at(pos: Vector3, heading: Vector3, side: float, blood: float) -> void:
@@ -1106,8 +1217,10 @@ func _print_at(pos: Vector3, heading: Vector3, side: float, blood: float) -> voi
 	if hit.is_empty():
 		return
 	var normal: Vector3 = hit["normal"]
-	var m := _acquire("print", "print")
-	m.alpha = clampf(blood, 0.15, 1.0) * 0.8
-	var size := GoreBalance.PRINT_SIZE
+	var wear := 0 if blood > float(GoreBalance.PRINT_WEAR[0]) else (1 if blood > float(GoreBalance.PRINT_WEAR[1]) else 2)
+	var m := _acquire("print", "sole_%s%d" % ["r" if side > 0.0 else "l", wear])
+	m.alpha = lerpf(0.5, 0.94, clampf(blood, 0.0, 1.0))
+	var size := GoreBalance.PRINT_SIZE * _rng.randf_range(0.97, 1.05)
+	heading = heading.rotated(Vector3.UP, -side * _rng.randf_range(0.04, 0.2))      # Füße zeigen leicht nach außen
 	# Der Abdruck ist länglich: Breite und Länge stecken in der Ausrichtung, der „Durchmesser“ bleibt 1
 	_put(m, (hit["position"] as Vector3) + normal * 0.013, _heading_basis(normal, heading) * Basis.from_scale(Vector3(size.x, 1.0, size.y)), 1.0, 1.0, 0.01)

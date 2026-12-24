@@ -432,9 +432,9 @@ Die Prüfung deckt ab: Modelle (Marker, bewegliche Teile, Dreiecksbudget, Umlauf
 offenes Armende, Zielen (Mündung bei x = 0), Stützhand an der Pumpe, Hiebe, Hülsen (gedeckelt auf 16), Mündungsfeuer, Wandschutz,
 Zittern, Landestoß, Handy, Look-Wechsel und 36 Waffenwechsel ohne wachsende Knoten- oder Objektzahl.
 
-## Echte Hände (Auftrag 66, Stil `echt`, wartet auf das Ja des Spielers)
+## Echte Hände (Auftrag 66, Stil `echt`, Standard seit dem Ja des Spielers)
 
-Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„sehen irgendwie nicht aus wie Hände“*). Ansehen mit `-- --haende=echt`, Bild `bilder/haende-echt.jpg`. Standard bleibt `modell`.
+Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„sehen irgendwie nicht aus wie Hände“*). Seit dem 24.12.2026 Standard, der alte Stand kommt mit `-- --haende=modell`. Bild `bilder/haende-echt.jpg`.
 
 - **Warum die alten Hände falsch wirkten:** Alle hingen am ersten Skelett: Mittelhand 96 mm breit, vier fast gleich lange Finger. Der Stil `echt` hat eigene Gelenke in echten Maßen (Hand rund 20 cm lang, Finger verschieden lang) und nimmt die Form eines von Hand
   geformten Körpers (Blender Studio, „Human Base Meshes“, CC0): Hand und Unterarm bis zum Ellbogen in einem Stück, 31.478 Dreiecke je Arm.
@@ -453,7 +453,7 @@ Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„se
 
 ## Erste Vorschläge für neue Arme (Auftrag 66, dem Spieler gefiel keiner)
 
-Standard bleibt `modell`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
+Nicht eingebaut, Standard ist `echt`. Ansehen im Spiel mit `-- --haende=glatt|natur|kante`, als Bild mit `shot_hands.gd -- --stil=…`; Vergleich: `bilder/arme-vorschlaege-tag.jpg` und `-nacht.jpg`.
 
 | Stil | Was es ist | Dreiecke je Hand |
 | --- | --- | --- |

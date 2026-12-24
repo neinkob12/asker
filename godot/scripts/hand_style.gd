@@ -33,7 +33,7 @@ const STYLES := {
 		"thumb_fist": [30.0, 20.0, 35.0, -10.0, -10.0, 0.0, 30.0]},
 }
 
-static var id := "modell"
+static var id := "echt"
 
 
 static func use(style_id: String) -> void:

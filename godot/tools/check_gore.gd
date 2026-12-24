@@ -305,11 +305,43 @@ func _initialize() -> void:
 	var step := 0.35
 	var from := spot + Vector3(0, 0.05, 1.5)
 	var player_blood0: int = EV.count("player_bloody")
-	for i in 40:
+	for i in 62:
 		pl.global_position = from + Vector3(0, 0, -step * float(i))
 		gore.advance(0.1)
 	var prints: int = gore.count_of("print") - before
-	ok(prints >= 4 and prints <= 12, "Spieler tritt in Blut: %d Fußabdrücke (≈ 8 bis zum Versiegen)" % prints)
+	ok(prints >= 14 and prints <= 30, "Spieler tritt in Blut: %d Fußabdrücke (gut 20 bis zum Versiegen)" % prints)
+	var seen := {}
+	for m in gore._list("print"):
+		if m.active:
+			seen[m.tex.substr(0, 4) + ("" if m.tex.begins_with("step") else m.tex.right(1))] = true
+	ok(seen.has("step") and seen.has("sole0") and seen.has("sole1") and seen.has("sole2"), "Spritzer beim Reintreten, Sohlen satt, klar und fast leer (%s)" % str(seen.keys()))
+	var slips := 0
+	for m in gore._list("drop"):
+		slips += 1 if m.active and m.tex.begins_with("smear") else 0
+	ok(slips >= 1 and slips <= 8, "Ausrutscher und verwischte Abdrücke nur am Anfang der Spur (%d)" % slips)
+	for i in 30:
+		pl.global_position += Vector3(0, 0, -0.35)
+		gore.advance(0.1)
+	var end_prints: int = gore.count_of("print")
+	for i in 20:
+		pl.global_position += Vector3(0, 0, -0.35)
+		gore.advance(0.1)
+	ok(gore.count_of("print") == end_prints, "danach ist die Sohle leer (%d Abdrücke)" % end_prints)
+	# Schwall einer Schrotladung
+	gore.clear_all()
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 0.1)
+	ok(gore.mark_count() == 0 and gore._pending.is_empty(), "eine einzelne Schrotkugel macht keinen Schwall")
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	var air: int = gore._pending.size()
+	ok(gore.count_of("stain") == 1 and air >= 20, "Schrot: Fächer am Boden und %d Tropfen in der Luft" % air)
+	for i in 12:
+		gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	ok(gore._pending.size() <= GoreBalance.PENDING_MAX, "auch zwölf Ladungen bleiben unter der Grenze (%d)" % gore._pending.size())
+	gore.level = 0
+	gore.blast(ahead(5.0) + Vector3(0, 1.2, 0), Vector3(0, 0, -1), 1.0)
+	ok(gore.mark_count() == 0 and gore._pending.is_empty(), "Stufe aus: auch Schrot zeigt nichts Rotes")
+	gore.level = 2
+	gore.stain_at(spot, 1.2)
 	ok(EV.count("player_bloody") > player_blood0, "Tritt in Blut: player_bloody (Hände)")
 	pl.global_position = p0
 	await frames(2)
