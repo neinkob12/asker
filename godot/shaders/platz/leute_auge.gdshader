@@ -12,10 +12,10 @@ void vertex() {
 
 void fragment() {
 	if (COLOR.a < 0.5) {                     // Zähne und Zunge: tief im Mund, darum dunkel
-		ALBEDO = COLOR.rgb * COLOR.rgb * vec3(0.52, 0.45, 0.36);
-		ROUGHNESS = 0.35;
-		SPECULAR = 0.15;
-		AO = 0.22;
+		ALBEDO = COLOR.rgb * COLOR.rgb * vec3(0.84, 0.53, 0.28);          // warm, sonst macht das Himmelslicht sie blau
+		ROUGHNESS = 0.6;
+		SPECULAR = 0.03;
+		AO = 0.55;
 		AO_LIGHT_AFFECT = 0.35;
 		EMISSION = ALBEDO * lift * 0.5;
 	} else {
