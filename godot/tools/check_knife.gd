@@ -1,6 +1,6 @@
 extends SceneTree
 ## Messer: Stechen, leise von hinten, Werfen, Stecken, Abprallen, Aufheben, Spielstand (Auftrag 66, docs/waffen.md „Messer“).
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_knife.gd [-- --nur=stich,leise,wurf,hand]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_knife.gd [-- --nur=stich,wunden,leise,wurf,hand]
 ## Auch mit `--fixed-fps 30` und `45`: Gemessen wird am Bild (Knoten nach allen Schichten), nicht an den Schlüsselwerten.
 ## Ohne Stadt: der echte Spieler mit der echten `Armory` auf einer Platte, die Klassen kommen zur Laufzeit.
 
@@ -81,6 +81,8 @@ func _initialize() -> void:
 	kn = arm.knife
 	if want("stich"):
 		await _stabs()
+	if want("wunden"):
+		await _wounds()
 	if want("leise"):
 		await _quiet()
 	if want("wurf"):
@@ -273,6 +275,82 @@ func _stabs() -> void:
 	var kids := _red()
 	await _stab()
 	check(b.health < 55.0 and _red() == kids, "Blut aus: Treffer zählt, nichts Rotes (%d neue Flecken)" % (_red() - kids))
+	gore.level = 2
+
+
+## Stichwunden: Schnitt an der Stelle, Fleck wächst, es tropft weiter, bis jemand hilft; Grenzen, „aus“, neue Person (docs/blut.md)
+func _wounds() -> void:
+	print("Stichwunden")
+	await _fresh()
+	gore.level = 2
+	var w = gore.stabs
+	var p = _ped(Vector3(0, 0.02, -1.0), 0.0, 9111)
+	p.health = 900.0
+	await _wait(0.2)
+	_look(p.global_position + Vector3(0, 1.25, 0))
+	await _wait(0.05)
+	await _stab()
+	var mine: Array = w.of(p)
+	check(mine.size() == 1, "ein Stich, eine Stichwunde (%d)" % mine.size())
+	if mine.is_empty():
+		return
+	var hook: Node3D = mine[0].hook
+	check(hook.global_position.distance_to(kn.spot_world()) < 0.05, "sie sitzt %.0f mm neben dem Einstich" % (hook.global_position.distance_to(kn.spot_world()) * 1000.0))
+	check(hook.global_basis.z.normalized().y < -0.7, "das Blut läuft nach unten (%.2f)" % hook.global_basis.z.normalized().y)
+	var early: float = mine[0].soak.size.z
+	p.health = 900.0
+	for k in 3:
+		var d0: int = w.drops
+		gore.advance(60.0)
+		check(w.drops - d0 >= 30, "Minute %d: es tropft weiter (%d Tropfen)" % [k + 1, w.drops - d0])
+	check(mine[0].soak.size.z > early * 2.0 and mine[0].soak.size.z <= w.SOAK_TO + 0.001, "der Fleck ist von %.0f auf %.0f cm gewachsen" % [early * 100.0, mine[0].soak.size.z * 100.0])
+	check(gore.count_of("drop") <= int(GoreBalance.POOL_MAX["drop"]), "die Tropfen bleiben in ihrem Ring (%d)" % gore.count_of("drop"))
+	p.treat()
+	var d1: int = w.drops
+	gore.advance(20.0)
+	check(w.drops == d1 and w.of(p).size() == 1, "verbunden: Es kommt nichts nach, der Fleck bleibt")
+	# Schuss: weiter ein Loch, kein Schnitt
+	var q = _ped(Vector3(1.5, 0.02, -2.0), 0.0, 9112)
+	await _wait(0.1)
+	q.health = 900.0
+	q.take_shot(Vector3(0, 0, -1), 10.0, Vector3.ZERO, q.global_position + Vector3(0, 1.2, 0.1))
+	check(w.of(q).is_empty() and gore.wound_marks_of(q) > 0, "ein Schuss macht ein Loch, keinen Schnitt")
+	# Obergrenzen
+	for k in 9:
+		p.blade_hit = true
+		p.take_shot(Vector3(0, 0, -1), 1.0, Vector3.ZERO, p.global_position + Vector3(0, 0.9 + 0.05 * k, 0.1))
+	check(w.of(p).size() == w.PER_PED, "höchstens %d Stiche je Person (%d)" % [w.PER_PED, w.of(p).size()])
+	for k in 8:
+		var m = _ped(Vector3(-6.0 + k, 0.02, -6.0), 0.0, 9200 + k)
+		m.health = 900.0
+		await _wait(0.05)
+		for j in 5:
+			m.blade_hit = true
+			m.take_shot(Vector3(0, 0, -1), 1.0, Vector3.ZERO, m.global_position + Vector3(0, 0.9 + 0.1 * j, 0.1))
+	check(w.list.size() == w.MAX, "höchstens %d Stichwunden zugleich (%d)" % [w.MAX, w.list.size()])
+	var times: Array = []
+	for i in 200:
+		var t0 := Time.get_ticks_usec()
+		w.step(0.1)
+		times.append(Time.get_ticks_usec() - t0)
+	times.sort()
+	check(times[100] < 600, "ein Takt mit %d Wunden kostet %d µs (Median)" % [w.MAX, times[100]])
+	# ein Toter blutet langsam weiter, eine freigegebene Figur nimmt ihre Wunden mit
+	var dead = instance_from_id(w.list.back().ped)
+	dead.die(Vector3(0, 0, -1))
+	var a0: float = w.list.back().age
+	gore.advance(2.0)
+	check(w.list.back().age > a0, "auch ein Toter blutet noch nach")
+	dead.free()
+	gore.advance(0.3)
+	check(w.list.size() < w.MAX, "die Figur ist weg, ihre Wunden auch (%d)" % w.list.size())
+	p._clear_wounds()
+	check(w.of(p).is_empty() and not p.bleeds_on, "neue Person ohne alte Wunden")
+	gore.level = 0
+	check(w.list.is_empty(), "Blut aus: alle Wunden sind weg")
+	p.blade_hit = true
+	p.take_shot(Vector3(0, 0, -1), 1.0, Vector3.ZERO, p.global_position + Vector3(0, 1.2, 0.1))
+	check(w.list.is_empty(), "Blut aus: Es kommt keine dazu")
 	gore.level = 2
 
 

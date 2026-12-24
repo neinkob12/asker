@@ -45,6 +45,19 @@ frische Lache. Den Hörer baut `hands`; ohne ihn passiert nichts.
 Arm L/R, Bein L/R) im Knochenraum und zieht den Treffer auf den Körper zurück. Die Zone des Schusses (Kopf, Rumpf, Beine) schränkt
 die Auswahl ein.
 
+## Stichwunden (Auftrag 66)
+
+Wunsch des Spielers: *„Die Charaktere sollen dann auch Stichwunden haben. Und die bluten dann die ganze Zeit.“* `StabWounds` (`scripts/crime/stab_wounds.gd`, gehört `Gore` als `stabs`), Bild `bilder/stichwunden.jpg`.
+
+* **Was:** Stich, Schnitt und geworfenes Messer hinterlassen statt des runden Lochs einen schmalen Schnitt genau am Einstich. Der Stoff saugt sich in 45 s voll und das Blut läuft nach unten, dazu fallen Tropfen und bilden eine Spur.
+* **Wie lange:** bis jemand hilft (`Pedestrian.treat`, dann bleibt nur der Fleck) oder die Person weg ist. Ein Toter blutet langsam nach, im Liegen geht es in die Lache. `bleeds_on` ist nur das Sichtbare: **Wie viel Gesundheit eine
+  Wunde kostet, ist unverändert**, eine leichte ist also nicht tödlich.
+* **Technik:** zwei Decals am Knochen, sie legen sich um Kleidung und Haut. Wer zusticht, setzt vorher `ped.blade_hit = true` (bzw. `"blade"` in der Waffe, `Shot.apply`). Ausgerichtet wird in den ersten Takten noch einmal, weil die Haltung
+  im Moment des Treffers noch nicht alle Schichten hat.
+* **Grenzen:** 6 je Person, 28 zugleich, 6 davon tropfen sichtbar (die nächsten), ab 30 m nichts mehr. 28 Wunden kosten rund 0,1 ms je Takt.
+* **Stufen:** „aus“ zeigt nichts, „wenig“ den Schnitt mit kleinem Fleck, „viel“ alles.
+* **Prüfen:** `check_knife -- --nur=wunden`, Bilder ohne Stadt `tools/shot_stabs.gd -- --out=… --zeiten=2,12,45 [--blut=1] [--teile=arm,bein,ruecken]`.
+
 ## Trefferreaktionen (`scripts/pedestrian.gd`, kleine Eingriffe)
 
 | Treffer | Folge |

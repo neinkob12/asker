@@ -107,6 +107,7 @@ func _strike(hit: Dictionary) -> void:
 	var point := _off_point() < KnifeBalance.POINT_DEG
 	var ped := Shot.ped_of(col)
 	var def := WeaponDefs.get_def(WeaponDefs.KNIFE).duplicate()
+	def["blade"] = point
 	def["damage"] = KnifeBalance.DAMAGE * (1.0 if point else KnifeBalance.FLAT_DAMAGE)
 	if ped != null or hit.has("zone"):
 		_strike_body(hit, ped, def, dir, pos, point)

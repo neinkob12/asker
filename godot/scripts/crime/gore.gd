@@ -83,6 +83,7 @@ var _holes: Array[MeshInstance3D] = []
 var _hole_next := 0
 var _fx := {}                                   # Art -> Array[CPUParticles3D]
 var _fx_next := {}
+var stabs: StabWounds                             # Stichwunden (Auftrag 66)
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
 var _pending: Array = []                        # Tropfen im Flug: {t, pos, size}
@@ -115,6 +116,8 @@ func _ready() -> void:
 	_add_texture("print", _make_print_texture())
 	_add_texture("wound", _make_wound_texture())
 	_add_texture("soak", _make_soak_texture())
+	stabs = StabWounds.new(self)
+	add_child(stabs)
 	_hole_mat = StandardMaterial3D.new()
 	_hole_mat.albedo_texture = _make_hole_texture()
 	_hole_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -550,6 +553,8 @@ func clear_blood() -> void:
 			var mark: Mark = m
 			if mark.active or mark.local:
 				_hide(mark)
+	if stabs != null:
+		stabs.clear()
 	_pending.clear()
 	_victims.clear()
 	_walkers.clear()
@@ -848,6 +853,7 @@ func _on_wounds_cleared(d: Dictionary) -> void:
 	if ped == null or not is_instance_valid(ped):
 		return
 	_remove_wounds(ped)
+	stabs.remove(ped)
 	_victims.erase(ped.get_instance_id())
 
 
@@ -861,7 +867,10 @@ func _on_ped_wounded(d: Dictionary) -> void:
 	var sev := float(d.get("severity", 0.5))
 	var site: Dictionary = d.get("site", {})
 	if not site.is_empty():
-		add_wound(ped, site, sev)
+		if bool(d.get("blade", false)) and _allowed("wounds"):
+			stabs.add(ped, site)
+		else:
+			add_wound(ped, site, sev)
 	_victims[ped.get_instance_id()] = _victims.get(ped.get_instance_id(), {"ped": ped, "last": ped.global_position, "still": 0.0, "puddle": null, "trail_acc": 0.0})
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player != null:
@@ -976,6 +985,7 @@ func _step(dt: float) -> void:
 			i += 1
 	var t1 := Time.get_ticks_usec()
 	_tick_victims(dt)
+	stabs.step(dt)
 	var t2 := Time.get_ticks_usec()
 	_tick_tracks(dt)
 	_tick_walkers(dt)

@@ -442,8 +442,14 @@ Zweiter Anlauf, nachdem dem Spieler keiner der ersten Vorschläge gefiel (*„se
   Der Hautton des Looks (`look["skin"]`) färbt die Textur (Bezug `HandsBalance.REAL_SKIN`).
 - **Jacke und Uhr:** `hand_stoff.gdshader` rechnet Gewebe und Strickbündchen; das Muster wird weich, bevor es flimmert. Uhr mit Zifferblatt und Zeigern (`HandMesh._real_watch`).
 - **Bauen:** `tools/build_hands_real.py` (rund 45 s, Quelle `tools/hands_src/hand_real.npz`), dann `--import`.
-- **Griffe:** Namen und Angaben in `GRIPS` bleiben. `HandsBalance.real_palm` rechnet Punkte der alten Hand um, `REAL_GRIPS` ersetzt einzelne Werte (Getragenes: `real_palm` in `CarryBalance.GRIPS`). Gesucht werden sie mit `tools/tune_grips.gd -- --griffe=knife_r,…`, danach **immer
-  ansehen** (`shot_hands.gd --blicke=g_links,g_vorn --solo`). `check_hands -- --haende=echt` misst alle Griffe mit; nur dieser Stil hat ein höheres Dreiecks-Budget und bei Pistole und MP 21 statt 18 mm für die Hautfalte zwischen Daumen und Zeigefinger.
+- **Dicke** (Rückmeldung „einen Ticken dicker“): Faktoren in `tools/hands_real/export.py` (Finger 1,13, Daumen 1,10, Handteller 1,06 breit und 1,10 tief, Gelenk 1,09).
+- **Größe der Waffen:** `HandsBalance.REAL_WEAPONS`. Pistole und Revolver waren für eine echte Hand rund ein Zehntel zu groß gezeichnet; gemessen wird in echten Maßen.
+- **Griffe an Waffen** kommen aus einer Rechnung, nicht aus Probieren: `tools/export_grips.gd` schreibt Hand und Waffe heraus, `tools/fit_grips.py` (JAX) sucht Lage und 23 Gelenkwinkel zugleich, sodass Handfläche und Fingerkuppen
+  anliegen, der Sattel zwischen Daumen und Zeigefinger hinter dem Griff sitzt, der Zeigefinger am Abzug liegt und nichts in der **sichtbaren** Waffe steckt. Das Ergebnis steht als `"pose"` in `REAL_GRIPS`, Alltagsgriffe weiter über
+  `tools/tune_grips.gd`. **Abstand immer zur äußeren Oberfläche messen:** Waffen bestehen aus ineinandergesteckten Teilen; gegen die Innenflächen gemessen sahen 20 mm wie 5 mm aus.
+- **Gerader Arm** (Rückmeldung: „jeder hält die gerade“): `Hands._straight_arm` legt den Unterarm bei Schusswaffen in die Verlängerung der Hand (`ARM_IN_LINE`, `ELBOW_SINK`), solange die Waffe nach vorn zeigt; beim Nachladen blendet es aus.
+- **Ansehen:** `tools/lab_grips.gd -- --skelett --weit=1.6 --blicke=ich,rechts,oben` malt Fingerknochen, Schulter, Ellbogen, Handgelenk (blau) und die Richtung des Laufs (schwarz). **Nach jeder Änderung beides:** Bild ansehen und
+  `check_hands -- --haende=echt` laufen lassen. Die Prüfung misst mit `tools/skin_probe.gd` gegen die sichtbare Waffe (höchstens 5 mm, so viel gibt Haut nach) und ob sich die Daumen beider Hände schneiden. Die frühere Ausnahme von 21 mm ist weg.
 
 ## Erste Vorschläge für neue Arme (Auftrag 66, dem Spieler gefiel keiner)
 

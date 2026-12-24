@@ -662,7 +662,10 @@ Auftrag 66, Session G „Messer und Arme“ (Godot, 23.12.2026, `godot/docs/waff
 (`weapons/knife.gd`, Werte `knife_balance.gd`, Bewegung `hand_stab.gd`). Prüfung `check_knife` mit `--fixed-fps 30`, `45` und `60`, Bildfolgen `film_knife.gd`. Neue Arme `glatt`, `natur`, `kante` sind **nur Vorschläge** (`-- --haende=<stil>`), Standard bleibt `modell`, bis der
 Spieler wählt. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 Echte Hände (Auftrag 66, `godot/docs/haende.md` „Echte Hände“): Stil `echt` (`-- --haende=echt`) mit eigenem Skelett in echten Maßen und gemalter Haut, Standard erst nach dem Ja des Spielers. Bauen mit `tools/build_hands_real.py`, danach `--import`. **Ein neuer Griff in `GRIPS` braucht für diesen Stil
-einen Blick**: Werte suchen mit `tools/tune_grips.gd`, eintragen in `REAL_GRIPS`, ansehen, dann `check_hands -- --haende=echt`. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
+einen Blick**: Alltagsgriffe mit `tools/tune_grips.gd`, Waffen mit `tools/fit_grips.py` (rechnet alle Gelenke gegen die sichtbare Waffe) suchen, eintragen in `REAL_GRIPS`, mit `lab_grips.gd --skelett` ansehen (Hilfslinien bis zur Schulter), dann
+`check_hands -- --haende=echt`. Der Unterarm liegt in Verlängerung der Waffe (`_straight_arm`), nie geknickt. Offen: nur Standbilder und Bildfolgen gesehen, keine Bildrate.
+Stichwunden (Auftrag 66, `godot/docs/blut.md` „Stichwunden“): `StabWounds` zeichnet Schnitt, wachsenden Fleck und Tropfen, die nicht aufhören, bis jemand hilft. **Wer mit einer Klinge trifft, setzt vorher `ped.blade_hit`**, sonst gibt es ein
+Einschussloch. Die Gesundheit regelt weiter nur `bleeding`. Prüfung `check_knife -- --nur=wunden`, Bilder `shot_stabs.gd`.
 Rauchen (Auftrag 66, `godot/docs/haende.md` „Rauchen“): `Hands.start_smoke` mit `HandSmoke` (Ablauf), `SmokeFx` (Flamme, Glut, Asche, Kippe), `SmokeHaze` (Pausenmenü „Rausch im Bild“). Heilung hängt am Signal `dragged`, nie am Start. `is_busy()` ist dabei falsch: Wer die Hände
 braucht, nimmt sie sich und ruft `stop_smoke()`. Prüfungen `check_ego` und `check_smoke`. Offen: nur Bildfolgen gesehen, Klang nicht gehört.
 Auftrag 66, Session H „Bordsteine und Fahrdienste“ (23.12.2026, `godot/docs/bordsteine.md`, `fahrdienste.md`): Nah am Betrachter besteht die Bordsteinkante aus einzelnen Steinen (`CurbStones` aus `data/curbs.bin`), fern

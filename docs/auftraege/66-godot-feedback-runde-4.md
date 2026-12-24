@@ -94,7 +94,14 @@ Freie Aufnahmen: Aus der Ego-Sicht fand sich nichts unter CC0 oder CC BY, die Be
 **Wartet auf das Ja des Spielers: echte Hände** (Nachtrag, Rückmeldung *„Weil die sind mir noch zu abstrakt, die sehen irgendwie nicht aus wie Hände.“*). Neuer Stil `echt` (`-- --haende=echt`): Hand und Unterarm in einem Stück aus einem von Hand geformten Körper (Blender Studio, CC0),
 eigenes Skelett in echten Maßen, gemalte Haut mit Falten, Adern und Nägeln, Jacke mit Gewebe und Strickbündchen, Uhr mit Zeigern. Alle Griffe neu gesucht. Bild: `godot/docs/bilder/haende-echt.jpg`. Standard bleibt `modell`, bis der Spieler zustimmt; umgestellt wird mit einer Zeile
 (`HandStyle.id`). Preis: 31.478 statt rund 1.000 Dreiecke je Arm und drei Texturen. **Gesehen:** Standbilder aller Haltungen, Bildfolgen von Nachladen, Joint und Stich, Pistole bei Tag am Platz. **Nicht geprüft:** Bildrate, Gefühl im laufenden Spiel.
-In `check_hands` neu und nur für diesen Stil: höheres Dreiecks-Budget, 21 statt 18 mm für die Hautfalte am Griffrücken von Pistole und MP.
+In `check_hands` neu und nur für diesen Stil: höheres Dreiecks-Budget.
+
+**Echte Hände, zweite Runde** (Rückmeldungen: „einen Ticken dicker“, „überlagern sich die Daumen“, „sitzen nicht menschlich um die Waffe“, „packen in das Modell rein“, „jeder hält die gerade“). Hände dicker, Waffen auf echte Größe, alle Waffengriffe
+neu gerechnet (`tools/fit_grips.py`), Unterarm in Verlängerung der Waffe, Arm weiter gestreckt. `check_hands` misst jetzt gegen die sichtbare Waffe, höchstens 5 mm; die Ausnahme von 21 mm ist weg, dafür neu: Daumen dürfen sich nicht schneiden.
+
+**Fertig: Stichwunden** (Nachtrag: „Und die bluten dann die ganze Zeit.“). Schnitt am Einstich, Fleck läuft nach unten, Tropfen und Spur, bis jemand hilft (`godot/docs/blut.md`). Die Überlebenschance ist unverändert.
+Fremde Dateien klein berührt: `gore.gd`, `pedestrian.gd`, `shot.gd`, `hand_smoke.gd` (Handgelenk beim Rauchen gerader, gilt für alle Stile).
+**Gesehen:** Standbilder und Bildfolgen ohne die Stadt. **Nicht geprüft:** Bildrate, Klang, Gefühl im laufenden Spiel.
 
 ### Session H „Bordsteine, Straßen, Fahrdienste“ (23.12.2026)
 

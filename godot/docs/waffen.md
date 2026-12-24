@@ -133,6 +133,7 @@ Teilschritte von 1/240 s) und ist damit bei 30, 60 und 144 Bildern je Sekunde gl
 * **Leise von hinten:** Im Rücken (±60°) mit `BACK_POWER`; nur wer bis 7 m nah ist und hinsieht, erschrickt. Getroffene rufen 6 s nicht. Tat und Zeugen laufen über dieselben Ereignisse wie bei anderen Waffen.
 * **Werfen:** Rechte Maustaste halten hebt das Messer und zeigt den Bogen, dann links werfen. Es dreht sich im Flug (`TURN`), steckt in Körper, Holz, Erde, Kunststoff und Reifen (Reifen verliert Luft), prallt von
   Stein und Blech ab und liegt danach da. **E** hebt es auf, auch aus Körpern. Steckt es in jemandem, der weiterläuft, fällt es nach 9 bis 15 s heraus. Geworfene Messer stehen im Spielstand (`knives`).
+* **Wunden:** Jeder Treffer mit der Klinge hinterlässt eine Stichwunde, die weiterblutet (`docs/blut.md`, „Stichwunden“).
 * **Wo:** Ablauf `weapons/knife.gd` (`KnifeWork`), Werte `knife_balance.gd`, fliegendes Messer `thrown_knife.gd`, Bewegung der Hand `hand_stab.gd` (`HandStab`), Griff `knife_stab_r` in `HandsBalance.GRIPS`.
   `STAB_ENABLED` und `THROW_ENABLED` schalten beides einzeln ab.
 * **Prüfen und ansehen:** `check_knife` (mit `--fixed-fps 30`, `45` und `60`), Bildfolgen `film_knife.gd` (`--mode=stich|ruecken|wurf|holz|stein|reifen`).
