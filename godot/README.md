@@ -86,6 +86,7 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `home` | `scripts/home/` | Eigene Wohnung mit Tor, Hof, Lager, Küche, Bad und Bett | `docs/wohnung.md` | `check_home` |
 | `wheel` | `scripts/ui/` | Auswahlrad auf Tab für Waffen, Wurfdinge und Joints | `docs/hud.md` | `check_hud`, `check_ui_input` |
 | `underground` | `scripts/underground/` | U-Bahn-Station am Platz: Treppen, Halle, Rolltreppen, Aufzug, Bahnsteig, Leute; „unten“ als Ort für alle | `docs/ubahn.md` | `check_underground` |
+| `details` | `scripts/details/` | Was die Stadt lebendig macht: brechende Scheiben, Hydranten und Strom, Bremsspuren, Türen, Reifen, Wasser, Himmel, Dampf, Regen an Autos, Fahnen, Schiffe | `docs/details.md`, `docs/wasser.md`, `docs/details-autos.md` | `check_details` |
 | `saves` | `scripts/saves/` | Spielstände, Ladeseite, Hauptmenü, Testspielstände; lädt immer zuletzt | `docs/spielstaende.md` | `check_saves` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.

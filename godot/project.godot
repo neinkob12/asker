@@ -41,6 +41,18 @@ environment/defaults/default_clear_color=Color(0.05, 0.06, 0.08, 1)
 
 [shader_globals]
 
+wetter_nass={
+"type": "float",
+"value": 0.0
+}
+wischer_uhr={
+"type": "float",
+"value": 0.0
+}
+wetter_regen={
+"type": "float",
+"value": 0.0
+}
 wind={
 "type": "vec3",
 "value": Vector3(0.93, 0.37, 0.12)

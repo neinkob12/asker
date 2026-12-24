@@ -3,7 +3,8 @@ extends SceneTree
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver vulkan \
 ##     --resolution 1280x720 --script tools/shot_car_people.gd -- --out=<Ordner> [--modell=klein,taxi,police] [--blick=seite,vorn,hinten,schraeg]
 ## `--tot=seite|rechts|vorn|hinten` erschießt den Fahrer aus dieser Richtung, `--zeit=0,0.2,0.4,1.7` = Bilder so lange danach (s),
-## `--samen=<n>` andere Leute, `--abstand=<Faktor>` weiter weg, `--nacht=1`, `--ohne=1` leeres Auto.
+## `--samen=<n>` andere Leute, `--abstand=<Faktor>` weiter weg, `--nacht=1`, `--ohne=1` leeres Auto,
+## `--regen=1` nasse Scheiben mit laufenden Wischern, `--schmutz=0..1`, `--tuer=1` Fahrertür offen (Auftrag 67, `nassglas.gdshaderinc`).
 
 const EM := {"police": "limousine", "team": "mannschaftswagen", "ambulance": "van", "fire": "firetruck"}
 var opts := {}
@@ -57,6 +58,7 @@ func _initialize() -> void:
 				v.people.tick(1.0 / 60.0)
 				now += 1.0 / 60.0
 			body.update_visual(0.0, false)
+			await _weather(body)
 			for view: String in String(opts.get("blick", "seite,vorn,schraeg")).split(","):
 				var s := float(opts.get("abstand", "1")) * (1.3 if v.model in ["van", "firetruck", "mannschaftswagen"] else 1.0)
 				var h: Vector3 = v.people.head_of(0)
@@ -66,6 +68,21 @@ func _initialize() -> void:
 						"%s/%s_%s%s.png" % [opts.get("out", "/tmp"), n, view, "" if goal < 0.0 else "_%s_%s" % [opts["tot"], t]])
 		body.free()
 	quit()
+
+
+func _weather(body: TrafficCarBody) -> void:
+	var rain := float(opts.get("regen", "0"))
+	RenderingServer.global_shader_parameter_set("wetter_nass", rain)
+	RenderingServer.global_shader_parameter_set("wetter_regen", rain)
+	RenderingServer.global_shader_parameter_set("wischer_uhr", 0.22)
+	var mi: MeshInstance3D = body._body_mi
+	mi.set_instance_shader_parameter("schmutz", float(opts.get("schmutz", "0.35")))
+	mi.set_instance_shader_parameter("wischen", 1.0 if rain > 0.0 else 0.0)
+	if opts.has("tuer"):
+		var rig := PanelRig.for_body(mi, body.veh.model, TrafficBody.paint_material(body.veh.paint))
+		rig.swing(["door_l"], true, 60.0)
+		for i in 40:
+			await process_frame
 
 
 func _shoot_driver(body: TrafficCarBody, side: String) -> void:

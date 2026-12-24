@@ -168,6 +168,7 @@ func _need_material() -> void:
 	if material != null:
 		return
 	material = pane_material()
+	CarScreen.copy_frame(layout["src"], material)            # Regen, Schmutz und Wischer wie auf der heilen Scheibe (Auftrag 67)
 	material.set_shader_parameter("cab_min", layout["cab_min"])
 	material.set_shader_parameter("cab_max", layout["cab_max"])
 	material.set_shader_parameter("belt", layout["belt"])
@@ -227,6 +228,26 @@ func restore(d: Dictionary) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------ Splitter im Rahmen
+
+## Flächen ohne die herausgefallenen Scheiben: für lose Türen, durch deren leeren Rahmen man wirklich hindurchsieht (Auftrag 67).
+func without_open(arr: Array) -> Array:
+	if arr.is_empty() or not state.has(OPEN):
+		return arr
+	var pane: PackedVector2Array = layout["uv2"]
+	if arr[Mesh.ARRAY_TEX_UV2] != null:
+		pane = arr[Mesh.ARRAY_TEX_UV2]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var left := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		var p := int(pane[idx[t]].x + 0.5)
+		if state[p] != OPEN or laminated(p):
+			left.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	if left.is_empty():
+		return []
+	var out := arr.duplicate()
+	out[Mesh.ARRAY_INDEX] = left
+	return out
+
 
 ## Splitter am Rand der offenen Scheiben, auf den (verbeulten) Punkten `shaped` der Glasfläche. Leer, wenn keine Scheibe offen ist.
 func shard_arrays(shaped: PackedVector3Array) -> Array:

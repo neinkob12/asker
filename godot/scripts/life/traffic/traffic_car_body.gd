@@ -78,6 +78,10 @@ func _show_people() -> void:
 func _dress(glass: CarGlass) -> void:
 	var mat := glass.dress()
 	mat.set_shader_parameter("see", SEE)
+	_body_mi.set_meta("scheibe", mat)
+	var rig := _body_mi.get_node_or_null("Klappen") as PanelRig
+	if rig != null:
+		rig.redress()
 	for s in _body_mi.mesh.get_surface_count():
 		if (_body_mi.mesh as ArrayMesh).surface_get_name(s) == "glass":
 			_body_mi.set_surface_override_material(s, mat)

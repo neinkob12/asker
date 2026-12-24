@@ -13,7 +13,7 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		"model": v.model_name, "paint": v.paint_color.to_html(false), "pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
 		"yaw": snappedf(atan2(-f.x, -f.z), 0.001), "damage": snappedf(v.damage, 0.1), "front": snappedf(v.damage_front, 0.1),
 		"rear": snappedf(v.damage_rear, 0.1), "pull": snappedf(v.pull, 0.01), "glass": v.glass_level, "wrecked": v.wrecked, "burnt": v.has_exploded,
-		"lost": v.lost_parts.keys(), "flat": flat_wheels(v), "from": String(v.get_meta("stolen_from", "own")),
+		"lost": v.lost_parts.keys(), "loose": loose_parts(v), "flat": flat_wheels(v), "from": String(v.get_meta("stolen_from", "own")),
 	}
 	if v.glass_level > 0:
 		out["panes"] = v.car_damage.glass.capture()
@@ -25,7 +25,15 @@ static func capture(v: Vehicle, game: Node) -> Dictionary:
 		out["doors"] = bool(v.get("doors_open"))             # Linienbus (Auftrag 67); wer darin lag, ist nach dem Laden weg
 	if v.has_meta("hail"):
 		out["hail"] = String(v.get_meta("hail"))             # Fahrdienst (Auftrag 66)
+	if v.has_meta("dirt"):
+		out["dirt"] = snappedf(float(v.get_meta("dirt")), 0.01)      # Schmutz (Auftrag 67, car_weather.gd)
 	return out
+
+
+## Türen und Klappen, die lose am Scharnier hängen (Auftrag 67).
+static func loose_parts(v: Vehicle) -> Array:
+	var rig := PanelRig.of(v, false)
+	return rig.loose_kinds() if rig != null else []
 
 
 static func flat_wheels(v: Vehicle) -> Array:
@@ -50,6 +58,8 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 	CarSpot.settle(v, home.call("yard_spots", v) if home != null and home.has_method("yard_spots") else ([] as Array[Transform3D]))
 	v.set_meta("stolen_from", String(e.get("from", "own")))
 	HailBrand.apply_to(v, String(e.get("hail", "")))
+	if e.has("dirt"):
+		v.set_meta("dirt", clampf(float(e["dirt"]), 0.0, 1.0))
 	if model == "bus_solo":
 		v.set("doors_open", bool(e.get("doors", false)))
 	v.damage = clampf(float(e.get("damage", 0.0)), 0.0, 100.0)
@@ -65,16 +75,19 @@ static func restore(e: Dictionary, game: Node) -> Vehicle:
 		else:
 			v.car_damage.set_glass_state(v.glass_level)            # alte Stände kennen nur die Stufe
 	for kind: Variant in (e["lost"] if e.get("lost") is Array else []):
-		if String(str(kind)) in ["bumper_f", "bumper_r", "door_l", "door_r"]:
+		if String(str(kind)) in ["bumper_f", "bumper_r", "door_l", "door_r", "door_rl", "door_rr", "hood", "trunk", "back_l", "back_r"]:
 			v.lost_parts[String(kind)] = true
 			v.car_damage.lose_part(String(kind))
-	v.body_mi.mesh = v.car_damage.mesh
+	var rig := PanelRig.of(v, not v.lost_parts.is_empty() or e.get("loose") is Array)
+	if rig != null:
+		rig._show_bays()
+		for kind: Variant in (e["loose"] if e.get("loose") is Array else []):
+			rig.spring(String(str(kind)), 0.5)
+	v.show_body()
 	for i: Variant in (e["flat"] if e.get("flat") is Array else []):
 		var w := int(i)
-		if w >= 0 and w < v.wheels.size() and not v.wheel_flat[w]:      # wie `CarFx.burst_tire`, ohne Knall
-			v.wheel_flat[w] = true
-			v.wheel_views[w].squash(PhysicsBalance.TIRE_FLAT_SQUASH)
-			v.wheels[w].suspension_stiffness *= 0.78
+		if w >= 0 and w < v.wheels.size():
+			v.set_flat(w)
 	if bool(e.get("wrecked", false)):
 		v.wrecked = true                                 # Totalschaden, aber er brennt nicht noch einmal
 		v._doused = true
