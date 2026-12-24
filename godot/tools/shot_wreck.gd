@@ -5,6 +5,7 @@ extends SceneTree
 ## Jeder Fall: `<art>_<km/h>.png` (neun Bilder) und `<art>_<km/h>_nah.png`.
 
 const POLES := ["lantern", "sign", "litter", "mailbox"]
+const FRONT := ["parasol", "parasol_zu", "board", "clothes", "socks", "papers", "flowers", "bargain", "stack", "fruit", "crates"]      # vor den Läden (Auftrag 66)
 var opts := {}
 var cam: Camera3D
 var out := "/tmp"
@@ -17,6 +18,7 @@ class FakeGame extends Node3D:
 	var world: Node3D
 	var riding: Node = null
 	var systems := {}
+	var physprops: Node = null
 	var eye := Vector3.ZERO
 	func player_pos() -> Vector3:
 		return eye
@@ -79,6 +81,8 @@ func _case(what: String, kmh: float, at: Vector3) -> void:
 		thing = load("res://scripts/riders/fallen_bike.gd").new()
 		game.world.add_child(thing)
 		thing.stand(w, what, Transform3D(Basis(Vector3.UP, float(opts.get("quer", "1.2"))), at))
+	elif what in FRONT:
+		thing = _front(what, at)
 	var speed := kmh / 3.6
 	game.eye = at
 	var v = load("res://scripts/vehicle.gd").new()
@@ -87,7 +91,7 @@ func _case(what: String, kmh: float, at: Vector3) -> void:
 	v.place(Transform3D(Basis.IDENTITY, at + Vector3(float(opts.get("versatz", "0")), 0, v.size.z * 0.5 + 1.0 + speed * 0.25)), Vector3(0, 0, -speed))
 	v.set_driver(true)
 	cam.make_current()
-	var far := 8.5 if what == "lantern" else 6.0
+	var far := 8.5 if what == "lantern" or what.begins_with("parasol") else 6.0
 	cam.look_at_from_position(at + Vector3(far, far * 0.32, 2.0), at + Vector3(0, 1.5 if what == "lantern" else 0.6, -1.8))
 	var size := root.size
 	var strip := Image.create(size.x * 3, size.y * 3, false, Image.FORMAT_RGB8)
@@ -130,6 +134,48 @@ func _case(what: String, kmh: float, at: Vector3) -> void:
 	print("Bild ", what, " ", kmh, " Schaden ", snappedf(v.damage, 0.1), " ", sys.run_over.stats, " ", Time.get_ticks_msec())
 	RenderingServer.render_loop_enabled = true
 	v.queue_free()
+
+
+## Schirm oder Ständer aus den echten Ladenfronten, als Körper wie im Spiel (`FrontThings`).
+func _front(what: String, at: Vector3) -> Node3D:
+	if game.physprops == null:
+		var shops: Node3D = load("res://scripts/shops/shop_fronts.gd").new()
+		root.add_child(shops)
+		shops.position.y = -500.0
+		shops.open("res://data/shop_fronts.bin")
+		shops.load_all()
+		var props: Node = load("res://scripts/phys_props.gd").new()
+		var crate: Mesh = load("res://scripts/shops/front_models.gd").mesh("fruitcrate")
+		props._meshes["fruitcrate"] = {"mesh": crate, "aabb": crate.get_aabb(), "front": true}
+		props.set_physics_process(false)
+		game.add_child(props)
+		game.physprops = props
+		var ft: Node = load("res://scripts/obstacles/front_things.gd").new()
+		sys.add_child(ft)
+		ft.setup(game, sys)
+		ft.set_physics_process(false)
+		sys.set_meta("vorn", ft)
+	var things: Node = sys.get_meta("vorn")
+	var before: int = things.loose.size()
+	if what.begins_with("parasol"):
+		for p: Dictionary in things.shops.parasols:
+			if p["open"] == (what == "parasol") and not p["hidden"]:
+				things.loosen_parasol(p)
+				break
+	else:
+		for it: Dictionary in things.shops.items:
+			if it.get("goods") is Dictionary:
+				var s: Array = it["goods"]["solid"][0]
+				if things.stand_kind(Vector3(s[3], s[4], s[5])) == what:
+					var part: Node3D = things.shops.part(it["key"], "goods")
+					things.shops.add_child(part)
+					things._loosen_goods(part.get_child(0), 0, what)
+					break
+	if things.loose.size() == before:
+		return null
+	var b: Node3D = things.loose[-1]["body"]
+	b.global_transform = Transform3D(Basis(Vector3.UP, 1.2 if not what.begins_with("parasol") else 0.3), at)
+	return b
 
 
 func _shot() -> Image:
