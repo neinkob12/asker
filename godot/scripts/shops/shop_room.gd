@@ -222,6 +222,7 @@ func settle_down() -> void:
 
 func _end_life() -> void:
 	set_process(false)
+	_end_yield()
 	for v: Dictionary in visitors.duplicate():
 		_release(v)
 	visitors.clear()
@@ -340,6 +341,74 @@ func _callers() -> Array:
 	return out
 
 
+# ------------------------------------------------------------------------------------------------ Vortritt an der Tür
+
+var _soft := {}                             # instance_id -> Pedestrian: steht mit dem Spieler in der Tür, hält ihn nicht auf
+
+
+## Will der Spieler gerade durch die Tür (oder steht er darin)?
+func player_at_door() -> bool:
+	return game.player_mode() == "" and _in_doorway(game.player.global_position, ShopBalance.DOOR_YIELD_AT)
+
+
+func _in_doorway(p: Vector3, out: float) -> bool:
+	var q := to_room(p)
+	var z := q.z - float(plan["d"]) * 0.5
+	return absf(q.x - float(plan["door_x"])) < float(plan["door_w"]) * 0.5 + 0.6 and z > -1.2 and z < out and q.y > -1.0 and q.y < 2.0
+
+
+## Zwei passen nicht durch eine Ladentür. Wer dem Spieler dort im Weg ist, macht Platz: Wer noch nicht in der Tür steht, wartet
+## (`_tick_visitor`), wer davor herumsteht, geht zur Seite, und wer schon darin ist, schiebt ihn nicht gegen die Hauswand.
+func _tick_yield() -> void:
+	var now := {}
+	if player_at_door():
+		var list: Array = _near.duplicate()
+		for rec: Dictionary in (customers.customers if customers != null else []):
+			list.append(rec["ped"])
+		for n: Variant in list:
+			if not is_instance_valid(n) or not n is Pedestrian:
+				continue
+			var p := n as Pedestrian
+			if p.role != "civil" or p.dead or not _in_doorway(p.global_position, 1.8) \
+					or not p.state in [Pedestrian.State.WANDER, Pedestrian.State.PAUSE, Pedestrian.State.STAND, Pedestrian.State.ORDER, Pedestrian.State.FLEE]:
+				continue
+			now[p.get_instance_id()] = p
+			if not holds(p.global_position, 0.4) and _free(p):
+				_step_aside(p)
+	for id: int in now:
+		if not _soft.has(id):
+			(game.player as CollisionObject3D).add_collision_exception_with(now[id])
+	var before := _soft
+	_soft = now
+	_harden(before)
+
+
+func _end_yield() -> void:
+	var before := _soft
+	_soft = {}
+	_harden(before)
+
+
+## Wer nicht mehr in der Tür steht, ist wieder fest, außer die Tür nebenan braucht ihn noch weich.
+func _harden(before: Dictionary) -> void:
+	for id: int in before:
+		if _soft.has(id) or not is_instance_valid(before[id]) or game == null or not is_instance_valid(game.player):
+			continue
+		if not (system.get("rooms") as Dictionary).values().any(func(q: ShopRoom) -> bool: return q._soft.has(id)):
+			(game.player as CollisionObject3D).remove_collision_exception_with(before[id])
+
+
+## Ein Passant, der vor der Tür herumsteht: zwei Schritte neben den Eingang, danach geht er seiner Wege.
+func _step_aside(p: Pedestrian) -> void:
+	var side := signf(to_room(p.global_position).x - to_room(game.player.global_position).x)
+	if side == 0.0:
+		side = 1.0
+	var at := transform * (RoomPlan.door(plan, 1.6) + Vector3(side * (float(plan["door_w"]) * 0.5 + 1.3), 0.0, 0.0))
+	p.set_meta("keep_live", true)
+	visitors.append({"ped": p, "state": "aside", "t": 3.0, "own": true})
+	p.walk_path(PackedVector3Array([NavPoints.closest(get_world_3d().navigation_map, at)]), 1.6)
+
+
 # ------------------------------------------------------------------------------------------------ Takt
 
 var _near: Array = []                       # Figuren der Straße im Umkreis (alle 0,25 s neu)
@@ -350,6 +419,7 @@ func _process(delta: float) -> void:
 	if step != Step.READY or game == null or game.player == null:
 		return
 	_tick_door(delta)
+	_tick_yield()
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -477,9 +547,28 @@ func _tick_visitor(v: Dictionary, delta: float) -> void:
 		return
 	v["t"] = float(v["t"]) - delta
 	var late := float(v["t"]) <= 0.0
+	if v["state"] in ["in", "out"] and p.state == Pedestrian.State.ORDER and not late and player_at_door() and not _in_doorway(p.global_position, 1.0) \
+			and holds(p.global_position) == (v["state"] == "out"):
+		p.stand_still(false)                     # der Spieler zuerst
+		v["then"] = v["state"]
+		v["state"] = "wait"
+		v["t"] = ShopBalance.DOOR_YIELD_MAX
+		return
 	match String(v["state"]):
+		"wait":
+			if late or not player_at_door():
+				if v["then"] == "out":
+					_send_out(v)
+				else:
+					v["state"] = "come"
+					v["t"] = 8.0
+		"aside":
+			if late or p.state != Pedestrian.State.ORDER:
+				_release(v)
 		"come":
-			if ShopCustomers._flat(p.global_position, door_at(ShopBalance.HOUSE_OUT)) < 1.6:
+			if player_at_door() and not late:
+				pass                                 # er geht dem Spieler nicht vor die Füße
+			elif ShopCustomers._flat(p.global_position, door_at(ShopBalance.HOUSE_OUT)) < 1.6:
 				var spots: Array = customers._free_spots(float(info["w"]), float(info["d"])) if (info.get("spots", []) as Array).is_empty() else info["spots"]
 				spots = spots.filter(func(q: Dictionary) -> bool: return customers._spot_ok(q["pos"], float(info["w"]), float(info["d"])))
 				if spots.is_empty():
