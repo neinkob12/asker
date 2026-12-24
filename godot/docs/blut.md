@@ -151,6 +151,8 @@ Verbluten, Versorgen, Handy, Polizist mit Armtreffer, Kopftreffer), Hilferuf und
 
 ## Ein Bild
 
+![Blut am Boden, an der Wand und in der Kleidung](bilder/blut.jpg)
+
 Boden, Wand und Tropfenflug ohne die Stadt in 20 s: `tools/shot_blood.gd` (`--nacht=1`), Wunden: `tools/shot_wounds.gd`.
 
 `tools/shot_gore.gd` macht genau ein Bild (links Verletzter in der Lache vor einer Wand mit Spritzer, rechts nah an Wunde, Lache und
