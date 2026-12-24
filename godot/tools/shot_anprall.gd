@@ -268,14 +268,21 @@ func _poller() -> void:
 			if d == Vector3.ZERO or main.systems["obstacles"].masts.pole_at(at).get("hold", false):
 				continue
 			var side := open_side(at, d)
-			await launch(at, d, 8.5 if kind in ["bollard", "bikestand"] else 13.0, 8.0)
+			await launch(at, d, 9.0 if kind in ["bollard", "bikestand"] else 14.0, 8.0)
+			main.enter_vehicle(car)                             # ohne Fahrer bremst der Wagen von selbst
+			car.linear_velocity = d * (9.0 if kind in ["bollard", "bikestand"] else 14.0)
 			var n := 0
-			while (car.global_position - at).dot(d) < 1.0 and n < 120:
+			while (car.global_position - at).dot(d) < 1.0 and n < 90:
+				car.test_input = Vector2(1.0, 0.0)
 				await physics_frame
 				n += 1
-			await frames(20)
+			car.test_input = Vector2.ZERO
+			await frames(14)
+			var p: Dictionary = main.systems["obstacles"].masts.pole_at(at)
+			print(kind, ": ab ", p.get("down"), ", krumm ", main.systems["obstacles"].masts.bent.size(), ", Tempo %.1f" % car.linear_velocity.length(), ", Wagen %.1f m dahinter" % (car.global_position - at).dot(d))
 			await shot(kind + "_0", at + side * 6.0 - d * 1.0 + Vector3(0, 1.7, 0), at + d * 1.6 + Vector3(0, 0.5, 0))
 			await frames(110)
+			main.exit_vehicle()
 			drop()
 			await shot(kind + "_1", at + side * 4.5 - d * 1.0 + Vector3(0, 1.7, 0), at + d * 1.6 + Vector3(0, 0.3, 0))
 			break

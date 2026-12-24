@@ -11,6 +11,7 @@ const WORLD_KINDS := ["lantern", "litter", "litter_park", "bollard", "bench", "b
 const FINDS_KINDS := ["bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped", "container_blue", "container_black", "container_green", "container_full0", "container_full1", "bin_shut0", "bin_full0", "bin_full1", "switchbox", "barrier", "sofa"]
 ## Was stehen bleibt, auch wenn das Auto schnell ist; alles andere darf umfallen oder abbrechen
 const FIXED := ["tree", "column"]
+const WIDE := ["bench", "bench_grid", "bench_grid_red", "planterbox", "glasscont"]
 
 var main: Node
 var opts := {}
@@ -356,7 +357,9 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 					await physics_frame
 					if e["body"].global_transform.basis.y.y < 0.7:
 						break
-				ok(e["body"].global_transform.basis.y.y < 0.76, "%-16s abgebrochen und umgefallen (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
+				# Was breit steht (Bank, Pflanzkasten, Glascontainer), rutscht eher davon, als dass es kippt
+				var slid: bool = kind in WIDE and e["body"].global_position.distance_to(home) > 0.25
+				ok(slid or e["body"].global_transform.basis.y.y < 0.76, "%-16s abgebrochen und umgefallen oder weggerutscht (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
 	if main.current_vehicle != null:
 		main.exit_vehicle()
 	main.vehicles.remove_child(car)

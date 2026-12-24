@@ -88,4 +88,4 @@ Offen: Rammschutz aus Beton vor Läden, die zweimal getroffen wurden; ein Zettel
 ## Ausprobieren
 
 Testmenü, Gruppe „Gegenfahren“: Baum fällen, Alarm auslösen, Explosion, absperren, alles flicken. Prüfung `check_anprall` (`--nur=wand,baum,auto,strasse,scheibe,trupp`), Bilder `shot_anprall.gd`.
-Nichts davon steht im Spielstand: Nach dem Laden ist die Stadt heil.
+Schäden stehen nicht im Spielstand: Nach dem Laden ist die Stadt heil. Nur weggeschobene Autos bleiben, wo sie sind, sie sind ja echte Fahrzeuge.
