@@ -106,12 +106,21 @@ const HELD := {
 	"can": {"p": Vector3(0.21, -0.26, -0.48), "d": Vector3(-0.12, 0.95, -0.25), "e": Vector3(-0.35, -0.2, -0.9)},
 	"stone": {"p": Vector3(0.21, -0.24, -0.48), "d": Vector3(-0.1, 0.96, -0.2), "e": Vector3(-0.35, -0.1, -0.9)},
 	"brick": {"p": Vector3(0.19, -0.23, -0.49), "d": Vector3(0.85, 0.5, 0.1), "e": Vector3(-0.2, 0.2, -0.95)},
+	# Auftrag 69: Ei, Topf, Ball und Papierflieger; alle anderen Dinge aus `ThrowList` nehmen einen dieser Griffe
+	"egg": {"p": Vector3(0.2, -0.22, -0.47), "d": Vector3(-0.1, 0.96, -0.2), "e": Vector3(-0.35, -0.1, -0.9)},
+	"pot": {"p": Vector3(0.22, -0.28, -0.5), "d": Vector3(-0.12, 0.95, -0.25), "e": Vector3(-0.35, -0.2, -0.9)},
+	"ball": {"p": Vector3(0.23, -0.33, -0.56), "d": Vector3(-0.1, 0.96, -0.2), "e": Vector3(-0.35, -0.1, -0.9)},
+	"plane": {"p": Vector3(0.2, -0.17, -0.5), "d": Vector3(-0.08, 0.97, 0.12), "e": Vector3(-0.12, 0.12, -0.98)},
 }
 ## Griffe dazu (wie `HandsBalance.GRIPS`; `real_palm` ist `palm` für die echte Hand, gesucht mit `tools/tune_grips.gd`)
 const GRIPS := {
 	"bottle": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.062, -0.08), "real_palm": Vector3(-0.0128, -0.078, -0.1), "at": Vector3(0, 0.105, 0), "thumb": {"base": Vector3(0, -20, 0), "tip": Vector3(0, 0.1, 0.036), "yaw": Vector2.ZERO, "on_fingers": false}},
 	"can": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.059, -0.08), "real_palm": Vector3(0.001, -0.055, -0.094), "at": Vector3(0, 0.06, 0)},
 	"stone": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 6.0, "palm": Vector3(-0.045, -0.078, -0.08), "real_palm": Vector3(-0.002, -0.068, -0.074), "at": Vector3(0, 0.05, 0)},
+	"egg": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 6.0, "palm": Vector3(-0.045, -0.055, -0.08), "real_palm": Vector3(-0.0045, -0.0570, -0.0944), "at": Vector3(0, 0.024, 0)},
+	"pot": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 12.0, "palm": Vector3(-0.055, -0.08, -0.075), "real_palm": Vector3(-0.0055, -0.0820, -0.0885), "at": Vector3(0, 0.07, 0)},
+	"ball": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 6.0, "palm": Vector3(-0.045, -0.135, -0.07), "real_palm": Vector3(-0.0045, -0.1370, -0.0826), "at": Vector3(0, 0.09, 0)},
+	"plane": {"axis": Vector3(0, -1, 0), "side": Vector3(1, 0, 0), "lean": 0.0, "palm": Vector3(-0.045, -0.035, -0.09), "real_palm": Vector3(-0.0203, -0.0370, -0.0945), "at": Vector3(0, 0.005, 0.0)},
 	"brick": {"x": Vector3(1, 0, 0), "z": Vector3(0, 0.1, 1), "palm": Vector3(0.0, -0.028, -0.075), "at": Vector3(0, 0.065, 0.01)},
 }
 const SHAPES := {
@@ -163,6 +172,8 @@ static func hit_damage(momentum: float) -> float:
 
 
 static func name_of(kind: String) -> String:
+	if not KINDS.has(kind) and ThrowList.has(kind):
+		return ThrowList.name_of(kind)
 	return String((KINDS.get(kind, {}) as Dictionary).get("name", "Ding"))
 
 

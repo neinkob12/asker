@@ -289,6 +289,7 @@ func _plan_steps() -> void:
 
 
 func _free_rooms() -> void:
+	_walls = null
 	_doors = [foot, wide, house_door]
 	flat_door = null
 	kitchen_door = null

@@ -126,7 +126,12 @@ func update(at: Vector3) -> bool:
 ## Im Thread: auspacken. Hauptthread liest "ready" erst, wenn der Auftrag fertig ist.
 func _load_near(c: Dictionary) -> void:
 	var surface := _unpack(c["near"])
-	c["ready"] = {"mesh": _mesh(surface), "runs": _find_runs(c, surface), "parasols": _find_parasols(c, surface)}
+	c["ready"] = {"runs": _find_runs(c, surface), "parasols": _find_parasols(c, surface)}
+	var dropped: Array = c.get("dropped", [])      # Auftrag 69: bewegliche Markisen stehen als eigene Knoten daneben
+	for r: Array in dropped:
+		_blank(surface, r)
+	c["ready"]["dropped"] = dropped
+	c["ready"]["mesh"] = _mesh(surface)
 
 
 ## Erst das Netz, im nächsten Bild die Körper.
@@ -142,6 +147,8 @@ func _step(c: Dictionary) -> void:
 	if (c["ready"] as Dictionary).is_empty():
 		_load_near(c)
 	c["node"] = _instance(c, c["ready"]["mesh"])
+	if c["ready"]["dropped"] != c.get("dropped", []):
+		_wipe((c["node"] as MeshInstance3D).mesh, c["dropped"])
 	_take_runs(c["ready"]["runs"])
 	for i: int in c["ready"]["parasols"]:
 		(parasols[i] as Dictionary).merge(c["ready"]["parasols"][i], true)
@@ -185,6 +192,35 @@ func _distance(c: Dictionary, at: Vector3) -> float:
 	return Vector2(maxf(absf(at.x - float(c["x"])) - half, 0.0), maxf(absf(at.z - float(c["z"])) - half, 0.0)).length()
 
 
+## Auftrag 69 (`hausleben`): die fest eingebauten Markisen verschwinden, an ihrer Stelle fahren bewegliche. `near` und `far`: Zelle -> [[erste Ecke, Anzahl]].
+func drop_awnings(near: Dictionary, far: Dictionary) -> void:
+	for i: int in near:
+		cells[i]["dropped"] = near[i]
+		if cells[i]["node"] != null:
+			_wipe((cells[i]["node"] as MeshInstance3D).mesh, near[i])
+	for i: int in far:
+		if cells[i]["far_node"] != null:
+			_wipe((cells[i]["far_node"] as MeshInstance3D).mesh, far[i])
+
+
+static func _wipe(mesh: Mesh, runs: Array) -> void:
+	for r: Array in runs:
+		var none := PackedByteArray()
+		none.resize(int(r[1]) * VERTEX_BYTES)
+		RenderingServer.mesh_surface_update_vertex_region(mesh.get_rid(), 0, int(r[0]) * VERTEX_BYTES, none)
+
+
+static func _blank(surface: Dictionary, r: Array) -> void:
+	var bytes: PackedByteArray = surface["vertex_data"]
+	for k in range(int(r[0]) * 2, (int(r[0]) + int(r[1])) * 2):
+		bytes.encode_u32(k * 4, 0)
+	surface["vertex_data"] = bytes
+
+
+func size_of_file() -> int:
+	return _data.size()
+
+
 static func _tris_of(h: Dictionary) -> int:
 	return int(h["q"]) * 2 + int(float(h["i"]) / 3.0)
 
@@ -192,6 +228,7 @@ static func _tris_of(h: Dictionary) -> int:
 func _instance(c: Dictionary, mesh: ArrayMesh) -> MeshInstance3D:
 	var inst := _mesh_node(mesh)
 	inst.position = Vector3(float(c["x"]), 0.0, float(c["z"]))
+	inst.set_instance_shader_parameter("platz_zelle", 1.0)      # Auftrag 68: nur in Zellen weichen alte Fronten den neuen
 	add_child(inst)
 	return inst
 
@@ -244,7 +281,11 @@ func part(key: String, what: String) -> MeshInstance3D:
 	inst.name = {"gate": "Rollgitter", "inner": "Schaufenster"}.get(what, "Auslage")
 	inst.position = Vector3(float(it["x"]), 0.0, float(it["z"]))
 	inst.rotation.y = float(it["yaw"])
+	inst.set_instance_shader_parameter("platz_teil", {"gate": 1.0, "goods": 2.0}.get(what, 0.0))      # Auftrag 68
 	_solids(inst, h["solid"], Vector3.ZERO)
+	if what == "inner":
+		inst.add_to_group("front_inner")        # Auftrag 68: weicht den neuen Fronten am Platz
+		inst.set_meta("shop", String(it["shop"]))
 	if what == "goods":
 		for b in inst.get_children():
 			b.add_to_group("front_goods")          # Auftrag 66: `FrontThings` macht sie beim Anfahren lose
@@ -455,9 +496,15 @@ func hide_piece(p: Dictionary, on: bool) -> void:
 			s["gone"] = false
 
 
+## Auftrag 68: Am Platz zeigt `PlatzMoebel` ein neues Netz an dieser Stelle. Nur das Bild weicht, Plätze und Körper bleiben.
+func replace_piece(p: Dictionary, on: bool) -> void:
+	p["neu"] = on
+	_show_piece(p)
+
+
 func _hide_pieces(c: Dictionary) -> void:
 	for i in c["pieces"]:
-		if pieces[i]["hidden"]:
+		if pieces[i]["hidden"] or pieces[i].get("neu", false):
 			_show_piece(pieces[i])
 
 
@@ -465,7 +512,7 @@ func _show_piece(p: Dictionary) -> void:
 	var node := p["cell"]["node"] as MeshInstance3D
 	if node == null:
 		return
-	_write_runs(node.mesh, p["runs"], p["hidden"])
+	_write_runs(node.mesh, p["runs"], p["hidden"] or p.get("neu", false))
 	if int(p["solid"]) >= 0 and node.get_child_count() > 0:
 		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
 
@@ -687,7 +734,7 @@ func _show_parasol(p: Dictionary) -> void:
 	var node := c["node"] as MeshInstance3D
 	if node == null:
 		return
-	_write_runs(node.mesh, p["runs"], p["hidden"])
+	_write_runs(node.mesh, p["runs"], p["hidden"] or p.get("neu", false))
 	if node.get_child_count() > 0:
 		(node.get_child(0).get_child(int(p["solid"])) as CollisionShape3D).set_deferred("disabled", p["hidden"])
 

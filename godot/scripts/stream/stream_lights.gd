@@ -16,6 +16,10 @@ var enabled := true:
 		_retarget(Vector3.ZERO)
 		_set_spot_fade(v)
 var budget := StreamBalance.LAMP_BUDGET
+var gain := 1.0:                        # Auftrag 68: am Vorzeige-Platz strahlen die Laternen kräftiger
+	set(v):
+		gain = v
+		_energy_dirty = true
 var last_delta := 0.0                    # Bildzeit des letzten `_process` (Prüfungen rechnen den erlaubten Blendschritt damit)
 var _view := Vector3.ZERO
 var _tick := 0.0
@@ -132,7 +136,7 @@ func _apply(l: Dictionary) -> void:
 	var w := float(l["w"])
 	if w <= 0.0 and not light.visible:
 		return
-	var e := level * StreamBalance.LAMP_ENERGY * w
+	var e := level * StreamBalance.LAMP_ENERGY * w * gain * float(l.get("gate", 1.0))      # gate: zündet gerade oder flackert (betrieb/lamps.gd)
 	light.light_energy = e
 	light.visible = e > 0.004
 

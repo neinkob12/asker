@@ -7,6 +7,13 @@ extends SceneTree
 
 ## Blick: Kamera (x, y, z) und Blickpunkt. Zeiten: Name -> [Stunde, Wetter].
 const VIEWS := {
+	# Auftrag 68, Vorzeige-Platz: feste Vergleichsblicke, nicht verschieben (docs/platz.md)
+	"p1": [Vector3(-3.0, 1.7, 40.0), Vector3(-14.0, 6.0, -10.0)],                      # über den Platz zum Tor
+	"p2": [Vector3(30.0, 1.5, 73.0), Vector3(-30.0, 2.6, 79.0)],                       # Straße im Süden, Bäume und Terrasse
+	"p3": [Vector3(-25.0, 1.6, -42.0), Vector3(-34.5, 3.0, -104.0)],                   # Severinstraße mit Schaufenstern
+	"p4": [Vector3(1.6, 1.45, -26.6), Vector3(7.6, 0.75, -22.3)],                      # geparkte Autos aus der Nähe
+	"p5": [Vector3(-40.0, 1.7, 10.0), Vector3(20.0, 4.0, 40.0)],                       # quer über Gleise und Kreisel
+	"p6": [Vector3(-3.0, 14.0, 62.0), Vector3(-12.0, 2.0, 0.0)],                       # von schräg oben
 	"platz": [Vector3(-6.5, 1.7, 23.0), Vector3(-13.0, 3.8, -20.0)],
 	"strasse": [Vector3(30.0, 1.5, 73.0), Vector3(-30.0, 2.6, 79.0)],
 	"severin": [Vector3(-25.0, 1.6, -42.0), Vector3(-34.5, 3.0, -104.0)],
@@ -92,7 +99,7 @@ func _run() -> void:
 	gs.delete_save()
 	root.get_viewport().disable_3d = true            # beim Laden nichts zeichnen (spart auf dem Rechner ohne Grafikkarte Minuten)
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"new": "1", "home": "0", "menu": "0", "nocustomers": "1", "nopatrol": "1", "systems": String(opts.get("systems", "life,shops,finds")),
+	main.args = {"new": "1", "home": "0", "menu": "0", "nocustomers": "1", "nopatrol": "1", "systems": String(opts.get("systems", "life,shops,finds,platz")), "platz": String(opts.get("platz", "1")),
 			"grafik": String(opts.get("stufe", "hoch"))}
 	root.add_child(main)
 	while not main.game_ready:

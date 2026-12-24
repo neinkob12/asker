@@ -21,11 +21,13 @@ var lane_veh: Array = []                  # je Spur Array[TrafficVeh]
 var users: Dictionary = {}                # Bogen -> Array[TrafficVeh], die ihn reserviert haben
 var waiting: Dictionary = {}              # Bogen -> Array[TrafficVeh], die ihn als Nächstes brauchen
 var ring_load: Array[float] = []
+var guest := {}                           # Auto eines Anwohners für `service_home` …: {model, paint, seed}
 var obstacles: Array = []                 # {pos: Vector2, dir: Vector2, hl, hw, kind: String}
 var viewer := Vector2(1.0e6, 1.0e6)       # wo der Spieler ist (nichts Sichtbares entfernen, nichts vor der Nase einsetzen)
 var window := 0.0                         # > 0: Verkehr nur in diesem Umkreis des Betrachters (Auftrag 56); 0 = ganze Karte (Prüfungen)
 var tram_probe := Callable()              # (point: Vector3, radius: float, horizon: float) -> bool
 var enabled_density := 1.0
+var day_factor := 1.0                    # Wochentag und Uhrzeit (Auftrag 69, betrieb/rhythm.gd): Sonntag leer, Freitagnachmittag voll
 var speed_scale := 1.0                    # Tempo aller Fahrzeuge mal diesem Faktor (Wetter: Regen und Nebel bremsen; Strang life)
 var stats := {
 	"spawned": 0, "crossed": 0, "removed_stuck": 0, "removed_wreck": 0, "blocked_by_check": 0, "stops_served": {},
@@ -71,8 +73,8 @@ func density(h: float) -> Vector2:
 			var a: Array = tab[i - 1]
 			var b: Array = tab[i]
 			var f := (h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001)
-			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f)) * enabled_density
-	return Vector2(tab[tab.size() - 1][1], tab[tab.size() - 1][2]) * enabled_density
+			return Vector2(lerpf(float(a[1]), float(b[1]), f), lerpf(float(a[2]), float(b[2]), f)) * enabled_density * day_factor
+	return Vector2(tab[tab.size() - 1][1], tab[tab.size() - 1][2]) * enabled_density * day_factor
 
 
 func count_kind(kinds: Array) -> int:
@@ -157,6 +159,90 @@ func _try_place(lane: int, s: float, kind_name: String, exact := false) -> Traff
 	return v
 
 
+## Ein geparktes Auto wird zum Fahrzeug: Es steht am Anfang seiner Lenkspur `t`, neben der Spur, und hält niemanden auf. null = kein Weg von dort.
+func add_parked(t: Dictionary, kind_name: String) -> TrafficVeh:
+	var v := _make_vehicle(kind_name)
+	var r := _plan_route(int(t["lane"]))
+	if r.is_empty():
+		return null
+	v.route = r
+	_compute_rstart(v)
+	v.ri = 0
+	v.rs = t["s"][0]
+	_locate(v)
+	v.lat = t["lat"][0]
+	v.pos = t["pos"][0]
+	v.dir = t["dir"][0]
+	v.state = "dwell"
+	v.dwell = INF
+	v.snap_pose()
+	return v if _add(v) else null
+
+
+## Ein Schritt auf der Lenkspur: langsam an, vor dem Richtungswechsel und am Ende langsam aus, und nie in jemanden hinein.
+func _follow_track(v: TrafficVeh, dt: float) -> void:
+	var t := v.track
+	var ways: PackedFloat32Array = t["len"]
+	var i := ways.bsearch(v.track_u)
+	i = clampi(i, 1, ways.size() - 1)
+	var back: bool = t["rev"][i]
+	var j := i
+	while j < ways.size() - 1 and t["rev"][j + 1] == back:
+		j += 1
+	var stop: bool = j < ways.size() - 1 or bool(t.get("stop", false))
+	var left := ways[j] - v.track_u
+	var want := minf(v.track_v, sqrt(2.0 * 0.9 * left) + 0.06) if stop else v.track_v
+	if _track_blocked(v, minf(v.track_u + 0.9 + absf(v.speed) * 0.7, ways[ways.size() - 1])):
+		want = 0.0
+		v.still += dt
+	else:
+		v.still = 0.0
+	var now := move_toward(absf(v.speed), want, dt * (1.1 if want > absf(v.speed) else 2.6))
+	v.braking = want < absf(v.speed) - 0.02
+	v.track_u = minf(v.track_u + now * dt, ways[ways.size() - 1])
+	v.speed = -now if back else now
+	_track_pose(v, v.track_u)
+	if v.track_u >= ways[ways.size() - 1] - 0.004:
+		v.track = {}
+		v.turn_signal = 0
+		if stop:
+			v.speed = 0.0
+			v.state = "dwell"
+			v.dwell = INF
+		else:
+			v.state = "drive"
+			v.dwell = 0.0
+			v.lat_vel = 0.0
+
+
+func _track_pose(v: TrafficVeh, u: float) -> void:
+	var at := _on_track(v.track, u)
+	v.pos = at[0]
+	v.dir = at[1]
+	v.lat = at[2]
+	v.rs = v.rstart[v.route.find(int(v.track["lane"]))] + float(at[3])
+	_locate_light(v)
+
+
+static func _on_track(t: Dictionary, u: float) -> Array:
+	var ways: PackedFloat32Array = t["len"]
+	var i := clampi(ways.bsearch(u), 1, ways.size() - 1)
+	var k := clampf((u - ways[i - 1]) / maxf(ways[i] - ways[i - 1], 0.0001), 0.0, 1.0)
+	return [(t["pos"][i - 1] as Vector2).lerp(t["pos"][i], k), (t["dir"][i - 1] as Vector2).slerp(t["dir"][i], k).normalized(), lerpf(t["lat"][i - 1], t["lat"][i], k), lerpf(t["s"][i - 1], t["s"][i], k)]
+
+
+func _track_blocked(v: TrafficVeh, u: float) -> bool:
+	var at := _on_track(v.track, u)
+	for o in vehicles:
+		if o != v and o.pos.distance_squared_to(v.pos) < 200.0 and obb_gap(at[0], at[1], v.hl + 0.1, v.hw + 0.05, o.pos, o.dir, o.hl, o.hw) < 0.0 \
+				and obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw) > -0.02:
+			return true
+	for o: Dictionary in obstacles:
+		if (o["pos"] as Vector2).distance_squared_to(v.pos) < 100.0 and obb_gap(at[0], at[1], v.hl + 0.15, v.hw + 0.1, o["pos"], o["dir"], o["hl"], o["hw"]) < 0.0:
+			return true
+	return false
+
+
 func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 	var v := TrafficVeh.new()
 	v.id = _next_id
@@ -202,6 +288,22 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 				# Auftrag 55 (riders3): fester Gang aus dem Samen (kein Wurf aus dem Strom), Tempo passend zum Gang
 				v.gear = 2 + int((v.seed_value >> 10) % 3)
 				v.pace = 1.0 + (v.pace - 1.0) * B.BIKE_PACE_SPREAD
+		"service_home", "service_away", "service_errand":      # Anwohner (Auftrag 69): das Auto steht in `guest`
+			v.kind = "car"
+			v.service = kind_name.trim_prefix("service_")
+			v.model = String(guest["model"])
+			v.paint = guest["paint"]
+			v.seed_value = int(guest["seed"])
+			v.accel = B.ACCEL
+			v.comfort = B.COMFORT
+		"service_garbage", "service_parcel", "service_cargo", "service_sweeper", "service_tow":      # Stadtbetrieb (Auftrag 69), kein Wurf aus dem Strom
+			v.kind = "car"
+			v.service = kind_name.trim_prefix("service_")
+			v.model = String(B.SERVICE_MODEL[v.service])
+			v.paint = B.SERVICE_PAINT[v.service]
+			v.accel = B.ACCEL * 0.6
+			v.comfort = B.COMFORT * 0.8
+			v.pace = 0.8
 		_:
 			v.model = _pick_model()
 			v.paint = B.TAXI_PAINT if v.model == "taxi" else B.PAINTS[rng.randi() % B.PAINTS.size()]
@@ -336,6 +438,7 @@ func route_end(v: TrafficVeh) -> float:
 ## diese Bögen jetzt regulär frei gegeben werden, sonst wird es nicht eingesetzt (false).
 func _add(v: TrafficVeh) -> bool:
 	vehicles.append(v)
+	_near.clear()
 	lane_veh[v.lane].append(v)
 	var fr := v.front()
 	var j := v.ri
@@ -347,6 +450,7 @@ func _add(v: TrafficVeh) -> bool:
 			var dfa := line_pos - B.STOP_BEHIND_LINE - fr
 			if dfa < v.speed * v.speed / (2.0 * minf(B.REQUEST_BRAKE, v.comfort * 1.4)) + 1.0 and not _try_grant(v, j):
 				vehicles.erase(v)
+				_near.clear()
 				lane_veh[v.lane].erase(v)
 				for g in v.granted:
 					users[v.route[g]].erase(v)
@@ -372,6 +476,7 @@ func remove_vehicle(v: TrafficVeh, reason := "") -> void:
 	if idx < 0:
 		return
 	vehicles.remove_at(idx)
+	_near.clear()
 	lane_veh[v.lane].erase(v)
 	for j in v.granted:
 		var arc: int = v.route[j]
@@ -652,8 +757,9 @@ func _pose(v: TrafficVeh) -> void:
 ## Mitte des Fahrzeugs auf seinem Weg samt Seitenversatz; gibt die Richtung des Weges dort zurück. An der Naht zweier Wegstücke zählen
 ## beide, sonst spränge ein versetztes Fahrzeug dort zur Seite.
 func _center(v: TrafficVeh) -> Vector2:
-	v.pos = net.pos_at(v.lane, v.s)
-	var t := net.dir_at(v.lane, v.s)
+	var frame := net.frame_at(v.lane, v.s)
+	v.pos = frame[0]
+	var t := frame[1]
 	if v.s < 0.7 and v.ri > 0:
 		var pl: int = v.route[v.ri - 1]
 		t = (net.pos_at(v.lane, v.s + 0.7) - net.pos_at(pl, net.length[pl] + v.s - 0.7)).normalized()
@@ -754,8 +860,35 @@ func begin_step(dt: float = B.STEP) -> void:
 	_spawn_tick(dt)
 	_prepass()
 	pursuit.collect_intruders()
+	_find_near()
 	_work = vehicles.duplicate()
 	_work_i = 0
+
+
+## Wer in diesem Schritt überhaupt jemandem nahe kommen kann (`_hits` prüft 20 m, hier 26 m: Niemand fährt in einem Schritt weiter). Reihenfolge wie in
+## `vehicles`. Kommt oder geht mitten im Schritt jemand, ist die Liste leer und `_hits` nimmt wieder alle.
+var _near := {}
+
+
+func _find_near() -> void:
+	_near.clear()
+	var n := vehicles.size()
+	var at := PackedVector2Array()
+	at.resize(n)
+	var lists: Array = []
+	for i in n:
+		at[i] = vehicles[i].pos
+		var l: Array[TrafficVeh] = []
+		lists.append(l)
+	for i in n:
+		var p := at[i]
+		var mine: Array = lists[i]
+		for k in range(i + 1, n):
+			if at[k].distance_squared_to(p) < 676.0:
+				mine.append(vehicles[k])
+				(lists[k] as Array).append(vehicles[i])
+	for i in n:
+		_near[vehicles[i]] = lists[i]
 
 
 func is_stepping() -> bool:
@@ -767,6 +900,7 @@ func work_left() -> int:
 
 
 func drive_some(n: int) -> void:
+	_pack_obstacles()
 	var end := mini(_work_i + n, _work.size())
 	while _work_i < end:
 		var v := _work[_work_i]
@@ -1012,6 +1146,7 @@ func _prepass() -> void:
 		v.next_df = INF
 		var j2 := v.ri
 		var fr := v.front()
+		var far := fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
 		while j2 < v.route.size():
 			var lane: int = v.route[j2]
 			if net.is_arc[lane] and not v.granted.has(j2):
@@ -1024,7 +1159,7 @@ func _prepass() -> void:
 					waiting[arc] = []
 				waiting[arc].append(v)
 				break
-			if v.rstart[j2] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
+			if v.rstart[j2] > far:
 				break
 			j2 += 1
 
@@ -1040,7 +1175,7 @@ func _cruise(v: TrafficVeh) -> float:
 		"police", "ambulance", "fire":
 			return minf(net.speed[v.lane] * B.EM_SPEED_FACTOR, B.EM_SPEED_MAX) * minf(v.pace, 1.0)      # unter 1 nur mit plattem Reifen (Auftrag 67)
 		_:
-			return minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale
+			return minf(minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale, v.service_cap)
 
 
 static func _krauss(gap: float, lead_v: float, comfort: float) -> float:
@@ -1067,6 +1202,9 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		v.speed = 0.0
 		v.wreck_age += dt
 		v.hail_stop = -1.0
+		return
+	if not v.track.is_empty():
+		_follow_track(v, dt)
 		return
 	if v.limp and v.turn_t < 0.0:            # niemand lenkt mehr (Auftrag 67)
 		_roll_out(v, dt)
@@ -1129,6 +1267,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 	var j := v.ri
 	var arc_blocked := false
 	var side_speed := 99.0
+	var far := fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
 	var aim := _lat_aim(v)                       # dorthin will es quer zur Spur
 	while j < v.route.size():
 		var lane: int = v.route[j]
@@ -1214,7 +1353,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 					break
 		if arc_blocked:
 			break
-		if base + net.length[lane] > fr + maxf(B.LOOK_AHEAD, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA):
+		if base + net.length[lane] > far:
 			break
 		j += 1
 	v.lead_gap = lead_gap
@@ -1320,7 +1459,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				v.hazard = true
 			if hd < 0.6 and v.speed < 0.4:
 				v.state = "dwell"
-				v.dwell = B.HAIL_DWELL
+				v.dwell = B.HAIL_DWELL if v.service == "" else v.service_dwell
 				v.dwell_total = v.dwell
 				v.pax_extra = 0.0
 				v.speed = 0.0
@@ -1361,7 +1500,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		pursuit.steer_civil(v, dt)
 	elif not v.siren:
 		var fixed := (parked_car and v.speed < 1.0) or (limit_kind == "vehicle" and lead != null and lead_gap < 12.0 \
-				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.state == "dwell" and lead.hail != "" or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
+				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.state == "dwell" and lead.track.is_empty() and (lead.hail != "" or lead.service != "") or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
 				or (v.blocked_by != 0 and v.still > 2.0)            # Körper an Körper (in der Kreuzung): seitlich daran vorbei
 		if fixed and v.speed < 1.5 and v.state == "drive":
 			v.held_up += dt
@@ -1473,7 +1612,8 @@ func _react_to_horn(v: TrafficVeh, dt: float) -> void:
 ## Käme `v` mit der neuen Lage einem anderen näher, als es darf? (`old`: Lage vor dem Schritt; wer sich löst, darf immer)
 func _hits(v: TrafficVeh, old: Dictionary) -> bool:
 	_hit = null
-	for o in vehicles:
+	var around: Array[TrafficVeh] = _near.get(v, vehicles)
+	for o in around:
 		if o == v or o.pos.distance_squared_to(v.pos) > 400.0:
 			continue
 		var gn := obb_gap(v.pos, v.dir, v.hl, v.hw, o.pos, o.dir, o.hl, o.hw)
@@ -1923,6 +2063,21 @@ func _yields(v: TrafficVeh, o: Dictionary) -> bool:
 
 
 ## (Tempo, Grund: 0 Passant, 1 Spieler zu Fuß, 2 ein Auto) für das nächste Hindernis im Korridor vor dem Fahrzeug.
+## Ort und Größe der Hindernisse als flache Listen: Jeder Wagen siebt alle Leute ringsum, das kostete als Wörterbuch mehr als das Fahren selbst.
+var _ob_at := PackedVector2Array()
+var _ob_size := PackedFloat32Array()
+
+
+func _pack_obstacles() -> void:
+	var n := obstacles.size()
+	_ob_at.resize(n)
+	_ob_size.resize(n)
+	for i in n:
+		var o: Dictionary = obstacles[i]
+		_ob_at[i] = o["pos"]
+		_ob_size[i] = maxf(float(o["hl"]), float(o["hw"])) * 1.5
+
+
 func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	var near: Array = []
 	var look := maxf(B.OBSTACLE_REACH, v.stopping_distance() + B.OBSTACLE_PLAN_EXTRA)
@@ -1932,16 +2087,19 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 	# Krümmung einer Spur ab; die vielen Leute auf dem Gehweg neben und hinter dem Wagen fallen so vor der teuren Rechnung weg.
 	var fan := not net.is_arc[v.lane] and net.length[v.lane] - v.s > look
 	var side_room := v.hw + v.hl + B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN + absf(v.lat) + 1.0
-	for o in obstacles:
-		var off: Vector2 = (o["pos"] as Vector2) - v.pos
+	var me := v.pos
+	var ahead := v.dir
+	var back := v.hl + 1.0
+	for i in _ob_at.size():
+		var off := _ob_at[i] - me
 		if off.length_squared() >= reach_sq:
 			continue
 		if fan:
-			var fwd := off.dot(v.dir)
-			var size := maxf(float(o["hl"]), float(o["hw"])) * 1.5
-			if fwd < -(v.hl + size + 1.0) or absf(off.cross(v.dir)) > maxf(fwd, 0.0) + side_room + size:
+			var fwd := off.dot(ahead)
+			var size := _ob_size[i]
+			if fwd < -(back + size) or absf(off.cross(ahead)) > maxf(fwd, 0.0) + side_room + size:
 				continue
-		near.append(o)
+		near.append(obstacles[i])
 	if near.is_empty():
 		return Vector2(99.0, 0.0)
 	var margin := B.OBSTACLE_MARGIN + v.speed * B.OBSTACLE_SPEED_MARGIN
@@ -1954,6 +2112,7 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			near.remove_at(i)
 	var best_d := INF
 	var best_player := 0.0
+	var round_ := v.hl + v.hw + margin
 	var d := B.OBSTACLE_SAMPLE
 	while d <= look:
 		var p := v.rs + d
@@ -1963,11 +2122,15 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			j += 1
 		var lane: int = v.route[j]
 		var s: float = clampf(p - v.rstart[j], 0.0, net.length[lane])
-		var pp := net.pos_at(lane, s)
-		var dd := net.dir_at(lane, s)
+		var frame := net.frame_at(lane, s)
+		var pp := frame[0]
+		var dd := frame[1]
 		if absf(v.lat) > 0.01:
 			pp += TrafficNet.right_of(dd) * v.lat
-		for o in near:
+		for o: Dictionary in near:
+			var apart := round_ + float(o["hl"]) + float(o["hw"])
+			if pp.distance_squared_to(o["pos"]) > apart * apart:
+				continue                                # Umkreise berühren sich nicht: Der genaue Abstand kann nicht unter null liegen
 			var gap := obb_gap(pp, dd, v.hl, v.hw + margin, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
 			if gap < 0.0 and d < best_d:
 				best_d = d

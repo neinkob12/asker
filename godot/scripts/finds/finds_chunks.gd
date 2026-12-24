@@ -146,6 +146,7 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 	var col: Array = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
 	var movable: Array = []
 	var standing: Array = []
+	var pasted: Array = []
 	var items: Array = res["items"]
 	for i in items.size():
 		var it: Array = items[i]
@@ -162,6 +163,8 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 				xf = changes[id]
 		if REACTIVE.has(key):
 			movable.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone})
+		elif key.begins_with("w_poster"):                # Auftrag 69: lassen sich abreißen (`loses/posters.gd`)
+			pasted.append({"id": id, "key": key, "xf": xf, "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone})
 		elif SOLID.has(key):
 			standing.append({"id": id, "key": key, "xf": xf, "home": it[1], "layer": layer, "from": (pos[layer] as PackedVector3Array).size(), "gone": gone, "shape": null})
 		var v: PackedVector3Array = back * xf * (part["pos"] as PackedVector3Array)
@@ -176,7 +179,7 @@ func compose(c: Vector2i, for_day: int, wd: int, changes: Dictionary) -> Diction
 			col[layer].append_array(tint)
 		else:
 			col[layer].append_array(part["col"])
-	return {"pos": pos, "uv": uv, "col": col, "movable": movable, "standing": standing, "loot": res["loot"], "items": items, "origin": origin, "day": for_day}
+	return {"pos": pos, "uv": uv, "col": col, "movable": movable, "standing": standing, "pasted": pasted, "loot": res["loot"], "items": items, "origin": origin, "day": for_day}
 
 
 ## `slow`: die drei Netze kommen in drei Bildern nacheinander, damit keine Zelle ein Bild lang aufhält.
@@ -196,7 +199,7 @@ func _install(c: Vector2i, d: Dictionary, slow := false) -> void:
 	if solid != null:
 		add_child(solid)
 	_place_mopeds(d["standing"])
-	cells[c] = {"day": d["day"], "solid": solid, "nodes": nodes, "movable": d["movable"], "standing": d["standing"], "loot": d["loot"], "items": d["items"], "origin": d["origin"]}
+	cells[c] = {"day": d["day"], "solid": solid, "nodes": nodes, "movable": d["movable"], "standing": d["standing"], "pasted": d["pasted"], "loot": d["loot"], "items": d["items"], "origin": d["origin"]}
 	stats["cells"] = cells.size()
 	stats["items"] += (d["items"] as Array).size()
 	stats["built"] += 1

@@ -517,7 +517,7 @@ func _update_focus() -> void:
 		elif c is Node and (c as Node).is_in_group("dealer"):
 			focus = "E  Mit %s reden" % (c as Node).get_meta("title", "Hein")     # Auftrag 56: mehrere Lieferanten
 			focus_target = c
-		elif c is Node and (c as Node).has_method("hijack"):
+		elif c is Node and (c as Node).has_method("hijack") and (not c.has_method("enterable") or c.call("enterable")):
 			# Fahrendes oder wartendes Fahrzeug des Verkehrs: `hijack()` gibt es an den Spieler ab (Auftrag 54)
 			focus = "E  Auto nehmen"
 			focus_target = c

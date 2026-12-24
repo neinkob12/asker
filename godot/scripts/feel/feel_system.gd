@@ -77,6 +77,8 @@ func say(who: String, text: String, ped: Pedestrian = null, at := Vector3.INF, h
 	var seconds := hold if hold > 0.0 else clampf(1.6 + text.length() * 0.05, 2.2, 6.5)
 	game.hud.show_subtitle(who, text, seconds)
 	_talk_left = seconds + 0.4
+	if ped != null:
+		ped.set_meta(&"redet_bis", Time.get_ticks_msec() / 1000.0 + minf(seconds, 0.6 + text.length() * 0.06))      # Mund bewegt sich (LeuteMimik)
 	var pos := ped.global_position + Vector3(0, 1.55, 0) if ped != null else at
 	if pos == Vector3.INF:
 		return

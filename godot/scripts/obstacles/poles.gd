@@ -29,8 +29,13 @@ func setup(g: Node, effects: WreckFx) -> void:
 	_warm()
 
 
+## Längliches (Bank, Bügel, Kasten) hat mehrere Fußpunkte (`posts` in `BREAK`), `mid` ist die Mitte seines Kastens.
 func add(p: Dictionary) -> void:
 	var k := cell(p["pos"])
+	var feet: Array = []
+	for o: Array in B.BREAK[p["kind"]].get("posts", []):
+		feet.append((p["xf"] as Transform3D) * Vector3(o[0], 0.0, o[1]))
+	p["feet"] = feet if not feet.is_empty() else [p["pos"]]
 	if not cells.has(k):
 		cells[k] = []
 	(cells[k] as Array).append(p)
@@ -63,6 +68,9 @@ static func _kind_of(node_name: String) -> String:
 static func _cut(kind: String, mesh: Mesh) -> Dictionary:
 	var spec: Dictionary = B.BREAK[kind]
 	var s := WreckMesh.soup(mesh)
+	if spec.get("whole", false):                   # steht nur auf dem Boden: Es geht als Ganzes mit und lässt keinen Stumpf zurück
+		var cut := WreckMesh.split(s, minf(1.0, mesh.get_aabb().size.y * 0.7))
+		return {"stump": null, "top": mesh, "mid": Vector3.ZERO, "rim": 0.0, "box": mesh.get_aabb(), "foot": WreckMesh.sliced(cut[0], [0.25, 0.4, 0.55]), "rest": WreckMesh.build(cut[1])}
 	var t := WreckMesh.tear(s, spec["cut"], spec["jag"], spec["cables"])
 	var foot_h := minf(1.0, mesh.get_aabb().size.y * 0.7)
 	var halves := WreckMesh.split(s, foot_h)
@@ -109,25 +117,57 @@ func before_car(car: RigidBody3D, at: Vector3, dir: Vector3, speed: float, along
 			for p: Dictionary in cells.get(Vector2i(x, z), []):
 				if p["down"]:
 					continue
-				var to: Vector3 = p["pos"] - at
-				if absf(to.y) > 1.6:
+				if absf((p["pos"] as Vector3).y - at.y) > 1.6 or not _in_way(p, at, dir, reach, across, hull, inv, way):
 					continue
-				var l := to.x * dir.x + to.z * dir.z
-				var q := absf(to.x * dir.z - to.z * dir.x)
-				if l <= 0.0 or l >= reach + float(p["r"]) or q >= across + float(p["r"]) - 0.03:
-					continue
-				if hull.size() >= 3:
-					var a := inv * (p["pos"] as Vector3)
-					if ContactShape.post_gap(hull, Vector2(a.x, a.z), Vector2(a.x - way.x, a.z - way.z), float(p["r"])) > -0.01:
-						continue
 				var spec: Dictionary = B.BREAK[p["kind"]]
-				if speed >= float(spec["tear"]):
+				if speed >= float(spec["tear"]) and not p.has("hold"):
 					break_pole(p, dir * speed, car)
-				elif speed >= float(spec["kink"]):
+				elif speed >= float(spec["kink"]) and not p.has("hold"):
 					kink(p, dir * speed, car)
 				elif speed >= float(spec["dent"]) and now - int(p.get("bump_ms", -9999)) > 900:
 					p["bump_ms"] = now
 					bump(p, dir, speed)
+
+
+## Liegt einer der Füße im Weg des gezeichneten Umrisses?
+static func _in_way(p: Dictionary, at: Vector3, dir: Vector3, reach: float, across: float, hull: PackedVector2Array, inv: Transform3D, way: Vector3) -> bool:
+	var r := float(p["r"])
+	for foot: Vector3 in p["feet"]:
+		var to := foot - at
+		var l := to.x * dir.x + to.z * dir.z
+		var q := absf(to.x * dir.z - to.z * dir.x)
+		if l <= 0.0 or l >= reach + r or q >= across + r - 0.03:
+			continue
+		if hull.size() >= 3:
+			var a := inv * foot
+			if ContactShape.post_gap(hull, Vector2(a.x, a.z), Vector2(a.x - way.x, a.z - way.z), r) > -0.01:
+				continue
+		return true
+	return false
+
+
+## Eine Explosion bei `at`: nah reißt sie ab, was in `BREAK` steht (`mass` bis 130 kg), weiter weg verbiegt sie es nur. Gibt die Zahl zurück.
+func blast(at: Vector3, near: float, far: float, limit := 6) -> int:
+	var hit: Array = []
+	var r := ceili(far / 16.0)
+	var here := cell(at)
+	for x in range(here.x - r, here.x + r + 1):
+		for z in range(here.y - r, here.y + r + 1):
+			for p: Dictionary in cells.get(Vector2i(x, z), []):
+				var d := (p["pos"] as Vector3).distance_to(at)
+				if not p["down"] and d < far:
+					hit.append([d, p])
+	hit.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for h: Array in hit.slice(0, limit):
+		var p: Dictionary = h[1]
+		var out := (p["pos"] as Vector3) - at
+		out.y = 0.0
+		out = out.normalized() if out.length() > 0.05 else Vector3.RIGHT
+		if float(h[0]) < near and not p.has("hold") and float(B.BREAK[p["kind"]]["mass"]) <= 130.0:
+			break_pole(p, out * lerpf(16.0, 7.0, float(h[0]) / near))
+		else:
+			bump(p, out, 4.5)
+	return mini(hit.size(), limit)
 
 
 ## Ein langsames Auto drückt gegen Schild oder Eimer: Nach einem Moment gibt das Ding nach, statt den Wagen festzuhalten.
@@ -224,8 +264,8 @@ func bump(p: Dictionary, dir: Vector3, speed: float) -> void:
 	var local := (xf.basis.inverse() * dir).normalized()
 	e["soup"] = WreckMesh.dent(e["soup"], 0.5, 0.32, clampf(speed * 0.014, 0.02, 0.08), local)
 	(e["foot"] as MeshInstance3D).mesh = WreckMesh.build(e["soup"])
-	var lean: Vector3 = (e["lean"] as Vector3) + dir * B.LEAN_STEP * clampf(speed / 3.0, 0.5, 1.6)
-	lean = lean.limit_length(B.LEAN_MAX)
+	var lean: Vector3 = (e["lean"] as Vector3) + dir * B.LEAN_STEP * float(B.BREAK[p["kind"]].get("give", 1.0)) * clampf(speed / 3.0, 0.5, 1.6)
+	lean = lean.limit_length(float(B.BREAK[p["kind"]].get("lean", B.LEAN_MAX)))
 	e["lean"] = lean
 	e["t"] = 0.0
 	if lean.length() > 0.001:
@@ -426,9 +466,11 @@ func break_pole(p: Dictionary, vel: Vector3, car: RigidBody3D = null) -> RigidBo
 	add_child(body)
 	var xf: Transform3D = p["xf"]
 	body.global_transform = Transform3D(xf.basis, xf.origin + Vector3(0, 0.03, 0))
-	var stump := _stump(p, parts["stump"], cut)
 	var ahead := Vector3(vel.x, 0, vel.z).normalized()
-	stump.global_transform = Transform3D(Basis(Vector3.UP.cross(ahead).normalized(), 0.13) * xf.basis, xf.origin)
+	var stump: StaticBody3D = null
+	if parts["stump"] != null:
+		stump = _stump(p, parts["stump"], cut)
+		stump.global_transform = Transform3D(Basis(Vector3.UP.cross(ahead).normalized(), 0.13) * xf.basis, xf.origin)
 	# Er wird nach vorn und zur Seite des Wagens geschleudert und kippt dorthin um, nicht auf das Dach
 	var push := Vector3(vel.x, 0.0, vel.z) * B.BREAK_PUSH
 	var across := ahead.cross(Vector3.UP)
@@ -439,7 +481,7 @@ func break_pole(p: Dictionary, vel: Vector3, car: RigidBody3D = null) -> RigidBo
 	body.set_meta("fall", (ahead * 0.5 + across).normalized())
 	_hit_car(p, spec, vel, car, float(spec["keep"]), 1.0)
 	var foot := (p["pos"] as Vector3) + Vector3(0, cut, 0)
-	fx.play("snap", foot, 2.0, 14.0)
+	fx.play(String(spec.get("tone", "snap")), foot, 2.0, 14.0)
 	fx.sparks(foot, (ahead + Vector3.UP).normalized(), 1.6)
 	_spill(p, spec, vel, box)
 	broken.append({"pole": p, "body": body, "t": 0.0, "undo": undo, "stage": "tear", "stump": stump, "lamp": lamp, "lit": true, "mi": mi, "box": box, "bits": []})
@@ -548,9 +590,10 @@ static func _shapes(body: Node3D, kind: String, parts: Dictionary, cut: float) -
 
 func _parts_of(p: Dictionary, mesh: Mesh) -> Dictionary:
 	if p["kind"] != "sign":
-		if not _parts.has(p["kind"]):
-			_parts[p["kind"]] = _cut(p["kind"], mesh)
-		return _parts[p["kind"]]
+		var key := String(p["kind"]) + ("|platz" if mesh.has_meta("platz") else "")      # am Vorzeige-Platz andere Netze (Auftrag 68)
+		if not _parts.has(key):
+			_parts[key] = _cut(p["kind"], mesh)
+		return _parts[key]
 	if not p.has("parts"):
 		p["parts"] = _cut("sign", mesh)
 	return p["parts"]
@@ -689,10 +732,10 @@ func _mend() -> void:
 		if is_instance_valid(e["body"]) and (e["body"] as Node3D).global_position.y < -5.0:
 			(e["body"] as Node).queue_free()
 			e["body"] = null
-		if d > B.MEND_DIST and (float(e["t"]) > B.MEND_AFTER or broken.size() > B.BREAK_MAX):
+		if d > B.MEND_DIST and (not e["pole"].has("site") or broken.size() > B.BREAK_MAX * 2) and (float(e["t"]) > B.MEND_AFTER or broken.size() > B.BREAK_MAX):
 			mend(i)
 	for i in range(bent.size() - 1, -1, -1):
-		if me.distance_to(bent[i]["pole"]["pos"]) > B.MEND_DIST and float(bent[i]["t"]) > B.MEND_AFTER:
+		if me.distance_to(bent[i]["pole"]["pos"]) > B.MEND_DIST and not bent[i]["pole"].has("site") and float(bent[i]["t"]) > B.MEND_AFTER:
 			_unbend(bent[i]["pole"])
 
 
@@ -709,6 +752,22 @@ func mend(i: int) -> void:
 			(n as Node).queue_free()
 	e["pole"]["down"] = false
 	broken.remove_at(i)
+
+
+## Den Mast `p` sofort reparieren (der Bautrupp aus `anprall`), verbeult oder abgerissen.
+func repair(p: Dictionary) -> void:
+	for i in range(broken.size() - 1, -1, -1):
+		if broken[i]["pole"] == p:
+			mend(i)
+	_unbend(p)
+
+
+## Der Eintrag des Mastes an `pos`, sonst {}.
+func pole_at(pos: Vector3, near := 0.2) -> Dictionary:
+	for p: Dictionary in cells.get(cell(pos), []):
+		if (p["pos"] as Vector3).distance_to(pos) < near:
+			return p
+	return {}
 
 
 func mend_all() -> void:
@@ -744,7 +803,7 @@ func _hide_static(p: Dictionary, undo: Array, sink := true) -> Mesh:
 	if p["kind"] == "sign":
 		var piece := _cut_sign(world.get_node_or_null("Strassenschilder"), p, undo)
 		if piece != null and sink:
-			_sink_collider(world.get_node_or_null("SquareSolids"), pos, undo)
+			_sink_collider(world.get_node_or_null("SquareSolids"), [pos], undo)
 		return piece
 	var ck := StreamCells.key_of(pos, StreamBalance.CELL)
 	var mmi := root.get_node_or_null("%s_%d_%d" % [p["kind"], ck.x, ck.y]) as MultiMeshInstance3D
@@ -757,7 +816,7 @@ func _hide_static(p: Dictionary, undo: Array, sink := true) -> Mesh:
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
 		undo.append(func() -> void: mm.set_instance_transform(i, t))
 	if sink:
-		_sink_collider(root.get_node_or_null("PropColliders"), pos, undo)
+		_sink_collider(root.get_node_or_null("PropColliders"), [pos, p.get("mid", pos)], undo)
 	return mm.mesh
 
 
@@ -769,14 +828,14 @@ static func _instance_at(mm: MultiMesh, pos: Vector3, near: float) -> int:
 	return -1
 
 
-## Die feste Form am Fuß `pos` aus dem Weg. Der Streamer schaltet Formen an und aus; versenkt bleibt sie in jedem Fall harmlos.
-static func _sink_collider(cols: Node, pos: Vector3, undo: Array) -> void:
+## Die feste Form an einem der Punkte `spots` (Fuß oder Mitte des Kastens) aus dem Weg. Der Streamer schaltet Formen an und aus; versenkt bleibt sie in jedem Fall harmlos.
+static func _sink_collider(cols: Node, spots: Array, undo: Array) -> void:
 	if cols == null:
 		return
 	for body in cols.get_children():
 		for ch in body.get_children():
 			var cs := ch as CollisionShape3D
-			if cs == null or cs.shape is ConvexPolygonShape3D or Vector2(cs.global_position.x - pos.x, cs.global_position.z - pos.z).length() > 0.06:
+			if cs == null or cs.shape is ConvexPolygonShape3D or not spots.any(func(q: Vector3) -> bool: return Vector2(cs.global_position.x - q.x, cs.global_position.z - q.z).length() < 0.06):
 				continue
 			var at := cs.position
 			cs.position.y -= 60.0

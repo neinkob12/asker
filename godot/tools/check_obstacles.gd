@@ -1,7 +1,7 @@
 extends SceneTree
 ## Nichts ist mehr Luft (Auftrag 63, docs/hindernisse.md): fährt mit dem Auto und geht mit einem Passanten gegen jede Art von Straßenmöbel und
 ## gegen jede Art abgestelltes Rad. Gemessen wird, ob das Ding im Inneren des Autos bzw. des Passanten war, ohne sich zu bewegen.
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -- [--teil=auto|leute|klauen|poller] [--art=lantern] [--orte=8] [--nur_messen]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_obstacles.gd -- [--teil=auto|leute|klauen|poller|laeden] [--von=1/3] [--art=lantern] [--orte=8] [--nur_messen]
 ## `--orte=8`: acht verschiedene Standorte je Art statt einem (dauert entsprechend länger, findet enge Stellen).
 ## Ausgang 1 bei Fehlern; `--nur_messen` druckt nur die Tabelle (Vergleich mit einem alten Stand).
 
@@ -10,7 +10,8 @@ const FAST := 17.0                   # m/s: schnelles Auto (61 km/h)
 const WORLD_KINDS := ["lantern", "litter", "litter_park", "bollard", "bench", "bench_grid", "bench_grid_red", "bikestand", "bin240", "hydrant", "mailbox", "veh_bike", "planter", "planter2", "cabinet", "glasscont", "tree", "sign", "planterbox", "ticket", "column", "sign_round", "sign_square"]
 const FINDS_KINDS := ["bike_black", "bike_blue", "bike_green", "bike_ochre", "bike_rent", "escooter", "moped", "container_blue", "container_black", "container_green", "container_full0", "container_full1", "bin_shut0", "bin_full0", "bin_full1", "switchbox", "barrier", "sofa"]
 ## Was stehen bleibt, auch wenn das Auto schnell ist; alles andere darf umfallen oder abbrechen
-const FIXED := ["bollard", "bench", "bench_grid", "bench_grid_red", "bikestand", "cabinet", "glasscont", "tree", "planterbox", "ticket", "column"]
+const FIXED := ["tree", "column"]
+const WIDE := ["bench", "bench_grid", "bench_grid_red", "planterbox", "glasscont"]
 
 var main: Node
 var opts := {}
@@ -35,7 +36,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "traffic,crime,riders,impact,wanted,finds,obstacles", "nocustomers": "1", "nopatrol": "1", "new": "1", "hour": "12", "stern": "0"}
+	main.args = {"systems": "traffic,crime,riders,impact,wanted,finds,obstacles" + (",shops" if opts.get("teil", "") == "laeden" else ""), "nocustomers": "1", "nopatrol": "1", "new": "1", "hour": "12", "stern": "0"}
 	root.add_child(main)
 	var n := 0
 	while not main.game_ready and n < 1500:
@@ -61,6 +62,8 @@ func _initialize() -> void:
 		await _cars()
 	if part in ["alle", "leute"]:
 		await _walkers()
+	if part == "laeden":
+		await _shop_walks()
 	if part in ["alle", "zeit"]:
 		await _cost()
 	if part in ["alle", "klauen"]:
@@ -356,7 +359,9 @@ func _car_run(kind: String, xf: Transform3D, d: Vector3, speed: float, run: floa
 					await physics_frame
 					if e["body"].global_transform.basis.y.y < 0.7:
 						break
-				ok(e["body"].global_transform.basis.y.y < 0.76, "%-16s abgebrochen und umgefallen (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
+				# Was breit steht (Bank, Pflanzkasten, Glascontainer), rutscht eher davon, als dass es kippt
+				var slid: bool = kind in WIDE and e["body"].global_position.distance_to(home) > 0.25
+				ok(slid or e["body"].global_transform.basis.y.y < 0.76, "%-16s abgebrochen und umgefallen oder weggerutscht (Neigung %.0f°, %.1f m weiter)" % [kind, rad_to_deg(acos(clampf(e["body"].global_transform.basis.y.y, -1, 1))), e["body"].global_position.distance_to(home)])
 	if main.current_vehicle != null:
 		main.exit_vehicle()
 	main.vehicles.remove_child(car)
@@ -393,6 +398,163 @@ func _walkers() -> void:
 			print("  ?      %-16s kein Ort mit freiem Weg" % kind)
 			continue
 		await _walk_run(kind, p[0], p[1], p[2])
+
+
+## Leute kommen an Tischen, Auslagen und Schirmen vorbei: den Gehweg entlang, geradewegs auf das Ding zu, mit Ziel dahinter (`go_to`).
+## `--von=1/3` teilt die Orte auf mehrere Läufe auf, `--ohne=1` misst ohne die Anmeldung (vorher), `--spur=1` zeigt den Verlauf.
+func _shop_walks() -> void:
+	var fr: Node = main.systems["obstacles"].front_blocks.shops
+	print("\nLeute vor den Läden")
+	var spots: Array = []                                # [Name, Ort, Richtung längs der Fassade]
+	for it: Dictionary in fr.items:
+		var turn := Basis(Vector3.UP, float(it["yaw"]))
+		if it.get("goods") is Dictionary:
+			for q: Array in it["goods"]["solid"]:
+				spots.append(["Auslage", Vector3(it["x"], 0.14, it["z"]) + turn * Vector3(q[0], 0, q[2]), turn.x])
+	for t: Array in fr.tables:
+		spots.append(["Tisch", Vector3(t[0], 0.14, t[1]), Vector3.ZERO])
+	for p: Dictionary in fr.parasols:
+		spots.append(["Schirm", p["xf"].origin, Vector3.ZERO])
+	for s: Array in spots:
+		if s[2] == Vector3.ZERO:                         # Tisch und Schirm: längs der nächsten Ladenfront
+			var best := INF
+			for it: Dictionary in fr.items:
+				var gap := Vector2(float(it["x"]) - s[1].x, float(it["z"]) - s[1].z).length()
+				if gap < best:
+					best = gap
+					s[2] = Basis(Vector3.UP, float(it["yaw"])).x
+	var share := String(opts.get("von", "1/1")).split("/")
+	var step := int(opts.get("schritt", "18"))
+	var tried := 0
+	var good := 0
+	var slow := 0.0
+	var nav = load("res://scripts/nav_points.gd")
+	var map: RID = main.peds.region.get_world_3d().navigation_map
+	var which: Array = range((int(share[0]) - 1) * 6, spots.size(), step)
+	if opts.has("nummer"):
+		which = Array(String(opts["nummer"]).split(",")).map(func(t: String) -> int: return int(t))
+	for i: int in which:
+		var s: Array = spots[i]
+		var at: Vector3 = s[1]
+		await go(at + Vector3(s[2].z, 0, -s[2].x) * 6.0)
+		if opts.has("ohne"):
+			main.systems["obstacles"].front_blocks = null
+			load("res://scripts/obstacles/walk_detour.gd").active = null
+		await frames(30)
+		for way: float in [1.0, -1.0]:
+			var a: Vector3 = nav.closest(map, at - s[2] * 7.0 * way)
+			var b: Vector3 = nav.closest(map, at + s[2] * 7.0 * way)
+			if a.distance_to(at) > 9.0 or b.distance_to(at) > 9.0 or a.distance_to(b) < 9.0:
+				continue                                     # hier hört der Gehweg auf
+			if not _can_reach(a, b):
+				print("  ?      %s %d bei %s: ringsum zugestellt, niemand kommt durch" % [s[0], i, at.snapped(Vector3.ONE * 0.1)])
+				continue
+			var long := 0.0
+			var line := NavigationServer3D.map_get_path(map, a, b, true, 3)
+			for k in range(1, line.size()):
+				long += line[k].distance_to(line[k - 1])
+			tried += 1
+			var ped = load("res://scripts/pedestrian.gd").new()
+			main.peds.add_child(ped)
+			ped.setup(4242 + i)
+			ped.global_position = a + Vector3(0, 0.05, 0)
+			await frames(6)
+			ped.go_to(b, 1.4)
+			var n := 0
+			while n < int(long / 1.4 * 60.0) + 1500 and ped.state == ped.State.ORDER and Vector2(ped.global_position.x - b.x, ped.global_position.z - b.z).length() > 1.0:
+				await physics_frame
+				n += 1
+				if opts.has("spur") and n % 30 == 0:
+					print("   ", n, " ", (ped.global_position - at).snapped(Vector3.ONE * 0.01), " v ", ped.velocity.snapped(Vector3.ONE * 0.1), " Seite ", ped.get_meta("walk_side", 0), " Umweg ", (ped.get_meta("detour", []) as Array).map(func(w: Vector2) -> Vector2: return (w - Vector2(at.x, at.z)).snapped(Vector2.ONE * 0.1)), " nächster ", (ped.agent.get_next_path_position() - at).snapped(Vector3.ONE * 0.1),
+							" [will %s, %s, Wand %s, wartet %s, ausweichen %s, seitlich %.1f, lenkt %s]" % [ped.agent.velocity.snapped(Vector3.ONE * 0.1), ped.steps.kind, range(ped.get_slide_collision_count()).map(func(c: int) -> String: return "%s %s" % [str(ped.get_slide_collision(c).get_collider().get_path()).right(30), ped.get_slide_collision(c).get_normal().snapped(Vector3.ONE * 0.1)]), ped._road_hold, ped.safe_velocity.snapped(Vector3.ONE * 0.1), ped._side_t, load("res://scripts/obstacles/walk_blocks.gd").steer(ped, (ped.agent.get_next_path_position() - ped.global_position).normalized() * Vector3(1, 0, 1), ped.agent.get_next_path_position()).snapped(Vector3.ONE * 0.1)])
+			var left := Vector2(ped.global_position.x - b.x, ped.global_position.z - b.z).length()
+			var there := left < 1.3
+			good += int(there)
+			slow = maxf(slow, n / 60.0 - long / 1.4)
+			if not there:
+				print("  ?      %s %d bei %s: noch %.1f m, steht %s daneben, neben %s" % [s[0], i, at.snapped(Vector3.ONE * 0.1), left, (ped.global_position - at).snapped(Vector3.ONE * 0.1), what_is_at(ped.global_position, 0.7, [ped.get_rid()]).left(160)])
+				if opts.has("spur"):
+					_draw_map(at, s[2] * way)
+			ped.queue_free()
+			await frames(2)
+	# Angemeldet ist nur, was gerade dasteht: hereingeräumt oder angestoßen heißt sofort frei
+	var wb: GDScript = load("res://scripts/obstacles/walk_blocks.gd")
+	var goods: Array = spots.filter(func(q: Array) -> bool: return q[0] == "Auslage")
+	var seen := 0
+	for q: Array in goods.slice(3, 60, 7):
+		await go(q[1] + Vector3(q[2].z, 0, -q[2].x) * 6.0)
+		await frames(40)
+		var here := Vector2(q[1].x, q[1].z)
+		var solid: Node = null
+		for g in get_nodes_in_group("front_goods"):
+			for c in g.get_children():
+				if c is CollisionShape3D and not c.disabled and g.get_parent().visible and Vector2(c.global_position.x, c.global_position.z).distance_to(here) < 0.1:
+					solid = g
+		if solid == null or main.systems["obstacles"].front_blocks == null:
+			continue
+		var before: bool = wb._covered(here)
+		solid.get_parent().visible = false                       # so blendet `ShopFront` (und `hausleben`) sie aus
+		main.systems["obstacles"]._moving_blocks()
+		var after: bool = wb._covered(here)
+		solid.get_parent().visible = true
+		main.systems["obstacles"]._moving_blocks()
+		seen += int(before and not after and wb._covered(here))
+		if seen >= 3:
+			break
+	if main.systems["obstacles"].front_blocks != null:
+		ok(seen >= 3, "eine hereingeräumte Auslage steht niemandem mehr im Weg (%d Läden)" % seen)
+	# Rechenzeit an der größten Terrasse: Eintragen mit und ohne die Dinge vor den Läden, und das Schließen der Lücken, wenn sich dort etwas ändert
+	var obs: Node = main.systems["obstacles"]
+	var mine: Variant = obs.front_blocks
+	if mine != null:
+		await go(Vector3(-27, 0, 104))
+		await frames(60)
+		var cost: Array = []
+		for turn in 3:
+			obs.front_blocks = mine if turn > 0 else null
+			obs._moving_blocks()
+			var t0 := Time.get_ticks_usec()
+			for k in 40:
+				if turn == 2:
+					mine._last = []
+				obs._moving_blocks()
+			cost.append((Time.get_ticks_usec() - t0) / 40.0)
+		obs.front_blocks = mine
+		print("  Eintragen alle 0,2 s: %.0f µs ohne, %.0f µs mit den Dingen vor den Läden, %.0f µs, wenn sich gerade etwas ändert" % cost)
+		ok(cost[1] < 2000.0 and cost[2] < 6000.0, "das Eintragen bleibt klein")
+	ok(good == tried and tried > 5, "Leute kommen an Tischen, Auslagen und Schirmen vorbei: %d von %d, höchstens %.1f s Umweg, Umwege gerechnet: %s" % [good, tried, slow, load("res://scripts/obstacles/walk_detour.gd").stats])
+
+
+## Kommt eine Figur mit etwas Spiel (33 cm Radius) überhaupt von `a` nach `b`? Flutet ein 20-cm-Raster, gefragt wird nur die Physik.
+func _can_reach(a: Vector3, b: Vector3) -> bool:
+	var ball := CylinderShape3D.new()
+	ball.radius = 0.33
+	ball.height = 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1 | 4 | 32
+	var end := Vector2i(roundi((b.x - a.x) / 0.2), roundi((b.z - a.z) / 0.2))
+	var seen := {}
+	var open: Array = []
+	for x in range(-2, 3):                                  # das Netz reicht bis dicht an die Wand: Anfangen darf er eine Handbreit daneben
+		for y in range(-2, 3):
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(a.x + x * 0.2, 1.05, a.z + y * 0.2))
+			seen[Vector2i(x, y)] = true
+			if space.intersect_shape(q, 1).is_empty():
+				open.append(Vector2i(x, y))
+	while not open.is_empty():
+		var c: Vector2i = open.pop_front()
+		if Vector2(c - end).length() < 4.5:
+			return true
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if seen.has(n) or absi(n.x - end.x / 2) > 60 or absi(n.y - end.y / 2) > 60:
+				continue
+			seen[n] = true
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(a.x + n.x * 0.2, 1.05, a.z + n.y * 0.2))
+			if space.intersect_shape(q, 1).is_empty():
+				open.append(n)
+	return false
 
 
 func _walk_run(kind: String, xf: Transform3D, box: AABB, d: Vector3) -> void:

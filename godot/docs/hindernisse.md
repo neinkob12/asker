@@ -15,7 +15,8 @@ Ebenen: 1 = feste Welt, 32 = bewegliche Gegenstände, 128 = Festes aus dem Klein
 | Abfalleimer | 1 | knickt, schnell reißt er ab, Müll fällt heraus | fest | gehen herum |
 | Briefkasten | 1 | Delle, Knick oder Abriss, Briefe fallen heraus | fest | gehen herum |
 | Straßenschild | 1 (vorher ohne Körper) | knickt immer, schnell reißt es ab; die Tafel gehört zum Stoßkörper (`Poles._plate`), sonst kreiselt die Stange sekundenlang auf der Spitze | fest | gehen herum |
-| Poller, Bank, Fahrradbügel, Hydrant, Schaltkasten, Glascontainer, Baum | 1 | immer fest | fest | gehen herum |
+| Baum mit dickem Stamm, Litfaßsäule | 1 | immer fest, mit Spuren (`anprall.md`) | fest | gehen herum |
+| Poller, Bank, Fahrradbügel, Parkautomat, Schaltkasten, Pflanzkasten, Glascontainer (seit Auftrag 69) | 1 | neigen, knicken oder reißen je nach Tempo (`BREAK`) | fest | gehen herum |
 | Mülltonne, Blumenkübel | 32 | werden weggestoßen | verschiebbar | gehen herum |
 | Fahrrad, E-Roller, Moped am Rand | 32 + 128 | gehen kaputt und werden überrollt | fest, mit **E** zu klauen | gehen herum |
 | Container, Absperrgitter, Sofa, Regal, Einkaufswagen und ähnliches | 32 + 128 | werden weggestoßen | fest | gehen herum |
@@ -69,6 +70,23 @@ Prüfung `tools/check_run_over.gd` (18 Arten, 10 bis 120 km/h, mittig und in der
 `WalkBlocks` ist ein Raster aus runden Hüllen, `Pedestrian` fragt vor jedem Schritt `steer`. Das Wegenetz bleibt unverändert. Kommt jemand 0,5 s nicht voran
 (Hauswand auf dieser Seite), geht er 3 s lang andersherum. Hauswände und parkende Autos stehen nicht im Raster: Wählt jemand die Seite, rechnet `_walled` den Bogen um
 das Hindernis aus und fragt mit höchstens vier Strahlen, ob dort Platz für Körper und Schulter ist. Ist nur eine Seite offen, nimmt er die (vorher lief er zwischen Rad und Wand in die Ecke). Dinge direkt am Ziel zählen nicht (sich auf die Bank setzen, die Tonne durchsuchen). Im Kampf gilt es nicht.
+
+### Vor den Läden (Auftrag 69)
+
+Leute mit Ziel liefen gegen Tische, Auslagen und Schirme: Das Wegenetz kennt sie nicht, und sein Weg führt oft mitten hindurch. Vier Dinge greifen jetzt ineinander:
+
+| Was | Wo |
+|---|---|
+| **Anmelden:** Alle 0,2 s wird gefragt, was in 45 m gerade wirklich dasteht (Auslagen, Schirmfüße, Säcke, Kartons, dazu wie bisher Tische und Stühle). Umriss am Boden aus dem Netz gemessen, je Art einmal beim Laden. **Niemand muss sich abmelden:** Ist etwas ausgeblendet, umgestoßen, weggetragen oder hereingeräumt (`hausleben`), fehlt es beim nächsten Mal von selbst | `front_blocks.gd` |
+| **Riegel:** Lücken unter 0,8 m zwischen zwei Dingen oder zur Hauswand gelten als zu (`WALK_GAP`). Eine Terrasse wirkt so wie ein einziges Hindernis | `FrontBlocks._close_gaps` |
+| **Nur das wirkliche Ziel ist ausgenommen.** Vorher zählte nichts, was den nächsten Wegpunkt umgab, und solche Punkte liegen auch mitten in einem Aufsteller | `WalkBlocks.steer`, `WalkDetour.target_of` |
+| **Umweg:** Wer 1,8 s kaum vom Fleck kommt, seinem Ziel 4 s nicht näher kommt oder auf einen verstellten Wegpunkt zuläuft, bekommt einen Weg auf einem kleinen Raster (17,6 m, Zellen 0,4 m, sonst 11 m mit 0,25 m). Gefragt wird die Physik; Straße ist teuer, das Gleis zu. Immer nur einer zugleich, höchstens 0,5 ms je Schritt | `walk_detour.gd` |
+
+Dazu ein Fehler in `pedestrian.gd`: Zwei Gäste, die eng am Tisch sitzen, bekamen von der Ausweichrechnung eine Fluchtgeschwindigkeit von 7 m/s, und draußen blieben alle vor diesem Phantom
+stehen. Wer steht, sitzt oder einem eigenen Weg folgt, meldet jetzt sein wirkliches Tempo.
+
+Prüfen: `check_obstacles -- --teil=laeden --von=1/3` (bis `3/3`). Leute gehen auf jede sechste Auslage, jeden Tisch und Schirm dieser Reihe zu, von beiden Seiten. `--nummer=36,216` nimmt einzelne Orte, `--spur=1` zeigt Verlauf und Lageplan,
+`--ohne=1` lässt Anmeldung und Umweg weg. Offen: Lange Terrassen kosten bis zu 20 s Umweg, weil jemand erst hineinläuft, bevor er umplant.
 
 ## Poller vor dem Severinstor
 

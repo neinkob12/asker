@@ -9,6 +9,10 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 #include "material.gdshaderinc"
 #include "bruch.gdshaderinc"
+#include "platz.gdshaderinc"
+#include "platz/spiegel.gdshaderinc"
+#include "platz/wand.gdshaderinc"            // Auftrag 68, nur im Kreis um den Platz
+#include "platz/kante.gdshaderinc"
 
 uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform float lit_share : hint_range(0.0, 1.0) = 0.55;
@@ -17,6 +21,9 @@ uniform float wet : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 sonne = vec3(0.3, 0.8, 0.5);                 // Richtung zur Sonne (Welt), setzt scripts/fassaden.gd
 uniform sampler2D tafel : filter_nearest, repeat_disable; // RGBA32F, 8 Texel je Wand, 256 Wände je Zeile
 
+uniform sampler2D ecken : filter_nearest, repeat_disable; // RG32F je Wand: Hausecken nach außen, Meter entlang der Wand (Auftrag 68)
+
+varying flat vec2 v_ecke;
 varying flat vec4 t0;       // Zufall, Oberkante Wand, Höhe Erdgeschoss, Geschosshöhe
 varying flat vec4 t1;       // Achse, Zahl, Rand, Geschosse
 varying flat vec4 t2;       // halbe Fensterbreite, unten, oben, Tiefe
@@ -33,6 +40,7 @@ varying float v_sonne;      // 1 = Sonne kommt hin
 void vertex() {
 	int nr = int(UV2.x + 0.5) + 128 * (int(abs(UV2.y) + 0.5) - 1);
 	ivec2 at = ivec2((nr % 256) * 8, nr / 256);
+	v_ecke = texelFetch(ecken, ivec2(nr % 256, nr / 256), 0).xy;
 	t0 = texelFetch(tafel, at, 0);
 	t1 = texelFetch(tafel, at + ivec2(1, 0), 0);
 	t2 = texelFetch(tafel, at + ivec2(2, 0), 0);
@@ -562,6 +570,7 @@ void fragment() {
 	alter = 0.1 + 0.8 * alter * alter;
 	if (frei > 0.01) {
 		vec2 neig = relief;
+		vec3 wand_roh = albedo;
 		if (ziegel && probe < 0.5) {
 			vec2 bq = vec2(u / 0.25, v / 0.083);
 			bq.x += 0.5 * mod(floor(bq.y), 2.0);
@@ -601,6 +610,33 @@ void fragment() {
 			albedo = mix(albedo, albedo * c, probe * frei);
 			rough = mix(rough, clamp(s.z, 0.6, 1.0), probe * frei);
 		}
+		float neu = probe * platz_maske(v_w);
+		if (neu > 0.002) {
+			vec3 a3 = wand_roh;
+			float r3 = rough;
+			vec2 n3b = relief;
+			platz_wand(vec2(u, v), seed, ziegel, kind == 3.0, alter, top, px, a3, r3, n3b);
+			if (typ > 0.5 || t1.y * t1.w < 0.5) {          // auch Straßenwände ganz ohne Fenster
+				platz_brandwand(vec2(u, v), v_ecke, seed, typ > 1.5, ziegel, top, px, a3, r3, n3b);
+			}
+			// Hausecken und die Kanten der Öffnungen: gerundet und abgerieben
+			float dl = u - v_ecke.x;
+			float dr = v_ecke.y - u;
+			float de = min(dl, dr);
+			kante_abrieb(v_w, de, 0.022, 1.0 - smoothstep(0.5, 2.2, v), px, a3, r3);
+			n3b.x += (dl < dr ? -1.0 : 1.0) * kante_rund(de, 0.03, px) * 1.1;
+			if (da && art < 1.5) {
+				vec2 raus = vec2(abs(p.x) - hw, max(y0 - p.y, p.y - scheitel(p.x, hw, y1, rise)));
+				float dk = max(raus.x, raus.y);
+				kante_abrieb(v_w, dk, 0.010, 0.0, px, a3, r3);
+				float kr = kante_rund(dk, 0.014, px) * 0.9;
+				n3b += raus.x > raus.y ? vec2(-sign(p.x) * kr, 0.0) : vec2(0.0, (p.y < y0 ? 1.0 : -1.0) * kr);
+			}
+			a3 *= mix(1.0, 0.6, clamp(fahnen, 0.0, 1.0) * (0.4 + 0.6 * alter));
+			albedo = mix(albedo, a3, neu * frei);
+			rough = mix(rough, r3, neu * frei);
+			neig = mix(neig, n3b, neu);
+		}
 		float spritz = exp(-v * 1.6) * (0.5 + 0.7 * vnoise(vec2(u * 2.2, v * 3.0) + shift));
 		albedo *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), clamp(spritz, 0.0, 1.0) * 0.7 * frei);
 		// Verdeckung unter dem Traufgesims
@@ -619,7 +655,7 @@ void fragment() {
 		vec3 rr = reflect(-V, normalize(v_n + schief));
 		float nah = mix(0.6, 1.0, AO);
 		if (probe > 0.002) {
-			emit += stadt_spiegel(rr) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
+			emit += platz_spiegel(rr, v_w, 0.0) * schlick(0.055, dot(v_n, V)) * glas * probe * nah;
 		}
 	}
 	emit += mix(probe_horizont * 0.6 + 0.08, vec3(0.1, 0.09, 0.08), probe_nacht) * kaputt.y;

@@ -3,7 +3,7 @@ extends Node
 ## System „Hindernisse“ (Auftrag 63, docs/hindernisse.md): Nichts am Straßenrand ist Luft.
 ##   1. Abgestellte Räder, Roller und Mopeds des Kleinlebens lassen sich klauen (`Riding.parked`: `nearest`, `take`).
 ##   2. Vor dem Auto des Spielers werden Räder, Container, Gitter und Gerümpel zu Körpern: Sie fallen um und fliegen weg.
-##   3. Laternen, Schilder, Abfalleimer und Briefkästen verbiegen, knicken oder reißen je nach Tempo (`ObstaclePoles`); Poller, Bäume, Bänke nie.
+##   3. Laternen, Schilder, Abfalleimer und Briefkästen verbiegen, knicken oder reißen je nach Tempo (`ObstaclePoles`), seit Auftrag 69 auch Poller, Bügel, Bänke, Automaten und Kästen.
 ##      Leichtes geht unter Fahrzeugen kaputt und hält keines auf (`RunOver`, Auftrag 65).
 ##   4. Leute gehen um alles herum (`WalkBlocks`, gefragt von `Pedestrian`).
 ## Redet mit den anderen nur über `game.systems`, Gruppen und Ereignisse; fehlt das Kleinleben, gilt der Rest trotzdem.
@@ -19,6 +19,8 @@ var fx: WreckFx
 var masts: ObstaclePoles
 var run_over: RunOver
 var fronts: FrontThings                  # Schirme, Ständer und Säcke vor den Läden (Auftrag 66)
+var detour: WalkDetour                   # Umwege für Leute, die festhängen (Auftrag 69)
+var front_blocks: FrontBlocks            # dieselben Dinge als Hindernis für Leute (Auftrag 69)
 var broken: Array:                       # geknickte und abgerissene Masten {pole, body, t, stage, …}
 	get:
 		return masts.broken if masts != null else []
@@ -52,6 +54,10 @@ func setup(g: Node) -> void:
 	fronts.name = "VorDenLaeden"
 	add_child(fronts)
 	fronts.setup(g, self)
+	detour = WalkDetour.new()
+	WalkDetour.active = detour
+	front_blocks = FrontBlocks.new()
+	front_blocks.setup(fronts.shops, get_tree(), g.get("world"))
 	_add_world()
 	var riding: Node = g.get("riding")
 	if riding != null:
@@ -79,6 +85,7 @@ func _on_game_loaded(_d: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	WalkBlocks.clear()
+	WalkDetour.active = null
 
 
 ## Das Kleinleben lädt nach diesem System: erst holen, wenn es da ist.
@@ -118,7 +125,12 @@ func _add_world() -> void:
 		else:
 			list.append(WalkBlocks.from_box(xf, boxes[kind]))
 		if B.BREAK.has(kind):
-			masts.add({"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false})
+			var pole := {"kind": kind, "pos": pos, "xf": xf, "r": float(B.BREAK[kind]["r"]), "down": false}
+			var mid: Vector3 = xf * (boxes[kind] as AABB).get_center()
+			pole["mid"] = Vector3(mid.x, pos.y, mid.z)
+			if kind == "bollard" and _gate_post(pos):
+				pole["hold"] = true                # die Reihe vor dem Tor sperrt den Platz für Autos: Sie verbiegt sich nur
+			masts.add(pole)
 	for e: Array in world.get("placement").get("solids", []):
 		var post := WorldBuilder.sign_post(e)
 		if post == Vector3.INF:
@@ -129,6 +141,11 @@ func _add_world() -> void:
 		var at := WorldBuilder.at(t["x"], t["y"], 0.0)
 		list.append(PackedFloat32Array([at.x, at.z, at.x, at.z, 0.35]))
 	WalkBlocks.put("welt", list)
+
+
+static func _gate_post(pos: Vector3) -> bool:
+	var row: Dictionary = WorldBuilder.GATE_ROW
+	return absf(pos.z - float(row["z"])) < 0.1 and pos.x > float(row["from"]) - 0.1 and pos.x < float(row["to"]) + 0.1
 
 
 func _on_cell_ready(c: Vector2i) -> void:
@@ -256,6 +273,7 @@ func _physics_process(delta: float) -> void:
 	run_over.tick(car if car != null and is_instance_valid(car) else null, delta)
 	_watch_loose(car)
 	masts.tick(delta)
+	detour.tick()
 	_walk_t -= delta
 	if _walk_t <= 0.0:
 		_walk_t = B.WALK_TICK
@@ -431,10 +449,15 @@ func _moving_blocks() -> void:
 			continue
 		list.append(WalkBlocks.from_box(e["xf"], PhysProps._meshes[e["kind"]]["aabb"], Vector3(0.95, 1, 0.95)))
 	var props: Node = game.get("physprops")
+	var tables: Array = []
 	if props != null:
 		for e: Dictionary in props.get("front_entries"):           # Tische, Stühle und Kisten vor den Lokalen, solange sie Bild sind
 			if e["body"] == null and not e.has("gone") and me.distance_squared_to((e["xf"] as Transform3D).origin) < B.WALK_FRONT * B.WALK_FRONT:
-				list.append(WalkBlocks.from_box(e["xf"], PhysProps._meshes[e["kind"]]["aabb"], Vector3(0.9, 1, 0.9)))
+				tables.append(WalkBlocks.from_box(e["xf"], PhysProps._meshes[e["kind"]]["aabb"], Vector3(0.9, 1, 0.9)))
+	if front_blocks != null:
+		front_blocks.collect(get_tree(), me, B.WALK_FRONT, tables, list)
+	else:
+		list.append_array(tables)
 	for n in get_tree().get_nodes_in_group("physprops"):
 		var rb := n as RigidBody3D
 		if rb == null or rb.has_meta("carried") or n is FallenBike:

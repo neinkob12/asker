@@ -40,11 +40,31 @@ const BREAK := {
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
 	"sign_triangle": {"dent": 0.8, "kink": 1.8, "tear": 15.0, "mass": 11.0, "keep_kink": 0.93, "keep": 0.94, "r": 0.08, "hurt": 0.3, "soft": true,
 			"cut": 0.22, "jag": 0.02, "cables": 0, "joint": [0.08, 0.5], "spill": []},
+	# Auftrag 69: Was fest im Boden steckt, gibt bei Tempo doch nach. `posts`: mehrere Füße [x, z], `whole`: steht nur auf dem Boden und geht als
+	# Ganzes mit, `lean`: so schief darf es stehen bleiben (rad), `give`: so viel leichter als ein Mast neigt es sich, `tone`: Klang beim Abriss
+	"bollard": {"dent": 1.2, "kink": 7.0, "tear": 15.0, "mass": 16.0, "keep_kink": 0.55, "keep": 0.74, "r": 0.1, "hurt": 0.6, "lean": 0.42, "give": 2.0,
+			"cut": 0.09, "jag": 0.012, "cables": 0, "joint": [0.03, 0.26], "spill": []},
+	"bikestand": {"dent": 1.0, "kink": 4.5, "tear": 13.0, "mass": 14.0, "keep_kink": 0.72, "keep": 0.82, "r": 0.07, "hurt": 0.45, "lean": 0.5, "give": 2.4,
+			"posts": [[-0.4, 0.0], [0.0, 0.0], [0.4, 0.0]], "cut": 0.06, "jag": 0.008, "cables": 0, "joint": [0.03, 0.3], "spill": []},
+	"bench": {"dent": 1.5, "kink": 6.0, "tear": 6.0, "mass": 62.0, "keep_kink": 0.7, "keep": 0.72, "r": 0.28, "hurt": 0.45, "give": 0.5, "tone": "crunch",
+			"posts": [[-0.62, -0.02], [-0.2, -0.02], [0.2, -0.02], [0.62, -0.02]], "cut": 0.05, "jag": 0.006, "cables": 0, "joint": [], "spill": []},
+	"bench_grid": {"dent": 1.5, "kink": 6.0, "tear": 6.0, "mass": 58.0, "keep_kink": 0.7, "keep": 0.72, "r": 0.3, "hurt": 0.45, "give": 0.5, "tone": "clang",
+			"posts": [[-0.68, -0.06], [-0.22, -0.06], [0.22, -0.06], [0.68, -0.06]], "cut": 0.05, "jag": 0.006, "cables": 0, "joint": [], "spill": []},
+	"bench_grid_red": {"dent": 1.5, "kink": 6.0, "tear": 6.0, "mass": 58.0, "keep_kink": 0.7, "keep": 0.72, "r": 0.3, "hurt": 0.45, "give": 0.5, "tone": "clang",
+			"posts": [[-0.68, -0.06], [-0.22, -0.06], [0.22, -0.06], [0.68, -0.06]], "cut": 0.05, "jag": 0.006, "cables": 0, "joint": [], "spill": []},
+	"ticket": {"dent": 1.5, "kink": 5.5, "tear": 11.0, "mass": 95.0, "keep_kink": 0.55, "keep": 0.68, "r": 0.24, "hurt": 0.6, "lean": 0.3, "give": 1.2,
+			"cut": 0.14, "jag": 0.012, "cables": 3, "joint": [0.05, 0.3], "spill": [["receipt", 8]]},
+	"cabinet": {"dent": 1.5, "kink": 8.0, "tear": 8.0, "mass": 120.0, "keep_kink": 0.6, "keep": 0.6, "r": 0.24, "hurt": 0.65, "give": 0.8,
+			"posts": [[-0.38, 0.0], [0.0, 0.0], [0.38, 0.0]], "cut": 0.13, "jag": 0.02, "cables": 4, "joint": [], "spill": []},
+	"planterbox": {"dent": 1.0, "kink": 3.5, "tear": 3.5, "mass": 130.0, "keep_kink": 0.6, "keep": 0.62, "r": 0.3, "hurt": 0.5, "whole": true, "give": 0.3, "tone": "crunch",
+			"posts": [[-0.4, 0.0], [0.0, 0.0], [0.4, 0.0]], "cut": 0.0, "jag": 0.0, "cables": 0, "joint": [], "spill": []},
+	"glasscont": {"dent": 1.5, "kink": 6.0, "tear": 6.0, "mass": 210.0, "keep_kink": 0.5, "keep": 0.5, "r": 0.7, "hurt": 0.6, "whole": true, "give": 0.6, "tone": "glass",
+			"cut": 0.0, "jag": 0.0, "cables": 0, "joint": [], "spill": [["bottle_brown_lie", 8], ["bottle_green_lie", 6]]},
 }
-## Hält immer: Poller, Bank, Fahrradbügel, Schaltkasten, Glascontainer, Baum.
+## Hält immer: Baum mit dickem Stamm, Litfaßsäule, Mast der Oberleitung. Dünne Bäume und Spuren an Festem: `scripts/anprall/`.
 const BREAK_FRAMES := 2.6                # so viele Physikschritte vor der Berührung bricht er (sonst stünde das Auto schon)
 const BREAK_PUSH := 0.75                 # Anteil des Autotempos, den der Fuß mitbekommt
-const BREAK_MAX := 10                    # so viele abgebrochene Masten zugleich; der älteste steht dann wieder, wenn er weit weg ist
+const BREAK_MAX := 16                    # so viele abgebrochene Masten zugleich; der älteste steht dann wieder, wenn er weit weg ist
 const MEND_DIST := 150.0                 # erst so weit weg vom Spieler …
 const MEND_AFTER := 150.0                # … und nach so vielen Sekunden steht er wieder
 const LEAN_STEP := 0.07                  # rad: so viel schiefer steht er nach jedem Rempler …
@@ -66,7 +86,8 @@ const WRECK_KEEP := 25.0                 # m: näher am Spieler wird keines wegg
 ## Was platt wird, wenn ein Fahrzeug darüberrollt: Anteil der Höhe, der bleibt. Alles andere wird nur geschoben.
 const FLAT := {"chair": 0.3, "table": 0.3, "veh_bike": 0.4, "cone": 0.35, "aframe": 0.25, "crate": 0.45, "fruitcrate": 0.4, "bin240": 0.55, "bin": 0.55, "barrier": 0.4,
 		"shelf": 0.3, "cart": 0.45, "chairs": 0.45, "board": 0.3, "parasol": 0.5, "carton": 0.25,
-		"clothes": 0.25, "socks": 0.4, "papers": 0.25, "flowers": 0.35, "bargain": 0.5, "stack": 0.35, "fruit": 0.4, "crates": 0.4, "trashbags": 0.45, "cartons": 0.25}
+		"clothes": 0.25, "socks": 0.4, "papers": 0.25, "flowers": 0.35, "bargain": 0.5, "stack": 0.35, "fruit": 0.4, "crates": 0.4, "trashbags": 0.45, "cartons": 0.25,
+		"bake": 0.3, "fence": 0.2}
 
 # --- Was vor den Läden steht (Auftrag 66, `FrontThings`, docs/kontakt.md) ---
 ## Ständer und Auslagen aus den Ladenfronten: Kasten, unter dem sie in der Datei stehen (`goods_*` in tools/shop_fronts.py), Masse in kg.
@@ -104,4 +125,6 @@ const SIGN_REACH := 1.0                  # m: so weit vom Pfosten gehören Ecken
 const WALK_TICK := 0.2                   # so oft werden bewegte Dinge neu eingetragen
 const WALK_RANGE := 90.0
 const WALK_FRONT := 45.0                 # Tische und Stühle vor den Lokalen: nur in der Nähe
+const PARASOL_FOOT := 0.36                # Schirmfuß: 62 cm im Quadrat mit runden Ecken (tools/shop_fronts.py, umbrella)
+const WALK_GAP := 0.8                    # schmaler (m) geht vor den Läden niemand hindurch
 const WALK_MIN_HEIGHT := 0.45            # Niedrigeres (Dosen, Tüten) übersteigt jeder

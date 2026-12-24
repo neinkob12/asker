@@ -62,15 +62,34 @@ const GROUPS := [
 	]],
 	["Oberflächen, Modelle und Töne", [
 		{"what": "Texturen", "by": "Poly Haven", "use": "Putz, Klinker, Asphalt, Pflaster, Holz, Erde und Parkwege, Leder, Möbel und Theken in den Läden", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Himmel", "by": "Poly Haven", "use": "Wolken, Abend und Nacht am Vorzeige-Platz (HDR)", "src": "https://polyhaven.com", "lic": CC0, "must": false},
 		{"what": "Texturen", "by": "ambientCG", "use": "Gras, Halme, Blätter und Laub der Wiesen, Kunststoff und Metall in den Läden", "src": "https://ambientcg.com", "lic": CC0, "must": false},
+		{"what": "Texturen", "by": "Poly Haven", "use": "Rinde der Bäume am Vorzeige-Platz (bark_platanus, bark_brown_02)", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Texturen", "by": "ambientCG", "use": "Laub der Bäume am Vorzeige-Platz (LeafSet010, LeafSet014, LeafSet024)", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 		{"what": "Human Base Meshes", "by": "Blender Studio", "use": "Form der Hände und Unterarme aus der Ich-Sicht, umgeformt und neu bemalt", "src": "https://www.blender.org/download/demo-files/", "lic": CC0, "must": false},
 		{"what": "Low Poly Arms Rigged", "by": "DevMops", "use": "deine Arme und Hände", "src": "https://opengameart.org/content/low-poly-arms-rigged", "lic": CC0, "must": false},
 		{"what": "MakeHuman Grundkörper", "by": "MakeHuman Team", "use": "Vorlage für neue Arme und Hände", "src": "http://www.makehumancommunity.org", "lic": CC0, "must": false},
 		{"what": "RPG Audio", "by": "Kenney", "use": "Stoff, Leder, Münzen", "src": "https://kenney.nl", "lic": CC0, "must": false},
+		{"what": "Texturen und Modelle", "by": "Poly Haven", "use": "Stein, Asphalt, Pflaster, Putz und Bankholz am Vorzeige-Platz, Pflanzen, Möbel und Waren in den Schaufenstern und davor, Klimageräte", "src": "https://polyhaven.com", "lic": CC0, "must": false},
+		{"what": "Blätter und Halme", "by": "ambientCG", "use": "Laub und Unkraut am Vorzeige-Platz", "src": "https://ambientcg.com", "lic": CC0, "must": false},
 	]],
 	["Technik", [
 		{"what": "Godot Engine", "by": "Juan Linietsky, Ariel Manzur und die Godot-Mitwirkenden", "use": "das Programm, in dem das Spiel läuft (Lizenztext unten)",
 			"src": "https://godotengine.org", "lic": ["MIT", "https://godotengine.org/license/"], "must": true},
+	]],
+	["Leute am Vorzeige-Platz", [
+		# Auftrag 68, Leute (figuren)
+		{"what": "MakeHuman und MPFB (Grundkörper, Formen, Gewichte, Haut, Augen, Brauen, Kleidung)", "by": "MakeHuman Team und Community; Kleidung von MRT, Namuhekam, cortu; Brillen von spamrakuen und MRT; Bartmaske von jartur69",
+			"use": "Körper, Gesichter und ein Teil der Kleidung der realistischen Leute. Alle Menschen sind erfunden.",
+			"src": "https://static.makehumancommunity.org", "lic": CC0, "must": false},
+		{"what": "MakeHuman-Kleidung: classic jeans, half-boots", "by": "punkduck", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": CC_BY, "must": true},
+		{"what": "MakeHuman-Kleidung: tight jeans, v-neck top, tennis shoes, comfortable sneakers", "by": "punkduck", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": ["CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"], "must": true},
+		{"what": "MakeHuman-Kleidung: knitted sweater 01 und 02, cardigan, male trousers 1, female trousers 1, oxford shoes", "by": "Mindfront (Sweden)",
+			"use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt", "src": "https://static.makehumancommunity.org", "lic": CC_BY, "must": true},
+		{"what": "MakeHuman-Kleidung: hooded sweat jacket, button-down shirt", "by": "Elvaerwyn", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
+			"src": "https://static.makehumancommunity.org", "lic": ["CC BY (ohne Versionsangabe)", "https://creativecommons.org/licenses/by/4.0/"], "must": true},
 	]],
 ]
 

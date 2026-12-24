@@ -18,7 +18,7 @@ var stats := {"tiles": 0, "props": 0, "trees": 0, "cars": 0}
 var phys_sources: Array = []
 
 const POLES := ["lantern", "mast", "bollard", "hydrant", "mailbox", "litter", "litter_park", "bin240", "signal", "sign_round",
-		"sign_triangle", "sign_square", "sign_wide", "stopsign", "glasscont"]
+		"sign_triangle", "sign_square", "sign_wide", "stopsign"]
 # Sonnenschirm: steht im Loch des Tischs darunter, ein Kasten über seine ganze Höhe schluckte Tisch und Stühle (Fehlerrunde)
 const LAMP_HEAD := Vector3(0.0, 4.75, 1.0)      # Lampe der Bogenlaterne (tools/square.py build_arc_lamp)
 var _arc_lamp: ArrayMesh = null
@@ -606,6 +606,10 @@ func _add_trees() -> void:
 	var root := Node3D.new()
 	root.name = "Trees"
 	add_child(root)
+	var platz_root := Node3D.new()         # Bäume am Vorzeige-Platz (Auftrag 68): eigene Gruppe, das neue Bild blendet sie aus
+	platz_root.name = "TreesPlatz"
+	platz_root.add_to_group("platz_alte_baeume")
+	add_child(platz_root)
 	var by_variant := {}
 	for t in placement["trees"]:
 		var v: int = t["variant"]
@@ -625,7 +629,8 @@ func _add_trees() -> void:
 		# Bäume je Zelle gruppieren: ein MultiMesh je Teil (Stamm, Krone) und Zelle mit Sichtweite
 		var by_cell := {}
 		for t in list:
-			var ck := StreamCells.key_of(at(t["x"], t["y"], 0.0), StreamBalance.CELL)
+			var cell := StreamCells.key_of(at(t["x"], t["y"], 0.0), StreamBalance.CELL)
+			var ck := Vector3i(cell.x, cell.y, 1 if BaumLook.replaces(t) else 0)
 			if not by_cell.has(ck):
 				by_cell[ck] = []
 			(by_cell[ck] as Array).append(t)
@@ -641,6 +646,7 @@ func _add_trees() -> void:
 				var first := at(cell_trees[0]["x"], cell_trees[0]["y"], 0.0)
 				var mesh := mi.mesh
 				var node_name := "Baum%d_%s_%d_%d" % [v, mi.name, ck.x, ck.y]
+				var holder := platz_root if ck.z == 1 else root
 				stream.add_lazy(first, func() -> void:
 					var xfs: Array = cell_trees.map(func(t: Dictionary) -> Transform3D:
 						var sv: float = t["height"] / model_top
@@ -649,7 +655,7 @@ func _add_trees() -> void:
 					_set_range(mmi, StreamBalance.TUFTS_RANGE if fine else StreamBalance.TREE_RANGE)
 					if fine:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					root.add_child(mmi)
+					holder.add_child(mmi)
 					stream.add_visual(mmi, first))
 		for t in list:
 			var foot := at(t["x"], t["y"], CURB + 1.3)

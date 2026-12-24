@@ -53,7 +53,7 @@ const DRIVEBY_ORIGIN := Vector3(-0.55, 1.15, -0.2)       # Mündungsort im Auto 
 const DRIVEBY_CASING := true             # Hülse fällt klingelnd neben den Wagen
 
 # --- 4. Gegenstände werfen ---
-const THROW_MAX_ITEMS := 14              # so viele Wurfdinge gleichzeitig in der Welt (Deckel)
+const THROW_MAX_ITEMS := 40              # so viele Wurfdinge gleichzeitig in der Welt (Deckel)
 const THROW_PICK_RANGE := 2.2            # so nah muss ein Ding sein, um E zu bekommen
 const THROW_SPEED_MIN := 7.0             # m/s bei sofortigem Loslassen
 const THROW_SPEED_MAX := 17.0            # m/s bei vollem Ausholen
@@ -63,8 +63,8 @@ const THROW_COOLDOWN := 0.45
 const THROW_DAMAGE := 9.0                # Schaden an Passanten (bei vollem Wurf; Betäubung kommt dazu)
 const THROW_STUN := 0.5                  # so lange taumelt ein Getroffener (s), ab dieser Stärke
 const THROW_SHATTER_SPEED := 4.5         # Glas zerbricht über dieser Aufprallgeschwindigkeit (m/s)
-const THROW_LIFETIME := 45.0             # Sekunden, dann verschwindet ein geworfenes Ding (Deckel gegen Vollmüll)
-const THROW_KINDS := {                   # Art -> Masse (kg), Zerbrechlich, Schadensfaktor
+const THROW_LIFETIME := 600.0            # Sekunden, dann verschwindet ein geworfenes Ding (Auftrag 69: Was liegen bleibt, bleibt eine Weile liegen)
+const THROW_KINDS := {                   # die vier ersten Arten; alle anderen stehen in `ThrowList.ITEMS`
 	"bottle": {"mass": 0.4, "glass": true, "damage": 1.0},
 	"stone": {"mass": 0.6, "glass": false, "damage": 1.3},
 	"can": {"mass": 0.18, "glass": false, "damage": 0.4},

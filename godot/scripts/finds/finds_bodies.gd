@@ -347,6 +347,7 @@ func tear(e: Dictionary) -> void:
 	var b: PhysProps.PropBody = e["body"]
 	((b.get_node("Bild")) as MeshInstance3D).mesh = M.mesh_of("sack_torn")
 	audio.play_at("bag", b.global_position, 2.0)
+	Events.send("sack_torn", {"pos": b.global_position, "vel": b.linear_velocity})
 	draft.global_position = b.global_position + Vector3(0, 0.3, 0)
 	draft.restart()
 	draft.one_shot = true
@@ -380,7 +381,7 @@ func _draft(at: Vector3, speed: Vector3, foot: bool) -> void:
 					best = d
 					src = v.global_position
 					dir = sp
-	draft.emitting = src != Vector3.INF and wet < 0.4
+	draft.emitting = src != Vector3.INF and wet < 0.4 and get_tree().get_first_node_in_group("loose_papers") == null      # Auftrag 69: dann fliegen echte Bögen
 	if src != Vector3.INF:
 		var d := dir.normalized()
 		draft.global_position = Vector3(src.x - d.x * 2.4, src.y + 0.12, src.z - d.z * 2.4)

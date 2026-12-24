@@ -87,6 +87,8 @@ läuft der Rest weiter. Wie sie miteinander reden (Ereignisse, Gruppen, Spielsta
 | `wheel` | `scripts/ui/` | Auswahlrad auf Tab für Waffen, Wurfdinge und Joints | `docs/hud.md` | `check_hud`, `check_ui_input` |
 | `underground` | `scripts/underground/` | U-Bahn-Station am Platz: Treppen, Halle, Rolltreppen, Aufzug, Bahnsteig, Leute; „unten“ als Ort für alle | `docs/ubahn.md` | `check_underground` |
 | `details` | `scripts/details/` | Was die Stadt lebendig macht: brechende Scheiben, Hydranten und Strom, Bremsspuren, Türen, Reifen, Wasser, Himmel, Dampf, Regen an Autos, Fahnen, Schiffe | `docs/details.md`, `docs/wasser.md`, `docs/details-autos.md` | `check_details` |
+| `hausleben` | `scripts/hausleben/` | Häuser und Läden leben: Markisen, Rollgitter, Auslagen, Türschilder, Leute beim Fegen und Putzen, Fenster, Bewohner auf Balkonen, Haustüren, Klimageräte, Leuchtreklame | `docs/hausleben.md` | `check_hausleben` |
+| `anprall` | `scripts/anprall/` | Gegenfahren: Spuren an Wänden, fallende Bäume, Alarmanlagen, Wartehäuschen, Absperrung und Bautrupp | `docs/anprall.md` | `check_anprall` |
 | `saves` | `scripts/saves/` | Spielstände, Ladeseite, Hauptmenü, Testspielstände; lädt immer zuletzt | `docs/spielstaende.md` | `check_saves` |
 
 - **Auswählen:** `-- --systems=all` (Standard), `none` oder eine Liste wie `game,shops`. Die Prüfungen der stillen Welt laufen mit `none`.

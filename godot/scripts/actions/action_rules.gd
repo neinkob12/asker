@@ -98,7 +98,7 @@ static func throw_speed(held: float) -> float:
 
 ## Schaden eines Wurfs an einer Figur: Geschwindigkeit, Art des Dings.
 static func throw_damage(kind: String, speed: float) -> float:
-	var spec: Dictionary = ActionsBalance.THROW_KINDS.get(kind, ActionsBalance.THROW_KINDS["bottle"])
+	var spec: Dictionary = ThrowList.item(kind)
 	return ActionsBalance.THROW_DAMAGE * float(spec["damage"]) * clampf(speed / ActionsBalance.THROW_SPEED_MAX, 0.2, 1.1)
 
 

@@ -37,6 +37,10 @@ renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/contact_shadow/enabled=true
+reflections/reflection_atlas/reflection_count=12
+lights_and_shadows/contact_shadow/shadow_length=0.35
+lights_and_shadows/contact_shadow/surface_thickness=0.03
 environment/defaults/default_clear_color=Color(0.05, 0.06, 0.08, 1)
 
 [shader_globals]
@@ -57,6 +61,30 @@ wind={
 "type": "vec3",
 "value": Vector3(0.93, 0.37, 0.12)
 }
+platz_an={
+"type": "float",
+"value": 0.0
+}
+platz_kreis={
+"type": "vec4",
+"value": Vector4(-3, 18, 95, 25)
+}
+platz_sonne={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+platz_himmel={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+platz_himmel_hell={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+platz_himmel_hoch={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
 probe_an={
 "type": "float",
 "value": 1.0
@@ -76,6 +104,22 @@ probe_zenit={
 probe_horizont={
 "type": "vec3",
 "value": Vector3(0.34, 0.48, 0.69)
+}
+platz_mat_farbe={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/mat_farbe.webp"
+}
+platz_mat_flaeche={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/mat_flaeche.webp"
+}
+platz_rundum={
+"type": "sampler2DArray",
+"value": "res://assets/platz/strasse/rundum.webp"
+}
+platz_spuren={
+"type": "sampler2D",
+"value": "res://assets/platz/strasse/spuren.webp"
 }
 probe_farbe={
 "type": "sampler2DArray",

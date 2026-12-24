@@ -67,6 +67,7 @@ var twist_want := 0.0
 var gait_cur := 0.0
 var cam_dist := 0.0
 var safe_velocity := Vector3.ZERO
+var _asked_way := false                  # in diesem Schritt die Ausweichrechnung gefragt (`_avoid`)
 var has_safe := false
 var anim_acc := 0.0
 var lod_tick := 0
@@ -327,6 +328,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	# Handy in der rechten Hand (nur sichtbar, wenn die Figur darauf schaut)
 	phone_prop = BoneAttachment3D.new()
 	phone_prop.bone_name = "DEF-hand.R"
+	phone_prop.name = "HandyHand"
 	skeleton.add_child(phone_prop)
 	phone_prop.add_child(_phone_view())
 	phone_prop.visible = false
@@ -425,6 +427,7 @@ func _physics_process(delta: float) -> void:
 	_far_ticks = 0
 	_far_acc = 0.0
 	state_time += delta
+	_asked_way = false
 	if detail < 2:
 		_footsteps()
 	match state if climber == null or not climber.drive(self, delta) else -1:      # -1: klettert gerade (`ClimbPeople`)
@@ -478,6 +481,16 @@ func _physics_process(delta: float) -> void:
 			_do_fight(delta)
 		State.SIT:
 			_do_sit(delta)
+	if not _asked_way and detail < 2:
+		# Wer steht, sitzt oder einem eigenen Weg folgt, meldet den anderen, wie schnell er wirklich ist, und kommt auch rechnerisch nicht
+		# schneller vom Fleck. Sonst gibt die Ausweichrechnung zwei Gästen, die eng am Tisch sitzen, eine Fluchtgeschwindigkeit von 7 m/s,
+		# und draußen auf dem Gehweg bleiben alle vor einem Phantom stehen (Auftrag 69)
+		var real := Vector3(velocity.x, 0.0, velocity.z)
+		if not agent.velocity.is_equal_approx(real):
+			agent.velocity = real
+		var top := maxf(real.length(), 0.01)
+		if not is_equal_approx(agent.max_speed, top):
+			agent.max_speed = top
 	_tick_wounds(delta)   # Wunden (Blut, Verbluten) laufen auch bei weit entfernten Figuren weiter
 	# Leistung (20.12.2026): Blick, Gesten, Animation und Mimik sind reine Optik. Holt die Engine in einem Bild mehrere
 	# Physikschritte nach (unter 60 FPS), rechnet die Optik nur im ersten davon, mit der seither vergangenen Zeit. Vorher lief
@@ -549,6 +562,7 @@ func _avoid(desired: Vector3) -> Vector3:
 		return desired          # ferne Figuren rechnen kein Ausweichen (Auftrag 55, Teil B)
 	agent.max_speed = maxf(desired.length() * 1.3, 0.5)
 	agent.velocity = desired
+	_asked_way = true
 	if not has_safe:
 		return desired
 	return Vector3(safe_velocity.x, 0.0, safe_velocity.z)
@@ -1378,6 +1392,8 @@ func go_to(p: Vector3, speed := WALK_SPEED) -> void:
 ## Auftrag 63, Hupe: einem Wagen bei `from` mit Fahrtrichtung `dir` Platz machen; `half` = so weit neben seiner Mitte ist Platz genug.
 ## Wer steht oder schlendert, geht zur näheren freien Seite ("aside"), wer schon quert oder ein Ziel hat, geht schneller ("hurry"). "" = nein.
 func make_way(from: Vector3, dir: Vector3, half: float, speed: float) -> String:
+	if climber != null:
+		return ""                           # wer bei der Arbeit geführt wird, lässt sich nicht weghupen (Auftrag 69)
 	if state == State.WANDER and cross.get("phase", "") == "over":
 		cross["hurry"] = speed
 		return "hurry"
@@ -1830,8 +1846,11 @@ func _set_shadows(on: bool) -> void:
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var id := n.get_instance_id()
 		if not _shadow_orig.has(id):
-			_shadow_orig[id] = (n as MeshInstance3D).cast_shadow
-		(n as MeshInstance3D).cast_shadow = _shadow_orig[id] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_shadow_orig[id] = n.get_meta(LeuteModell.OLD)[7] if n.has_meta(LeuteModell.OLD) else (n as MeshInstance3D).cast_shadow
+		# Auftrag 68: Die realistischen Leute sagen selbst, welcher Knoten Schatten wirft (`LeuteModell.CAST`)
+		(n as MeshInstance3D).cast_shadow = n.get_meta(LeuteModell.CAST, _shadow_orig[id]) if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n.name == LeuteModell.SHADOW:
+			(n as MeshInstance3D).visible = on
 	for id in _shadow_orig.keys():
 		if not is_instance_id_valid(id):
 			_shadow_orig.erase(id)

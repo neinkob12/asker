@@ -10,6 +10,7 @@ var game: Node
 var fronts: ShopFronts = null            # Geometrie der Straße (baut WorldBuilder); null ohne die Datei
 var lights_on := 0                       # Anzahl der Eingangslichter, die gerade leuchten (Prüfskript)
 var shutters_up := 0                     # Anzahl der sichtbaren Rollgitter
+var mover: Node = null                   # Auftrag 69 (`hausleben`): bewegt Rollgitter und Auslagen, statt sie umzuschalten; `want` und `born`
 var _t := 0.0
 var _list: Array = []                    # je Front: {key, pos, kind_def, nodes: {"gate", "goods"}}
 var _todo: Array = []                    # noch zu bauende Teile [Eintrag, was]
@@ -97,6 +98,8 @@ func _parts(at: Vector3) -> void:
 		shutters_up += int(closed)
 		for what in ["gate", "goods"]:
 			var want: bool = closed == (what == "gate")
+			if mover != null:
+				want = mover.want(e, what, want)
 			if nodes.has(what):
 				if nodes[what] != null:
 					_show(nodes[what], want)
@@ -129,6 +132,8 @@ func _build_part(job: Array) -> void:
 	e["nodes"][job[1]] = node            # auch null merken: Der Laden hat so etwas nicht
 	if node != null:
 		fronts.add_child(node)
+		if mover != null:
+			mover.born(e, job[1], node)
 		if job[1] == "inner" and bool(system.call("room_ready", e["shop"])):
 			_show(node, false)
 
