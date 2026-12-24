@@ -241,10 +241,15 @@ static func find(space: PhysicsDirectSpaceState3D, feet: Vector3, dir: Vector3, 
 		var at := Vector3(edge.x, feet.y, edge.z) + way * span
 		var g := _top(space, at, top_y + 0.3, ground - B.DROP_VAULT, skip)
 		var gy := float(g[0])
+		if gy == -INF and bool(opts.get("wet", false)) and WorldDepth.over_water(at):      # übers Geländer in den Fluss (Auftrag 67)
+			at += way * 0.4                                                                # frei von der Kaikante, dann fällt er
+			out["wet"] = true
+			g[1] = Vector3.UP
+			gy = feet.y
 		if gy != INF and gy != -INF and gy < top_y - 0.25 and (g[1] as Vector3).y > 0.7:
 			var land := Vector3(at.x, gy, at.z)
 			var over := Vector3(0, top_y + 0.07, 0)
-			if fits(space, land, skip, RADIUS, tall) and _good_ground(land, feet, map) and (under_roof or not _roofed(space, land, skip)) \
+			if fits(space, land, skip, RADIUS, tall) and (out.has("wet") or _good_ground(land, feet, map)) and (under_roof or not _roofed(space, land, skip)) \
 					and _sweep(space, Vector3(feet.x, 0, feet.z) + over, Vector3(land.x, 0, land.z) + over, 0.26, 1.0, skip):
 				out["kind"] = "vault"
 				out["land"] = land

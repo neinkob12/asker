@@ -222,7 +222,12 @@ static func build_edge(world: Node) -> Node3D:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 	_add_cones(root, cone_spots)
-	_add_shore(root, body, placement.get("water", []))
+	var shore := StaticBody3D.new()                    # eigener Körper: Das Teil `water` (Auftrag 67) ersetzt Wand und Geländer
+	shore.name = "UferWand"
+	shore.collision_layer = 1
+	shore.add_to_group("shore_wall")
+	root.add_child(shore)
+	_add_shore(root, shore, placement.get("water", []))
 	world.add_child(root)
 	return root
 
@@ -268,6 +273,7 @@ static func _add_shore(root: Node3D, body: StaticBody3D, water: Array) -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "Gelaender"
+	mi.add_to_group("shore_rail")
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.2, 0.23, 0.26)

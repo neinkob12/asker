@@ -312,14 +312,14 @@ func player_speed() -> float:
 	return Vector2(v.x, v.z).length()
 
 
-## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller, "ride" in Bahn oder Bus.
+## Worin der Spieler sitzt: "" zu Fuß, "car" im Auto, "bike" auf Rad oder Roller, "ride" in Bahn oder Bus, "swim" im Fluss.
 func player_mode() -> String:
 	if current_vehicle != null:
 		return "car"
 	if riding != null and riding.mounted != null:
 		return "bike"
 	if player != null and player.ride != null:
-		return "ride"                        # Auftrag 56: an Bord von Bahn oder Bus
+		return String(player.ride.get("mode")) if "mode" in player.ride else "ride"      # an Bord von Bahn oder Bus; „swim“ im Fluss (Auftrag 67)
 	return ""
 
 

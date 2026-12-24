@@ -143,7 +143,7 @@ func look() -> Dictionary:
 	var v := Vector3(player.velocity.x, 0, player.velocity.z)
 	if v.length() > 2.0 and v.normalized().dot(fwd) > 0.5:
 		fwd = v.normalized()
-	var opts := {"skip": [player.get_rid()], "speed": maxf(v.dot(fwd), 0.0), "map": _map(), "vault_only": one}
+	var opts := {"skip": [player.get_rid()], "speed": maxf(v.dot(fwd), 0.0), "map": _map(), "vault_only": one, "wet": true}      # nur der Spieler klettert übers Geländer in den Rhein (Auftrag 67)
 	if not player.is_on_floor():
 		opts["air"] = true
 		opts["ground"] = _air_from
@@ -396,7 +396,7 @@ func _finish() -> void:
 	if not over and wish.length() > 0.3:
 		player.velocity = (player.global_basis * Vector3(wish.x, 0, wish.y)).normalized() * 2.2
 	var land: Vector3 = p.plan["land"]
-	if player.global_position.y - land.y > 0.12:
+	if player.global_position.y - land.y > 0.12 or p.plan.has("wet"):
 		player.velocity.y = -1.5                        # der Rest ist ein normaler Fall, die Landung kommt mit dem Boden
 		_fall_from = float(p.plan["height"])
 	elif over:
