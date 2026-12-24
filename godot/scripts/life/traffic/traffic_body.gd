@@ -222,6 +222,14 @@ func _build_car() -> void:
 		add_child(HailBrand.sign_node(veh.hail, veh.model))
 
 
+## Türen dieses Autos (Auftrag 67); null bei Bus, Zweirad und Löschwagen oder wenn es zu weit weg ist.
+func panel_rig() -> PanelRig:
+	if _near == null or transit != null or lod != 0:
+		return null
+	var mi := _near.get_child(0) as MeshInstance3D
+	return PanelRig.for_body(mi, veh.model, HailBrand.material(veh.hail, veh.model) if veh.hail != "" else paint_material(veh.paint))
+
+
 func _build_signals() -> void:
 	var hl := veh.hl
 	var hw := veh.hw

@@ -13,6 +13,9 @@ const PARTS := {
 	"cloth": {"file": "res://scripts/details/cloth.gd", "level": 2},
 	"river": {"file": "res://scripts/details/river_life.gd", "level": 3},
 	"marks": {"file": "res://scripts/details/car_marks.gd", "level": 3},
+	"tires": {"file": "res://scripts/details/tires.gd", "level": 3},
+	"panels": {"file": "res://scripts/details/car_panels.gd", "level": 3},
+	"bikefire": {"file": "res://scripts/details/bike_fire.gd", "level": 3},
 	"water": {"file": "res://scripts/details/water/river_water.gd", "level": 3},
 	"puddles": {"file": "res://scripts/details/water/puddles.gd", "level": 3},
 }

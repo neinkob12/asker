@@ -106,6 +106,11 @@ var _brake_in := 0.0
 var wheel_views: Array[CarWheel] = []        # die Räder im Bild
 var _wheel_rate: Array[float] = [0.0, 0.0, 0.0, 0.0]     # Drehtempo je Rad (rad/s, positiv = vorwärts)
 var _wheel_ground: Array[float] = [1.0, 1.0, 1.0, 1.0]   # geglättete Haftung je Rad (Prüfzahlen)
+var wheel_slip: Array[float] = [0.0, 0.0, 0.0, 0.0]      # so stark radiert der Reifen (0..1): Spur, Rauch, Quietschen (Auftrag 67, `details/car_marks.gd`)
+var _sag := Vector3.ZERO             # Neigung des Aufbaus über platten Reifen (`CarSag`)
+var _sag_goal := Vector3.ZERO
+var _flat_pace := 1.0                # platte Reifen drücken die Höchstgeschwindigkeit
+var _decel := 0.0                    # geglättete Verzögerung (m/s²)
 
 # --- Unfallfolgen (Auftrag 55) ---
 var wheel_flat: Array[bool] = [false, false, false, false]
@@ -174,6 +179,7 @@ func setup(model: String, paint: Color) -> void:
 	var mi := MeshInstance3D.new()
 	var body_mesh := info["body"] as ArrayMesh
 	car_damage = CarDamage.new()
+	car_damage.cut = PanelCut.of(model_name)
 	car_damage.setup(body_mesh, paint, aabb)       # eigene Kopie je Auto: Lackfarbe und Beulen gehören nur diesem Fahrzeug
 	mi.mesh = car_damage.mesh
 	add_child(mi)
@@ -556,7 +562,7 @@ func _steer_limit(speed: float) -> float:
 func _engine(v: float, reverse := false) -> float:
 	if wrecked:
 		return 0.0
-	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / top_speed, 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
+	var base: float = mass * ACCEL * (1.0 - pow(clampf(maxf(v, 0.0) / (top_speed * _flat_pace), 0.0, 1.0), 2.0)) * spec["power"] / 6500.0 * power_factor()
 	if not PhysicsBalance.GEARBOX_ENABLED:
 		return base
 	if reverse:
@@ -670,6 +676,7 @@ func _update_wheels(delta: float, live: bool) -> void:
 	abs_active = false
 	skidding = false
 	var full_brake := mass * PhysicsBalance.BRAKE_K
+	_decel = lerpf(_decel, -a_long * sgn, clampf(delta * 12.0, 0.0, 1.0))
 	for i in wheels.size():
 		var w := wheels[i]
 		var rear: bool = not wheel_specs[i]["steer"]
@@ -706,10 +713,33 @@ func _update_wheels(delta: float, live: bool) -> void:
 		var pressed := maxf(PhysicsBalance.SUSP_REST - (_attach[i] - w.position.y), 0.0) if w.is_in_contact() else 0.0
 		wheel_views[i].position = w.position + Vector3(0, pressed * w.wheel_radius / (PhysicsBalance.SUSP_REST + w.wheel_radius), 0)
 		_wheel_rate[i] = WHEEL_SIGN * w.get_rpm() * TAU / 60.0
+		_rub(i, live, rear, w.is_in_contact(), speed_u, slip_r if rear else slip_f)
 		w.wheel_friction_slip = clampf(PhysicsBalance.GRIP_BASE * g, 0.35, 4.6)
 		w.brake = br
 		if slip_f > PhysicsBalance.SLIP_FULL * 0.9 or slip_r > PhysicsBalance.SLIP_FULL * 0.9:
 			skidding = true
+
+
+## Radiert der Reifen (Auftrag 67)? Aus Schräglauf, Vollbremsung, Handbremse und durchdrehenden Antriebsrädern beim Anfahren. Ein blockiertes
+## Rad steht im Bild, ein durchdrehendes läuft schneller; auf die Fahrt wirkt das nicht.
+func _rub(i: int, live: bool, rear: bool, ground: bool, speed_u: float, slip: float) -> void:
+	var r := 0.0
+	if ground:
+		r = smoothstep(PhysicsBalance.RUB_SLIP.x, PhysicsBalance.RUB_SLIP.y, slip) * smoothstep(3.0, 7.0, speed_u)
+		if live and _brake_in > 0.5 and speed_u > 1.5:
+			r = maxf(r, smoothstep(PhysicsBalance.RUB_DECEL.x, PhysicsBalance.RUB_DECEL.y, _decel) * (0.78 if has_abs else 1.0) * (0.8 if rear else 1.0))
+		if live and rear and handbrake_on:
+			var held := smoothstep(1.0, 3.0, speed_u)
+			r = maxf(r, held)
+			_wheel_rate[i] *= 1.0 - held
+		if live and rear and _brake_in < 0.1 and absf(engine_force) > 1.0:
+			var push := absf(engine_force) / mass
+			var spin := smoothstep(PhysicsBalance.RUB_PUSH.x, PhysicsBalance.RUB_PUSH.y, push) * (1.0 - smoothstep(PhysicsBalance.RUB_LAUNCH.x, PhysicsBalance.RUB_LAUNCH.y, speed_u))
+			if handbrake_on:                       # Gas und Handbremse im Stand: durchdrehen
+				spin = maxf(spin, 1.0 - smoothstep(1.0, 3.0, speed_u))
+			r = maxf(r, spin)
+			_wheel_rate[i] += spin * PhysicsBalance.RUB_SPIN_RATE * (1.0 if engine_force < 0.0 else -1.0)
+	wheel_slip[i] = r
 
 
 ## Rollwiderstand, Luftwiderstand, Schubbremse und Stabilisator.
@@ -731,6 +761,17 @@ func _apply_forces(_delta: float, throttle: float) -> void:
 			var t := -(roll_angle * PhysicsBalance.ANTI_ROLL_K + rate * PhysicsBalance.ANTI_ROLL_DAMP)
 			t = clampf(t, -PhysicsBalance.ANTI_ROLL_MAX, PhysicsBalance.ANTI_ROLL_MAX) * mass * fade
 			apply_torque(axis * t)
+
+
+## Rad `idx` ist platt, ohne Knall (`CarFx.burst_tire` ruft das mit): weiche Feder, breitgedrückter Reifen, und die Ecke sackt ab (Auftrag 67).
+func set_flat(idx: int) -> void:
+	if wheel_flat[idx]:
+		return
+	wheel_flat[idx] = true
+	wheel_views[idx].squash(PhysicsBalance.TIRE_FLAT_SQUASH, PhysicsBalance.TIRE_FLAT_WIDE)
+	wheels[idx].suspension_stiffness *= 0.78
+	_flat_pace = pow(PhysicsBalance.TIRE_FLAT_PACE, wheel_flat.count(true))
+	_sag_goal = CarSag.tilt(wheel_specs, range(wheels.size()).filter(func(i: int) -> bool: return wheel_flat[i]))
 
 
 ## Platter Vorderreifen zieht das Auto zur Seite (rad, Lenkversatz).
@@ -762,9 +803,15 @@ func _update_body_motion(delta: float) -> void:
 	_vis_v += ((target - _vis) * w * w - _vis_v * 2.0 * 0.62 * w) * delta
 	_vis += _vis_v * delta
 	_vis = _vis.clamp(Vector3(-mx, -0.09, -mx), Vector3(mx, 0.09, mx))
+	if _sag != _sag_goal:
+		_sag = _sag.lerp(_sag_goal, clampf(delta * 3.0, 0.0, 1.0))
+		if _sag.distance_squared_to(_sag_goal) < 0.0000001:
+			_sag = _sag_goal
 	var pivot := Vector3(0, 0.45, 0)
 	var rot := Basis.from_euler(Vector3(_vis.x, 0.0, _vis.z))
 	body_mi.transform = Transform3D(rot, pivot - rot * pivot + Vector3(0, _vis.y, 0))
+	if _sag != Vector3.ZERO:
+		body_mi.transform = body_mi.transform * CarSag.pose(_sag)
 
 
 ## Etwas rumpelt unter dem Wagen durch: Der Aufbau federt kurz (m/s Heben, rad/s Nicken und Wanken). Nur Bild, die Fahrt bleibt ruhig.
@@ -899,7 +946,7 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 	dir.y *= 0.3
 	car_damage.dent(local_point, dir, amount, false)        # das Mesh baut `set_bend` gleich danach (einmal je Unfall)
 	car_damage.set_bend(smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_front), smoothstep(Balance.CAR_HOOD_FROM, 100.0, damage_rear), local_point.x)
-	body_mi.mesh = car_damage.mesh
+	show_body()
 	shake = clampf(shake + amount * Balance.CAR_SHAKE_PER_DAMAGE, 0.0, 1.0)
 	var vol := clampf(-12.0 + amount * 0.2, -12.0, 4.0)
 	if driven:
@@ -910,6 +957,14 @@ func apply_damage(amount: float, local_point: Vector3) -> void:
 	damaged.emit(amount, damage)
 	if damage >= PhysicsBalance.WRECK_DAMAGE and not wrecked:
 		_become_wreck()
+
+
+## Nach jeder Änderung an `car_damage`: das neue Netz zeigen, auch das der losen Teile (`PanelRig`).
+func show_body() -> void:
+	body_mi.mesh = car_damage.mesh
+	var rig := PanelRig.of(self, false)
+	if rig != null:
+		rig.take_meshes()
 
 
 ## Folgen eines harten Aufpralls: Überschlag bei Seitenstoß, Scheiben, Teile, Reifen, Fahrer (alles mit Schalter).
@@ -957,7 +1012,7 @@ func repair() -> void:
 	pull = 0.0
 	car_damage.reset()
 	car_damage.set_glass_state(0)
-	body_mi.mesh = car_damage.mesh
+	show_body()
 	if smoke != null:
 		smoke.emitting = false
 	wrecked = false
@@ -965,6 +1020,9 @@ func repair() -> void:
 	has_exploded = false
 	glass_level = 0
 	lost_parts.clear()
+	var rig := PanelRig.of(self, false)
+	if rig != null:
+		rig.free()
 	_fire_t = 0.0
 	_burn_t = 0.0
 	_doused = false
@@ -979,6 +1037,8 @@ func repair() -> void:
 		wreck.undo(self)
 	wreck = null
 	burn = null
+	_sag_goal = Vector3.ZERO
+	_flat_pace = 1.0
 	for i in wheels.size():
 		if wheel_flat[i]:
 			wheel_flat[i] = false

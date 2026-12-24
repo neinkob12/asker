@@ -21,7 +21,7 @@ import wave
 import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio")
-LOOPS = {"roll", "ambience_day", "ambience_night", "engine", "alarm"}
+LOOPS = {"roll", "rim_loop", "ambience_day", "ambience_night", "engine", "alarm"}
 PEAK_MAX = -0.3
 DC_MAX = 0.01
 EDGE_MAX = -40.0

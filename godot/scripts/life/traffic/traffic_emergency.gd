@@ -53,6 +53,7 @@ var _light: OmniLight3D
 var _door: MeshInstance3D                 # Schiebetür (nur Mannschaftswagen)
 var _opening: MeshInstance3D
 var _door_t := 0.0                        # 0 zu .. 1 offen
+var coat: Array[Node3D] = []              # Streifen und Aufschrift auf den Türen: gehen mit ihnen auf (`PanelRig`, Auftrag 67)
 var _t := 0.0
 var _siren_on := false
 var _bar_pos := Vector3.ZERO
@@ -257,9 +258,12 @@ func setup(v: TrafficVeh) -> void:
 		st.material_override = _stripe_cache[key]
 		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(st)
+		coat.append(st)
 	var flank: float = float(roof["side_x"]) if float(roof["side_x"]) > 0.3 else v.hw
+	var label_z := LABEL_Z
 	if not LABEL_HEIGHT.has(v.model):
-		flank = CarModels.flank(v.model, [Vector2(LABEL_Z, stripe_y)] as Array[Vector2])[0]
+		label_z = PanelCut.door_mid(v.model, LABEL_Z)      # mitten auf der Vordertür, nicht über der Fuge (Auftrag 67)
+		flank = CarModels.flank(v.model, [Vector2(label_z, stripe_y)] as Array[Vector2])[0]
 	for side in [-1.0, 1.0]:
 		var label := Label3D.new()
 		label.text = String(LABELS.get(v.kind, ""))
@@ -269,9 +273,10 @@ func setup(v: TrafficVeh) -> void:
 		label.outline_size = 0
 		label.shaded = false
 		label.double_sided = false
-		label.position = Vector3(side * (flank + 0.03), float(LABEL_HEIGHT.get(v.model, stripe_y)), float(LABEL_Z_BY_MODEL.get(v.model, 0.0 if LABEL_HEIGHT.has(v.model) else LABEL_Z)))
+		label.position = Vector3(side * (flank + 0.03), float(LABEL_HEIGHT.get(v.model, stripe_y)), float(LABEL_Z_BY_MODEL.get(v.model, 0.0 if LABEL_HEIGHT.has(v.model) else label_z)))
 		label.rotation.y = PI * 0.5 if side > 0.0 else -PI * 0.5
 		add_child(label)
+		coat.append(label)
 	if v.model == "mannschaftswagen":            # Schrift auch am Heck
 		var back := Label3D.new()
 		back.text = String(LABELS.get(v.kind, ""))
