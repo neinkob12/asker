@@ -2,7 +2,7 @@ extends SceneTree
 ## Baut `assets/characters/people/hit_hulls.bin`: je Teil (Körper, Jacke, Hose, Haare …) und Körpergruppe die Ausdehnung in 26 Richtungen, im
 ## Raum des Knochens. Nach jeder Änderung an `parts.bin` neu:  godot --headless --path godot --script tools/build_hit_hulls.gd
 
-const TIGHT := 0.0025           # Hüllen der realistischen Leute, m
+const TIGHT := 0.0018           # Hüllen der realistischen Leute, m
 const MIN_WEIGHT := 0.35        # so viel eines Netzpunkts muss an der Gruppe hängen
 const MIN_TORSO := 0.45         # realistische Leute, Rumpf: sonst zieht der Ärmel die Brust in die Achsel
 

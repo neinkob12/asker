@@ -11,6 +11,8 @@ import os
 import bpy
 import meshoptimizer as mo
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from scipy.spatial import cKDTree
@@ -329,6 +331,15 @@ def build(key, person, bp, out):
                 if not hid[k]:
                     h = tr.ray_cast(Vector(p - n[k] * 0.002), Vector(n[k]), 0.05)
                     hid[k] = h[0] is not None
+        # Gürtelschlaufen und Knöpfe, die durch den Pullover stachen: kleine sichtbare Inseln mitten im Verdeckten gelten auch als verdeckt
+        if i + 1 < len(coats):
+            e = np.concatenate([c["t"][:, [0, 1]], c["t"][:, [1, 2]]])
+            edge = np.zeros(len(hid), bool)
+            edge[e[hid[e].any(1)]] = True
+            e = e[~hid[e].any(1)]
+            part = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(hid),) * 2), directed=False)[1]
+            size = np.bincount(part)
+            hid |= (size[part] < max(size) * 0.12) & (np.bincount(part, weights=edge)[part] > 0)
         # am Rand der Verdeckung zwei Reihen stehen lassen
         for _ in range(3):
             show = ~hid

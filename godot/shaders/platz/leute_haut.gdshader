@@ -31,7 +31,7 @@ void fragment() {
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.55;
 	float glanz = 0.47 + 0.10 * korn - 0.06 * smoothstep(0.30, 0.55, grey(t.rgb));
-	ROUGHNESS = mix(glanz, 0.22, wet);
+	ROUGHNESS = mix(glanz, 0.34, wet);
 	SPECULAR = 0.42 * mix(0.35, 1.0, ao);
 	SSS_STRENGTH = licht_tief;
 	AO = mix(0.35, 1.0, ao);

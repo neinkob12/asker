@@ -13,6 +13,8 @@ const VIEWS := {           # Kamera relativ zur Mitte: Ort, Ziel, Öffnung
 	"hinten": [Vector3(-0.5, 1.75, -1.4), Vector3(0, 1.55, 0), 26.0],
 	"rueck": [Vector3(0, 1.25, -5.0), Vector3(0, 0.93, 0), 26.0],
 	"oben": [Vector3(0.35, 1.55, 2.0), Vector3(0, 1.25, 0), 30.0],
+	"huefte": [Vector3(1.0, 1.0, 1.0), Vector3(0, 0.98, 0), 30.0],
+	"huefte2": [Vector3(-1.0, 1.0, 1.0), Vector3(0, 0.98, 0), 30.0],
 	"hand": [Vector3(0.75, 1.0, 0.9), Vector3(0.28, 0.85, 0.02), 24.0],
 	"fuss": [Vector3(0.5, 0.6, 1.5), Vector3(0, 0.12, 0.05), 28.0],
 	"handy": [Vector3(-0.75, 1.65, 0.55), Vector3(0.0, 1.22, 0.22), 40.0],
@@ -103,7 +105,7 @@ func _initialize() -> void:
 			(people[i].find_child("Skeleton3D", true, false) as Skeleton3D).advance(0.0)
 		for v in String(o["blick"]).split(","):
 			var c: Array = VIEWS[v]
-			var single: bool = v in ["gesicht", "nah", "dreiviertel", "seite", "hinten", "hand", "oben", "fuss", "gang", "handy", "handyvorn"]
+			var single: bool = v in ["gesicht", "nah", "dreiviertel", "seite", "hinten", "hand", "oben", "fuss", "gang", "handy", "handyvorn", "huefte", "huefte2"]
 			for i in (people.size() if single else 1):
 				var x := Vector3(people[i].position.x if single else 0.0, 0, 0)
 				var k := people[i].scale.y if single else 1.0
@@ -116,7 +118,7 @@ func _initialize() -> void:
 				var name := v + ("_%s" % who[i] if single else "") + ("_%02d" % f if frames > 1 else "")
 				root.get_viewport().get_texture().get_image().save_png(out.path_join(name + ".png"))
 				print("Bild ", name)
-	quit()
+	OS.kill(OS.get_process_id())            # `quit()` bleibt mit dem Software-Treiber beim Aufräumen hängen
 
 
 func _light(kind: String) -> void:
