@@ -59,3 +59,33 @@ python3 tools/platz/import_settings.py             # danach --import
 Ohne Stadt, in Sekunden: `tools/platz/shot_natur.gd` (Bäume), `shot_auto.gd` (`--modell=`, `--rad=`, `--bahn=1`). In der Stadt: `mess_natur.gd -- --ordner=…`.
 Prüfung: `tools/platz/check_natur.gd`. **Mit `xvfb-run` und Vulkan laufen lassen:** ohne Renderer ändern sich keine Netze, dann sagt sie über die
 groben Räder nichts.
+
+## Zahlen
+
+Gemessen mit `mess_natur.gd` (Software-Renderer, 960x540, Stufe hoch, Endstand; `bahn` noch mit den alten Baumschatten). Die Zahlen schwanken
+zwischen zwei Läufen, weil Leute und Verkehr dazukommen. Es ist **keine Bildrate** gemessen.
+
+| Blick | Dreiecke aus | Dreiecke an | Aufrufe aus | Aufrufe an |
+| --- | --- | --- | --- | --- |
+| platz | 1,07 Mio. | 2,70 Mio. | 1844 | 2092 |
+| sueden | 1,15 Mio. | 1,92 Mio. | 1526 | 1791 |
+| autos | 0,88 Mio. | 1,44 Mio. | 1275 | 1534 |
+| raeder | 0,81 Mio. | 1,41 Mio. | 1403 | 1597 |
+| bahn | 1,06 Mio. | 1,13 Mio. | 1642 | 1810 |
+
+- Mitten unter den Platanen (`platz`) kommen 1,6 Mio. Dreiecke dazu, das ist **mehr als das Viertel** (1,25 Mio.) des Platz-Budgets.
+- Texturen: rund 99 MB, aus der Größe der importierten Dateien gerechnet. Die Anzeige des Renderers bleibt mit und ohne Teil gleich, sie taugt
+  hier nicht zum Vergleich. Neue Dateien im Repo: 62 MB.
+
+## Ehrlich: was noch nach Spiel aussieht
+
+- **Autos:** Im Stadtbild ist der Abstand zum alten Stand klein. Nah gewinnen Felgen, Leuchten und Innenraum; helle Lacke wirken flach, denn
+  die Umgebung spiegelt sich nur gerechnet, nicht wirklich.
+- Rinde der Stämme aus der Nähe: gutes Muster, aber glatter Umriss. Laub wirkt in der Mittagssonne eher satt grün.
+- Bahn und Bus haben nur neue Oberflächen, das Netz ist das alte. Fahrende Autos haben neuen Lack, aber das alte Netz. Fahrbare Räder sind die alten.
+- Bäume außerhalb des Kreises sind die alten; am Rand stehen beide Sorten nebeneinander.
+
+## Nicht geprüft
+
+Bildrate, Bewegung im laufenden Spiel (Wind, Übergänge der Stufen, Wechsel der Räder beim Gehen), Nacht und Regen im Stadtbild, Kosten der Stufe
+„mittel“ und das Zusammenspiel mit dem neuen Licht aus Session A.
