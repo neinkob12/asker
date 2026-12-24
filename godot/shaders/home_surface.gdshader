@@ -1,116 +1,145 @@
-// Flächen der eigenen Wohnung und der Hofmauer in lokalen Metern des Netzes (das Haus steht schräg zu den Weltachsen, die Muster aus
-// room_surface.gdshader liefen sonst schräg durch die Räume). Ein Netz für alles: UV.x trägt das Muster, COLOR die Hauptfarbe,
-// UV2 = (zweite Helligkeit, Maß). Muster: 0 Putz, 1 Schachbrett, 2 Laminat, 3 Wandfliesen bis zur Höhe UV2.y, darüber Putz,
-// 4 Steinboden im Treppenhaus, 5 Wand mit Ölsockel bis UV2.y, 6 Hofpflaster, 7 Beton,
-// 8 Terrazzo.
+// Wände, Böden und Decken der eigenen Wohnung und des Treppenhauses (HomeShell), in lokalen Metern des Hauses: Das Haus steht schräg zu den
+// Weltachsen, darum wird mit der Lage der Ecke gerechnet. Ein Netz für alles: UV.x trägt das Muster, COLOR die Hauptfarbe, UV2.y die Höhe der Fliesen.
+// Muster: 0 Putz, 1 Schachbrett (Kunststoffplatten, übereck), 2 Dielen, 3 Wandfliesen bis UV2.y, darüber Putz, 4 Kunststein (Terrazzo).
+// UV2.x = Spuren (0 bis 1): abgelaufen, Kratzer, Wischer. Benutzt, aber geputzt.
 shader_type spatial;
 render_mode cull_back;
 
-#include "common.gdshaderinc"
+#include "shop_model.gdshaderinc"
 
-uniform float wetness = 0.0;
+uniform sampler2DArray oberflaechen : source_color, filter_linear_mipmap_anisotropic, repeat_enable;     // wie shop_model, Mittel 0,5
+uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray putz : source_color, filter_linear_mipmap_anisotropic, repeat_enable;             // assets/materials/farbe.jpg, Mittel 0,35
+uniform sampler2DArray putz_relief : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 v_pos;
 varying vec3 v_n;
-
-vec3 lin(vec3 c) {
-	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
-}
 
 void vertex() {
 	v_pos = VERTEX;
 	v_n = NORMAL;
 }
 
-void fragment() {
-	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)) + vec3(0.0, 0.0, 1e-12));
-	NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
-	int pattern = int(UV.x + 0.5);
-	bool flat_ = abs(v_n.y) > 0.7;
-	vec2 p = flat_ ? v_pos.xz : vec2(abs(v_n.x) > abs(v_n.z) ? v_pos.z : v_pos.x, v_pos.y);
-	float px = max(length(dFdx(p)), length(dFdy(p)));
-	float fine = 1.0 - smoothstep(0.006, 0.04, px);
-	vec3 col = lin(COLOR.rgb);
-	float rough = 0.9;
-	float n = vnoise(p * 1.7 + 5.0);
-	col *= 0.95 + 0.08 * n;
+float wurf(vec2 c) {
+	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
 
-	if (pattern == 1 && flat_) {
-		// Schachbrett, 24 cm, übereck verlegt, abgetreten
-		vec2 g = vec2(p.x + p.y, p.y - p.x) * 0.70711 / 0.24;
-		vec2 cell = floor(g);
-		vec2 e = min(fract(g), 1.0 - fract(g)) * 0.24;
-		float chk = mod(cell.x + cell.y, 2.0);
-		vec3 dark = vec3(0.014, 0.014, 0.017);
-		vec3 light = vec3(0.68, 0.66, 0.6);
-		col = mix(light, dark, chk) * (0.86 + 0.2 * hash21(cell + 2.0));
-		col = mix(col, vec3(0.16, 0.15, 0.13), (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine);
-		col = mix(col, vec3(0.2, 0.18, 0.15), 0.18 * smoothstep(0.55, 0.9, vnoise(p * 4.0)));
-		rough = 0.42;
-	} else if (pattern == 2 && flat_) {
-		float row = floor(p.y / 0.17);
-		float ax = p.x + hash11(row * 1.7) * 1.25;
-		float plank = hash21(vec2(floor(ax / 1.25), row));
-		float grain = mix(0.5, vnoise(vec2(ax * 2.0, p.y * 40.0 + plank * 9.0)), fine);
-		col *= (0.78 + 0.3 * plank) * (0.88 + 0.24 * grain);
-		vec2 e = vec2(min(fract(ax / 1.25), 1.0 - fract(ax / 1.25)) * 1.25, min(fract(p.y / 0.17), 1.0 - fract(p.y / 0.17)) * 0.17);
-		col *= 1.0 - 0.6 * (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine;
-		rough = 0.55;
-	} else if (pattern == 3) {
-		if (p.y < UV2.y || flat_) {
-			vec2 g = p / 0.2;
-			vec2 e = min(fract(g), 1.0 - fract(g)) * 0.2;
-			col = lin(COLOR.rgb) * (0.94 + 0.07 * hash21(floor(g)));
-			col = mix(col, vec3(0.26, 0.255, 0.24), (1.0 - smoothstep(0.002, 0.002 + max(px, 0.003), min(e.x, e.y))) * fine);
-			rough = 0.25;
+// Fuge: 1 auf der Platte, 0 in der Fuge. `n` bekommt die Fase und eine kaum sichtbare Schieflage jeder Platte.
+float platte(vec2 p, float m, float breit, float px, float nah, inout vec2 n, out vec2 z) {
+	vec2 q = p / m;
+	z = floor(q);
+	vec2 fr = fract(q);
+	vec2 d2 = min(fr, 1.0 - fr) * m;
+	float d = min(d2.x, d2.y);
+	float fase = (1.0 - smoothstep(breit, breit + 0.004, d)) * nah;
+	n += (d2.x < d2.y ? vec2(fr.x < 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, fr.y < 0.5 ? -1.0 : 1.0)) * fase * 0.5;
+	n += (vec2(wurf(z + 1.7), wurf(z + 3.1)) - 0.5) * 0.022;
+	float auf = smoothstep(breit * 0.7, breit * 1.3 + px, d);
+	return mix(auf, 1.0 - 4.0 * breit / m, clamp(px / (m * 0.25), 0.0, 1.0));
+}
+
+void fragment() {
+	vec3 an = abs(v_n);
+	bool liegt = an.y > 0.7;
+	vec3 u_achse = liegt ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-v_n.z, 0.0, v_n.x));      // auch auf der Schräge laufen die Muster gerade
+	vec3 v_achse = liegt ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+	vec2 p = vec2(dot(v_pos, u_achse), dot(v_pos, v_achse));
+	float px = max(length(dFdx(p)), length(dFdy(p)));
+	float nah = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z);
+	int muster = int(UV.x + 0.5);
+	float viel = UV2.x;
+	vec3 farbe = aus_srgb(COLOR.rgb);
+	vec3 c = farbe;
+	float r = 0.85;
+	vec2 n = vec2(0.0);
+	vec3 s = texture(spuren_bild, p / 1.1).rgb;
+	float gross = texture(spuren_bild, p / 3.7 + 0.31).b;
+
+	if (muster == 3 && !liegt && p.y > UV2.y) {
+		muster = 0;
+	}
+	if (muster == 1 && liegt) {
+		vec2 q = vec2(p.x + p.y, p.y - p.x) * 0.70711;
+		vec2 z;
+		vec2 nn = vec2(0.0);
+		float auf = platte(q, 0.24, 0.0009, px, nah, nn, z);
+		float dunkel = mod(z.x + z.y, 2.0);
+		float w = wurf(z + 2.0);
+		// jede Platte zeigt ein anderes Stück der Marmorierung
+		vec2 uv = q * 1.6 + vec2(wurf(z + 5.0), wurf(z + 9.0)) * 4.0;
+		vec3 ader = textureGrad(oberflaechen, vec3(uv, 4.0), dFdx(q) * 1.6, dFdy(q) * 1.6).rgb / MITTEL;
+		c = mix(vec3(0.70, 0.68, 0.61), vec3(0.020, 0.020, 0.023), dunkel) * mix(vec3(1.0), ader, dunkel > 0.5 ? 0.9 : 0.55) * (0.92 + 0.12 * w);
+		c = mix(vec3(0.10, 0.095, 0.085), c, auf);
+		n += vec2(nn.x - nn.y, nn.x + nn.y) * 0.70711 * 0.5;
+		r = mix(0.9, 0.30 + 0.06 * w, auf);
+		c *= mix(1.0, 0.90, viel * smoothstep(0.45, 0.0, gross));
+	} else if (muster == 2 && liegt) {
+		// Dielen des Altbaus: 12 cm breit, bis 2,6 m lang, rotbraun gestrichen, in der Mitte heller gelaufen
+		float zeile = floor(p.y / 0.118);
+		float laenge = 2.6;
+		float x = p.x + wurf(vec2(zeile, 2.0)) * laenge;
+		float brett = floor(x / laenge);
+		float w = wurf(vec2(zeile, brett));
+		vec2 fr = vec2(fract(x / laenge) * laenge, fract(p.y / 0.118) * 0.118);
+		vec2 d2 = min(fr, vec2(laenge, 0.118) - fr);
+		float d = min(d2.x, d2.y);
+		vec2 uv = vec2(x * 0.75 + w * 3.7, p.y * 0.75 + w * 9.1);
+		vec2 gx = dFdx(p) * 0.75;
+		vec2 gy = dFdy(p) * 0.75;
+		vec3 t = textureGrad(oberflaechen, vec3(uv, 9.0), gx, gy).rgb / MITTEL;
+		vec3 re = textureGrad(relief, vec3(uv, 9.0), gx, gy).rgb;
+		c = farbe * mix(vec3(1.0), t, 0.75) * (0.82 + 0.34 * w);
+		float spalt = 1.0 - smoothstep(0.0010, 0.0026 + px, d) * (1.0 - clamp(px * 8.0, 0.0, 0.35));
+		c *= 1.0 - 0.80 * spalt;
+		n += (re.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.5 * nah;
+		n.y += (fr.y / 0.118 - 0.5) * 0.05 + (w - 0.5) * 0.02;                    // die Bretter sind ein wenig rund getreten
+		float kante = (1.0 - smoothstep(0.002, 0.008, d)) * nah;
+		n.y += (fr.y < 0.059 ? -1.0 : 1.0) * kante * 0.35;
+		// zwei Nägel je Balken (62 cm)
+		vec2 nagel = vec2(mod(p.x, 0.62) - 0.31, min(abs(fr.y - 0.025), abs(fr.y - 0.093)));
+		float kopf = (1.0 - smoothstep(0.0026, 0.0042 + px * 0.5, length(nagel))) * nah;
+		c = mix(c, vec3(0.05, 0.04, 0.035), kopf * 0.75);
+		r = mix(0.46 + 0.16 * (re.b - 0.5), 0.95, spalt);
+		float gelaufen = smoothstep(0.35, 0.9, gross) * viel;
+		c = mix(c, c * 1.18 + vec3(0.016, 0.012, 0.009), gelaufen * 0.6);
+		r = mix(r, 0.62, gelaufen * 0.6);
+	} else if (muster == 3) {
+		vec2 z;
+		float auf = platte(p, liegt ? 0.2 : 0.15, 0.0013, px, nah, n, z);
+		c = farbe * (0.95 + 0.07 * wurf(z)) * mix(vec3(1.0), texture(oberflaechen, vec3(p * 1.1, 0.0)).rgb / MITTEL, 0.6);
+		c = mix(vec3(0.36, 0.35, 0.33), c, auf);
+		r = mix(0.92, liegt ? 0.34 : 0.14, auf);
+	} else if (muster == 4) {
+		c = farbe * texture(oberflaechen, vec3(p * 0.9, 5.0)).rgb / MITTEL;
+		r = 0.36;
+		if (liegt) {
+			c = mix(c, c * 0.84, smoothstep(0.5, 1.0, gross) * viel);
 		}
-	} else if (pattern == 4 && flat_) {
-		vec2 g = p / 0.3;
-		vec2 cell = floor(g);
-		vec2 e = min(fract(g), 1.0 - fract(g)) * 0.3;
-		float speck = step(0.78, hash21(floor(p * 90.0))) * fine;
-		col *= 0.86 + 0.2 * hash21(cell) + 0.25 * speck;
-		col *= 1.0 - 0.45 * (1.0 - smoothstep(0.003, 0.003 + max(px, 0.003), min(e.x, e.y))) * fine;
-		rough = 0.5;
-	} else if (pattern == 8) {
-		// Terrazzo: kleine Steine in drei Tönen
-		vec2 g = p * 85.0;
-		vec2 c = floor(g);
-		float r = hash21(c);
-		float korn = 1.0 - smoothstep(0.25, 0.48, length(fract(g) - 0.5 + (vec2(hash21(c + 3.0), hash21(c + 7.0)) - 0.5) * 0.4));
-		vec3 st = r < 0.4 ? vec3(0.62, 0.58, 0.5) : (r < 0.7 ? vec3(0.16, 0.14, 0.12) : vec3(0.36, 0.2, 0.14));
-		col = mix(col * 0.8, mix(col * 0.8, st, 0.75), korn * step(0.25, hash21(c + 11.0)) * (1.0 - smoothstep(0.004, 0.012, px)));
-		rough = 0.35;
-	} else if (pattern == 5 && !flat_) {
-		if (p.y < UV2.y) {
-			col = lin(COLOR.rgb) * vec3(0.33, 0.4, 0.34) * (0.92 + 0.1 * n);
-			rough = 0.4;
-		}
-		col = mix(col, vec3(0.05), (1.0 - smoothstep(0.012, 0.012 + max(px, 0.004), abs(p.y - UV2.y))) * 0.8);
-	} else if (pattern == 6 && flat_) {
-		vec2 q = vec2(p.x / 0.2, p.y / 0.1);
-		q.x += 0.5 * mod(floor(q.y), 2.0);
-		vec2 f = fract(q);
-		vec2 e = min(f, 1.0 - f) * vec2(0.2, 0.1);
-		float seen = 1.0 - smoothstep(0.012, 0.06, px);
-		col *= mix(1.0, 0.84 + 0.3 * hash21(floor(q)), seen);
-		float gap = (1.0 - smoothstep(0.003, 0.004 + max(px, 0.004), min(e.x, e.y))) * seen;
-		float moss = smoothstep(0.5, 0.75, vnoise(p * 0.55 + 3.0));
-		col = mix(col, mix(vec3(0.03, 0.03, 0.028), vec3(0.035, 0.06, 0.018), moss), gap);
-		col *= 0.75 + 0.5 * vnoise(p * 0.35);
-		rough = 0.9;
-	} else if (pattern == 7) {
-		col *= 0.85 + 0.25 * vnoise(p * vec2(3.0, 0.7)) ;
-		col *= 1.0 - 0.3 * exp(-max(v_pos.y - 0.14, 0.0) * 2.5) * (flat_ ? 0.0 : 1.0);
+	} else {
+		c = farbe * mix(vec3(1.0), texture(putz, vec3(p * 0.55, 0.0)).rgb / 0.35, 0.45);
+		n += (texture(putz_relief, vec3(p * 0.55, 0.0)).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.45 * nah;
+		c *= 0.97 + 0.05 * gross;
+		r = 0.92;
 	}
-	if (!flat_ && pattern != 7 && pattern != 3) {
-		col *= 0.8 + 0.2 * smoothstep(0.1, 0.55, v_pos.y);
+
+	// Gebrauch, sparsam: Kratzer am Boden, Streifen über der Fußleiste
+	if (liegt) {
+		c = mix(c, c * 1.22 + 0.02, s.r * viel * 0.30 * nah);
+		r = mix(r, max(r, 0.55), s.g * viel * 0.45);
+	} else {
+		float unten = 1.0 - smoothstep(0.12, 0.55, v_pos.y);
+		c *= 1.0 - viel * unten * (0.07 + 0.12 * s.b);
+		c = mix(c, c * 0.78, s.r * viel * 0.25 * unten);
 	}
-	if (pattern == 6 || pattern == 7) {
-		col *= 1.0 - 0.35 * wetness;
-		rough = mix(rough, 0.3, wetness * 0.7);
-	}
-	ALBEDO = col;
-	ROUGHNESS = rough;
-	SPECULAR = 0.25;
+
+	vec3 tu = (VIEW_MATRIX * MODEL_MATRIX * vec4(u_achse, 0.0)).xyz;
+	vec3 tv = (VIEW_MATRIX * MODEL_MATRIX * vec4(v_achse, 0.0)).xyz;
+	NORMAL = normalize(NORMAL + tu * n.x + tv * n.y);
+	vec3 sp = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	float blank = 1.0 - smoothstep(0.05, 0.65, r);
+	ALBEDO = c;
+	EMISSION = raum_spiegel(normalize(sp)) * umgebung * blank * (0.02 + 0.30 * f);
+	ROUGHNESS = max(r, 0.12);
+	SPECULAR = mix(0.25, 0.55, blank);
 }

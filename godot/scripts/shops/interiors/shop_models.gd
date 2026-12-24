@@ -12,8 +12,9 @@ extends RefCounted
 ## Einmal vorhandene Dinge werden zu einem Netz je Sammelbild verschmolzen, oft vorhandene (ab MANY) sind ein MultiMesh. Ab FAR Metern steht
 ## dafür ein einziges grobes Netz. Unter allem, was steht, liegt ein weicher Schattenfleck. Läuft im Thread wie im Hauptthread.
 
-const SOURCES := ["essen", "handel"]                # assets/shops/<name>.glb, .json, .jpg; fehlt eine Datei, fehlen nur ihre Modelle
 const DIR := "res://assets/shops/"
+const HOME := "res://assets/home/"                  # Einrichtung der eigenen Wohnung (docs/wohnung.md)
+const SOURCES := {"essen": DIR, "handel": DIR, "zimmer": HOME, "kueche": HOME, "bau": HOME}      # <Ordner>/<name>.glb, .json, .jpg; fehlt eine Datei, fehlen nur ihre Modelle
 const LAYER := 1 << 19
 const MANY := 6                                     # ab so vielen Stücken ein MultiMesh …
 const MANY_TRIS := 900                              # … wenn sie zusammen mindestens so viele Dreiecke haben
@@ -26,6 +27,7 @@ static var _lib := {}                                # Name -> {info, source, fe
 static var _mats := {}
 static var _loaded := false
 
+var home := false                                    # eigene Wohnung statt Laden: normale Ebene, wirft Schatten, die Regeln der Ladenräume (RoomKit) gelten nicht
 var worn := 0.5                                      # Gebrauchsspuren des Ladens: 0 = wie neu, 0,3 gepflegt, 0,6 üblich, 1 = abgerockt
 
 var _batch: RoomBatch
@@ -47,17 +49,17 @@ static func warm() -> void:
 	_lock.lock()
 	if not _loaded:
 		for src: String in SOURCES:
-			if FileAccess.file_exists(DIR + src + ".json") and ResourceLoader.exists(DIR + src + ".glb"):
+			if FileAccess.file_exists(SOURCES[src] + src + ".json") and ResourceLoader.exists(SOURCES[src] + src + ".glb"):
 				_read(src)
 		_loaded = true
 	_lock.unlock()
 
 
 static func _read(src: String) -> void:
-	var infos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + src + ".json"))
+	var infos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SOURCES[src] + src + ".json"))
 	for key: String in infos:
 		_lib[key] = {"info": infos[key], "source": src}
-	var scene := (load(DIR + src + ".glb") as PackedScene).instantiate()
+	var scene := (load(SOURCES[src] + src + ".glb") as PackedScene).instantiate()
 	for n in scene.get_children():
 		var mi := n as MeshInstance3D
 		if mi == null:
@@ -107,6 +109,13 @@ static func _v(a: Array) -> Vector3:
 
 ## Flächen eines Modells als Felder, einmal ausgelesen: [fest, glas] (null, wenn es die Fläche nicht gibt).
 static func _arrays(key: String, far := false) -> Array:
+	_lock.lock()                                     # Laden-Raum und Wohnung können gleichzeitig entstehen
+	var out := _read_arrays(key, far)
+	_lock.unlock()
+	return out
+
+
+static func _read_arrays(key: String, far: bool) -> Array:
 	var entry: Dictionary = _lib[key]
 	var slot := "a_fern" if far else "a_nah"
 	if entry.has(slot):
@@ -125,6 +134,13 @@ static func _arrays(key: String, far := false) -> Array:
 
 
 static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial:
+	_lock.lock()
+	var m := _make_material(src, glass, spin)
+	_lock.unlock()
+	return m
+
+
+static func _make_material(src: String, glass: bool, spin: float) -> ShaderMaterial:
 	var key := "%s|%s|%s" % [src, glass, spin]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
@@ -132,7 +148,7 @@ static func material(src: String, glass := false, spin := 0.0) -> ShaderMaterial
 		m.shader = preload("res://shaders/shop_model_glas.gdshader") if glass else preload("res://shaders/shop_model.gdshader")
 		m.set_shader_parameter("spuren_bild", load(DIR + "spuren.png"))
 		if not glass:
-			m.set_shader_parameter("bilder", load(DIR + src + ".jpg"))
+			m.set_shader_parameter("bilder", load(SOURCES[src] + src + ".jpg"))
 			m.set_shader_parameter("oberflaechen", load(DIR + "oberflaechen.jpg"))
 			m.set_shader_parameter("relief", load(DIR + "oberflaechen_relief.jpg"))
 		if spin != 0.0:
@@ -182,9 +198,10 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 		s = opt["scale"] if opt["scale"] is Vector3 else Vector3.ONE * float(opt["scale"])
 		basis = basis * Basis.from_scale(s)
 	var xf := _xf * Transform3D(basis, pos)
-	if not RoomKit.plan.is_empty() and _in_the_way(key, xf, opt.get("solid", false)):
-		return
-	TillSpot.note(key, xf)
+	if not home:
+		if not RoomKit.plan.is_empty() and _in_the_way(key, xf, opt.get("solid", false)):
+			return
+		TillSpot.note(key, xf)
 	var tint: Color = opt.get("tint", Color(0, 0, 0, 0))
 	if float(opt.get("spin", 0.0)) != 0.0:
 		_spins.append([key, xf, float(opt["spin"]), tint])
@@ -284,7 +301,7 @@ func _strip(edge: Vector3, along: Vector3, inward: Vector3, length: float, reach
 
 ## Hängt alles in den Raum. Muss vor `RoomBatch.commit` kommen (die Körper stehen im Batch).
 func commit(parent: Node3D) -> void:
-	if RoomKit.flipped():
+	if not home and RoomKit.flipped():
 		for key: String in _puts:
 			var xs: Array = _puts[key][0]
 			for i in xs.size():
@@ -346,8 +363,9 @@ func commit(parent: Node3D) -> void:
 func _dress(g: GeometryInstance3D, far: bool) -> void:
 	if g.name != "Schatten":
 		g.set_instance_shader_parameter("spuren", worn)
-	g.layers = LAYER
-	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.layers = 1 if home else LAYER
+	var casts := home and not far and g.name != "Schatten" and not g.name.ends_with("_glas")
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if far:
 		g.visibility_range_begin = FAR
 		g.visibility_range_begin_margin = FAR_FADE

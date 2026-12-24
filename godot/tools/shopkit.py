@@ -803,15 +803,15 @@ def _job(fn):
     return [(q.name, *finish(q)) for q in (p if isinstance(p, (list, tuple)) else [p])]
 
 
-def write_all(name, builders, sheet=None, only=None):
+def write_all(name, builders, sheet=None, only=None, out=OUT):
     """Schreibt assets/shops/<name>.glb, .json und .jpg. `builders`: Funktionen, die ein `Shop` (oder eine Liste davon) zurückgeben.
-    Gerechnet wird auf allen Kernen, die Reihenfolge bleibt fest (gleiche Eingabe, gleiche Datei)."""
+    Gerechnet wird auf allen Kernen, die Reihenfolge bleibt fest (gleiche Eingabe, gleiche Datei). `out`: anderer Ordner (Wohnung)."""
     import multiprocessing as mp
     use_sheet(sheet or Sheet(0))
     if sheet and sheet.items:
         sheet.pack()
-    os.makedirs(OUT, exist_ok=True)
-    rows = SHEET.save(os.path.join(OUT, f"{name}.jpg"))
+    os.makedirs(out, exist_ok=True)
+    rows = SHEET.save(os.path.join(out, f"{name}.jpg"))
     with mp.get_context("fork").Pool() as pool:
         done = [r for group in pool.map(_job, builders, chunksize=1) for r in group]
     nodes, info = [], {}
@@ -822,10 +822,10 @@ def write_all(name, builders, sheet=None, only=None):
         info[key] = i
     w = Writer()
     w.compact = True
-    size = w.write(os.path.join(OUT, f"{name}.glb"), nodes)
-    with open(os.path.join(OUT, f"{name}.json"), "w") as f:
+    size = w.write(os.path.join(out, f"{name}.glb"), nodes)
+    with open(os.path.join(out, f"{name}.json"), "w") as f:
         json.dump(info, f, indent=0, sort_keys=True)
-    imp = os.path.join(OUT, f"{name}.glb.import")
+    imp = os.path.join(out, f"{name}.glb.import")
     if not os.path.exists(imp):
         with open(imp, "w") as f:
             f.write("[remap]\n\nimporter=\"scene\"\ntype=\"PackedScene\"\n\n[params]\n\nnodes/root_type=\"\"\nnodes/root_name=\"\"\nmeshes/ensure_tangents=false\n"

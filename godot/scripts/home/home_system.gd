@@ -43,6 +43,8 @@ var cars: Array = []                      # Autos im Hof (geladen, noch nicht au
 var _yard_lights: Array = []
 var _drive_lights: Array = []              # in der Durchfahrt brennt immer Licht
 var _lights := {}                         # Raum -> Array von Lampen
+var _parts := {}                          # Raum -> Knoten der Einrichtung
+var _shine := {}                          # Raum -> wie stark sich gerade etwas spiegelt
 var _shades := {}                         # Raum -> [Leuchte an, Leuchte aus]
 var _task := -1
 var _made := {}                           # im Thread gefüllte Netze
@@ -102,6 +104,9 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		PoolWait.done(_task)
 		_task = -1
+	for key: String in _made:                # gebaut, aber nie aufgestellt
+		if _made[key] is Array and is_instance_valid(_made[key][0]) and (_made[key][0] as Node).get_parent() == null:
+			(_made[key][0] as Node).free()
 	for e: Array in [["game_ready", _on_game_ready], ["player_bloody", _on_bloody], ["wanted_level", _on_level], ["cheats_collect", _on_cheats]]:
 		Events.off(e[0], e[1])
 
@@ -226,14 +231,8 @@ func _fill() -> void:
 	var sh := HomeShell.new()
 	HomeBuilder.shell(sh, home)
 	_made["shell"] = sh
-	for key: String in ["trim", "room", "kitchen", "bath"]:
-		var b := RoomBatch.new()
-		match key:
-			"trim": HomeBuilder.trim(b, home)
-			"room": HomeRooms.room(b)
-			"kitchen": HomeRooms.kitchen(b)
-			"bath": HomeRooms.bath(b)
-		_made[key] = b
+	for key: String in ["bau", "room", "kitchen", "bath", "lamp_room_on", "lamp_room_off", "lamp_kitchen_on", "lamp_kitchen_off", "lamp_bath_on", "lamp_bath_off"]:
+		_made[key] = HomeRooms.make(key, home)
 
 
 ## Je Bild ein Schritt.
@@ -271,12 +270,12 @@ func _plan_steps() -> void:
 	root.add_child(rooms)
 	_steps = [
 		func() -> void: (_made["shell"] as HomeShell).commit(rooms, "Huelle"),
-		func() -> void: HomeBuilder.batch_node(_made["room"], rooms, "Zimmer"),
-		func() -> void: HomeBuilder.batch_node(_made["kitchen"], rooms, "Kueche"),
-		func() -> void: HomeBuilder.batch_node(_made["bath"], rooms, "Bad"),
+		func() -> void: _parts["room"] = HomeRooms.add(_made["room"], rooms),
+		func() -> void: _parts["kitchen"] = HomeRooms.add(_made["kitchen"], rooms),
+		func() -> void: _parts["bath"] = HomeRooms.add(_made["bath"], rooms),
 		func() -> void:
-			HomeBuilder.windows(rooms, _made["trim"], home)
-			HomeBuilder.batch_node(_made["trim"], rooms, "Leisten"),
+			_parts["hall"] = HomeRooms.add(_made["bau"], rooms)
+			HomeBau.windows(rooms, home),
 		_make_doors, _make_spots, _make_lights, _make_bottles,
 	]
 	_steps.append_array(HomeRooms.extras(rooms))
@@ -293,6 +292,8 @@ func _free_rooms() -> void:
 	bath_door = null
 	_lights.clear()
 	_shades.clear()
+	_parts.clear()
+	_shine.clear()
 	_bottles.clear()
 	_music = null
 	_drops = null
@@ -339,9 +340,7 @@ func _make_lights() -> void:
 	for key: String in ["room", "kitchen", "bath"]:
 		_shades[key] = []
 		for on: bool in [true, false]:
-			var b := RoomBatch.new()
-			HomeRooms.shade(b, key, on)
-			_shades[key].append(HomeBuilder.batch_node(b, rooms, "Leuchte_%s_%s" % [key, "an" if on else "aus"], false))
+			_shades[key].append(HomeRooms.add(_made["lamp_%s_%s" % [key, "on" if on else "off"]], rooms, false))
 	_probes = HomeRooms.probes(rooms)
 	_tick_lights(0.0)
 
@@ -365,6 +364,11 @@ func _tick_lights(d: float) -> void:
 		if _shades.has(key):
 			(_shades[key][0] as Node3D).visible = bool(lights_on.get(key, true))
 			(_shades[key][1] as Node3D).visible = not bool(lights_on.get(key, true))
+	for key: String in _parts:
+		var shine := HomeRooms.reflection(near and bool(lights_on.get(key, true)), night)
+		if absf(shine - float(_shine.get(key, -1.0))) > 0.02:
+			_shine[key] = shine
+			HomeRooms.reflect(_parts[key], shine)
 	for p in _probes:
 		p.ambient_color_energy = lerpf(0.34, 0.13, night)
 

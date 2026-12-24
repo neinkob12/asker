@@ -104,11 +104,11 @@ void fragment() {
 
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
-	vec3 env = raum_spiegel(normalize(r)) * helligkeit;
+	vec3 env = raum_spiegel(normalize(r)) * helligkeit * umgebung;
 	float blank = 1.0 - smoothstep(0.05, 0.6, rau);
 	ALBEDO = c * mix(1.0, 0.45, metall);
 	EMISSION = c * leuchten * helligkeit;
-	EMISSION += metall * c * mix(vec3(0.30), env, blank * 0.75 + 0.15) * 0.5;
+	EMISSION += metall * c * mix(vec3(0.30) * umgebung, env, blank * 0.75 + 0.15) * 0.5;
 	EMISSION += (1.0 - metall) * env * blank * (0.035 + 0.45 * f);
 	ROUGHNESS = max(rau, 0.08);
 	METALLIC = metall * 0.35;                // der Rest der Spiegelung ist oben gerechnet: ohne Umgebungsbild wäre Metall schwarz
