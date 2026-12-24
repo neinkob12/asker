@@ -66,7 +66,8 @@ const WRECK_KEEP := 25.0                 # m: näher am Spieler wird keines wegg
 ## Was platt wird, wenn ein Fahrzeug darüberrollt: Anteil der Höhe, der bleibt. Alles andere wird nur geschoben.
 const FLAT := {"chair": 0.3, "table": 0.3, "veh_bike": 0.4, "cone": 0.35, "aframe": 0.25, "crate": 0.45, "fruitcrate": 0.4, "bin240": 0.55, "bin": 0.55, "barrier": 0.4,
 		"shelf": 0.3, "cart": 0.45, "chairs": 0.45, "board": 0.3, "parasol": 0.5, "carton": 0.25,
-		"clothes": 0.25, "socks": 0.4, "papers": 0.25, "flowers": 0.35, "bargain": 0.5, "stack": 0.35, "fruit": 0.4, "crates": 0.4, "trashbags": 0.45, "cartons": 0.25}
+		"clothes": 0.25, "socks": 0.4, "papers": 0.25, "flowers": 0.35, "bargain": 0.5, "stack": 0.35, "fruit": 0.4, "crates": 0.4, "trashbags": 0.45, "cartons": 0.25,
+		"bake": 0.3, "fence": 0.2}
 
 # --- Was vor den Läden steht (Auftrag 66, `FrontThings`, docs/kontakt.md) ---
 ## Ständer und Auslagen aus den Ladenfronten: Kasten, unter dem sie in der Datei stehen (`goods_*` in tools/shop_fronts.py), Masse in kg.

@@ -10,6 +10,9 @@ var paint := Color.GRAY
 var hail := ""                      # Fahrdienst („rueber“, „flitz“, Auftrag 66), leer = keiner
 var hail_stop := -1.0              # hier hält er am Rand (Front, im Wegmaß), -1 = kein Halt (setzt `ride_hail.gd`)
 var hail_lat := INF                          # so weit rechts darf er dort höchstens stehen (m, gemessen von `RideHail`)
+var service := ""                   # Dienstwagen (Auftrag 69: Müllabfuhr, Paketbote …), leer = keiner; Halt über `hail_stop`, gesteuert von `scripts/betrieb/service.gd`
+var service_dwell := 60.0           # so lange steht er höchstens an einem Halt (s)
+var service_cap := INF              # Höchsttempo bei der Arbeit (Kehrmaschine, m/s)
 var seed_value := 0
 var gear := 0                       # Gang des Radfahrers im Verkehr (2 bis 4), 0 = keiner (Auftrag 55, riders3)
 var hl := 2.0                      # halbe Länge, halbe Breite der Standfläche

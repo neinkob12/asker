@@ -202,6 +202,14 @@ func _make_vehicle(kind_name: String, exact := false) -> TrafficVeh:
 				# Auftrag 55 (riders3): fester Gang aus dem Samen (kein Wurf aus dem Strom), Tempo passend zum Gang
 				v.gear = 2 + int((v.seed_value >> 10) % 3)
 				v.pace = 1.0 + (v.pace - 1.0) * B.BIKE_PACE_SPREAD
+		"service_garbage", "service_parcel", "service_cargo", "service_sweeper", "service_tow":      # Stadtbetrieb (Auftrag 69), kein Wurf aus dem Strom
+			v.kind = "car"
+			v.service = kind_name.trim_prefix("service_")
+			v.model = String(B.SERVICE_MODEL[v.service])
+			v.paint = B.SERVICE_PAINT[v.service]
+			v.accel = B.ACCEL * 0.6
+			v.comfort = B.COMFORT * 0.8
+			v.pace = 0.8
 		_:
 			v.model = _pick_model()
 			v.paint = B.TAXI_PAINT if v.model == "taxi" else B.PAINTS[rng.randi() % B.PAINTS.size()]
@@ -1028,7 +1036,7 @@ func _cruise(v: TrafficVeh) -> float:
 		"police", "ambulance", "fire":
 			return minf(net.speed[v.lane] * B.EM_SPEED_FACTOR, B.EM_SPEED_MAX) * minf(v.pace, 1.0)      # unter 1 nur mit plattem Reifen (Auftrag 67)
 		_:
-			return minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale
+			return minf(minf(net.speed[v.lane] * v.pace, 13.0) * speed_scale, v.service_cap)
 
 
 static func _krauss(gap: float, lead_v: float, comfort: float) -> float:
@@ -1308,7 +1316,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 				v.hazard = true
 			if hd < 0.6 and v.speed < 0.4:
 				v.state = "dwell"
-				v.dwell = B.HAIL_DWELL
+				v.dwell = B.HAIL_DWELL if v.service == "" else v.service_dwell
 				v.dwell_total = v.dwell
 				v.pax_extra = 0.0
 				v.speed = 0.0
@@ -1340,7 +1348,7 @@ func _drive(v: TrafficVeh, dt: float) -> void:
 		pursuit.steer_civil(v, dt)
 	elif not v.siren:
 		var fixed := (parked_car and v.speed < 1.0) or (limit_kind == "vehicle" and lead != null and lead_gap < 12.0 \
-				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.state == "dwell" and lead.hail != "" or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
+				and (lead.state == "wreck" or lead.arrived or lead.passing or lead.state == "dwell" and (lead.hail != "" or lead.service != "") or lead.held_up > B.PASS_WAIT and lead.speed < 0.3)) \
 				or (v.blocked_by != 0 and v.still > 2.0)            # Körper an Körper (in der Kreuzung): seitlich daran vorbei
 		if fixed and v.speed < 1.5 and v.state == "drive":
 			v.held_up += dt

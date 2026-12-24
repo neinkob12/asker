@@ -774,7 +774,7 @@ func _bus_door_z(body: TrafficBody, i: int) -> float:
 ## schon raus). Gibt {model, paint, transform, kind, velocity, hl, hw} zurück, leer, wenn es das Fahrzeug nicht mehr gibt.
 func burn_out(body: TrafficBody) -> Dictionary:
 	var v := body.veh
-	if v == null or not sim.vehicles.has(v):
+	if v == null or not sim.vehicles.has(v) or v.service != "" and not CarModels.SPECS.has(v.model):
 		return {}
 	var info := {
 		"model": v.model, "paint": v.paint, "transform": body.global_transform, "kind": v.kind, "hl": v.hl, "hw": v.hw, "hail": v.hail,

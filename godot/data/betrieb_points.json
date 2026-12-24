@@ -1,0 +1,822 @@
+{
+ "_hinweis": "Erzeugt von tools/build_betrieb.py, nicht von Hand ändern. Meter, y hoch, vorn -Z. Orte in Wagenkoordinaten, wenn nicht anders gesagt; Winkel in Grad um X (rotation.x), beim Kran und Bagger positiv = nach oben.",
+ "muellwagen": {
+  "halb": [
+   1.23,
+   1.6475,
+   3.8158
+  ],
+  "hoehe": 3.295,
+  "kasten": [
+   [
+    -1.39,
+    0.31,
+    -3.8158
+   ],
+   [
+    1.39,
+    3.295,
+    3.791
+   ]
+  ],
+  "achsen_z": [
+   -2.06,
+   1.35
+  ],
+  "rad_radius": 0.48,
+  "rad_x": 1.02,
+  "MW_Schuettung": {
+   "drehpunkt": [
+    0.0,
+    1.26,
+    3.5
+   ],
+   "winkel_unten": 0.0,
+   "winkel_gekippt": -128.0,
+   "winkel_fahrt": -20.0,
+   "tonne_im_teil": [
+    0.0,
+    -1.26,
+    0.52
+   ],
+   "tonne_dreh_y": -90.0,
+   "tonne_am_boden": [
+    0.0,
+    0.0,
+    4.02
+   ],
+   "kragen_im_teil": [
+    0.0,
+    -0.36,
+    0.1
+   ],
+   "hinweis": "Bei winkel_unten steht die Tonne (bin240, Ursprung Bodenmitte) auf der Straße, ihre Vorderseite am Wagen. Tonne als Kind des Teils mit tonne_im_teil und tonne_dreh_y einhängen."
+  },
+  "wanne": {
+   "unterkante": 1.2,
+   "oberkante": 2.52,
+   "halbe_breite": 1.06,
+   "z": 3.46,
+   "mitte": [
+    0.0,
+    1.35,
+    3.0
+   ],
+   "wurfziel": [
+    0.0,
+    1.3,
+    2.95
+   ]
+  },
+  "MW_Leuchte": {
+   "orte": [
+    [
+     -0.86,
+     2.805,
+     -3.05
+    ],
+    [
+     0.86,
+     2.805,
+     -3.05
+    ],
+    [
+     -0.86,
+     3.13,
+     2.75
+    ],
+    [
+     0.86,
+     3.13,
+     2.75
+    ]
+   ],
+   "hinweis": "Umhüllt die gelbe Haube des Wagens; einblenden, wenn sie blinkt."
+  },
+  "trittbrett": [
+   {
+    "fuss": [
+     -0.99,
+     0.47,
+     3.62
+    ],
+    "griff_aussen": [
+     -1.265,
+     1.75,
+     3.49
+    ],
+    "griff_heck": [
+     -1.12,
+     2.0,
+     3.55
+    ],
+    "blick_y_grad": 0.0
+   },
+   {
+    "fuss": [
+     0.99,
+     0.47,
+     3.62
+    ],
+    "griff_aussen": [
+     1.265,
+     1.75,
+     3.49
+    ],
+    "griff_heck": [
+     1.12,
+     2.0,
+     3.55
+    ],
+    "blick_y_grad": 0.0
+   }
+  ],
+  "bedienkasten": [
+   [
+    -1.13,
+    1.5,
+    3.53
+   ],
+   [
+    1.13,
+    1.5,
+    3.53
+   ]
+  ],
+  "stand_bedienen": [
+   [
+    -1.45,
+    0.0,
+    4.05
+   ],
+   [
+    1.45,
+    0.0,
+    4.05
+   ]
+  ],
+  "stand_tonne": [
+   0.0,
+   0.0,
+   4.77
+  ],
+  "tuer": [
+   [
+    -1.75,
+    0.0,
+    -3.15
+   ],
+   [
+    1.75,
+    0.0,
+    -3.15
+   ]
+  ]
+ },
+ "kehrmaschine": {
+  "halb": [
+   0.7,
+   1.1025,
+   2.1912
+  ],
+  "hoehe": 2.205,
+  "kasten": [
+   [
+    -0.89,
+    0.0027,
+    -2.0405
+   ],
+   [
+    0.89,
+    2.205,
+    2.1912
+   ]
+  ],
+  "achsen_z": [
+   -0.72,
+   1.22
+  ],
+  "rad_radius": 0.31,
+  "rad_x": 0.585,
+  "KM_Besen": {
+   "orte": [
+    [
+     -0.5,
+     0.0,
+     -1.7
+    ],
+    [
+     0.5,
+     0.0,
+     -1.7
+    ]
+   ],
+   "drehsinn_y": [
+    -1.0,
+    1.0
+   ],
+   "radius": 0.375,
+   "hub_fahrt": 0.1,
+   "hinweis": "Ursprung am Boden; drehen um Y, beide werfen zur Mitte. Hochgefahren höchstens hub_fahrt anheben."
+  },
+  "MW_Leuchte": {
+   "orte": [
+    [
+     0.0,
+     2.04,
+     -0.56
+    ]
+   ],
+   "massstab": 0.9
+  },
+  "saugmund": [
+   0.0,
+   0.03,
+   -1.12
+  ],
+  "spruehduesen": [
+   [
+    -0.6,
+    0.3,
+    -1.95
+   ],
+   [
+    0.6,
+    0.3,
+    -1.95
+   ]
+  ],
+  "tuer": [
+   [
+    -1.2,
+    0.0,
+    -1.4
+   ]
+  ]
+ },
+ "koffer": {
+  "halb": [
+   1.225,
+   1.65,
+   3.61
+  ],
+  "hoehe": 3.3,
+  "kasten": [
+   [
+    -1.28,
+    0.19,
+    -3.61
+   ],
+   [
+    1.28,
+    3.3,
+    3.61
+   ]
+  ],
+  "achsen_z": [
+   -2.72,
+   1.72
+  ],
+  "rad_radius": 0.42,
+  "rad_x": 0.93,
+  "KO_Rolltor": {
+   "zu": [
+    0.0,
+    3.08,
+    3.5
+   ],
+   "hub": 1.93,
+   "schneiden_ueber_y": 3.08,
+   "scale_offen": 0.05,
+   "griff_zu": [
+    0.0,
+    1.22,
+    3.54
+   ],
+   "hinweis": "Ursprung an der Oberkante. Öffnen: scale.y 1 -> scale_offen (rollt sich nach oben auf) oder um `hub` schieben und über schneiden_ueber_y abschneiden."
+  },
+  "KO_Buehne": {
+   "drehpunkt": [
+    0.0,
+    1.05,
+    3.625
+   ],
+   "winkel_zu": -90.0,
+   "winkel_waagerecht": 0.0,
+   "y_oben": 1.05,
+   "y_unten": 0.09,
+   "y_boden_winkel": 1.5,
+   "groesse": [
+    2.2,
+    1.6
+   ],
+   "mitte_im_teil": [
+    0.0,
+    0.0,
+    0.8
+   ],
+   "hinweis": "Oberseite = Ladefläche. Ganz unten liegt die Plattform 9 cm hoch (Rippen auf der Straße), die Vorderkante erreicht mit y_boden_winkel fast den Boden."
+  },
+  "KO_Schlitten": {
+   "drehpunkt": [
+    0.0,
+    1.05,
+    3.625
+   ],
+   "hinweis": "Fährt mit der Bühne auf und ab, dreht nie mit."
+  },
+  "laderaum": {
+   "boden_y": 1.05,
+   "von": [
+    -1.08,
+    1.05,
+    -1.7
+   ],
+   "bis": [
+    1.08,
+    3.08,
+    3.42
+   ],
+   "plaetze_rollcontainer": [
+    [
+     -0.55,
+     1.05,
+     -1.2
+    ],
+    [
+     0.55,
+     1.05,
+     -1.2
+    ],
+    [
+     -0.55,
+     1.05,
+     -0.35
+    ],
+    [
+     0.55,
+     1.05,
+     -0.35
+    ]
+   ]
+  },
+  "stand_bedienen": [
+   1.75,
+   0.0,
+   4.0
+  ],
+  "bedienteil": [
+   1.21,
+   1.2,
+   3.55
+  ],
+  "tuer": [
+   [
+    -1.65,
+    0.0,
+    -2.45
+   ],
+   [
+    1.65,
+    0.0,
+    -2.45
+   ]
+  ]
+ },
+ "abschlepper": {
+  "halb": [
+   1.225,
+   1.361,
+   3.71
+  ],
+  "hoehe": 2.722,
+  "kasten": [
+   [
+    -1.3059,
+    0.25,
+    -3.71
+   ],
+   [
+    1.28,
+    2.722,
+    3.701
+   ]
+  ],
+  "achsen_z": [
+   -2.82,
+   1.62
+  ],
+  "rad_radius": 0.42,
+  "rad_x": 0.93,
+  "plattform": {
+   "y": 1.0,
+   "z": [
+    -1.28,
+    3.66
+   ],
+   "halbe_breite": 1.14,
+   "auto_mitte": [
+    0.0,
+    1.0,
+    1.22
+   ]
+  },
+  "warnbalken": {
+   "mitte": [
+    0.0,
+    2.672,
+    -2.95
+   ],
+   "hauben": [
+    [
+     -0.55,
+     2.672,
+     -2.95
+    ],
+    [
+     0.55,
+     2.672,
+     -2.95
+    ]
+   ],
+   "haube_groesse": [
+    0.5,
+    0.1,
+    0.24
+   ]
+  },
+  "AB_Saeule": {
+   "drehpunkt": [
+    -1.04,
+    1.02,
+    -1.68
+   ],
+   "dreht": "y"
+  },
+  "AB_Arm": {
+   "im_teil": "AB_Saeule",
+   "drehpunkt": [
+    0.0,
+    1.72,
+    0.0
+   ],
+   "laenge": 2.16,
+   "winkel": [
+    -10.0,
+    70.0
+   ]
+  },
+  "AB_Arm2": {
+   "im_teil": "AB_Arm",
+   "drehpunkt": [
+    0.0,
+    -0.13,
+    -2.16
+   ],
+   "laenge": 1.94,
+   "winkel": [
+    -178.0,
+    5.0
+   ]
+  },
+  "AB_Schub": {
+   "im_teil": "AB_Arm2",
+   "drehpunkt": [
+    0.0,
+    0.1,
+    -1.94
+   ],
+   "ausschub_z": [
+    0.0,
+    -1.2
+   ],
+   "haken": [
+    0.0,
+    -0.2,
+    -0.02
+   ]
+  },
+  "AB_Kreuz": {
+   "im_teil": "AB_Schub",
+   "drehpunkt": [
+    0.0,
+    -0.2,
+    -0.02
+   ],
+   "gurt_laenge": 1.9,
+   "schlaufen": [
+    [
+     -0.9,
+     -1.9,
+     -1.27
+    ],
+    [
+     -0.9,
+     -1.9,
+     1.27
+    ],
+    [
+     0.9,
+     -1.9,
+     -1.27
+    ],
+    [
+     0.9,
+     -1.9,
+     1.27
+    ]
+   ],
+   "hinweis": "Hängt immer lotrecht: Drehung des Arms gegenrechnen. Schlaufenmitte = Radmitte, Haken also Radmitte + gurt_laenge."
+  },
+  "ruhe": {
+   "saeule_y": -90.0,
+   "arm": 3.0,
+   "arm2": -176.0,
+   "ausschub": 0.0,
+   "kreuz_liegt": [
+    0.0,
+    1.55,
+    1.2
+   ]
+  },
+  "arbeit": {
+   "saeule_y": -120.0,
+   "arm": 42.0,
+   "arm2": -50.0,
+   "ausschub": -0.9
+  },
+  "stand_bedienen": [
+   1.75,
+   0.0,
+   -1.7
+  ],
+  "tuer": [
+   [
+    -1.65,
+    0.0,
+    -2.55
+   ],
+   [
+    1.65,
+    0.0,
+    -2.55
+   ]
+  ]
+ },
+ "bagger": {
+  "BG_Oberwagen": {
+   "im_teil": "BG_Unterwagen",
+   "drehpunkt": [
+    0.0,
+    0.5,
+    0.0
+   ],
+   "dreht": "y"
+  },
+  "BG_Ausleger": {
+   "im_teil": "BG_Oberwagen",
+   "drehpunkt": [
+    0.0,
+    0.3,
+    -0.74
+   ],
+   "laenge": 1.72,
+   "winkel": [
+    -15.0,
+    62.0
+   ]
+  },
+  "BG_Stiel": {
+   "im_teil": "BG_Ausleger",
+   "drehpunkt": [
+    0.0,
+    0.0,
+    -1.72
+   ],
+   "laenge": 0.98,
+   "winkel": [
+    -150.0,
+    -35.0
+   ]
+  },
+  "BG_Loeffel": {
+   "im_teil": "BG_Stiel",
+   "drehpunkt": [
+    0.0,
+    0.0,
+    -0.98
+   ],
+   "spitze": [
+    0.0,
+    -0.318,
+    -0.488
+   ],
+   "winkel": [
+    -110.0,
+    20.0
+   ]
+  },
+  "BG_Zylinder": {
+   "im_teil": "BG_Ausleger",
+   "drehpunkt": [
+    0.0,
+    0.445,
+    -0.66
+   ],
+   "hinweis": "Rohr (-Z) auf BG_Kolben richten: look_at in jedem Bild, in dem sich der Stiel dreht."
+  },
+  "BG_Kolben": {
+   "im_teil": "BG_Stiel",
+   "drehpunkt": [
+    0.0,
+    0.165,
+    0.17
+   ],
+   "hinweis": "Stange (+Z) auf BG_Zylinder richten, also mit -Z davon weg."
+  },
+  "ruhe": {
+   "ausleger": 40.0,
+   "stiel": -125.0,
+   "loeffel": -60.0
+  },
+  "graben": {
+   "ausleger": 8.0,
+   "stiel": -75.0,
+   "loeffel": -15.0
+  },
+  "heben": {
+   "ausleger": 42.0,
+   "stiel": -110.0,
+   "loeffel": -85.0
+  },
+  "sitz": [
+   0.0,
+   0.72,
+   0.04
+  ],
+  "sitz_im_teil": "BG_Oberwagen",
+  "hebel": [
+   [
+    -0.33,
+    0.93,
+    -0.193
+   ],
+   [
+    0.33,
+    0.93,
+    -0.193
+   ]
+  ],
+  "fuesse": [
+   [
+    -0.12,
+    0.15,
+    -0.4
+   ],
+   [
+    0.12,
+    0.15,
+    -0.4
+   ]
+  ]
+ },
+ "zustellung": {
+  "Sackkarre": {
+   "ursprung": "Achse",
+   "y_stehend": 0.125,
+   "winkel_fahren": 38.0,
+   "griffe": [
+    [
+     -0.175,
+     1.1,
+     0.08
+    ],
+    [
+     0.175,
+     1.1,
+     0.08
+    ]
+   ],
+   "stand_schieben": [
+    0.0,
+    -0.125,
+    0.55
+   ],
+   "hinweis": "SackkarrePakete hat denselben Ursprung. Fahren: rotation.x = winkel_fahren kippt die Griffe nach hinten (+Z)."
+  },
+  "Rollcontainer": {
+   "groesse": [
+    0.8,
+    1.7,
+    0.7
+   ],
+   "griffe": [
+    [
+     -0.39,
+     1.15,
+     0.34
+    ],
+    [
+     0.39,
+     1.15,
+     0.34
+    ]
+   ],
+   "stand_schieben": [
+    0.0,
+    0.0,
+    0.75
+   ]
+  },
+  "pakete": {
+   "Paket_a": [
+    0.45,
+    0.3,
+    0.32
+   ],
+   "Paket_b": [
+    0.34,
+    0.2,
+    0.26
+   ],
+   "Paket_c": [
+    0.26,
+    0.14,
+    0.18
+   ]
+  },
+  "Scannergeraet": {
+   "griff": [
+    0.0,
+    0.0,
+    0.03
+   ],
+   "lichtfenster": [
+    0.0,
+    0.008,
+    -0.106
+   ]
+  },
+  "Block": {
+   "griff": [
+    0.0,
+    0.013,
+    0.03
+   ]
+  },
+  "Knoellchen": {
+   "groesse": [
+    0.112,
+    0.164
+   ]
+  }
+ },
+ "baustelle": {
+  "Baulampe": {
+   "auf_bake_y": 1.197,
+   "glas_mitte": [
+    0.0,
+    0.195,
+    0.0
+   ]
+  },
+  "Bauzaun": {
+   "breite": 3.5,
+   "hoehe": 2.0,
+   "raster": 3.52
+  },
+  "Grube": {
+   "oeffnung": [
+    2.4,
+    1.4
+   ]
+  },
+  "Schubkarre": {
+   "griffe": [
+    [
+     -0.28,
+     0.595,
+     1.32
+    ],
+    [
+     0.28,
+     0.595,
+     1.32
+    ]
+   ],
+   "achse_y": 0.19,
+   "stand_schieben": [
+    0.0,
+    0.0,
+    1.75
+   ]
+  },
+  "Dixi": {
+   "tuer": [
+    0.0,
+    0.0,
+    -1.05
+   ]
+  }
+ }
+}
