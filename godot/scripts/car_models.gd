@@ -106,7 +106,7 @@ static func merged(name: String, lod := "") -> ArrayMesh:
 		out.surface_set_name(out.get_surface_count() - 1, key)
 	root.free()
 	if name in NAMES:
-		out = CarScreen.dress(out, name, lod == "")
+		CarScreen.dress(out, name, false)            # nur das Glas: bewegte Wischer hat das nahe Modell, und der Umriss (`car_outlines.json`) hängt an diesem Netz
 	cache[name] = out
 	return out
 
