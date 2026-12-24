@@ -21,13 +21,21 @@ func setup(b: Node3D) -> void:
 		transit.riders.alarmed.connect(_on_alarmed)
 		transit.riders.struck.connect(_on_rider_struck)
 		transit.riders.fled.connect(_on_fled)
-	Events.on("crime", _on_crime)
-	Events.on("vehicle_shot", _on_vehicle_shot)
+
+
+## Erst im Baum: Der Weg zu `Events` über den Pfad, weil Prüfskripte ohne Autoloads den Verkehr mitladen.
+func _enter_tree() -> void:
+	var ev := get_node_or_null("/root/Events")
+	if ev != null:
+		ev.on("crime", _on_crime)
+		ev.on("vehicle_shot", _on_vehicle_shot)
 
 
 func _exit_tree() -> void:
-	Events.off("crime", _on_crime)
-	Events.off("vehicle_shot", _on_vehicle_shot)
+	var ev := get_node_or_null("/root/Events")
+	if ev != null:
+		ev.off("crime", _on_crime)
+		ev.off("vehicle_shot", _on_vehicle_shot)
 
 
 ## Der Fahrer will hinaus, sobald der Bus steht und die Türen offen sind.
