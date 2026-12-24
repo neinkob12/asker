@@ -80,5 +80,5 @@ static func mark_of(surface: String, speed: float, i: int) -> Array:
 		"glass":
 			return ["", 0.0]
 	if speed >= WALL_HOLE:
-		return ["ziegel", clampf(1.2 + (speed - WALL_HOLE) * 0.06, 1.2, 1.9)]
-	return ["putz%d" % (i % 2), clampf(0.55 + speed * 0.09, 0.8, 1.5)]
+		return ["ziegel", clampf(1.1 + (speed - WALL_HOLE) * 0.05, 1.1, 1.45)]
+	return ["putz%d" % (i % 2), clampf(0.55 + speed * 0.08, 0.8, 1.35)]

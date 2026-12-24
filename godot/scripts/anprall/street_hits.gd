@@ -45,7 +45,7 @@ func _on_pole(d: Dictionary) -> void:
 				for i in 3:
 					w.glass(at + Vector3(randf_range(-0.7, 0.7), 0.9, randf_range(-0.7, 0.7)), at.y)
 		"planterbox":
-			_sys.fx.leaves(at + Vector3(0, 0.8, 0), 0.7, 34, at.y, Color(0.62, 0.95, 0.5))
+			_sys.fx.leaves(at + Vector3(0, 0.8, 0), 0.7, 34, at.y, Color(0.8, 0.9, 0.8))
 			_sys.fx.play("laub", at, 0.0)
 			if GunFx.current != null:
 				for i in 5:

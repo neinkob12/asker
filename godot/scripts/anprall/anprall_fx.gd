@@ -9,7 +9,7 @@ const SHADER := "shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D blatt : source_color, filter_linear_mipmap;
 varying vec3 ton;
-void vertex() { UV.x = (UV.x + INSTANCE_CUSTOM.a) * 0.25; ton = INSTANCE_CUSTOM.rgb; }
+void vertex() { UV.x = (UV.x + min(floor(INSTANCE_CUSTOM.z * 4.0), 3.0)) * 0.25; ton = COLOR.rgb; }       // z: bei Partikeln die Phase
 void fragment() { vec4 c = texture(blatt, UV); ALBEDO = c.rgb * ton; ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.5; ROUGHNESS = 0.8; }"
 
 var played: Array = []
@@ -36,6 +36,9 @@ func _ready() -> void:
 		p.max_distance = 120.0
 		add_child(p)
 		_voices.append(p)
+	for k in ["putz0", "putz1", "ziegel", "kratzer", "lack", "rinde", "delle", "flicken"]:       # jetzt laden, nicht beim ersten Aufprall
+		tex(k)
+		tex(k + "_n")
 	var shader := Shader.new()
 	shader.code = SHADER
 	var mat := ShaderMaterial.new()
@@ -70,6 +73,7 @@ func _ready() -> void:
 	_lying = MultiMesh.new()
 	_lying.transform_format = MultiMesh.TRANSFORM_3D
 	_lying.use_custom_data = true
+	_lying.use_colors = true
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(0.11, 0.11)
 	flat.material = mat
@@ -124,7 +128,8 @@ func leaves(at: Vector3, r: float, count: int, floor_y: float, tone := Color.WHI
 		var tilt := Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.0, 0.3))
 		_lying.set_instance_transform(_lie, Transform3D(tilt * Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * _rng.randf_range(0.7, 1.25)),
 				Vector3(at.x + cos(a) * d, floor_y + 0.012 + _rng.randf() * 0.012, at.z + sin(a) * d)))
-		_lying.set_instance_custom_data(_lie, Color(tone.r, tone.g, tone.b, _rng.randi() % 4))
+		_lying.set_instance_color(_lie, Color(tone.r, tone.g, tone.b))
+		_lying.set_instance_custom_data(_lie, Color(0, 0, _rng.randf(), 0))
 		_lie = (_lie + 1) % LEAVES
 		_lying.visible_instance_count = maxi(_lying.visible_instance_count, _lie if _lie > 0 else LEAVES)
 

@@ -5,7 +5,6 @@ extends Node3D
 
 const B := preload("res://scripts/anprall/anprall_balance.gd")
 const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
-const SIDE := 0.43
 const TICK := 0.72                       # s je Blinktakt
 
 var alarms: Array = []                   # {node, model, left, t, kind, player, lamps, light, case}
@@ -14,7 +13,7 @@ var stats := {"alarms": 0, "owners": 0, "shoved": 0, "chirps": 0, "reported": 0}
 var shoved: Array = []
 var _sys: AnprallSystem
 var _streams: Array = []
-var _mesh: ArrayMesh
+var _meshes: Dictionary = {}             # Modell → Netz der vier Blinker
 var _seed := 69000
 
 
@@ -105,9 +104,7 @@ func ring(node: Node3D, model: String, home: Vector3, by_player: bool) -> void:
 	hold.global_transform = node.global_transform
 	var size := CarOutline.size_of(model)
 	var lamps := MeshInstance3D.new()
-	lamps.mesh = _lamp_mesh()
-	lamps.scale = Vector3(size.x, 1.0, size.z)
-	lamps.position.y = clampf(size.y * 0.44, 0.55, 0.95)
+	lamps.mesh = _lamp_mesh(model)
 	lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamps.visible = false
 	hold.add_child(lamps)
@@ -133,23 +130,23 @@ func ring(node: Node3D, model: String, home: Vector3, by_player: bool) -> void:
 	alarms.append(a)
 
 
-## Vier Blinker an den Ecken des Einheitskastens
-func _lamp_mesh() -> ArrayMesh:
-	if _mesh != null:
-		return _mesh
+## Vier Blinker an den Ecken der Karosserie, einmal je Modell gebaut
+func _lamp_mesh(model: String) -> ArrayMesh:
+	if _meshes.has(model):
+		return _meshes[model]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var box := BoxMesh.new()
-	box.size = Vector3(0.11, 0.09, 0.012)
-	for x: float in [-SIDE, SIDE]:
-		for z: float in [-0.495, 0.495]:
-			st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
-	_mesh = st.commit()
+	box.size = Vector3(0.17, 0.085, 0.12)
+	for c: Vector3 in CarModels.corners(model):
+		st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(c.x - signf(c.x) * 0.055, c.y, c.z - signf(c.z) * 0.035)))
+	var mesh := st.commit()
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(2.4, 1.1, 0.15)
-	_mesh.surface_set_material(0, m)
-	return _mesh
+	mesh.surface_set_material(0, m)
+	_meshes[model] = mesh
+	return mesh
 
 
 func tick(delta: float) -> void:

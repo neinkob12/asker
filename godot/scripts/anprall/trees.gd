@@ -19,6 +19,7 @@ var _rng := RandomNumberGenerator.new()
 func setup(sys: AnprallSystem) -> void:
 	_sys = sys
 	_rng.seed = 690
+	_twig(0)
 	var world: WorldBuilder = sys.game.world
 	var i := 0
 	for t: Dictionary in world.placement["trees"]:

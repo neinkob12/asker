@@ -56,10 +56,9 @@ static func _split(mesh: Mesh) -> Array:
 	var groups := {}
 	for t in range(0, idx.size(), 3):
 		var r: Vector3i = root_of.call(key.call(v[idx[t]]))
-		if not groups.has(r):
-			groups[r] = PackedInt32Array()
-		(groups[r] as PackedInt32Array).append(t)
-		groups[r] = groups[r]
+		var list: PackedInt32Array = groups.get(r, PackedInt32Array())
+		list.append(t)
+		groups[r] = list
 	return groups.values()
 
 

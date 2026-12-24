@@ -80,12 +80,12 @@ func hit(at: Vector3, n: Vector3, vel: Vector3, into: float, surface: String, ca
 	stats["hits"] += 1
 	var look := B.mark_of(surface, into, _n)
 	var along := n.cross(Vector3.UP)
-	var spot := Vector3(at.x, maxf(at.y, _floor(at) + 0.45), at.z)
+	var spot := Vector3(at.x, _floor(at) + clampf(at.y - _floor(at), 0.42, 0.52), at.z)
 	var made: Array = []
 	if look[0] != "":
 		if look[0] == "ziegel":
 			stats["holes"] += 1
-		made.append(_sys.fx.mark(look[0], spot, n, along, Vector2.ONE * float(look[1])))
+		made.append(_sys.fx.mark(look[0], spot, n, along, Vector2(float(look[1]), minf(float(look[1]), 0.95))))
 		if car != null and into > 4.5:
 			made.append(_sys.fx.mark("lack", spot + Vector3(0, 0.05, 0), n, along, Vector2(float(look[1]) * 1.3, 0.35), _paint(car), 1.0))
 	if surface == "stone":
@@ -100,7 +100,7 @@ func hit(at: Vector3, n: Vector3, vel: Vector3, into: float, surface: String, ca
 	_sys.tell("wall", spot, vel, into, "car")
 	if into >= B.WALL_CASE and not made.is_empty():
 		var ids := made.map(func(d: Decal) -> int: return d.get_instance_id())
-		var size := Vector2(float(look[1]) * 1.05, float(look[1]) * 0.95)
+		var size := Vector2(float(look[1]) * 1.1, minf(float(look[1]), 1.0))
 		_sys.report("wall", spot + n * 0.6, func() -> void: _patch(ids, spot, n, along, size, surface))
 
 
@@ -112,7 +112,7 @@ func _patch(ids: Array, at: Vector3, n: Vector3, along: Vector3, size: Vector2, 
 			_sys.fx.drop(d)
 	stats["fixed"] += 1
 	if surface == "stone":
-		_sys.fx.mark("flicken", at, n, along, size)
+		_sys.fx.mark("flicken", at, n, along, size, Color(0.62, 0.6, 0.56, 0.92))
 
 
 func _slide(s: Dictionary, at: Vector3, n: Vector3, vel: Vector3, car: Vehicle, delta: float) -> void:

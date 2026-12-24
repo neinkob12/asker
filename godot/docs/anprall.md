@@ -1,4 +1,10 @@
-# Gegenfahren
+# Gegenfahren: Wo kann man gegenfahren, wo nicht, und wie reagiert das?
+
+Auftrag 69, System `anprall` (`scripts/anprall/`). Alles, was in der Stadt steht, antwortet auf einen Stoß, und nichts davon bleibt danach einfach liegen: Ein Trupp
+sperrt ab, am nächsten Morgen ist es geflickt. Die Tabelle entsteht aus den Daten (`anprall_table.gd`); `check_anprall` wird rot, sobald irgendein Ding der Welt keine Zeile
+hat oder die Tabelle veraltet ist.
+
+## Tabelle
 
 <!-- Tabelle Anfang, aus check_anprall -- --schreiben -->
 | Ding | zu Fuß | Rad, Roller | Auto langsam | Auto schnell | Bus, Bahn | Schuss | Explosion |
@@ -42,3 +48,44 @@
 | Stromkasten | fest | Sturz | kippt um | reißt ab, Funken | wird überrollt | Loch | fliegt weg |
 | mat, bell, number_a, number_b, number_c, cellar, vent, poster_a, poster_b, poster_c, sign_a, sign_b, sign_c, wallbox | nur Bild an der Wand | die Wand dahinter hält | die Wand dahinter hält | die Wand dahinter hält | nicht erreichbar | Loch | bleibt |
 <!-- Tabelle Ende -->
+
+## Wie es gebaut ist
+
+`AnprallSystem` lädt die Teile aus `AnprallBalance.PARTS`; jeder darf fehlen (`-- --anprall=0` alles aus, `-- --anprall=walls,trees` nur diese). Zeit je Teil steht in `cost` und `peak`.
+
+| Teil | Datei | Was |
+|---|---|---|
+| walls | `walls.gd` | liest die Berührungen, die die Physik für jedes `Vehicle` meldet; Bilder an der Wand, Lack in Autofarbe, Staub, Funken, Schleifton |
+| trees | `trees.gd` | Krone schwankt (Lage im MultiMesh), Laub, Äste, Rinde; Stämme unter 6,8 m brechen ab 31 km/h und fallen, wer darunter steht, geht zu Boden |
+| bushes | `bushes.gd` | Hecken und Büsche liegen platt und richten sich in 14 s wieder auf 80 % auf |
+| alarm | `car_alarm.gd` | Alarm (drei Klänge), Warnblinker, Besitzer aus der nächsten Haustür, umgeschobene Autos |
+| shelter | `shelter_glass.gd` | jede Scheibe der Wartehäuschen einzeln, zu Fuß fest |
+| street | `street_hits.gd` | Münzen, Stromausfall, Bankplätze, Scherben, Erde; Explosionen auf alles im Umkreis; Ware aus der Ladenfront |
+| crew | `repair_crew.gd` | Hütchen, Flatterband, Arbeiter, Reparatur am nächsten Morgen um sieben |
+
+Was im Boden steckt (Poller, Bügel, Bank, Automat, Kasten, Glascontainer, Pflanzkasten), sind Zeilen in `ObstaclesBalance.BREAK` und laufen über `ObstaclePoles`. Neu dort:
+`posts` (mehrere Füße), `whole` (geht als Ganzes mit), `lean` und `give` (wie schief, wie leicht), `tone` (Klang) und `hold` je Mast (die Pollerreihe vor dem Tor hält immer).
+Bilder und Klänge kommen aus `tools/build_anprall.py` (selbst gerechnet), danach `--import`.
+
+**Ein neues Ding:** Zeile in `ROWS` (oder `STANDS`, `TWO`), wenn es nachgibt dazu in `BREAK`, dann `check_anprall -- --nur=tabelle --schreiben`.
+
+## Ereignisse für andere Systeme
+
+- `anprall {kind, pos, dir, speed, by}`: etwas ist getroffen worden (`wall`, `tree`, `tree_thin`, `bush`, `parked_car`, `shelter_glass` oder die Art des Mastes). Bewegliche
+  Markisen (System `hausleben`) hören darauf und reagieren selbst.
+- `stromausfall {pos, radius}`: ein Schaltkasten ist weg. Wer Licht in Fenstern oder Reklame steuert, kann es im Umkreis ausschalten.
+- Ein eigener Schaden, den der Trupp flicken soll: `game.systems.get("anprall").report(art, ort, callable)`.
+
+## Eigene Ideen (nicht im Plan)
+
+Gebaut: 1. Lackspur in der Farbe des Autos. 2. Frischer, hellerer Putzfleck am nächsten Tag. 3. Junger Baum an drei Pfählen, wo einer umgefahren wurde. 4. Nach einer Explosion heulen die
+Alarmanlagen der ganzen Straße. 5. Der Besitzer kommt angerannt, schaltet mit zweimal Piep ab und zeigt dich an, wenn du noch danebenstehst. 6. Rund 13 € Kleingeld rollen aus dem
+Parkautomaten. 7. Flatterband reißt, wenn man durchläuft, und die Arbeiter schimpfen. 8. Der fallende Baum wirft Leute um, die darunter stehen. 9. Vögel fliegen auf. 10. Hart getroffene
+Parker rutschen wirklich weg und sind danach fahrbare Autos. 11. Auf eine abgerissene Bank setzt sich niemand mehr. 12. Hecken bremsen weich statt gar nicht.
+
+Offen: Rammschutz aus Beton vor Läden, die zweimal getroffen wurden; ein Zettel vom Besitzer unter dem Wischer; ein Schild „Vorsicht, frisch gestrichen“; Nachbarn am Fenster (gehört zu `hausleben`).
+
+## Ausprobieren
+
+Testmenü, Gruppe „Gegenfahren“: Baum fällen, Alarm auslösen, Explosion, absperren, alles flicken. Prüfung `check_anprall` (`--nur=wand,baum,auto,strasse,scheibe,trupp`), Bilder `shot_anprall.gd`.
+Nichts davon steht im Spielstand: Nach dem Laden ist die Stadt heil.

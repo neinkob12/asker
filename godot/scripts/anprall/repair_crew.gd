@@ -5,6 +5,7 @@ extends Node3D
 const B := preload("res://scripts/anprall/anprall_balance.gd")
 const R := 1.7
 
+const FigureReserve := preload("res://scripts/wanted/figure_reserve.gd")
 var cases: Array = []                    # {kind, pos, fixes, t, due, site}
 var stats := {"sites": 0, "fixed": 0, "torn": 0, "workers": 0}
 var _sys: AnprallSystem
@@ -19,6 +20,9 @@ func setup(sys: AnprallSystem) -> void:
 	_tape.albedo_texture = sys.fx.tex("band")
 	_tape.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_tape.roughness = 0.6
+	var store: Node = FigureReserve._of(sys.game)
+	if store != null:
+		store.call("add_kind", "bautrupp", self, 2, "worker", 69300, func(_o: Pedestrian) -> void: pass)
 
 
 func report(kind: String, pos: Vector3, fix: Callable) -> void:
@@ -91,7 +95,7 @@ func _open(c: Dictionary) -> void:
 	var bands: Array = []
 	for i in 4:
 		bands.append(_band(feet[i] + Vector3(0, 0.62, 0), feet[(i + 1) % 4] + Vector3(0, 0.62, 0)))
-	c["site"] = {"feet": feet, "cones": cones, "bands": bands, "torn": false, "peds": [], "talk": 0.0}
+	c["site"] = {"feet": feet, "cones": cones, "bands": bands, "torn": false, "sent": 0, "peds": [], "talk": 0.0}
 	WalkBlocks.put("anprall_%d" % hash(at), [PackedFloat32Array([at.x - 0.6, at.z, at.x + 0.6, at.z, R])])
 
 
@@ -126,26 +130,32 @@ func _staff(c: Dictionary) -> void:
 	var h := GameState.hour
 	var want := h >= B.WORK_FROM and h < B.WORK_TO and _sys.near(c["pos"], B.SITE_SEEN)
 	var crowd := cases.reduce(func(sum: int, o: Dictionary) -> int: return sum + ((o["site"] as Dictionary).get("peds", []) as Array).size(), 0) as int
-	if want and peds.is_empty() and not s.has("left") and crowd < 4 and not _sys.near(c["pos"], B.SITE_FAR):
-		for i in 2:
-			_seed += 1
-			var ped := Pedestrian.new()
+	if want and int(s["sent"]) < 2 and not s.has("left") and crowd < 4 and not _sys.near(c["pos"], B.SITE_FAR):
+		var i := int(s["sent"])                        # einer je halbe Sekunde: Eine Figur zu bauen kostet einige ms
+		s["sent"] = i + 1
+		_seed += 1
+		var foot: Vector3 = (s["feet"] as Array)[i * 2]
+		var at: Vector3 = (foot.lerp(c["pos"], 0.45) if i == 0 else foot + (foot - c["pos"]).normalized() * 0.7) + Vector3(0, 0.05, 0)
+		var store: Node = FigureReserve._of(_sys.game)
+		var ped: Pedestrian = store.call("take", "bautrupp", at) if store != null else null       # fertig aus dem Vorrat, sonst frisch gebaut
+		if ped == null:
+			ped = Pedestrian.new()
 			add_child(ped)
 			ped.setup(_seed, {}, "worker")
-			var foot: Vector3 = (s["feet"] as Array)[i * 2]
-			ped.global_position = (foot.lerp(c["pos"], 0.45) if i == 0 else foot + (foot - c["pos"]).normalized() * 0.7) + Vector3(0, 0.05, 0)
-			ped.set_meta("keep_live", true)
-			ped.begin_act("hips" if i == 0 else "coffee")
-			ped.act_time = 1.0e9
-			ped.stand_timer = 1.0e9
-			ped.face(ped.yaw_to(c["pos"]))
-			peds.append(ped.get_instance_id())
-			stats["workers"] += 1
+			ped.global_position = at
+		ped.set_meta("keep_live", true)
+		ped.begin_act("hips" if i == 0 else "coffee")
+		ped.act_time = 1.0e9
+		ped.stand_timer = 1.0e9
+		ped.face(ped.yaw_to(c["pos"]))
+		peds.append(ped.get_instance_id())
+		stats["workers"] += 1
 	elif not peds.is_empty() and (not want or s["torn"]):
 		for id: int in peds:
 			var ped := instance_from_id(id) as Pedestrian
 			if ped != null and not ped.dead and not _sys.in_view(ped.global_position):
 				ped.queue_free()
+		s["sent"] = 0
 	s["talk"] = maxf(0.0, float(s["talk"]) - 0.5)
 	if float(s["talk"]) <= 0.0 and not peds.is_empty() and _sys.near(c["pos"], 5.0):
 		var ped := instance_from_id(peds[0]) as Pedestrian

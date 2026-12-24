@@ -161,7 +161,7 @@ def pictures():
     # Blatt (vier Formen nebeneinander) für Laub, das fällt und liegt
     leaf = np.zeros((128, 512, 4))
     vv, uu = np.meshgrid(np.linspace(1, -1, 128), np.linspace(-1, 1, 128), indexing="ij")
-    tones = [(0.62, 0.40, 0.10), (0.50, 0.27, 0.08), (0.42, 0.42, 0.12), (0.68, 0.50, 0.16)]
+    tones = [(0.27, 0.40, 0.13), (0.20, 0.33, 0.11), (0.36, 0.45, 0.15), (0.55, 0.48, 0.16)]       # grün wie die Kronen, eins von vieren gelb
     for i in range(4):
         ang = np.arctan2(uu, vv + 0.05)
         rad = np.hypot(uu, vv + 0.05)

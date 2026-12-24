@@ -2,7 +2,7 @@ extends Node
 ## Hecken und Büsche: Man fährt hinein, sie rascheln, bremsen weich, liegen platt und richten sich langsam wieder auf (nicht ganz). Zu Fuß rascheln sie nur.
 
 const B := preload("res://scripts/anprall/anprall_balance.gd")
-const GREEN := Color(0.62, 0.95, 0.5)
+const GREEN := Color(0.8, 0.9, 0.8)
 
 var stats := {"pressed": 0, "rustled": 0}
 var pressed := {}                        # Nummer → {b, low, at, parts}
