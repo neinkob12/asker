@@ -127,7 +127,7 @@ Grenze (55), darum stirbt mal einer und mal nicht.
 - `crime` `{kind, pos, severity}` nur beim Spielerauto: `run_over` (angefahren, 60 Aufmerksamkeit, wenn eine Streife es sieht,
   neuer Eintrag in `CrimeBalance.CRIMES`), bei Tod `kill` (Text jetzt „Jemand wurde getötet!“).
 - `tram_hit` `{target, speed, …}` (Bahn trifft jemanden), `tram_crash` `{train, hold, brake}` (an die Bahn).
-- Umstehende im Umkreis von 16 m rennen weg (`Pedestrian.panic`), Polizisten, die getroffen werden, melden `provoked`.
+- Umstehende im Umkreis von 16 m rennen nach einer kurzen Reaktionszeit weg (`FRIGHT_DELAY`: Grundzeit, Abstand, Person; `Pedestrian.panic`), Polizisten, die getroffen werden, melden `provoked`.
 - Ton: eigene Klänge aus `assets/audio/impact/` (siehe „Klänge“), fehlt eine Datei, nimmt das System `hit`/`thud` des Kerns als Ersatz.
 
 ## Bedienung und Testmenü

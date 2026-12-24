@@ -48,6 +48,8 @@ func _initialize() -> void:
 		await _test_traffic()
 	if _wants("blech"):
 		await _test_metal()
+	if _wants("folie"):
+		_test_foil()
 	if _wants("scheiben"):
 		await _test_glass()
 	print("\n%d Prüfungen, %d Fehler" % [checks, failures])
@@ -172,6 +174,38 @@ func _forward_sign() -> float:
 	ok(top.z < -0.01, "der obere Punkt des Rades geht beim Vorwärtsrollen nach vorn (%.3f)" % top.z)
 	w.queue_free()
 	return out
+
+
+## Folie der Einsatzwagen: überall, wo in ihrer Höhe Blech ist, liegt sie auch, knapp davor (vorher fehlten am Kotflügel ganze Felder).
+func _test_foil() -> void:
+	var models = load("res://scripts/car_models.gd")
+	for m in ["limousine", "kombi", "van", "suv"]:
+		var strip: ArrayMesh = models.flank_strip(m, 0.62, 0.82, 1.4)
+		var vs: PackedVector3Array = strip.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var pts: Array[Vector2] = []
+		for i in 57:
+			for y in [0.64, 0.70, 0.75, 0.80]:
+				pts.append(Vector2(-1.38 + i * 2.76 / 56.0, y))
+		var metal: PackedFloat32Array = models.flank(m, pts)
+		var holes := 0
+		var off := 0
+		var seen := 0
+		for i in pts.size():
+			if metal[i] < 0.6:
+				continue
+			seen += 1
+			var x := -1.0
+			for k in range(0, vs.size(), 3):
+				if vs[k].x > 0.0:
+					var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(3, pts[i].y, pts[i].x), Vector3.LEFT, vs[k], vs[k + 1], vs[k + 2])
+					if hit != null:
+						x = maxf(x, (hit as Vector3).x)
+			if x < 0.0:
+				holes += 1
+			elif x < metal[i] or x > metal[i] + 0.03:
+				off += 1
+		ok(seen > 60 and holes <= seen * 0.04, "%s: die Folie hat keine Löcher (%d von %d)" % [m, holes, seen])
+		ok(off <= seen * 0.04, "%s: sie liegt knapp vor dem Blech (%d daneben)" % [m, off])
 
 
 func _test_metal() -> void:
