@@ -35,6 +35,23 @@ func wait_for(cond: Callable, limit := 400) -> bool:
 	return cond.call()
 
 
+## Warten, bis Helfer-Threads fertig sind (Räume, Wegenetz): in echter Zeit, denn ohne Bild laufen die Spielbilder viel schneller als sie.
+func wait_real(cond: Callable, seconds := 45.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < seconds * 1000.0:
+		await physics_frame
+	return cond.call()
+
+
+## Hängen die Ladentüren schon am Wegenetz? Der Server rechnet das nach dem Start im Hintergrund, unter Last mehrere Sekunden.
+func nav_ready() -> bool:
+	var map: RID = main.get_world_3d().navigation_map
+	var r := room(PILOTS[2])
+	var goal: Vector3 = r.global_transform * RoomPlan.way_end(r.plan)
+	var w := NavigationServer3D.map_get_path(map, load("res://scripts/nav_points.gd").closest(map, r.door_at(5.0)), goal, true, 3)
+	return not w.is_empty() and w[w.size() - 1].distance_to(goal) < 0.6
+
+
 func start_game(systems: String, more := {}) -> void:
 	if main != null:
 		main.queue_free()
@@ -47,6 +64,8 @@ func start_game(systems: String, more := {}) -> void:
 	root.add_child(main)
 	await wait_for(func() -> bool: return main.game_ready, 1500)
 	sys = main.systems.get("shops")
+	if RoomPlan.on():
+		ok(await wait_real(nav_ready), "die Ladentüren hängen am Wegenetz")
 	main.day_night.running = false
 	set_time(12.0, 2, 3)
 
@@ -140,7 +159,7 @@ func part_walk() -> void:
 		ok(not r.is_up(), "%s: weit weg gibt es den Raum nicht" % id)
 		stand_before(id, 6.0)
 		var before: int = int(Engine.get_physics_frames())
-		var built := await wait_for(func() -> bool: return r.is_up(), 400)
+		var built := await wait_real(func() -> bool: return r.is_up())
 		ok(built, "%s: Raum steht nach %d Bildern, längster Schritt %.1f ms" % [id, int(Engine.get_physics_frames()) - before, r.build_ms])
 		print("    Schritte (ms): ", r.step_ms)
 		await frames(30)
@@ -186,24 +205,60 @@ func part_walk() -> void:
 	for id: String in PILOTS:
 		close += int(room(id).step != 0)
 	ok(close <= ShopBalance.HOUSE_MAX, "höchstens %d Räume zugleich (%d)" % [ShopBalance.HOUSE_MAX, close])
-	# Alle sind Raum im Haus, andere Läden wie bisher
-	var other: Node = null
-	for p in sys.all_shops():
-		if not sys.has_house(p) and sys.open_now(p):
-			other = p
-			break
-	await sys.enter(other, false)
-	await frames(5)
-	ok(sys.current_shop() == other and pl.global_position.x > 2000.0, "ein anderer Laden (%s) geht wie bisher" % other.kind)
-	await sys.leave(false)
-	ok(sys.current_shop() == null and pl.global_position.x < 1500.0, "und wieder heraus")
+	# Es gibt keinen Laden mehr ohne Raum im Haus (die alte Art mit Taste E prüft `--nur=alt`)
+	var without: Array = sys.all_shops().filter(func(p: Node) -> bool: return not sys.has_house(p)).map(func(p: Node) -> String: return p.shop_id)
+	ok(without.is_empty(), "jeder Laden hat einen Raum im Haus %s" % [without])
+	await part_yield()
+
+
+## Jemand kommt dem Spieler in der Tür entgegen oder steht davor: Er kommt trotzdem hinein.
+func part_yield() -> void:
+	print("Vortritt an der Tür")
+	var pl = main.player
+	for id: String in ["severinstr-22-mode", PILOTS[2]]:
+		var r := room(id)
+		for way: String in ["einer kommt heraus", "einer steht davor", "einer steht drinnen und will hinaus"]:
+			stand_before(id, 5.0)
+			await wait_real(func() -> bool: return r.is_up())
+			var ped: Node = null
+			var found := func() -> Node:
+				for p in get_nodes_in_group("pedestrians"):
+					if r._free(p):
+						return p
+				return null
+			await wait_real(func() -> bool: return found.call() != null, 10.0)
+			ped = found.call()
+			if ped == null:
+				ok(false, "%s: niemand da zum Prüfen" % id)
+				continue
+			r._visit_in = 60.0
+			ped.velocity = Vector3.ZERO
+			ped.global_position = r.door_at({"einer kommt heraus": -0.6, "einer steht davor": 0.9}.get(way, -1.9)) + Vector3(0, 0.1, 0)
+			if way == "einer steht davor":
+				ped.state = 1                                     # PAUSE
+				ped.pause_time = 9.0
+				r._near = [ped]
+			else:
+				var rec := {"ped": ped, "state": "out", "t": 12.0, "own": true}
+				ped.set_meta("keep_live", true)
+				r.visitors.append(rec)
+				r._send_out(rec)
+			stand_before(id, 1.7)
+			var hz: float = float(r.plan["d"]) * 0.5
+			var inside := await walk(func() -> bool: return r.to_room(pl.global_position).z < hz - 0.8, 150)
+			ok(inside, "%s: %s, man kommt hinein (%s)" % [id, way, (r.to_room(pl.global_position) - Vector3(float(r.plan["door_x"]), 0, hz)).snappedf(0.1)])
+			await frames(20)
+			pl.global_position = r.door_at(9.0) + Vector3(0, 0.1, 0)
+			await frames(20)
+			ok(pl.get_collision_exceptions().is_empty(), "%s: danach ist jeder wieder fest" % id)
+			ok(await wait_for(func() -> bool: return not is_instance_valid(ped) or not ped.has_meta("keep_live"), 1500), "%s: und geht seiner Wege" % id)
 
 
 # ------------------------------------------------------------------------------------------------ Handel
 
 func go_in(id: String) -> void:
 	stand_before(id, 3.0)
-	await wait_for(func() -> bool: return room(id).is_up(), 400)
+	await wait_real(func() -> bool: return room(id).is_up())
 	await frames(3)
 	await sys.enter(room(id).place, false)
 	await frames(12)
@@ -300,7 +355,7 @@ func part_street() -> void:
 	var id: String = PILOTS[2]
 	var r := room(id)
 	stand_before(id, 7.0)
-	await wait_for(func() -> bool: return r.is_up(), 400)
+	await wait_real(func() -> bool: return r.is_up())
 	await frames(30)
 	var n: int = r.customers.customers.size()
 	print("    Kunden im Café: %d" % n)
@@ -500,11 +555,11 @@ func part_pass() -> void:
 	var r := room(PILOTS[2])
 	pl.set_physics_process(false)
 	stand_before(PILOTS[2], 20.0)
-	await wait_for(func() -> bool: return r.is_shown(), 400)
+	await wait_real(func() -> bool: return r.is_shown())
 	await frames(60)
 	ok(r.is_shown() and not r.is_up() and r.place.clerk == null, "aus 20 m sieht man hinein, Leute sind noch keine da")
 	stand_before(PILOTS[2], 5.0)
-	await wait_for(func() -> bool: return r.is_up(), 400)
+	await wait_real(func() -> bool: return r.is_up())
 	ok(r.is_up() and r.place.clerk != null, "aus 5 m ist der Verkäufer da")
 	stand_before(PILOTS[2], 33.0)
 	await frames(40)
@@ -563,7 +618,7 @@ func part_all() -> void:
 				break
 		stand_before(id, 5.0)
 		pl.set_physics_process(false)
-		if not await wait_for(func() -> bool: return r.is_up(), 500):
+		if not await wait_real(func() -> bool: return r.is_up()):
 			ok(false, "%s: Raum entsteht nicht" % id)
 			continue
 		pl.set_physics_process(true)
@@ -593,9 +648,6 @@ func part_all() -> void:
 		# Beamte und Fliehende: Weg von der Straße in den Raum
 		var goal: Vector3 = r.global_transform * RoomPlan.way_end(r.plan)
 		var from_street: Vector3 = load("res://scripts/nav_points.gd").closest(map, r.door_at(5.0))
-		await wait_for(func() -> bool:                       # kurz nach dem Start hängen die Türen noch nicht am Netz
-			var w := NavigationServer3D.map_get_path(map, from_street, goal, true, 3)
-			return not w.is_empty() and w[w.size() - 1].distance_to(goal) < 0.6, 600)
 		var nav: PackedVector3Array = NavigationServer3D.map_get_path(map, from_street, goal, true, 3)
 		if nav.is_empty() or nav[nav.size() - 1].distance_to(goal) > 0.6:
 			bad.append("kein Weg für Beamte (%s)" % ("leer" if nav.is_empty() else str(r.to_room(nav[nav.size() - 1]).snappedf(0.1))))
