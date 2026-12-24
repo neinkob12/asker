@@ -379,7 +379,7 @@ class Builder:
                             "masken": loggia + balk * 256 + ((1 << getattr(f, "balk_rows", 0)) - 1) * 65536 * (balk > 0)})
         r = self.out.row(**table)
         low = f.unten if f.unten is not None and e.typ == STREET else None      # Erdgeschoss (und erstes Obergeschoss) verputzt, in eigener Farbe
-        r_low = self.out.row(**{**table, "kind": AB}) if low is not None and f.kind == BS else r
+        r_low = self.out.row(**{**table, "kind": AB if f.kind == BS else f.kind, "flags": table["flags"] % 8}) if low is not None and (f.kind == BS or f.ziegel) else r
         if vor > 0:
             wall_open(wand, p, q, n, e.sign, (0, f.gh), ln, r_low, rgb if low is None else low[0])
             p2 = (p[0] + e.m0[0] * vor, p[1] + e.m0[1] * vor)

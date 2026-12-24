@@ -238,6 +238,7 @@ def _apply_known(f, h):
     if "unten" in v:
         eg, floors, *up = v["unten"]
         f.unten = (_calm(srgb(_hex(eg))), floors, _calm(srgb(_hex(up[0] if up else eg))))
+        f.vor = max(f.vor, 0.06)                          # nur mit einem Absatz über dem Erdgeschoss gibt es zwei Wandflächen
     if "dachfarbe" in v:
         f.gaube_rgb = _calm(srgb(_hex(v["dachfarbe"])), 0.6, 1.5)       # Gauben sind verschiefert wie das Dach
     if "sockel" in v:
@@ -255,8 +256,9 @@ def _calm(c, keep=0.7, light=0.92):
 
 
 def _brick(c):
-    """Eine auf dem Foto gesehene Ziegelfarbe als Grundfarbe der Wand: Die Ziegelkarte im Shader macht sie wieder heller und satter."""
-    return _calm(c, 0.68, 0.72)
+    """Eine auf dem Foto gesehene Ziegelfarbe als Grundfarbe der Wand: Helle Steine macht die Ziegelkarte heller und satter, dunkle rote dunkler."""
+    dark = min(max((0.3 - float(np.mean(c))) / 0.2, 0.0), 1.0)
+    return _calm(c, 0.68, 0.72 + 0.42 * dark)
 
 
 def _hex(c):
