@@ -770,6 +770,25 @@ func _kiste() -> void:
 	var t0 := Time.get_ticks_msec()
 	while (lots._warm >= 0 or lots._more or lots.spots.is_empty()) and Time.get_ticks_msec() - t0 < 60000:
 		await process_frame
+	# verstellte Stellen sind nicht „genommen“ und stehen nicht im Spielstand (sonst fehlte dort heute etwas, das niemand hat)
+	lots.clear()
+	var went := {}
+	for s in lots.spots:
+		if went.size() >= 5:
+			break
+		if not went.has(s["door"]):
+			went[s["door"]] = true
+			main.player.global_position = (s["door"] as Vector3) + (s["face"] as Vector3) * 3.0 + Vector3(0, 0.2, 0)
+			await frames(60)
+	ok(not lots._again.is_empty() and lots.save()["taken"].is_empty(), "%d verstellte Stellen, keine davon gilt als genommen" % lots._again.size())
+	var some: String = lots.live.keys()[0] if not lots.live.is_empty() else ""
+	if some != "":
+		(lots.live[some] as Node).queue_free()
+		await frames(20)
+		var kept: Dictionary = lots.save()
+		lots.load_state(kept)
+		ok(kept["taken"] == [some] and lots.save()["taken"] == [some], "Genommenes schon, auch nach dem Laden")
+	lots.clear()
 	var tries := 0
 	for s in lots.spots:
 		if not lots.crates.is_empty() or tries > 14:
