@@ -799,6 +799,17 @@ func _go_home(delta: float) -> bool:
 	return true
 
 
+## Ein Schaulustiger oder jemand, der nach dem Ausweichen stehen geblieben ist, steht auf der Fahrbahn. Wen ein anderes System hält, den geht das nichts an.
+func _stands_in_road(delta: float) -> bool:
+	if role != "civil" or state_time < 2.0 or get_parent().name != &"Passanten" or has_meta("keep_live") or has_meta("crew") or is_in_group("life_people") or is_protected():
+		return false
+	_home_t -= delta
+	if _home_t > 0.0:
+		return false
+	_home_t = ActorBalance.STAY_FAR
+	return NavPoints.ready_for(get_world_3d().navigation_map) and NavPoints.on_road(global_position)
+
+
 func _find_home() -> Vector3:
 	var map := get_world_3d().navigation_map
 	if not NavPoints.ready_for(map):
@@ -819,9 +830,15 @@ func _find_home() -> Vector3:
 				p = q
 		if best == INF:
 			return Vector3.INF
-	var way := p - global_position
+	# Dazwischen kann ein Bahnsteig oder eine Mauer liegen: dem Wegenetz folgen, nicht der Luftlinie
+	var goal := p
+	for q in NavigationServer3D.map_get_path(map, global_position, p, true, NAV_ALL):
+		if _flat_dist(q, global_position) > 0.45:
+			goal = q
+			break
+	var way := goal - global_position
 	way.y = 0.0
-	return p + way.normalized() * 0.3        # ein Stück über den Rand hinaus
+	return goal + way.normalized() * 0.3        # ein Stück über den Rand hinaus
 
 
 ## Ein Schlendernder verlässt den Gehweg nicht, auch wenn ihn die anderen zur Seite drängen: Führte der nächste Schritt auf die Fahrbahn,
@@ -1377,6 +1394,12 @@ func stand_still(with_phone := false) -> void:
 
 
 func _do_stand(delta: float) -> void:
+	if _stands_in_road(delta):
+		_clear_act()
+		watch_player = false
+		state = State.PAUSE                  # `_go_home` führt ihn von der Fahrbahn
+		pause_time = rng.randf_range(0.5, 2.0)
+		return
 	steps.halt(10.0, delta, 0.7)
 	_apply_gravity(delta)
 	_slide()

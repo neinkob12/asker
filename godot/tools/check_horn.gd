@@ -92,6 +92,7 @@ func ped_at(ahead: float, right: float, role := "civil") -> Node:
 	p.global_position = base + fwd * ahead + side * right + Vector3(0, 0.1, 0)
 	p.stand_still(false)
 	p.act_time = 60.0                    # bleibt von sich aus stehen
+	p.set_meta("keep_live", true)        # die Prüfung hält ihn dort fest (sonst geht er von selbst von der Fahrbahn, Auftrag 66)
 	return p
 
 

@@ -180,15 +180,30 @@ func _stay() -> void:
 		for k in 300:
 			var q: Vector3 = main.player.global_position + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40))
 			q.y = 0.05
-			if NavPoints.on_road(q) and not tram.blocked_in(q, 0.6, 12.0) and flat(NavPoints.closest(main.patrol.nav_map, q), q) < 7.0:
+			if NavPoints.on_road(q) and not tram.blocked_in(q, 0.6, 12.0) and _way(q, NavPoints.closest(main.patrol.nav_map, q)) < 12.0:
 				p.global_position = q
 				p.cross = {}
 				p.state = S["PAUSE"]
 				p.pause_time = 30.0
+				if lost % 4 == 3:                # jeder vierte steht dort und schaut (nach Ausweichen oder Unfall)
+					p.state = S["STAND"]
+					p.state_time = 0.0
+					p.act_time = 30.0
 				lost += 1
 				break
-	await frames(60 * 9)
-	var out: Array = folk.filter(func(p: Node) -> bool: return p.state in [S["WANDER"], S["PAUSE"], S["STAND"]] and p.cross.is_empty() and NavPoints.on_road(p.global_position))
+	_trail.clear()
+	var stay := {}                             # so lange (s) steht oder geht er schon ohne Not auf der Straße
+	for i in 60 * 12:
+		await physics_frame
+		if i % 15 != 0:
+			continue
+		_mark_trail()
+		for p in folk:
+			var here: bool = p.state in [S["WANDER"], S["PAUSE"], S["STAND"]] and p.cross.is_empty() and NavPoints.on_road(p.global_position)
+			stay[p] = float(stay.get(p, 0.0)) + 0.25 if here else 0.0
+	var out: Array = folk.filter(func(p: Node) -> bool: return float(stay[p]) > 9.0)     # wer zwischendurch geflohen ist, bekommt neu Zeit
+	for p in out:
+		print("     noch auf der Straße: %s Zustand %d, Pause %.1f, Ziel %s, sicher %s, Spur " % [p.name, p.state, p.pause_time, p._home, p.safe_velocity], "  |  ".join(PackedStringArray(_trail.get(p.get_instance_id(), []))))
 	ok(lost >= 12 and out.is_empty(), "%d Leute von der Fahrbahn sind nach 9 s zurück (%d noch dort %s)" % [lost, out.size(), out.map(func(p: Node) -> Vector3: return p.global_position)])
 	# Gedränge an der Inselecke am Gleis
 	var tip := Vector3(-10.6, 0, 96.6)
@@ -213,6 +228,15 @@ func _stay() -> void:
 	ok(worst < 2.0, "im Gedränge an der Inselecke bleibt niemand auf Fahrbahn oder Gleis (längstens %.1f s)" % worst)
 	main.player.global_position = home
 	await frames(20)
+
+
+## Länge des Fußwegs von `a` nach `b` über alles, was begehbar ist (zwischen den Bahnsteigen führt er bis ans Ende der Haltestelle).
+func _way(a: Vector3, b: Vector3) -> float:
+	var path := NavigationServer3D.map_get_path(main.patrol.nav_map, a, b, true, 3)
+	var out := 0.0
+	for i in path.size() - 1:
+		out += flat(path[i], path[i + 1])
+	return out
 
 
 func _walk() -> void:

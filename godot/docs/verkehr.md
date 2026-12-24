@@ -64,6 +64,9 @@ Neu erzeugen: `python3 godot/tools/build_lanes.py` (deterministisch, gibt Zahlen
   „nicht darauf stehen bleiben“ (hinter der Zone muss Platz für das ganze Fahrzeug sein).
 * **Hindernisse:** `sim.obstacles` (Spieler zu Fuß, Spielerauto, Spieler auf Rad oder Roller, Passanten) bilden einen
   Korridor vor dem Fahrzeug; es bremst weich und hält mit Abstand. Blockiert der Spieler länger als `HORN_AFTER`, hupt es.
+* **Leute vor dem Wagen** (Auftrag 66): Fahrer sehen Menschen bis `PED_RANGE` (100 m). Das muss weiter sein als `ImpactBalance.TRAFFIC_RANGE` (90 m), sonst fährt ein ferner Bus jemanden an, den er nicht kennt. Wer auf
+  der Fahrbahn geht, zählt mit dem Weg seiner nächsten Sekunde (`PED_AHEAD`). Zuletzt fragt jeder Wagen, ob jemand vor der gezeichneten Nase steht (`_person_ahead`): Beim Ausscheren und in Buskurven liegt sie nicht auf der Spur.
+* **Knapp vorbei:** Rührt sich jemand am Bordstein `SQUEEZE_AFTER` Sekunden nicht, rollt der Wagen mit 1,4 m/s und 12 cm Luft vorbei, statt für immer zu stehen. Fahrräder klingeln jetzt auch.
 * Dichte nach Uhrzeit aus `TrafficBalance.DENSITY` (tags 18 bis 28 Autos, nachts 6 bis 10, 6 bis 10 Räder und Roller),
   Spawn am Rand (nie näher als `SPAWN_AWAY` am Spieler), Busse nach Fahrplan (`BUS_LINES` in `build_lanes.py`: Takt tags und nachts).
 

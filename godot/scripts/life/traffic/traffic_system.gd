@@ -1450,7 +1450,10 @@ func _honk(v: TrafficVeh) -> void:
 		h.play()
 	Events.send("traffic_honk", {"vehicle_kind": v.kind})
 	# Auftrag 63: dieselbe Wirkung wie beim Spieler (Leute und Autos davor)
-	Events.send("horn", {"pos": at, "dir": Vector3(v.dir.x, 0.0, v.dir.y), "hl": v.hl, "hw": v.hw, "speed": v.speed,
+	var way := v.dir
+	if v.block_kind == "ped" and v.block_at != Vector2.INF and v.block_at.distance_to(v.pos) < 25.0:
+		way = (v.block_at - v.pos).normalized()          # in der Kurve steht er nicht geradeaus vor der Nase
+	Events.send("horn", {"pos": at, "dir": Vector3(way.x, 0.0, way.y), "hl": v.hl, "hw": v.hw, "speed": v.speed,
 			"who": "bus" if v.kind == "bus" else "traffic", "id": v.id})
 
 

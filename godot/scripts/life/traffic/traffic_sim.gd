@@ -700,6 +700,7 @@ func _person_ahead(v: TrafficVeh) -> bool:
 		if String(o["kind"]) == "ped" and not o.has("wish") and v.pos.distance_squared_to(o["pos"]) < 400.0 \
 				and obb_gap(v.pos + v.dir * need, v.dir, v.hl + need, v.hw + B.SQUEEZE_MARGIN, o["pos"], o["dir"], o["hl"], o["hw"]) < 0.0 \
 				and ((o["pos"] as Vector2) - v.pos).dot(v.dir) > 0.0:
+			v.block_at = o["pos"]
 			return true
 	return false
 
@@ -1963,6 +1964,7 @@ func _obstacle_speed(v: TrafficVeh) -> Vector2:
 			var gap := obb_gap(pp, dd, v.hl, v.hw + margin, o["pos"], o["dir"], float(o["hl"]), float(o["hw"]))
 			if gap < 0.0 and d < best_d:
 				best_d = d
+				v.block_at = o["pos"]
 				best_player = 0.0 if String(o["kind"]) == "ped" else (2.0 if float(o["hl"]) > 1.0 else 1.0)
 		if best_d < INF:
 			break
