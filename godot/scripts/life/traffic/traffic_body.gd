@@ -16,7 +16,7 @@ const TAKE_REACH := 1.7                    # so nah an der vorderen Tür nimmt m
 const DOOR_TIME := 1.3                     # so lange dauert Öffnen und Schließen (s)
 
 const HEIGHTS := {"klein": 1.45, "kombi": 1.46, "limousine": 1.41, "suv": 1.63, "van": 2.2, "taxi": 1.57, "kompakt": 1.38, "coupe": 1.28, "bus_solo": 3.2, "firetruck": 3.0, "mannschaftswagen": 2.7, "rettungswagen": 2.75,
-	"minivan": 1.78, "bike": 1.75, "scooter": 1.75, "motorbike": 1.7}
+	"minivan": 1.78, "muellwagen": 3.2, "kehrmaschine": 2.1, "koffer": 3.3, "abschlepper": 2.5, "bike": 1.75, "scooter": 1.75, "motorbike": 1.7}
 
 static var _paint_cache: Dictionary = {}
 static var _brake_mat: StandardMaterial3D
@@ -45,6 +45,9 @@ var _emergency: TrafficEmergency          # nur bei Einsatzfahrzeugen (Auftrag 5
 var rider_gone := false                   # der Fahrer ist abgeworfen (Auftrag 55, `riders`): der Körper ist leer und wird entfernt
 var _steer := 0.0
 var _sign_key := ""
+var _last_signal := 0
+var _signal_t := 0.0
+var _next_signal := 0
 var _last_hazard := false
 var _last_brake := false
 
@@ -454,10 +457,34 @@ func _update_transit(delta: float) -> void:
 
 ## Lenkwinkel aus der Drehung des Wagens (`wheelbase` = Radstand in m).
 func _steer_from_path(delta: float, wheelbase := 2.6) -> void:
-	if veh.speed <= 0.5:
+	if veh.speed <= 0.5 and (veh.track.is_empty() or absf(veh.speed) < 0.15):
 		return
 	var turn := angle_difference(atan2(-veh.show_dir_from.x, -veh.show_dir_from.y), atan2(-veh.show_dir_to.x, -veh.show_dir_to.y))
 	_steer = lerpf(_steer, clampf(atan(turn / (B.STEP * veh.speed) * wheelbase), -0.7, 0.7), clampf(delta * 6.0, 0.0, 1.0))
+
+
+## Blinker (Auftrag 69): beim Parken wie vorgegeben, sonst vor dem Abbiegen. Manche blinken nie, fest aus dem Samen.
+func _signal(delta: float) -> int:
+	if veh.turn_signal != 0:
+		return veh.turn_signal
+	_signal_t -= delta
+	if _signal_t > 0.0:
+		return _next_signal
+	_signal_t = 0.35
+	_next_signal = 0
+	if veh.state != "drive" or veh.seed_value % 100 < B.NEVER_BLINKS or system == null or system.get("sim") == null:
+		return 0
+	var net: TrafficNet = system.sim.net
+	for j in range(veh.ri, mini(veh.ri + 3, veh.route.size())):
+		if veh.rstart[j] - veh.front() > B.SIGNAL_AHEAD:
+			break
+		var lane: int = veh.route[j]
+		if net.is_arc[lane]:
+			var turn := net.dir_at(lane, 0.0).angle_to(net.dir_at(lane, net.length[lane]))
+			if absf(turn) > B.SIGNAL_ANGLE:
+				_next_signal = 1 if turn > 0.0 else -1
+			break
+	return _next_signal
 
 
 ## Räder drehen, Lichter schalten (nur Bild; vom System jedes Bild gerufen).
@@ -485,7 +512,12 @@ func update_visual(delta: float, blink_on: bool) -> void:
 			_last_brake = b
 			_brake.visible = b
 	if _hazard != null:
-		var h := veh.hazard and blink_on
+		var sig := 0 if veh.hazard else _signal(delta)
+		if sig != _last_signal:
+			_last_signal = sig
+			for c in _hazard.get_children():              # nur die eine Seite blinkt
+				(c as Node3D).visible = sig == 0 or signf((c as Node3D).position.x) == float(sig)
+		var h := (veh.hazard or sig != 0) and blink_on
 		if h != _last_hazard:
 			_last_hazard = h
 			_hazard.visible = h

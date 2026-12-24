@@ -60,7 +60,7 @@ static func baked_key(model: String) -> String:
 
 
 static func mesh_of(model: String) -> Mesh:
-	if CarModels.NAMES.has(model) or model == "bus_solo":
+	if CarModels.NAMES.has(model) or model == "bus_solo" or model != "" and ResourceLoader.exists("res://assets/vehicles/%s.glb" % model):      # Dienstwagen (Auftrag 69)
 		return CarModels.merged(model)
 	return null
 

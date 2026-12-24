@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var out := {}
 	var names: Array = CarModels.NAMES.duplicate()
 	names.append("bus_solo")
+	names.append_array(preload("res://scripts/life/traffic/traffic_balance.gd").SERVICE_MODEL.values().filter(func(m: String) -> bool: return not CarModels.NAMES.has(m)))      # Dienstwagen (Auftrag 69)
 	for m: String in names:
 		var t := Time.get_ticks_msec()
 		var mesh := CarOutline.mesh_of(m)
