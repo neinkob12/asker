@@ -234,6 +234,7 @@ func _process(delta: float) -> void:
 			var muffle := B.MUFFLE_INDOOR_DB if indoor or under else (B.MUFFLE_CAR_DB if game.call("player_mode") == "car" else 0.0)
 			sound.set_rain(rain, muffle)
 			sound.set_wind(model.wind_gust if B.WIND_ENABLED else 0.0, muffle)
+		Wiese.set_wind(model.wind_gust)            # Halme und Laub (Auftrag 67)
 		if umbrellas != null:
 			umbrellas.tick(rain, delta)
 		_send_event(false)
