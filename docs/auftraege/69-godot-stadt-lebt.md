@@ -74,7 +74,7 @@ Kneipen, Glocken, ferne Sirenen, Stimmen aus Fenstern, Schritte je Untergrund un
 
 ## Stand (24.12.2026)
 
-Alle fünf Systeme sind im Sammelzweig zusammengeführt. Kleine Nacharbeiten laufen noch.
+Alle fünf Systeme samt Nacharbeiten sind im Sammelzweig zusammengeführt. Die Tabelle unten stammt von vor den Nacharbeiten (`betrieb` und `hausleben` kosten seitdem weniger).
 
 Rechenzeit des Hauptfadens (`perf_stress.gd`, ohne Grafik, langsamer Cloud-Rechner, Mittel aus zwei Paaren; `aus` = alle fünf Systeme mit `=0`):
 
@@ -85,3 +85,13 @@ Rechenzeit des Hauptfadens (`perf_stress.gd`, ohne Grafik, langsamer Cloud-Rechn
 | Unfall in der Menge | 24,4 ms | 27,1 ms | 2,7 ms (11 %) |
 
 Die Läufe streuen um rund 2 ms. Die Summe ist größer als die Einzelwerte der Systeme (zusammen rund 1,2 ms): Es sind auch mehr Leute unterwegs. Eine Bildrate auf echter Hardware hat niemand gemessen.
+
+Schlussprüfung auf dem gemeinsamen Stand: `load_all`, `check_systems`, `check_together`, `check_betrieb`, `check_scenarios`, `check_loses`, `check_anprall`, `check_hausleben`, `check_platz`, `check_contacts`, `check_rescue`,
+`check_crossing`, `check_driving`, `check_figures` ohne Fehler. `check_alltag` 54 von 55.
+
+Offen:
+- `check_alltag`, „er läuft auf dem Boden“ (Hund): einmal 0,67 m Höhenunterschied zum Menschen im vollen Lauf, einzeln dreimal grün. Vermutung: Bahnsteigkante, nicht nachgewiesen.
+- `check_traffic`: 1,7 statt 1,5 ms je Bild, schon vor diesem Auftrag über der Grenze.
+- `check_scenarios` blieb bei Session I einmal hängen (Autoraub), danach neun Läufe und die Schlussprüfung ohne Hänger, Ursache unbekannt.
+- `hausleben` an belebten Ladenstraßen bis 1,6 ms. Regler: `BEW_BY_HOUR`, `HELP_EVERY`, `DOOR_EVERY`. Erst nach einer Messung auf echter Hardware entscheiden.
+- Bildrate, Bewegung und Klang hat niemand geprüft.
