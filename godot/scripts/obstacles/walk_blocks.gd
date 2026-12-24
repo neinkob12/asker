@@ -15,6 +15,8 @@ const STUCK_TIME := 500                  # ms ohne Fortschritt (auf dieser Seite
 const STUCK_STEP := 0.25                 # … gemessen an so vielen Metern
 const WALLS := 1 | 4                     # Hauswände und parkende Autos: Sie stehen nicht im Raster, bei der Wahl der Seite fragt ein Strahl danach
 const WALL_Y := 0.6
+const CORNER := 0.04                      # so weit (m) darf eine Ecke über den Umriss ragen
+const STAY_LOOK := 1.0                   # so weit voraus bleibt der Bogen auf dem Gehweg und aus dem Gleis (m)
 const FLIP_HOLD := 3000                  # ms: so lange gilt die andere Seite mindestens
 
 static var enabled := true
@@ -40,7 +42,10 @@ static func from_box(xf: Transform3D, box: AABB, shrink := Vector3.ONE) -> Packe
 	ax2.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.length_squared() > q.length_squared())
 	var r := maxf(ax2[1].length(), 0.05)
 	var half := maxf(ax2[0].length() - r, 0.0)
-	r += maxf(r - 0.25, 0.0) * 0.35         # die Ecken eines Kastens stehen über die runde Hülle hinaus
+	# Die Ecken eines Kastens stehen über die runde Hülle hinaus: halb länger, halb dicker, bis keine mehr als `CORNER` herausragt
+	var l := ax2[0].length()
+	half = minf(half + r * 0.3, l)
+	r = maxf(r, Vector2(l - half, r).length() - CORNER)
 	var d := ax2[0].normalized() * half
 	return PackedFloat32Array([c.x - d.x, c.z - d.y, c.x + d.x, c.z + d.y, r])
 
@@ -121,7 +126,7 @@ static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 				var at := Geometry2D.get_closest_point_to_segment(p, Vector2(e[0], e[1]), Vector2(e[2], e[3]))
 				var off := p - at
 				out += off.normalized() if off.length() > 0.01 else Vector2(-d.y, d.x)
-			near.append([e, minf(hit, now - 0.01)])
+			near.append([e, minf(hit, now - 0.002)])
 	if near.is_empty():
 		return dir
 	if _free(p, d, reach, near):
@@ -141,22 +146,31 @@ static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 			who.set_meta("walk_from_at", now_ms + FLIP_HOLD)
 			who.set_meta("walk_side_until", now_ms + FLIP_HOLD)
 			who.set_meta("walk_side", side)
+	# Der Bogen führt niemanden vor die Bahn: Ins Gleis geht nur, wer dort schon ist oder ohnehin hinüber will. Ebenso bleibt er auf dem
+	# Gehweg, solange dort Platz ist; erst wenn nicht, geht es kurz über die Kante
+	var guard := Crossings.active
+	if guard != null and (guard.in_clearance(pos) or guard.in_clearance(pos + dir * LOOK)):
+		guard = null
+	var walk := NavPoints.on_walk(pos) and NavPoints.on_walk(pos + dir * STAY_LOOK)
 	var sides: Array[int] = [side]
 	if side == 0:
 		# zwischen Ding und Hauswand liefe sie in eine Ecke: Ist nur eine Seite offen, nimmt sie die
 		sides = [1, -1]
-		var shut := [_walled(who, p, d, 1, near), _walled(who, p, d, -1, near)]
+		var shut := [_walled(who, p, d, 1, near, guard, walk), _walled(who, p, d, -1, near, guard, walk)]
 		if shut[0] != shut[1]:
 			sides.remove_at(0 if shut[0] else 1)
 	var best := Vector2.ZERO
-	for t in TURNS:
-		for s: int in sides:
-			var v := d.rotated(t * s)
-			if _free(p, v, LOOK, near):
-				best = v
-				# beide Seiten frei: die behalten, auf der die Figur schon geht
-				who.set_meta("walk_side", s)
-				who.set_meta("walk_side_until", maxi(int(who.get_meta("walk_side_until", 0)), now_ms + SIDE_HOLD))
+	for stay: bool in ([true, false] if walk else [false]):
+		for t in TURNS:
+			for s: int in sides:
+				var v := d.rotated(t * s)
+				if _free(p, v, LOOK, near) and _allowed(pos + _flat(v) * STAY_LOOK, guard, stay):
+					best = v
+					# beide Seiten frei: die behalten, auf der die Figur schon geht
+					who.set_meta("walk_side", s)
+					who.set_meta("walk_side_until", maxi(int(who.get_meta("walk_side_until", 0)), now_ms + SIDE_HOLD))
+					break
+			if best != Vector2.ZERO:
 				break
 		if best != Vector2.ZERO:
 			break
@@ -169,9 +183,9 @@ static func steer(who: Node3D, dir: Vector3, goal: Vector3) -> Vector3:
 	return _flat(best)
 
 
-## Versperrt auf dieser Seite eine Wand oder ein parkendes Auto den Bogen um das, was im Weg steht? Gerechnet wird, wie weit man zur Seite muss (steht
+## Versperrt auf dieser Seite eine Wand, ein parkendes Auto, das Gleis oder die Bordsteinkante den Bogen um das, was im Weg steht? Gerechnet wird, wie weit man zur Seite muss (steht
 ## daneben gleich das Nächste, entsprechend weiter), gefragt mit zwei Strahlen: dorthin und daran entlang. Nur bei der Wahl der Seite, nicht in jedem Bild.
-static func _walled(who: Node3D, p: Vector2, d: Vector2, side: int, near: Array) -> bool:
+static func _walled(who: Node3D, p: Vector2, d: Vector2, side: int, near: Array, guard: Crossings, walk: bool) -> bool:
 	if not who.is_inside_tree():
 		return false
 	var s := d.rotated(PI * 0.5 * side)
@@ -190,16 +204,23 @@ static func _walled(who: Node3D, p: Vector2, d: Vector2, side: int, near: Array)
 				continue
 			off = maxf(a.dot(s), b.dot(s)) + r
 			from = minf(from, maxf(minf(a.dot(d), b.dot(d)) - r, 0.0))
-			to = maxf(to, maxf(a.dot(d), b.dot(d)))
+			to = maxf(to, maxf(a.dot(d), b.dot(d)) + r)      # bis er ganz daran vorbei ist: Auch gleich dahinter darf keine Wand stehen
 			grew = true
 	off += BODY                              # auch die Schulter auf der anderen Seite braucht Platz
 	var space := who.get_world_3d().direct_space_state
 	var up := Vector3(0, who.global_position.y + WALL_Y, 0)
 	var path: Array[Vector2] = [p, p + d * from + s * off, p + d * maxf(to, from) + s * off]
 	for i in 2:
+		if not _allowed(_flat(path[i + 1]) + up, guard, walk):
+			return true
 		if not path[i].is_equal_approx(path[i + 1]) and not space.intersect_ray(PhysicsRayQueryParameters3D.create(_flat(path[i]) + up, _flat(path[i + 1]) + up, WALLS)).is_empty():
 			return true
 	return false
+
+
+## Darf der Bogen durch diesen Punkt? `guard`: nicht ins Gleis, `walk`: nicht vom Gehweg herunter.
+static func _allowed(q: Vector3, guard: Crossings, walk: bool) -> bool:
+	return (guard == null or not guard.in_clearance(q)) and (not walk or NavPoints.on_walk(q))
 
 
 static func _flat(v: Vector2) -> Vector3:
