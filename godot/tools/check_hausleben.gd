@@ -322,16 +322,21 @@ func _tische(part: Node) -> void:
 	var h := 13.0
 	while sys.open_at(g["place"]["def"], h - 13.0) and h < 27.0:
 		h += 0.02
-	for k: float in [-0.45, -0.25, -0.05]:
-		hour(fposmod(h + k, 24.0))
-		await frames(10)
 	ev.on("tische_geraeumt", func(d: Dictionary) -> void: got["tische"] = d["out"])
-	for k in 5:
-		hour(fposmod(h + 0.08 * (k + 1), 24.0))
-		await frames(10)
+	var early: float = minf(B.TABLE_EARLY.x + B.TABLE_EARLY.y * g["entries"].size(), B.TABLE_EARLY.z)
+	var from := 13.0
+	while from < h - early - 0.15:
+		from += 0.2
+		hour(from)
+		await frames(4)
+	for k in 6:                                      # hier fängt es an, der Laden ist noch offen
+		hour(h - early - 0.1 + 0.03 * k)
+		await frames(20)
+	ok(sys.open_at(g["place"]["def"], 0.0) and not g["on"], "Kurz vor Ladenschluss geht es los")
+	ok(part.waiting(g["shop"]), "Das Rollgitter wartet darauf")
 	part.stats["carried"] = 0
 	var inside: bool = await until(func() -> bool: return g["entries"].all(func(e: Dictionary) -> bool: return e.has("drin")), 200.0)
-	ok(inside and part.stats["carried"] > 2, "Nach Ladenschluss trägt jemand alles hinein (%d getragen, %d draußen)" % [part.stats["carried"], g["entries"].filter(func(e: Dictionary) -> bool: return not e.has("drin")).size()])
+	ok(inside and part.stats["carried"] > 2, "Jemand trägt alles hinein (%d getragen, %d draußen)" % [part.stats["carried"], g["entries"].filter(func(e: Dictionary) -> bool: return not e.has("drin")).size()])
 	await frames(60)
 	ok(got.get("tische") == false, "Ereignis gemeldet")
 	ok(g["entries"].all(func(e: Dictionary) -> bool: return e["front"]["hidden"] and e["body"] == null), "Nichts bleibt als Bild oder Körper stehen")

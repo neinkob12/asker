@@ -1,5 +1,5 @@
 extends Node3D
-## Tische und Stühle vor den Lokalen (Auftrag 69, docs/hausleben.md): Nach Ladenschluss trägt sie jemand hinein, zur Öffnung wieder hinaus, Stück für Stück mit den Leuten
+## Tische und Stühle vor den Lokalen (Auftrag 69, docs/hausleben.md): Kurz vor Ladenschluss trägt sie jemand hinein, zur Öffnung wieder hinaus, Stück für Stück mit den Leuten
 ## und Schritten von `auslagen`. Die Sonnenschirme klappen zu und bleiben stehen. Sitzt noch ein Gast, bleibt sein Tisch, bis er geht.
 ## Das feste Bild gehört weiter `ShopFronts` (`hide_piece`, `hide_parasol`), der Körper beim Näherkommen `PhysProps`: Was drinnen ist, ist dort „weg“.
 ## Verrückte und umgeworfene Stücke bleiben, wo sie liegen. Sendet `tische_geraeumt {shop, out, pos}`.
@@ -84,7 +84,15 @@ func rest() -> void:
 
 
 func _open(g: Dictionary) -> bool:
-	return _sys.open_at(g["place"]["def"], -B.TABLE_LATE * HauslebenSystem.luck(g["shop"], 61))
+	return _sys.open_at(g["place"]["def"], minf(B.TABLE_EARLY.x + B.TABLE_EARLY.y * (g["entries"] as Array).size(), B.TABLE_EARLY.z))
+
+
+## Muss das Rollgitter dieses Ladens noch warten, weil Leute mit Tischen unterwegs sind?
+func waiting(shop: String) -> bool:
+	for g in groups:
+		if g["shop"] == shop:
+			return not bool(g["on"]) and (not (g["job"] as Dictionary).is_empty() or bool(g.get("more", false))) and _sys.clock() - float(g["wait"]) < B.TABLE_GATE_WAIT
+	return false
 
 
 func pace() -> int:
@@ -123,6 +131,11 @@ func _far(g: Dictionary) -> float:
 	return (g["at"] as Vector3).distance_to(_sys.player_pos())
 
 
+func _seen(g: Dictionary) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and (g["entries"] as Array).any(func(e: Dictionary) -> bool: return cam.is_position_in_frustum((e["front"]["xf"] as Transform3D).origin + Vector3(0, 0.5, 0)))
+
+
 func _check(g: Dictionary) -> void:
 	var on := _open(g)
 	if on != g["on"]:
@@ -133,9 +146,10 @@ func _check(g: Dictionary) -> void:
 	if not (g["job"] as Dictionary).is_empty():
 		return
 	var left := _left(g)
+	g["more"] = not left.is_empty() and _far(g) < B.GOODS_SEEN
 	if left.is_empty():
 		return
-	if _far(g) > B.GOODS_SEEN:
+	if _far(g) > B.GOODS_SEEN or not _sys.open_at(g["place"]["def"], -0.3) and not bool(g["on"]) and not _seen(g):       # zu spät für jemanden zum Tragen: verschwindet, wenn keiner hinsieht
 		_set_all(g, on)
 		if _left(g).is_empty():
 			_done(g)

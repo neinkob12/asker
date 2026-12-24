@@ -41,7 +41,7 @@ der Laden oder der Spieler (E); wer einen offenen Laden zudreht, hört davon.
 
 ## Tische, Stühle, Schirme (`tische.gd`)
 
-222 Stücke vor 48 Lokalen. Nach Ladenschluss trägt sie jemand einzeln hinein, zur Öffnung wieder hinaus (Schritte aus `auslagen._steps`, je Runde vier Stücke). Wo noch
+222 Stücke vor 48 Lokalen. Kurz vor Ladenschluss trägt sie jemand einzeln hinein (das Rollgitter wartet darauf), zur Öffnung wieder hinaus (Schritte aus `auslagen._steps`, je Runde vier Stücke). Wo noch
 jemand sitzt, wartet der Tisch. Verrücktes und Umgeworfenes bleibt liegen. Sonnenschirme klappen zu und bleiben als Körper (`Parasol`, `fold`) stehen, den man umfahren kann.
 Was drinnen ist, gilt bei `PhysProps` als `gone` (zusätzlich `drin`) und bei `ShopFronts` als versteckt; Gäste und `WalkBlocks` wissen es dadurch von selbst.
 

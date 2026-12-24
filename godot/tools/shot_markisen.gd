@@ -183,15 +183,20 @@ func _abend(part: Node, m: Object) -> void:
 	var h := float(opts["stunde"])
 	while sys.open_at(g["place"]["def"], h - float(opts["stunde"])) and h < 23.5:
 		h += 0.02
-	for k: float in [-0.44, -0.22, 0.0, 0.2, 0.38]:
+	for k: float in [-1.2, -1.0, -0.8]:
 		_hour(h + k)
 		await _wait(0.3)
-	for i in 4:
-		await _wait(7.0)
+	for i in 6:                                       # sie tragen, solange läuft die Uhr mit
+		await _wait(5.0)
 		await _snap()
-	for i in 3000:
+	for i in 6000:
 		if g["entries"].all(func(e: Dictionary) -> bool: return e.has("drin")):
 			break
 		await _next()
-	await _wait(3.0)
+	for k: float in [-0.6, -0.4, -0.2, 0.02]:
+		_hour(h + k)
+		await _wait(0.3)
+	await _wait(12.0)
+	await _snap()
+	await _wait(12.0)
 	await _snap()
