@@ -1,7 +1,7 @@
 // Bremsspur (Auftrag 67, `details/car_marks.gd`): ein Netz für alle Spuren, jedes Viereck trägt seine Geburt und Stärke selbst.
 // CUSTOM0 = (Zeit der Entstehung, Weg entlang der Spur in m, Stärke 0..1, 0 = Gummi / 1 = aufgerissene Erde); die Ecke folgt aus VERTEX_ID.
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;      // Dunst legte sich wie Milch auf das Schwarz
 
 uniform float now = 0.0;
 uniform float life = 90.0;

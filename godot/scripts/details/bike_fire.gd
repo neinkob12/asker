@@ -390,11 +390,22 @@ func _melt(e: Dictionary) -> void:
 		for i in mi.get_surface_override_material_count():
 			mi.set_surface_override_material(i, null)
 		mi.material_overlay = null
-		mi.material_override = CarFx.char_material()
+		mi.material_override = _char()
 		s["skin"] = null
 	if f.parked:                                      # der Reifen ist weg: jetzt fällt es um
 		f.wake()
 		f.tips = true
+
+
+static var _char_mat: StandardMaterial3D
+## Ausgeglühtes Blech mit Asche: heller als am Autowrack, sonst ist ein so kleines Gerippe im Schatten nur ein schwarzer Fleck.
+static func _char() -> StandardMaterial3D:
+	if _char_mat == null:
+		_char_mat = CarFx.char_material().duplicate()
+		_char_mat.albedo_color = Color(2.7, 2.5, 2.35)
+		_char_mat.uv1_scale = _char_mat.uv1_scale * 2.5
+		_char_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _char_mat
 
 
 func _heat_off(e: Dictionary) -> void:
