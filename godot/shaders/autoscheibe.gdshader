@@ -53,7 +53,7 @@ void fragment() {
 		float heck = smoothstep(0.35, 0.9, v_lokal.z) + step(rear.y - 0.45, v_teil.z) * step(0.5, abs(v_lokal.x));      // hinten dunkler getönt
 		vec3 toenung = mix(vec3(0.50, 0.56, 0.55), vec3(0.20, 0.225, 0.225), clamp(heck, 0.0, 1.0));
 		ALBEDO = vec3(0.012, 0.014, 0.014) + vec3(0.30, 0.28, 0.25) * film * 0.55 + vec3(weiss) * vec3(0.75, 0.82, 0.88);
-		EMISSION = (c * toenung * hell * 0.62 * (1.0 - film) + platz_spiegel(r, 0.0) * min(f * 2.6 + 0.09, 1.0) * (1.0 - film) + sonne);
+		EMISSION = (c * toenung * hell * 0.62 * (1.0 - film) + auto_spiegel(r, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, 0.0) * min(f * 2.6 + 0.09, 1.0) * (1.0 - film) + sonne);
 		METALLIC = 0.0;
 		SPECULAR = 0.5 * (1.0 - film);
 		ROUGHNESS = clamp(0.025 + film * 0.6 + schleier * 1.2, 0.0, 1.0);

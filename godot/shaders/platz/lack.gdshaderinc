@@ -1,5 +1,7 @@
 // Autolack am Vorzeige-Platz (Auftrag 68, docs/platz/natur.md): Grundlack mit Metallflocken, darüber glatter Klarlack mit leichter Orangenhaut.
-// Braucht vorher `common`, `material` und `tropfen` (für `wetter_nass`).
+// Braucht vorher `common`, `material`, `tropfen` (für `wetter_nass`) und `platz`.
+
+#include "spiegel.gdshaderinc"
 
 // Weiß, Schwarz und kräftige Farben sind oft Unilack, graue und gedämpfte fast immer Metallic.
 float lack_sorte(vec3 farbe) {
@@ -11,7 +13,7 @@ float lack_sorte(vec3 farbe) {
 
 // Spiegelbild der Umgebung ohne Raster: weicher Himmel mit hellem Horizont, davor eine Häuserzeile aus Sonnen- und Schattenseiten mit Dachkante,
 // ein paar Baumkronen, unten die Straße. `r` Weltrichtung, `weich` 0 scharf bis 1 matt.
-vec3 platz_spiegel(vec3 r, float weich) {
+vec3 strasse_gerechnet(vec3 r, float weich) {
 	float az = atan(r.z, r.x) * 5.0;
 	float hell = dot(probe_horizont, vec3(0.3, 0.5, 0.2));
 	float haus = floor(az);
@@ -35,6 +37,15 @@ vec3 platz_spiegel(vec3 r, float weich) {
 	return mix(strasse, c, smoothstep(-0.02 - 0.06 * weich, 0.02 + 0.06 * weich, r.y));
 }
 
+// Was sich in einem Auto spiegelt: am Vorzeige-Platz das Rundbild des Platzes selbst (`spiegel.gdshaderinc`), sonst die gerechnete Straße.
+vec3 auto_spiegel(vec3 r, vec3 ort, float weich) {
+	float m = platz_maske(ort);
+	// Enge Rundungen drängen viel Umgebung auf wenige Pixel: dort unscharf, sonst rauscht es
+	weich = max(weich, clamp(log2(max(length(dFdx(r)), length(dFdy(r))) * 326.0 + 1e-4) / 7.0, 0.0, 1.0));
+	vec3 c = m > 0.001 ? platz_spiegel(r, ort, weich * 7.0) : vec3(0.0);
+	return m < 0.999 ? mix(strasse_gerechnet(r, weich), c, m) : c;
+}
+
 // Flocken: je Zelle eine eigene kleine Neigung, in drei Ebenen gelegt (`p` in Metern am Auto)
 vec3 lack_flocken(vec3 p, vec3 dir, float fein) {
 	vec3 a = abs(dir);
@@ -56,7 +67,7 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	float film = clamp(dreck - 0.1, 0.0, 1.0);
 	float staub = clamp(unten * fleck * (0.35 + 1.1 * film) + film * 0.16 * fleck * (0.5 + 0.5 * max(hoch.y, 0.0)), 0.0, 1.0) * (1.0 - 0.65 * wetter_nass);
 	// Weiß aus der Dose ist kein Papierweiß; sonst brennt es in der Sonne aus
-	farbe *= mix(1.0, 0.66, smoothstep(0.40, 0.80, min(farbe.r, min(farbe.g, farbe.b))));
+	farbe *= mix(1.0, 0.88, smoothstep(0.40, 0.80, min(farbe.r, min(farbe.g, farbe.b))));
 	// Flip-Flop: Metallic wird zur Kante hin dunkler, die Farbe satter
 	vec3 grund = mix(farbe, farbe * mix(vec3(0.70), vec3(1.15), pow(v, 1.4)), sorte);
 	grund = mix(grund, vec3(0.155, 0.140, 0.120) * (1.0 - 0.4 * wetter_nass), staub * 0.75);
@@ -67,15 +78,15 @@ void platz_lack(vec3 farbe, float sorte, float frei, vec3 teil, vec3 welt, float
 	coat = heil > 0.5 ? 1.0 - 0.92 * staub : 0.4 * heil;
 	coat_rough = mix(0.022, 0.22, clamp(film * 0.35 * fleck + staub, 0.0, 1.0));
 	// Straßenschlucht: Oben sieht das Blech den Himmel, die Flanke zur Hälfte Hauswand und Asphalt, unter der Schulterlinie fast nur noch die Straße
-	ao = frei * mix(0.40, 1.0, smoothstep(-0.35, 0.75, hoch.y));
+	ao = frei * mix(0.58, 1.0, smoothstep(-0.35, 0.75, hoch.y));
 	// Klarlack spiegelt Himmel und Häuserzeile
 	float welle = nah * 0.0016;
 	vec3 haut = vec3(vnoise(teil.zy * 210.0) - 0.5, vnoise(teil.xz * 210.0 + 7.0) - 0.5, vnoise(teil.xy * 210.0 + 3.0) - 0.5) * welle;
 	vec3 r = normalize((inv_view * vec4(reflect(-view, normalize(n + haut)), 0.0)).xyz);
-	// Klarlack auf hellem Lack geht im Streulicht unter; etwas mehr als 4 % holt Häuserzeile und Himmel auf Flanke und Haube sichtbar heraus
-	float f = (0.11 + 0.89 * pow(1.0 - v, 4.0)) * coat;
+	// Nicht stärker als echter Klarlack: Die Reflexionssonden spiegeln schon mit, mehr sieht nach Chrom aus
+	float f = (0.045 + 0.955 * pow(1.0 - v, 5.0)) * coat;
 	albedo *= 1.0 - 0.6 * f;
-	emission = platz_spiegel(r, 0.12) * f * (0.35 + 0.65 * frei) * smoothstep(0.0, 0.35, frei);
+	emission = auto_spiegel(r, welt, 0.14) * f * (0.35 + 0.65 * frei) * smoothstep(0.0, 0.35, frei);
 	// Flocken verschieben nur die Normale des Grundlacks; der Klarlack rechnet mit der glatten
 	if (sorte > 0.1 && nah > 0.02) {
 		vec3 fl = lack_flocken(teil, hoch, sorte * nah * 0.10 * (1.0 - staub));
