@@ -419,12 +419,12 @@ func _fill(wl: Dictionary, list: Array, share: float, gap: float) -> void:
 	while guard < 14:
 		guard += 1
 		# der Reihe nach: gewürfeltes Möbel, Platz dafür, so viele nebeneinander, wie die Gruppe will
-		var pool := list.filter(func(q: Dictionary) -> bool: return not skip.has(q) and (not q.has("tags") or (q["tags"] as Array).has(wl["tag"])))
+		var pool := list.filter(func(e: Dictionary) -> bool: return not skip.has(e) and (not e.has("tags") or (e["tags"] as Array).has(wl["tag"])))
 		var q := _pick(pool, float(wl["len"]))
 		if q.is_empty():
 			return
 		var need: float = (q["len"] as Vector2).x if q["len"] is Vector2 else float(q["len"])
-		var spans := _spans(q, line, 0.0, float(wl["len"])).filter(func(s: Vector2) -> bool: return s.y - s.x >= need - 0.001)
+		var spans := _spans(q, line, 0.0, float(wl["len"])).filter(func(e: Vector2) -> bool: return e.y - e.x >= need - 0.001)
 		if spans.is_empty():
 			skip.append(q)
 			continue
@@ -805,10 +805,10 @@ func counter(opt := {}) -> Counter:
 			var pref := float(where.get(wl["tag"], 0.0))
 			if wl["tag"] == "vorn" or pref <= 0.0 and hard < 2:
 				continue
-			var line: Transform3D = wl["xf"]
+			var run: Transform3D = wl["xf"]
 			var len_ := float(wl["len"])
-			var spans := common(free_spans(line, -2.5, len_ + 2.5, z, z + 0.66, 0.0, 2.2, [bodies, keep]), free_spans(line, -2.5, len_ + 2.5, z, z + 0.66 + qu, 0.1, 1.9, [bodies]))
-			spans = common(spans, free_spans(line, -2.5, len_ + 2.5, minf(0.3, z), z, 0.0, 2.2, [bodies, keep]))
+			var spans := common(free_spans(run, -2.5, len_ + 2.5, z, z + 0.66, 0.0, 2.2, [bodies, keep]), free_spans(run, -2.5, len_ + 2.5, z, z + 0.66 + qu, 0.1, 1.9, [bodies]))
+			spans = common(spans, free_spans(run, -2.5, len_ + 2.5, minf(0.3, z), z, 0.0, 2.2, [bodies, keep]))
 			for s in spans:
 				var room := s.y - s.x
 				var l := minf(lens.y, room - out)
@@ -821,7 +821,7 @@ func counter(opt := {}) -> Counter:
 					var gap_r := s.y - x - l * 0.5
 					if maxf(gap_l, gap_r) < 0.68:
 						continue
-					var p3 := line * Vector3(x, 0, z + 0.66 + 0.55)
+					var p3 := run * Vector3(x, 0, z + 0.66 + 0.55)
 					var p := Vector2(p3.x, p3.z)
 					if not Geometry2D.is_point_in_polygon(p, poly):
 						continue
@@ -833,7 +833,7 @@ func counter(opt := {}) -> Counter:
 						score -= 0.8                    # mitten vor der Wand steht sie selten
 					score -= 0.5 * (wl["n"] as Vector2).dot(way.normalized())      # gern zur Tür gewandt
 					if score > best:
-						var route := _route(p, strip(line, x - l * 0.5, x + l * 0.5, z - 0.07, z + 0.73))
+						var route := _route(p, strip(run, x - l * 0.5, x + l * 0.5, z - 0.07, z + 0.73))
 						if route.is_empty():
 							continue
 						best = score
@@ -974,13 +974,13 @@ class Counter:
 			L.m.put("kartengeraet", Vector3(till_x + card * 0.34, L.TOP, 0.16), 0.15 * card)
 			L.m.pop()
 		# Körper, Platz dahinter und davor
-		L.bodies.append([L.strip(xf, -length * 0.5, length * 0.5, -0.33, 0.33), 0.0, 1.35, "theke"])
-		L.keep.append([L.strip(xf, -length * 0.5 - gap_open(-1.0), length * 0.5 + gap_open(1.0), -0.33 - stand, -0.33), 0.0, 2.2])
+		L.bodies.append([RoomLayout.strip(xf, -length * 0.5, length * 0.5, -0.33, 0.33), 0.0, 1.35, "theke"])
+		L.keep.append([RoomLayout.strip(xf, -length * 0.5 - gap_open(-1.0), length * 0.5 + gap_open(1.0), -0.33 - stand, -0.33), 0.0, 2.2])
 		for side: float in [-1.0, 1.0]:                   # hier kommt der Mitarbeiter heraus
 			if gap_open(side) > 0.0:
 				var x := side * (length * 0.5 + gap_open(side) * 0.5)
-				L.keep.append([L.strip(xf, x - gap_open(side) * 0.5, x + gap_open(side) * 0.5, -0.4, 0.75), 0.0, 2.2])
-		L.fronts.append([L.strip(xf, -length * 0.5, length * 0.5, 0.33, 0.33 + 0.95), 0.0, 1.9])
+				L.keep.append([RoomLayout.strip(xf, x - gap_open(side) * 0.5, x + gap_open(side) * 0.5, -0.4, 0.75), 0.0, 2.2])
+		L.fronts.append([RoomLayout.strip(xf, -length * 0.5, length * 0.5, 0.33, 0.33 + 0.95), 0.0, 1.9])
 		if bool(opt.get("leg", false)):
 			_leg_piece()
 
@@ -1056,7 +1056,7 @@ class Counter:
 		L.b.push(xf * Vector3(x, 0, -0.33 - deep * 0.5), yaw)
 		L.b.solid(Vector3(0.66, L.TOP, deep), Vector3(0, L.TOP * 0.5, 0))
 		L.b.pop()
-		L.bodies.append([L.strip(xf, minf(x - 0.33, x + 0.33), maxf(x - 0.33, x + 0.33), -0.33 - deep, -0.33), 0.0, 1.35, "theke"])
+		L.bodies.append([RoomLayout.strip(xf, minf(x - 0.33, x + 0.33), maxf(x - 0.33, x + 0.33), -0.33 - deep, -0.33), 0.0, 1.35, "theke"])
 		opt["leg_side"] = side
 
 	## Dinge auf die Platte: [{key oder draw, w (Breite), z, yaw, opt, max, d}] der Reihe nach auf die freien Stücke, solange Platz ist. `n`: höchstens so viele.
@@ -1115,7 +1115,7 @@ class Counter:
 				if q.is_empty():
 					return
 				var need: float = (q["len"] as Vector2).x if q["len"] is Vector2 else float(q["len"])
-				var spans := L.free_spans(line, lo, hi, 0.0, float(q["d"]), float(q.get("y", 0.0)), float(q.get("h", 2.1)), [L.bodies, _still()]).filter(func(s: Vector2) -> bool: return s.y - s.x >= need - 0.001)
+				var spans := L.free_spans(line, lo, hi, 0.0, float(q["d"]), float(q.get("y", 0.0)), float(q.get("h", 2.1)), [L.bodies, _still()]).filter(func(e: Vector2) -> bool: return e.y - e.x >= need - 0.001)
 				if spans.is_empty():
 					continue
 				var s: Vector2 = spans[0]
@@ -1134,12 +1134,11 @@ class Counter:
 	func spot_root(x: float, z: float, y := 0.0) -> Vector3:
 		return xf * Vector3(x, y, z)
 
-	## Lampen über der Theke: `n` Stück, die erste mit Licht.
 	## Große Leuchttafel über der Theke: Schild und Lampen weichen ihr aus.
-	func screen(key: String, z: float, opt := {}) -> void:
-		var half := ShopModels.size_of(key).size.x * 0.5 * float(opt.get("scale", 1.0)) + 0.1
+	func screen(key: String, z: float, put_opt := {}) -> void:
+		var half := ShopModels.size_of(key).size.x * 0.5 * float(put_opt.get("scale", 1.0)) + 0.1
 		L.m.push(xf.origin, yaw)
-		L.m.put(key, Vector3(0, L.h - 0.62, z), 0.0, opt)
+		L.m.put(key, Vector3(0, L.h - 0.62, z), 0.0, put_opt)
 		L.m.pop()
 		var pts := PackedVector2Array()
 		for q: Vector2 in [Vector2(-half, z), Vector2(half, z), Vector2(half, -3.5), Vector2(-half, -3.5)]:
@@ -1147,7 +1146,7 @@ class Counter:
 			pts.append(Vector2(at.x, at.z))
 		L.screened = [pts, L.h - 1.2, L.h]
 
-
+	## Lampen über der Theke: `n` Stück, eine davon mit Licht.
 	func lamps(key: String, n := 2, color := Color(1.0, 0.78, 0.5), energy := 1.1, reach := 4.0, lamp_opt := {}, z := 0.05, drop := 0.0) -> void:
 		if not L.screened.is_empty():                      # vor der Leuchttafel hinge jede Lampe im Bild: nur ihr Schein
 			RoomKit.lamp(L.root, xf * Vector3(0, L.h - 0.75, 0.1), color, energy, reach)

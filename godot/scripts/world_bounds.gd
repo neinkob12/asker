@@ -233,6 +233,46 @@ static func _add_fence(root: Node3D, mat: Material, strip: Rect2, along_x: bool)
 		root.add_child(mi)
 
 
+## Räume, die über den Rand ragen, bekommen dort immer einen Boden und feste Wände, auch solange der Raum selbst noch nicht gebaut ist:
+## Durch eine offene Tür käme man sonst hinter den Rand und fiele von der Karte.
+static func _close_rooms(body: StaticBody3D) -> void:
+	if not RoomPlan.on():
+		return
+	var inner := WorldArea.RECT.grow(-EDGE_INSET)
+	for id: String in RoomPlan.all():
+		var plan := RoomPlan.of(id)
+		var pts := RoomPlan.outline(plan)
+		var over := false
+		for p in pts:
+			over = over or not inner.has_point(p)
+		if not over:
+			continue
+		var top := float(plan["y"]) - 0.01
+		for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(pts):
+			var hull := PackedVector3Array()
+			for p in part:
+				hull.append(Vector3(p.x, top, p.y))
+				hull.append(Vector3(p.x, top - 0.4, p.y))
+			var slab := CollisionShape3D.new()
+			var convex := ConvexPolygonShape3D.new()
+			convex.points = hull
+			slab.shape = convex
+			body.add_child(slab)
+		for i in pts.size():
+			var a := pts[i]
+			var b := pts[(i + 1) % pts.size()]
+			var mid := RoomPlan.xf(plan).affine_inverse() * Vector3((a.x + b.x) * 0.5, 0, (a.y + b.y) * 0.5)
+			if inner.has_point(a) and inner.has_point(b) or mid.z > float(plan["d"]) * 0.5 - 0.05 or a.distance_to(b) < 0.05:
+				continue                                 # drinnen, oder die Seite mit Tür und Schaufenster
+			var along := (b - a).normalized()
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(a.distance_to(b), 3.0, 0.08)
+			cs.shape = box
+			cs.transform = Transform3D(Basis(Vector3(along.x, 0, along.y), Vector3.UP, Vector3(-along.y, 0, along.x)), Vector3((a.x + b.x) * 0.5, 1.5, (a.y + b.y) * 0.5))
+			body.add_child(cs)
+
+
 ## Der Streifen in Stücken, mit Lücken für die Ladenräume.
 static func pieces_around_rooms(strip: Rect2, along_x: bool, more: Array = []) -> Array:
 	var cuts := room_cuts(strip, along_x) + more
@@ -321,6 +361,7 @@ static func build_edge(world: Node) -> Node3D:
 			mi.position = dir * (line - 0.03) + tangent * ((pc.x + pc.y) * 0.5) + Vector3(0, 1.3, 0)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
+	_close_rooms(body)
 	_add_cones(root, cone_spots)
 	_add_shore(root, body, placement.get("water", []))
 	world.add_child(root)

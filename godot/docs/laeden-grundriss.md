@@ -55,7 +55,11 @@ Aus `check_shop_models -- --alle` (24.12.2026, alle 378 Räume, ohne Bild, vier 
 
 Die Formen: 109 Läden in L-Form, 71 mit Nische, 69 mit schräger Wand, 46 Rechtecke, 27 mit Hinterzimmer, 23 breit, 18 mit Trennwand, 8 mit Lager, 7 Schläuche; 13 bis 103 m². Galerien, Stufen und Podeste gibt es nicht.
 
+Im Vergleich mit dem Stand davor (`perf_stress.gd`, reine Rechenzeit je Bild ohne Grafikkarte, beide Läufe zugleich auf demselben Rechner): beim Bummeln 10,7 statt 9,2 ms, beim Vorbeifahren 11,8 statt 10,2 ms, der längste Ausreißer
+20,0 statt 19,3 und 23,7 statt 20,1 ms. Es stehen dreimal so viele Läden offen. Im Skript-Profil liegen beide Stände gleichauf (19,9 zu 19,8 ms). Danach wurden die Karten-Marker gespart (die Minikarte fragt nur noch Läden in ihrer Nähe ab).
+
 ## Läden am Kartenrand
 
-Einige Häuser stehen auf dem Rand der Karte. Die unsichtbare Randwand (`WorldBounds.build_edge`) lässt Ladenräume frei (`room_cuts`) und weicht vor Türen, die an oder hinter ihr liegen, bis zum Ende des Bodens zurück (`door_bays`).
+Einige Häuser stehen auf dem Rand der Karte. Die unsichtbare Randwand (`WorldBounds.build_edge`) lässt Ladenräume frei (`room_cuts`) und weicht vor Türen, die an oder hinter ihr liegen, bis zum Ende des Bodens zurück (`door_bays`). Räume, die über den Rand ragen, haben dort immer Boden und Wände (`_close_rooms`), auch solange sie noch nicht gebaut sind: Sonst fiele man durch die offene Tür von der Karte.
+Prüfung `check_bounds`.
 Der Planer rechnet dieselben Wege wie das Spiel (`ShopGrid`), mit Wänden, Fächern und etwas mehr Körperbreite.

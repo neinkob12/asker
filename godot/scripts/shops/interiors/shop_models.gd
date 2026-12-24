@@ -211,9 +211,9 @@ func put(key: String, pos: Vector3, yaw := 0.0, opt := {}) -> void:
 
 ## Nur die Körper eines Modells (`put` ruft das mit `solid`).
 func solids(key: String, pos: Vector3, yaw := 0.0, s := Vector3.ONE) -> void:
-	var at := _xf * Transform3D(Basis(Vector3.UP, yaw), pos)
+	var spot := _xf * Transform3D(Basis(Vector3.UP, yaw), pos)
 	for q: Array in info(key).get("solids", []):
-		_batch.solid_at(Vector3(float(q[3]), float(q[4]), float(q[5])) * s, at * Transform3D(Basis.IDENTITY, Vector3(float(q[0]), float(q[1]), float(q[2])) * s))
+		_batch.solid_at(Vector3(float(q[3]), float(q[4]), float(q[5])) * s, spot * Transform3D(Basis.IDENTITY, Vector3(float(q[0]), float(q[1]), float(q[2])) * s))
 
 
 ## Reihe von `from` nach `to` im Abstand `step`, der Reihe nach aus `keys` (oder gewürfelt, wenn `rng` da ist). `jitter` dreht jedes Stück ein wenig.
@@ -236,8 +236,8 @@ func _shadow_of(i: Dictionary, xf: Transform3D, s: Vector3) -> void:
 
 
 ## Dunkler Fleck auf einer waagerechten Fläche: Mitte (Raumkoordinaten), Größe, Weichheit in Metern, Stärke 0 bis 1.
-func shade(at: Vector3, size: Vector2, soft: float, strength := 0.55, yaw := 0.0) -> void:
-	_shade.append([Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.002, 0)), size, soft, strength])
+func shade(spot: Vector3, size: Vector2, soft: float, strength := 0.55, yaw := 0.0) -> void:
+	_shade.append([Transform3D(Basis(Vector3.UP, yaw), spot + Vector3(0, 0.002, 0)), size, soft, strength])
 
 
 var _strips: Array = []
@@ -459,8 +459,8 @@ func counter(pos: Vector3, length: float, style := "holz", front := Color(0.45, 
 	for e: float in [-1.0, 1.0]:
 		put("theke_ende", Vector3(e * length * 0.5, 0, 0), 0.0 if e > 0.0 else PI, {"tint": front, "shadow": false})
 	if _batch != null:
-		var at := _xf.origin
-		_batch.push(at, _xf.basis.get_euler().y)
+		var spot := _xf.origin
+		_batch.push(spot, _xf.basis.get_euler().y)
 		_batch.solid(Vector3(length + 0.04, TOP, 0.7), Vector3(0, TOP * 0.5, 0))
 		_batch.pop()
 	var reg := _xf * Vector3(length * 0.5 - 0.45, TOP, 0.0)
@@ -469,8 +469,8 @@ func counter(pos: Vector3, length: float, style := "holz", front := Color(0.45, 
 
 
 ## Kasse mit Kundenanzeige, Bondrucker und Kartengerät, Bedienseite −z (dort steht der Verkäufer).
-func register(at: Vector3, yaw := 0.0, card_side := -1.0) -> void:
-	push(at, yaw)
+func register(spot: Vector3, yaw := 0.0, card_side := -1.0) -> void:
+	push(spot, yaw)
 	put("kasse", Vector3.ZERO)
 	put("kartengeraet", Vector3(0.33 * card_side, 0, 0.16), 0.15 * card_side)
 	pop()
@@ -481,5 +481,5 @@ func lamp(root: Node3D, key: String, pos: Vector3, color := Color(1.0, 0.84, 0.6
 	put(key, pos, yaw, opt)
 	if energy > 0.0:
 		var marks: Dictionary = info(key).get("marks", {})
-		var at := _v(marks["licht"]) if marks.has("licht") else Vector3(0, -0.2, 0)
-		RoomKit.lamp(root, _xf * (pos + at), color, energy, reach)
+		var spot := _v(marks["licht"]) if marks.has("licht") else Vector3(0, -0.2, 0)
+		RoomKit.lamp(root, _xf * (pos + spot), color, energy, reach)

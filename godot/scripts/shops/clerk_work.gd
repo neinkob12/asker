@@ -145,7 +145,6 @@ var _act_t := 0.0
 var _top := COUNTER_TOP                  # Oberkante der Theke in diesem Raum
 var _rest := 1.0
 var _near := false
-var _turned := false
 var _lean := 0.0
 var _twist := 0.0
 var _crossed := false

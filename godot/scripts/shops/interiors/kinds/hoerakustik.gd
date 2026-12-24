@@ -18,7 +18,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		c.items([{"key": "hoergeraete"}, {"key": "ohrmodell"}])
 		c.back([RetailProps.boards(L, ["medreihe_1", "etuireihe", "medreihe_4"], 1.05, 0.4, {"max": 2}), L.piece("ohrtafel", {"at": 1.7, "max": 1})])
 	RetailProps.one_of(L, [L.piece("hoerkabine", {"front": 0.6, "look": 0.55, "far": L.door, "h": 2.2, "name": "kabine"})])
-	var mini := L.mod(1.8, 0.78, func(R: RoomLayout, _l: float) -> void:      # kleiner Tisch längs an der Wand, wenn für den großen kein Platz ist
+	var small := L.mod(1.8, 0.78, func(R: RoomLayout, _l: float) -> void:      # kleiner Tisch längs an der Wand, wenn für den großen kein Platz ist
 		R.m.put("tisch_klein", Vector3(0, 0, 0.39), 0.0, {"solid": true})
 		R.m.put("laptop_0", Vector3(0.12, 0.75, 0.46), PI * 0.5)
 		R.m.put("ohrmodell", Vector3(-0.05, 0.75, 0.18), 0.5)
@@ -27,7 +27,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		R.seat(Vector3(-0.6, 0, 0.42), PI * 0.5)
 		R.m.put("ohrtafel", Vector3(0, 1.6, 0.004)), {"h": 1.95, "front": 0.45, "name": "beratung"})
 	var extra := {"cloth": lead.darkened(0.2), "extra": func(R: RoomLayout, y: float) -> void: R.m.put("ohrmodell", Vector3(-0.56, y, 0.16), 0.4)}
-	RetailProps.one_of(L, [RetailProps.desk(L, v, true, "stuhl_polster", tint, extra), RetailProps.desk(L, v, false, "stuhl_polster", tint, extra), mini])
+	RetailProps.one_of(L, [RetailProps.desk(L, v, true, "stuhl_polster", tint, extra), RetailProps.desk(L, v, false, "stuhl_polster", tint, extra), small])
 	RetailProps.one_of(L, [RetailProps.waiting(L, 2, "stuhl_polster", tint, true), RetailProps.waiting(L, 1, "stuhl_polster", tint, false)])
 	L.walls_with([L.piece("kommode_1", {"max": 1, "front": 0.6, "look": 0.55, "h": 2.1, "w": 3.0, "more": func(R: RoomLayout, _l: float) -> void:
 		R.m.put("hoergeraete", Vector3(-0.22, 0.835, 0.26))

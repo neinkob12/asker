@@ -4,7 +4,7 @@ extends RefCounted
 ## gediegen, die Herberge hell mit Brett für Ausflüge, Automat und langem Tisch. Keine Warenfächer.
 
 
-static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
+static func build(root: Node3D, title: String, rng: RandomNumberGenerator, _accent: Color) -> Dictionary:
 	var L := RoomLayout.new(root, rng, rng.randf_range(0.22, 0.34), Vector3(6.4, 7.0, 3.2))
 	var v := L.style
 	var hostel := title.contains("Herberge")

@@ -33,7 +33,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 			R.m.put("koffer_%d" % ((q + v) % 3), Vector3(-0.42 + q * 0.42, 0, 0.25), 0.15 * (q - 1), {"solid": true})
 		R.m.put("reiseplakat_%d" % ((v + 5) % 8), Vector3(0, 1.65, 0.004)), {"h": 2.12, "front": 0.3, "max": 1, "w": 1.4, "name": "koffer"})
 	var globe := L.piece("katalogwand", {"look": 0.6, "front": 0.7, "h": 2.05, "max": 1, "w": 2.2, "run": Vector2i(1, 2), "name": "kataloge"})
-	var mini := L.mod(1.8, 0.78, func(R: RoomLayout, _l: float) -> void:      # kleiner Tisch längs an der Wand, wenn für den großen kein Platz ist
+	var small := L.mod(1.8, 0.78, func(R: RoomLayout, _l: float) -> void:      # kleiner Tisch längs an der Wand, wenn für den großen kein Platz ist
 		R.m.put("tisch_klein", Vector3(0, 0, 0.39), 0.0, {"solid": true})
 		R.m.put("laptop_0", Vector3(0.12, 0.75, 0.42), PI * 0.5)
 		R.m.put("flugzeugmodell", Vector3(-0.05, 0.75, 0.2), 0.5, {"scale": 0.6})
@@ -41,7 +41,7 @@ static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accen
 		R.m.put(chair, Vector3(-0.62, 0, 0.4), PI * 0.5, {"solid": true, "tint": soft})
 		R.seat(Vector3(-0.6, 0, 0.42), PI * 0.5)
 		R.m.put("reiseplakat_%d" % ((v + 7) % 8), Vector3(0, 1.65, 0.004)), {"h": 2.12, "front": 0.45, "name": "beratung"})
-	RetailProps.one_of(L, [RetailProps.desk(L, v, v % 2 == 0, chair, soft, pics.call(0)), RetailProps.desk(L, v, v % 2 == 1, chair, soft, pics.call(0)), mini])
+	RetailProps.one_of(L, [RetailProps.desk(L, v, v % 2 == 0, chair, soft, pics.call(0)), RetailProps.desk(L, v, v % 2 == 1, chair, soft, pics.call(0)), small])
 	RetailProps.one_of(L, [globe, L.piece("prospektstaender", {"front": 0.5})])
 	if L.area() > 24.0:
 		RetailProps.one_of(L, [RetailProps.desk(L, v + 1, v % 2 == 0, chair, soft, pics.call(1)), RetailProps.desk(L, v + 1, v % 2 == 1, chair, soft, pics.call(1))], {"quiet": true})

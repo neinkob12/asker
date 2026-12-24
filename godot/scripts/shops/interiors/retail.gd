@@ -80,7 +80,7 @@ static func flush(m: ShopModels, key: String, at: Vector3, opt := {}) -> void:
 ## Wandborde übereinander mit fertigen Reihen: `goods` von unten nach oben, `y0` Höhe des untersten Bords, `step` Abstand. `opt` wie bei `RoomLayout.mod`,
 ## dazu ware, board (Modell), look, under (Callable(L), was darunter steht).
 static func boards(L: RoomLayout, goods: Array, y0: float, step: float, opt := {}) -> Dictionary:
-	var board := String(opt.get("board", "wandbord"))
+	var plank := String(opt.get("board", "wandbord"))
 	var top := y0 + step * (goods.size() - 1)
 	var q := {"h": top + 0.36, "name": "borde"}
 	if y0 > 1.1 and not opt.has("under"):
@@ -90,7 +90,7 @@ static func boards(L: RoomLayout, goods: Array, y0: float, step: float, opt := {
 	return L.mod(1.02, float(opt.get("d", 0.3)), func(R: RoomLayout, _l: float) -> void:
 		for i in goods.size():
 			var y := y0 + step * i
-			R.m.put(board, Vector3(0, y, 0.004))
+			R.m.put(plank, Vector3(0, y, 0.004))
 			var key: String = goods[i] if goods[i] is String else (goods[i] as Array)[R.rng.randi() % (goods[i] as Array).size()]
 			if key != "":
 				flush(R.m, key, Vector3(0, y, 0.03), {"shadow": false})
@@ -103,18 +103,18 @@ static func boards(L: RoomLayout, goods: Array, y0: float, step: float, opt := {
 
 
 ## Wartestühle an der Wand: `n` Stühle, an einem Ende auf Wunsch ein Tisch mit Heften.
-static func waiting(L: RoomLayout, n: int, chair: String, tint: Color, table := true, opt := {}) -> Dictionary:
-	var wide := n * 0.6 + (0.62 if table else 0.0)
+static func waiting(L: RoomLayout, n: int, chair: String, tint: Color, with_table := true, opt := {}) -> Dictionary:
+	var wide := n * 0.6 + (0.62 if with_table else 0.0)
 	var q := {"h": 0.95, "front": 0.55, "max": 1, "name": "wartestuehle"}
 	q.merge(opt, true)
 	return L.mod(wide, 0.58, func(R: RoomLayout, _l: float) -> void:
 		var left := R.rng.randf() < 0.5
-		var x := -wide * 0.5 + 0.3 + (0.62 if table and left else 0.0)
+		var x := -wide * 0.5 + 0.3 + (0.62 if with_table and left else 0.0)
 		for i in n:
 			var p := Vector3(x + i * 0.6, 0, 0.32)
 			R.m.put(chair, p, R.rng.randf_range(-0.06, 0.06), {"solid": true, "tint": tint})
 			R.seat(p, 0.0)
-		if table:
+		if with_table:
 			var tx := (-1.0 if left else 1.0) * (wide * 0.5 - 0.27)
 			R.m.put("couchtisch", Vector3(tx, 0, 0.36), PI * 0.5, {"solid": true, "scale": Vector3(0.62, 1, 1)})
 			R.m.put("zeitschriften", Vector3(tx, 0.427, 0.34), PI * 0.5 + 0.15, {"scale": 0.8}), q)

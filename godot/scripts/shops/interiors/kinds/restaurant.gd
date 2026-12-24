@@ -218,8 +218,8 @@ static func stools(L: RoomLayout, c: RoomLayout.Counter, key: String, most: int,
 		var ok := absf(x - c.till_x) > 0.72
 		for q: Array in c.cases:
 			ok = ok and absf(x - float(q[0])) > float(q[1]) * 0.5 + 0.2
-		var body := L.strip(c.xf, x - 0.21, x + 0.21, 0.36, 0.80)
-		var wide := L.strip(c.xf, x - 0.24, x + 0.24, 0.36, 0.86)
+		var body := RoomLayout.strip(c.xf, x - 0.21, x + 0.21, 0.36, 0.80)
+		var wide := RoomLayout.strip(c.xf, x - 0.24, x + 0.24, 0.36, 0.86)
 		for k: Array in lanes + [L.keep[0]]:
 			ok = ok and Geometry2D.intersect_polygons(wide, k[0]).is_empty()
 		for k: Array in L.bodies:
