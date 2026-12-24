@@ -7,7 +7,6 @@ extends RefCounted
 const CURB := 0.14
 ## Töne des Grüns (Grasbüschel, Büsche, Efeu), gedämpft wie der Rest der Szene.
 const TONES := [Color(0.30, 0.48, 0.16), Color(0.40, 0.56, 0.20), Color(0.20, 0.34, 0.14)]
-const PIT_SOIL := Color(0.09, 0.075, 0.06)
 const RING_STONE := Color(0.33, 0.31, 0.28)
 
 
@@ -21,7 +20,11 @@ static func build(parent: Node3D, placement: Dictionary, stream: StreamCells = n
 	var root := Node3D.new()
 	root.name = "Gruen"
 	parent.add_child(root)
-	_tufts(root, placement.get("tufts", []))
+	var old := Node3D.new()                  # seit Auftrag 67 stehen echte Halme da (`Halme`), die Büschel nur noch im alten Bild
+	old.name = "AlteBueschel"
+	root.add_child(old)
+	_tufts(old, placement.get("tufts", []))
+	Wiese.keep_old(old)
 	_bushes(root, placement.get("bushes", []))
 	_pits(root, placement.get("trees", []))
 	_stream = null
@@ -85,13 +88,32 @@ static func _tufts(root: Node3D, items: Array) -> void:
 			_add(root, "Grasbueschel%d_%d_%d" % [tone, ck.x, ck.y], mm, mat, false, StreamBalance.TUFT_RANGE, Vector3(f[0], CURB, -f[1]))
 
 
-## Büsche und Hecken, Efeu: [x, y, Drehung, sx, sy, sz, Ton]. Die Form sitzt halb im Boden.
+## Büsche und Hecken, Efeu: [x, y, Drehung, sx, sy, sz, Ton]. Seit Auftrag 67 drei Formen: Busch, Hecke (eine Reihe, `greenery.py` setzt dort
+## sx = sz = 1 im Abstand von 1,3 m; sie bekommt geschnittene Kästen längs der Reihe) und Efeu (sz = 0,25) flach an der Wand.
 static func _bushes(root: Node3D, items: Array) -> void:
-	for tone in TONES.size():
-		var list: Array = items.filter(func(it): return int(it[6]) == tone)
-		var mesh := _bush_mesh(tone)
-		var mat := Mats.leaves()
-		var cells := _by_cell(list, func(it): return Vector2(it[0], it[1]))
+	var sorted := {}
+	for it: Array in items:
+		var shape := "Busch"
+		var yaw: float = it[2]
+		if float(it[5]) < 0.4:
+			shape = "Efeu"
+		elif float(it[3]) == 1.0 and float(it[5]) == 1.0:
+			var best := 1.7
+			for o: Array in items:
+				var v := Vector2(float(o[0]) - float(it[0]), float(o[1]) - float(it[1]))
+				if float(o[3]) == 1.0 and float(o[5]) == 1.0 and v.length() > 0.01 and v.length() < best:
+					best = v.length()
+					shape = "Hecke"
+					yaw = v.angle()
+		var key := "%s%d" % [shape, int(it[6])]
+		if not sorted.has(key):
+			sorted[key] = []
+		(sorted[key] as Array).append([it, yaw])
+	for key: String in sorted:
+		var shape := key.left(-1)
+		var tone := int(key.right(1))
+		var mesh := _bush_mesh(tone) if shape == "Busch" else (_hedge_mesh(tone) if shape == "Hecke" else _ivy_mesh(tone))
+		var cells := _by_cell(sorted[key], func(e: Array) -> Vector2: return Vector2(e[0][0], e[0][1]))
 		for ck in cells:
 			var cl: Array = cells[ck]
 			var mm := MultiMesh.new()
@@ -99,20 +121,24 @@ static func _bushes(root: Node3D, items: Array) -> void:
 			mm.mesh = mesh
 			mm.instance_count = cl.size()
 			for i in cl.size():
-				var it: Array = cl[i]
+				var it: Array = cl[i][0]
 				var size := Vector3(it[3], it[4], it[5])
-				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, it[2]).scaled(size),
-						Vector3(it[0], CURB + 0.42 * size.y, -it[1])))
-			var f: Array = cl[0]
-			_add(root, "Buesche%d_%d_%d" % [tone, ck.x, ck.y], mm, mat, true, StreamBalance.BUSH_RANGE, Vector3(f[0], CURB, -f[1]))
+				var h := CURB + (0.42 * size.y if shape == "Busch" else 0.0)
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, cl[i][1]) * Basis.from_scale(size), Vector3(it[0], h, -it[1])))
+			var f: Array = cl[0][0]
+			_add(root, "%s_%d_%d" % [key, ck.x, ck.y], mm, Mats.bush(), true, StreamBalance.BUSH_RANGE, Vector3(f[0], CURB, -f[1]))
 
 
 ## Baumscheibe: dunkle Erde und ein niedriger Einfassungsring aus Stein, je Straßenbaum.
 static func _pits(root: Node3D, trees: Array) -> void:
 	var soil_mesh := _disc_mesh(0.9, 0.02)
 	var ring_mesh := _ring_mesh(0.9, 1.22, 0.09)
-	var soil_mat := _material_color(PIT_SOIL)
+	var soil_mat := Mats.soil()
 	var ring_mat := _material_color(RING_STONE)
+	if Halme.index.is_empty():
+		Halme.read()
+	# Bäume in der Wiese stehen im Gras (Erde und Laub malt der Boden), nur Straßenbäume haben eine Einfassung (Auftrag 67)
+	trees = trees.filter(func(t: Dictionary) -> bool: return not Halme.in_lawn(t["x"], -float(t["y"])))
 	var cells := _by_cell(trees, func(t): return Vector2(t["x"], t["y"]))
 	for ck in cells:
 		var cl: Array = cells[ck]
@@ -169,18 +195,26 @@ static func _tuft_mesh(tone: int) -> ArrayMesh:
 	return st.commit()
 
 
+const CORE_UV := Vector2(0.1667, 0.5)       # der dunkle Kern zeigt die Blattmitte
+
+
+## Farbe der Blätter (linear), gedämpft: das Licht macht sie hell genug.
+static func _leaf_base(tone: int) -> Color:
+	return (TONES[tone] as Color).srgb_to_linear() * Color(0.72, 0.62, 0.8)
+
+
 ## Ein Busch: dunkler, weich schattierter Kern und darüber einzelne Blätter, oben heller. Die Normalen zeigen von der Mitte weg.
 static func _bush_mesh(tone: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 200 + tone
-	var base := (TONES[tone] as Color).srgb_to_linear()
+	var base := _leaf_base(tone)
 	var rings := 7
 	var segs := 12
 	var jitter: Array = []
 	for r in rings + 1:
 		var row: Array = []
 		for s in segs:
-			row.append(rng.randf_range(0.86, 1.06))
+			row.append(rng.randf_range(0.84, 1.06))
 		jitter.append(row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -191,21 +225,76 @@ static func _bush_mesh(tone: int) -> ArrayMesh:
 			var c := _sphere_point(r + 1, s, rings, segs, jitter)
 			var d := _sphere_point(r + 1, s + 1, rings, segs, jitter)
 			for v: Vector3 in [a, c, b, b, c, d]:
-				_leaf_vertex(st, v, v.normalized(), base * (0.8 + 0.5 * clampf(v.y + 0.5, 0.0, 1.0)))
-	for k in 420:
-		var n := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		var p := n * rng.randf_range(0.42, 0.53)
-		var side := n.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
-		var along := (n.cross(side) * 0.8 + n * rng.randf_range(0.2, 0.9)).normalized()
-		var size := rng.randf_range(0.07, 0.13)
-		var tint := base * (0.9 + 0.8 * clampf(p.y + 0.5, 0.0, 1.0)) * rng.randf_range(0.75, 1.3)
-		tint.a = 0.0                      # einzelnes Blatt, ohne gemaltes Laub (leaf.gdshader)
-		var from := p - along * size * 0.5
-		var tip := p + along * size * 0.7
-		var mid := p + n * size * 0.12
-		for v: Vector3 in [from, mid + side * size * 0.36, tip, from, tip, mid - side * size * 0.36]:
-			_leaf_vertex(st, v, n, tint)
+				st.set_uv(CORE_UV)
+				_leaf_vertex(st, v, v.normalized(), base * (0.55 + 0.4 * clampf(v.y + 0.5, 0.0, 1.0)))
+	for k in 900:
+		var n := Vector3(rng.randfn(), rng.randfn() + 0.25, rng.randfn()).normalized()
+		var p := n * rng.randf_range(0.4, 0.5) * (1.0 + 0.1 * sin(n.x * 7.0 + tone) * sin(n.z * 6.0))
+		_leaf(st, rng, p, n, rng.randf_range(0.055, 0.095), base * (0.75 + 0.7 * clampf(p.y + 0.5, 0.0, 1.0)))
 	return st.commit()
+
+
+## Ein Stück geschnittene Hecke, 1,4 m lang (die Stücke stehen alle 1,3 m), 0,95 m hoch, 0,7 m tief.
+static func _hedge_mesh(tone: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 300 + tone
+	var base := _leaf_base(tone)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := Vector3(0.68, 0.46, 0.31)
+	var mid := Vector3(0.0, 0.44, 0.0)
+	var faces := [[Vector3.UP, Vector3.RIGHT, 1.0], [Vector3.BACK, Vector3.RIGHT, 1.0], [Vector3.FORWARD, Vector3.RIGHT, 1.0],
+			[Vector3.RIGHT, Vector3.BACK, 0.45], [Vector3.LEFT, Vector3.BACK, 0.45]]
+	for f: Array in faces:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v := n.cross(u).abs()
+		for q: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+			var p: Vector3 = mid + (n + u * float(q[0]) + v * float(q[1])) * half
+			st.set_uv(CORE_UV)
+			_leaf_vertex(st, p, (n + (p - mid) * 0.5).normalized(), base * (0.45 + 0.35 * p.y))
+		for k in int(330 * float(f[2])):
+			var a := rng.randf_range(-1.0, 1.0)
+			var b := rng.randf_range(-1.0, 1.0)
+			var p: Vector3 = mid + (n * rng.randf_range(0.97, 1.16) + u * a * 1.03 + v * b * 1.05) * half
+			var soft := (n + u * signf(a) * smoothstep(0.75, 1.0, absf(a)) * 0.6 + v * signf(b) * smoothstep(0.75, 1.0, absf(b)) * 0.6).normalized()
+			_leaf(st, rng, p, soft, rng.randf_range(0.055, 0.085), base * (0.7 + 0.55 * clampf(p.y, 0.0, 1.0)))
+	return st.commit()
+
+
+## Efeu an der Wand: ein Feld aus Blättern, unten dicht, oben ausgefranst. Maße 1 x 1, die Lage streckt es auf Breite und Höhe.
+static func _ivy_mesh(tone: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 400 + tone
+	var base := _leaf_base(tone)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 620:
+		var x := rng.randf_range(-0.5, 0.5)
+		var top := 0.55 + 0.45 * sin(x * 11.0 + 1.0) * sin(x * 5.0 + 2.0) + 0.12 * sin(x * 37.0)
+		var y := rng.randf() * maxf(top, 0.15) * (1.0 - 1.2 * x * x)
+		var n := Vector3(rng.randfn(0.0, 0.25), 0.35, 1.0 if rng.randf() < 0.5 else -1.0).normalized()
+		_leaf(st, rng, Vector3(x, y, n.z * rng.randf_range(0.1, 0.4)), n, rng.randf_range(0.05, 0.08), base * rng.randf_range(0.7, 1.2), Vector3(0.55, 1.0, 3.0))
+	return st.commit()
+
+
+## Ein Blatt: am Mittelnerv geknickt, vier Dreiecke. `stretch` gleicht eine gestreckte Lage aus.
+static func _leaf(st: SurfaceTool, rng: RandomNumberGenerator, p: Vector3, n: Vector3, size: float, tint: Color, stretch := Vector3.ONE) -> void:
+	var side := n.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
+	var along := (n.cross(side) * 0.8 + n * rng.randf_range(0.1, 0.7) + Vector3(0, -0.25, 0)).normalized()
+	side = along.cross(n).normalized()
+	var c := tint * rng.randf_range(0.72, 1.25)
+	c.r *= rng.randf_range(0.9, 1.25)
+	c.a = 0.0                                # einzelnes Blatt, ohne gemaltes Laub (leaf.gdshader)
+	var u := (rng.randi() % 3) / 3.0
+	var foot := [p - along * size * 0.5 * stretch, Vector2(u + 0.1667, 0.98)]
+	var tip := [p + along * size * 0.6 * stretch, Vector2(u + 0.1667, 0.02)]
+	var fold := n * size * 0.1
+	var l := [p + (side * size * 0.33 + fold) * stretch, Vector2(u + 0.32, 0.55)]
+	var r := [p + (-side * size * 0.33 + fold) * stretch, Vector2(u + 0.014, 0.55)]
+	for v: Array in [foot, l, tip, foot, tip, r]:
+		st.set_uv(v[1])
+		_leaf_vertex(st, v[0], n, c)
 
 
 static func _leaf_vertex(st: SurfaceTool, at: Vector3, n: Vector3, c: Color) -> void:
