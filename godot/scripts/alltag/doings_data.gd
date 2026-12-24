@@ -77,5 +77,13 @@ const DOINGS := {
 	"ohren": {"w": 0.0, "steps": [{"t": 1.5, "main": "ohren", "off": "ohren", "nod": 0.3, "squat": 0.05, "rate": 14.0}, {"t": 0.6, "nod": -0.05, "face": "ziel"}]},
 	"zucken": {"w": 0.0, "walk": 1, "steps": [{"t": 0.3, "squat": 0.07, "nod": 0.25, "main": "abwehr", "rate": 22.0}, {"t": 0.6, "main": "abwehr"}]},
 	"nasezu": {"w": 0.0, "walk": 1, "steps": [{"t": 1.8, "main": "nase", "turn": 0.5}]},
+	"nass": {"w": 0.0, "steps": [{"t": 0.35, "main": "abwehr", "off": "abwehr", "squat": 0.06, "rate": 18.0}, {"t": 1.5, "main": "schimpft_b", "off": "schimpft_b", "nod": 0.6, "say": ["Meine Hose! Frisch gewaschen!", "Bist du bescheuert? Alles nass!", "Danke auch, du Vollidiot!"]}, {"t": 1.3, "main": "tasche_a", "off": "tasche_a", "bend": 0.4}]},
+	"gerempelt": {"w": 0.0, "steps": [{"t": 0.55, "bend": -0.12, "turn": 0.5, "main": "abwehr", "squat": 0.06, "rate": 16.0}, {"t": 0.5, "face": "ziel"}]},
+	"schimpfen": {"w": 0.0, "steps": [{"t": 1.9, "face": "ziel", "main": "schimpft_a", "nod": -0.05, "bend": 0.08}, {"t": 1.3, "main": "schimpft_a", "off": "schimpft_b"}, {"t": 0.7, "turn": 0.5}]},
+	"entschuldigen": {"w": 0.0, "steps": [{"t": 1.5, "face": "ziel", "main": "abwehr", "nod": 0.12}, {"t": 0.8, "nod": 0.15}]},
+	"handy_schau": {"w": 0.0, "steps": [{"t": 2.6, "main": "vorhalten", "prop": "handy_riss", "nod": 0.5, "say": ["Das Display! Das war neu!", "Super. Ganz toll. Spider-App."]}, {"t": 1.4, "main": "schimpft_b", "face": "ziel"}]},
+	"istwas": {"w": 0.0, "steps": [{"t": 1.0, "face": "ziel", "turn": 0.0}, {"t": 1.5, "main": "schimpft_b", "nod": -0.12}, {"t": 6.0, "go": "zurueck", "speed": 1.7}]},
+	"kamelle": {"w": 0.0, "steps": [{"t": 0.6, "main": "tasche_a"}, {"t": 0.35, "main": "hoch", "nod": -0.15, "rate": 12.0}, {"t": 0.3, "main": "wirft", "run": "throw_sweets", "rate": 16.0}, {"t": 1.6, "main": "winkt", "off": "winkt", "say": ["Kamelle!", "Alaaf! Hier, fang!", "Strüßjer hab ich keine mehr!"]}]},
+	"danke": {"w": 0.0, "steps": [{"t": 1.4, "face": "ziel", "main": "brust", "nod": 0.22}, {"t": 0.8, "main": "winkt"}]},
 	"kopfdach": {"w": 0.0, "walk": 1, "steps": [{"t": 4.0, "main": "dach", "nod": 0.2, "bend": 0.12}]},
 }

@@ -33,7 +33,7 @@ const POSES := {
 	"leine": {"anchor": "DEF-hips", "at": Vector3(0.20, 0.10, 0.17), "pole": Vector3(0.9, -0.8, -0.8), "grip": 0.8},
 	# Haltungen der kleinen Handlungen (DoingsData)
 	"nase": {"anchor": "DEF-head", "at": Vector3(0.03, -0.02, 0.15), "pole": Vector3(0.6, -1.0, 0.1), "palm": Vector3(0.0, 0.02, 0.05), "grip": 0.35},
-	"armbeuge": {"anchor": "DEF-head", "at": Vector3(-0.17, -0.02, 0.15), "pole": Vector3(0.45, 0.1, 1.0)},
+	"armbeuge": {"anchor": "DEF-head", "at": Vector3(-0.24, -0.02, 0.10), "pole": Vector3(0.1, 0.1, 1.0)},
 	"tasche_a": {"anchor": "DEF-hips", "at": Vector3(0.17, 0.02, 0.10), "pole": Vector3(1.0, -0.2, -0.8), "wobble": Vector3(0.012, 0.03, 0.02), "freq": 1.6},
 	"tasche_b": {"anchor": "DEF-hips", "at": Vector3(0.15, 0.03, -0.13), "pole": Vector3(1.0, -0.2, -0.8), "wobble": Vector3(0.012, 0.03, 0.01), "freq": 1.4},
 	"brust": {"anchor": "DEF-spine.003", "at": Vector3(-0.04, -0.08, 0.16), "pole": Vector3(0.9, -1.0, 0.1), "wobble": Vector3(0.03, 0.02, 0.0), "freq": 1.5},
@@ -52,6 +52,10 @@ const POSES := {
 	"kopf": {"anchor": "DEF-head", "at": Vector3(0.10, 0.08, 0.03), "pole": Vector3(1.0, -0.2, 0.4), "palm": Vector3(0.0, 0.05, 0.0)},
 	"ohren": {"anchor": "DEF-head", "at": Vector3(0.10, 0.04, 0.02), "pole": Vector3(1.0, -0.3, 0.3), "palm": Vector3(0.0, 0.04, 0.0)},
 	"wirft": {"anchor": "DEF-spine.003", "at": Vector3(0.20, 0.10, 0.42), "pole": Vector3(0.6, -0.8, 0.0)},
+	"boden": {"anchor": "DEF-hips", "at": Vector3(0.10, -0.62, 0.48), "pole": Vector3(0.8, 0.2, -1.0), "grip": 0.4},
+	"zieht_figur": {"anchor": "DEF-spine.003", "at": Vector3(-0.02, -0.18, 0.50), "pole": Vector3(0.8, -0.8, 0.0), "palm": Vector3(-0.02, -0.7, 0.5), "grip": 0.55},
+	"uhr_druecken": {"anchor": "DEF-spine.003", "at": Vector3(0.14, -0.16, 0.46), "pole": Vector3(0.8, -0.8, 0.0), "palm": Vector3(0.14, -0.7, 0.46), "grip": 0.3},
+	"knie": {"anchor": "DEF-hips", "at": Vector3(0.13, -0.32, 0.30), "pole": Vector3(1.0, 0.2, -0.4)},
 	"tippt": {"anchor": "DEF-spine.003", "at": Vector3(0.02, -0.02, 0.42), "pole": Vector3(0.6, -1.0, 0.0), "wobble": Vector3(0.05, 0.05, 0.0), "freq": 1.1},
 }
 
@@ -79,6 +83,10 @@ const KINDS := {
 	"paket": {"model": ["paket"], "hold": "level", "pose": "paket", "hand": "both", "w": 3.5, "hours": [8.0, 20.0], "shadow": 1},
 	"geige": {"model": ["geigenkasten"], "hold": "back", "hand": "", "w": 1.6, "tint": DARK, "shadow": 1},
 	"kopfhoerer": {"model": ["kopfhoerer_an"], "hold": "head", "hand": "", "w": 5.0, "age": [0, 1], "tint": DARK, "acts": ["wippen"]},
+	# w 0: nie gewürfelt, nur von `places.gd` ausgeteilt
+	"zeitung": {"model": ["zeitung_offen"], "hold": "level", "pose": "zeitung", "hand": "both", "w": 0.0, "shadow": 1},
+	"narrenkappe": {"model": ["narrenkappe"], "hold": "head", "hand": "", "w": 0.0, "shadow": 1},
+	"rote_nase": {"model": ["rote_nase"], "hold": "head", "hand": "", "w": 0.0},
 }
 
 ## So viele gehen mit leeren Händen (Anteil), je Alter jung, mittel, alt

@@ -15,7 +15,7 @@ func _opt(k: String, d: String) -> String:
 func _initialize() -> void:
 	_stage()
 	await process_frame
-	var part := {"modelle": "res://tools/alltag_shots/modelle.gd", "tragen": "res://tools/alltag_shots/tragen.gd", "tun": "res://tools/alltag_shots/tun.gd", "tiere": "res://tools/alltag_shots/tiere.gd"}
+	var part := {"modelle": "res://tools/alltag_shots/modelle.gd", "tragen": "res://tools/alltag_shots/tragen.gd", "orte": "res://tools/alltag_shots/orte.gd", "tun": "res://tools/alltag_shots/tun.gd", "tiere": "res://tools/alltag_shots/tiere.gd"}
 	var s: RefCounted = (load(part[_opt("was", "modelle")]) as GDScript).new()
 	await s.call("run", self, _opt, _opt("out", "/tmp/alltag"))
 	quit()

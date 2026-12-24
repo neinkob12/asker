@@ -554,6 +554,20 @@ func litter(a: Dictionary, ped: Pedestrian) -> void:
 	Events.send("alltag_litter", {"pos": xf.origin, "kind": "knaeuel_0"})
 
 
+## Karneval: eine Handvoll Kamelle in deine Richtung
+func throw_sweets(_a: Dictionary, ped: Pedestrian) -> void:
+	var drops: AlltagDrops = sys.part("drops")
+	if drops == null:
+		return
+	var from := ped.global_position + Vector3(0, 1.7, 0)
+	var to := sys.player_pos() - ped.global_position
+	to = Vector3(to.x, 0, to.z).limit_length(7.0)
+	for i in 6:
+		var v := to * sys.rng.randf_range(0.75, 1.1) + Vector3(sys.rng.randf_range(-0.8, 0.8), 3.2, sys.rng.randf_range(-0.8, 0.8))
+		drops.drop("kamelle_%d" % (i % 3) if i < 5 or sys.rng.randf() < 0.6 else "strueusschen", Transform3D(Basis(Vector3.UP, i), from), v)
+	sys.count("sweets")
+
+
 # ------------------------------------------------------------------------------------------------ Der Bahn hinterher
 
 func _on_arrived(d: Dictionary) -> void:

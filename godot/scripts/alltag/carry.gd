@@ -128,7 +128,7 @@ func _fit(it: Dictionary, k: Dictionary) -> void:
 		"back":
 			it["off"] = Vector3(0, 0.02, -0.135)
 		"head":
-			it["off"] = Vector3(0, 0.075, 0.012)
+			it["off"] = {"narrenkappe": Vector3(0, 0.162, -0.008), "rote_nase": Vector3(0, 0.088, 0.120)}.get(it["kind"], Vector3(0, 0.075, 0.012))
 
 
 func items_of(ped: Pedestrian) -> Array:
