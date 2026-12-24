@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfung von Auftrag 67 (docs/details.md): brechende Scheiben, Hydrant, Laternen. Läuft ohne Bild mit --fixed-fps 60:
-##   godot --headless --path godot --fixed-fps 60 --script tools/check_details.gd -- [--nur=glas,strom]
+##   godot --headless --path godot --fixed-fps 60 --script tools/check_details.gd -- [--nur=glas,strom,luft]
 
 const D := 1.0 / 60.0
 
@@ -32,7 +32,7 @@ func _count(kind: String) -> Callable:
 
 
 func _initialize() -> void:
-	var only := "glas,strom"
+	var only := "glas,strom,luft"
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--nur="):
 			only = String(a).substr(6)
@@ -42,7 +42,7 @@ func _initialize() -> void:
 	gs.autosave_enabled = false
 	gs.delete_save()
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	main.args = {"systems": "details,shops,crime,obstacles", "new": "1", "hour": "12", "nocustomers": "1"}
+	main.args = {"systems": "details,shops,crime,obstacles,traffic", "new": "1", "hour": "12", "nocustomers": "1"}
 	root.add_child(main)
 	while not main.game_ready:
 		await process_frame
@@ -54,6 +54,8 @@ func _initialize() -> void:
 		_gate(sys.parts["glass"])
 	if only.contains("strom") and sys.parts.has("street"):
 		await call("_street", sys.parts["street"])
+	if only.contains("luft"):
+		await _air(sys)
 	for k: String in sys.cost:
 		print("  Kosten %s: %.0f µs im Mittel, höchstens %.0f µs" % [k, sys.cost[k], sys.peak[k]])
 	print("details: %d Prüfungen, %d Fehler" % [checks, fails])
@@ -289,3 +291,65 @@ func _street(g: Node) -> void:
 	ok(masts.bent.is_empty(), "alles steht wieder")
 	g.clear()
 	ok(g.fountains.is_empty(), "aufräumen lässt nichts zurück")
+
+
+# ------------------------------------------------------------------------------------------------------ Himmel, Stoff, Luft
+
+func _air(sys: Node) -> void:
+	print("Himmel, Stoff und Luft")
+	var sky: Node = sys.parts["sky"]
+	var lo := 1.0
+	var hi := 0.0
+	for d in 6:
+		for h in 24:
+			var c: float = sky.fair_cover(d, h)
+			lo = minf(lo, c)
+			hi = maxf(hi, c)
+	ok(lo < 0.2 and hi > 0.5, "mal klar, mal bewölkt (%.2f bis %.2f)" % [lo, hi])
+	_hour(12.0)
+	main.day_night.apply()
+	sky.tick(0.0)
+	ok((sky._mat.get_shader_parameter("sonne") as Vector3).dot(main.day_night.sun.global_basis.z) > 0.999, "die Sonnenscheibe steht dort, wo das Licht herkommt")
+	var a: Vector2 = sky._mat.get_shader_parameter("zug")
+	await frames(30)
+	ok((sky._mat.get_shader_parameter("zug") as Vector2).distance_to(a) > 0.0005, "die Wolken ziehen")
+	main.day_night.under = 1.0
+	sky.tick(1.0)
+	ok(not sky._dome.visible, "unter der Erde ist kein Himmel")
+	main.day_night.under = 0.0
+	sky.tick(1.0)
+	var cloth: Node = sys.parts["cloth"]
+	var flags := 0
+	for x in 6:
+		cloth._spread(Vector3(x * 70.0 - 200.0, 0, x * 30.0 - 60.0), 10.0)
+		flags += cloth.stats["flag"]
+		ok(cloth.stats["flag"] <= 90 and cloth.stats["blanket"] <= 90, "Stoff bei Ort %d: %d Fahnen, %d Decken" % [x, cloth.stats["flag"], cloth.stats["blanket"]])
+	ok(flags > 6, "in den Straßen hängen Fahnen (%d)" % flags)
+	cloth._spread(Vector3.ZERO, 16.0)
+	ok(cloth.stats["blanket"] == 0, "nachmittags sind die Decken drin")
+	var air: Node = sys.parts["air"]
+	ok(air.is_cold(23.0, 0.0) and air.is_cold(6.0, 0.0) and not air.is_cold(14.0, 0.0), "kalt ist es nachts und morgens")
+	air.clear()
+	var was: int = air.stats["breath"] + air.stats["exhaust"]
+	_hour(14.0)
+	await frames(90)
+	ok(air.stats["breath"] + air.stats["exhaust"] == was, "am warmen Tag sieht man keinen Atem")
+	_hour(23.0)
+	main.player.global_position = (air._gullies[0] as Vector3) + Vector3(2, 0.3, 0)
+	await frames(200)
+	var who: Node3D = null
+	for p: Node3D in get_nodes_in_group("pedestrians"):
+		if p.visible and p.global_position.y > -2.0:
+			who = p
+	main.player.global_position = who.global_position + Vector3(3, 0.3, 0)
+	await frames(240)
+	for n: String in ["traffic_vehicles"]:
+		for v: Node3D in get_nodes_in_group(n):
+			if air._is_car(v) and air._runs(v):
+				main.player.global_position = v.global_position + Vector3(6, 0.4, 6)
+				break
+	await frames(120)
+	ok(air.stats["gully"] > 5, "nachts dampft der Gully (%d)" % air.stats["gully"])
+	ok(air.stats["breath"] > 0, "und die Leute hauchen (%d)" % air.stats["breath"])
+	ok(air.stats["exhaust"] > 0, "Auspuff raucht (%d)" % air.stats["exhaust"])
+	ok(air.stats["leaves"] > 0, "hinter Autos wirbelt Laub (%d)" % air.stats["leaves"])

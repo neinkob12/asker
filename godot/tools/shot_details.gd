@@ -159,13 +159,26 @@ func _laterne() -> void:
 		if street.lanterns(b, 60.0).size() > street.lanterns(box, 60.0).size():
 			box = b
 	var lamps: Array = street.lanterns(box, 60.0)
-	var mid := Vector3.ZERO
-	for l: Dictionary in lamps:
-		mid += (l["pos"] as Vector3) / lamps.size()
-	var dir := Vector3(mid.x - box.x, 0, mid.z - box.z).normalized()
-	var eye := box - dir * 5.0 + Vector3(0, 1.9, 0)
-	_stand(eye)
-	await _go(300)
+	_stand(box + Vector3(0, 1.8, 0))
+	await _go(200)
+	# Blick dorthin, wo die Straße frei ist und die meisten Laternen stehen
+	var eye := box
+	var dir := Vector3.FORWARD
+	var most := -1
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	for k in 32:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 32.0)
+		for back: float in [3.0, 5.0]:
+			var at := box - d * back + d.cross(Vector3.UP) * 1.2 + Vector3(0, 1.75, 0)
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + d * 26.0, 7)).is_empty() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at, 7)).is_empty():
+				continue
+			var n := lamps.filter(func(l: Dictionary) -> bool: return ((l["pos"] as Vector3) - at).slide(Vector3.UP).normalized().dot(d) > 0.88).size()
+			if n > most:
+				most = n
+				eye = at
+				dir = d
+	print("Blick auf %d Laternen" % most)
+	await _go(100)
 	await _snap(eye, box + dir * 9.0 + Vector3(0, 1.8, 0))
 	street.blow_box(street._boxes.find(box))
 	await _go(30)
@@ -178,3 +191,57 @@ func _laterne() -> void:
 	main.systems["obstacles"].masts.smash_lamp(p)
 	await _go(8)
 	await _snap(head + Vector3(2.5, -2.6, 2.5), head + Vector3(0, -0.4, 0))
+
+
+## Die nächste Fahne und die nächste Decke, dazu die Straße entlang.
+func _tuch() -> void:
+	var c: Node = main.systems["details"].parts["cloth"]
+	for kind: String in ["flag", "blanket"]:
+		var mm: MultiMesh = c._mm[kind]
+		for i in mini(mm.instance_count, 2):
+			var t := mm.get_instance_transform(i)
+			var out := t.basis.z.normalized() if kind == "blanket" else Vector3(t.basis.y.x, 0, t.basis.y.z).normalized()
+			_stand(t.origin + out * 8.0)
+			await _go(120)
+			await _snap(Vector3(t.origin.x, 1.7, t.origin.z) + out * 7.0 + out.cross(Vector3.UP) * 3.0, t.origin, 50.0)
+
+
+## Kalte Nacht: Atem, Auspuff, Gully. Drei Leute und ein Auto werden davorgestellt.
+func _luft() -> void:
+	var air: Node = main.systems["details"].parts["air"]
+	var at: Vector3 = air._gullies[0]
+	for g: Vector3 in air._gullies:
+		if g.length() < at.length():
+			at = g
+	_stand(at + Vector3(4.0, 1.7, 0))
+	await _go(260)
+	var car: Node3D = null
+	for v in get_nodes_in_group("traffic_vehicles") + get_nodes_in_group("vehicles"):
+		if air._is_car(v) and air._runs(v) and (car == null or v.global_position.distance_to(at) < car.global_position.distance_to(at)):
+			car = v
+	await _snap(at + Vector3(5.0, 1.5, 0), at + Vector3(0, 1.0, 0))
+	if car != null:
+		var back: Vector3 = car.global_basis.z.normalized() * air._back_sign(car)
+		_stand(car.global_position + back * 6.0)
+		await _go(40)
+		back = car.global_basis.z.normalized() * air._back_sign(car)
+		await _snap(car.global_position + back * 5.5 + car.global_basis.x * 2.0 + Vector3(0, 1.3, 0), car.global_position + Vector3(0, 0.5, 0))
+	var ped: Node3D = null
+	for p in get_nodes_in_group("pedestrians"):
+		if ped == null or p.global_position.distance_to(main.player.global_position) < ped.global_position.distance_to(main.player.global_position):
+			ped = p
+	if ped != null:
+		_stand(ped.global_position + Vector3(3, 1.6, 0))
+		await _go(60)
+		air._look_around()
+		air._due.clear()
+		await _go(14)
+		var f: Vector3 = air._face_dir(ped)
+		await _snap(ped.global_position + f * 1.3 + f.cross(Vector3.UP) * 1.2 + Vector3(0, 1.6, 0), ped.global_position + Vector3(0, 1.45, 0))
+	var k: Array = []
+	for x: Array in air._kitchens:
+		if k.is_empty() or (x[0] as Vector3).length() < (k[0] as Vector3).length():
+			k = x
+	_stand(k[0] + k[1] * 6.0)
+	await _go(300)
+	await _snap(Vector3(k[0].x, 1.7, k[0].z) + k[1] * 6.5, k[0])
