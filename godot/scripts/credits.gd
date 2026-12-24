@@ -74,7 +74,7 @@ const GROUPS := [
 	]],
 	["Leute am Vorzeige-Platz", [
 		# Auftrag 68, Leute (figuren)
-		{"what": "MakeHuman und MPFB (Grundkörper, Formen, Gewichte, Haut, Augen, Brauen, Kleidung)", "by": "MakeHuman Team und Community; Kleidung von MRT, Namuhekam, cortu",
+		{"what": "MakeHuman und MPFB (Grundkörper, Formen, Gewichte, Haut, Augen, Brauen, Kleidung)", "by": "MakeHuman Team und Community; Kleidung von MRT, Namuhekam, cortu; Bartmaske von jartur69",
 			"use": "Körper, Gesichter und ein Teil der Kleidung der realistischen Leute. Alle Menschen sind erfunden.",
 			"src": "https://static.makehumancommunity.org", "lic": CC0, "must": false},
 		{"what": "MakeHuman-Kleidung: classic jeans, half-boots", "by": "punkduck", "use": "Kleidung der Leute, angepasst: umgeformt, neu gewichtet, vereinfacht, eingefärbt",
