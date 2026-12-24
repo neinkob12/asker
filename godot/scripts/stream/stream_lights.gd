@@ -136,7 +136,7 @@ func _apply(l: Dictionary) -> void:
 	var w := float(l["w"])
 	if w <= 0.0 and not light.visible:
 		return
-	var e := level * StreamBalance.LAMP_ENERGY * w * gain
+	var e := level * StreamBalance.LAMP_ENERGY * w * gain * float(l.get("gate", 1.0))      # gate: zündet gerade oder flackert (betrieb/lamps.gd)
 	light.light_energy = e
 	light.visible = e > 0.004
 

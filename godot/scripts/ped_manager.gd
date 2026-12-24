@@ -14,6 +14,7 @@ var lod: ActorLod                        # Stufenleiter und Pool (Auftrag 55, Te
 var pool: Array = []                     # Datensätze: {"i", "seed", "pos", "yaw", "name"}
 var _recycle_t := 0.0
 var _recycle_view := Vector3.ZERO
+var crowd := 1.0                          # Anteil der Leute, die gerade unterwegs sind (Auftrag 69, betrieb/rhythm.gd): nachts und sonntags früh weniger
 var total := 0                           # alle Passanten des Verwalters (gebaute und im Pool)
 
 
@@ -118,7 +119,12 @@ func _process(delta: float) -> void:
 	var left := pool.size() if jumped else ActorBalance.RECYCLE_PER_TICK
 	for r in pool:
 		var p: Vector3 = r["pos"]
-		if Vector2(p.x - view.x, p.z - view.z).length() < ActorBalance.RECYCLE_OUT:
+		var off := Vector2(p.x - view.x, p.z - view.z).length()
+		if fposmod(float(int(r["i"])) * 0.618, 1.0) >= crowd:                # bleibt gerade zu Hause: weit weg, ungesehen
+			if off < ActorBalance.RECYCLE_OUT * 2.0:
+				r["pos"] = Vector3(view.x + ActorBalance.RECYCLE_OUT * 2.5, p.y, view.z)
+			continue
+		if off < ActorBalance.RECYCLE_OUT:
 			continue
 		r["pos"] = NavPoints.random_point_near(map, view, 25.0 if jumped else ActorBalance.POOL_IN + 5.0, ActorBalance.CROWD_RADIUS)
 		left -= 1

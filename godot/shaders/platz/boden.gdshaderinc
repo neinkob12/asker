@@ -14,8 +14,9 @@ void boden_karte(vec2 p, float size, float feld, vec3 blick, float tief, float p
 		float nah = 1.0 - smoothstep(0.006, 0.012, px);
 		uv = platz_tiefe(uv, feld, vec3(blick.x, blick.z, max(-blick.y, 0.05)), tief * nah / size, 14, dx, dy);
 	}
-	c = platz_farbe(uv, feld, dx, dy);
-	s = platz_flaeche(uv, feld, dx, dy);
+	// etwas schärfer als üblich: Fugen und Kanten halten so weiter durch
+	c = platz_farbe(uv, feld, dx * 0.7, dy * 0.7);
+	s = platz_flaeche(uv, feld, dx * 0.7, dy * 0.7);
 }
 
 // Asphalt aus zwei verdrehten Lagen, damit sich nichts sichtbar wiederholt
@@ -36,6 +37,8 @@ void platz_boden(vec2 p, float px, vec3 blick, float n2, inout vec3 albedo, inou
 	float fleck = smoothstep(0.5, 0.85, vnoise(p * 0.8 + 21.0) * 0.6 + n2 * 0.4);
 	vec4 spur = textureLod(platz_spuren, (p - SPUREN.xy) / SPUREN.z + 0.5, max(log2(px / SPUREN.z * 4096.0), 0.0));
 	float nah = 1.0 - smoothstep(0.006, 0.03, px);
+	// Flach gesehen ist ein Bildpunkt lang und schmal: Fugen quer dazu bleiben viel weiter sichtbar, als die lange Seite `px` sagt
+	float quer = sqrt(px * max(min(length(dFdx(p)), length(dFdy(p))), px * 0.0625));
 	float dreck = spur.b * (0.55 + 0.6 * vnoise(p * 4.0));
 	if (kind == 0 || kind == 6) {
 		asphalt_lage(p, px, c, s);
@@ -110,7 +113,7 @@ void platz_boden(vec2 p, float px, vec3 blick, float n2, inout vec3 albedo, inou
 		vec3 a = base * mix(vec3(1.0), c.rgb, 1.15) * macro * mix(0.8, 1.0, s.w);
 		// Fugen: Sand und Moos, wo es feucht bleibt
 		vec3 fugenfarbe = mix(vec3(0.075, 0.066, 0.055), vec3(0.045, 0.06, 0.022), smoothstep(0.5, 0.75, vnoise(p * 0.7 + 31.0)));
-		a = mix(a, fugenfarbe, fuge * nah * 0.75);
+		a = mix(a, fugenfarbe, fuge * (1.0 - smoothstep(0.012, 0.05, quer)) * 0.8);
 		// Laufflecken, Kaugummi (viele, wie vor jeder Haltestelle), Getränkeflecken
 		a *= mix(vec3(1.0), vec3(0.66, 0.63, 0.58), fleck * 0.75);
 		vec2 dc = floor(p / 1.3);
@@ -141,17 +144,25 @@ void platz_boden(vec2 p, float px, vec3 blick, float n2, inout vec3 albedo, inou
 		}
 		boden_karte(q, size, P_PFLASTER, blick, kind == 12 ? 0.012 : 0.026, px, c, s);
 		vec3 base = kind == 4 ? vec3(0.235, 0.22, 0.2) : (kind == 8 ? vec3(0.13, 0.125, 0.115) : vec3(0.225, 0.217, 0.205));
-		float fuge = 1.0 - smoothstep(0.22, 0.5, c.a);
-		vec3 a = base * c.rgb * macro * mix(0.55, 1.0, s.w);
-		vec3 fugenfarbe = mix(vec3(0.06, 0.052, 0.042), vec3(0.04, 0.055, 0.018), smoothstep(0.55, 0.8, vnoise(p * 0.5 + 13.0)));
-		a = mix(a, fugenfarbe, fuge * 0.7 * nah);
+		// Fugenmaske und Ton je Stein aus der Karte (build_materialien.py, `stones`); weit weg mischen sich Stein und Fuge zu etwa 0,55
+		float fern = smoothstep(0.02, 0.075, quer);
+		float fuge = (1.0 - smoothstep(0.12, 0.5, s.w)) * (1.0 - fern);
+		float ton = clamp((s.w - 0.55) / 0.45, 0.0, 1.0);
+		float ton2 = vnoise(q * 7.3 + 40.0);                 // bricht die Wiederholung der Kachel
+		vec3 stein = mix(vec3(0.96, 0.98, 1.03), vec3(1.08, 0.98, 0.9), step(0.72, fract(ton * 7.0)));
+		vec3 a = base * c.rgb * macro * mix(vec3(1.0), stein * mix(0.62, 1.32, ton * 0.65 + ton2 * 0.35), 1.0 - fern);
+		vec3 fugenfarbe = mix(vec3(0.034, 0.029, 0.023), vec3(0.026, 0.036, 0.012), smoothstep(0.55, 0.8, vnoise(p * 0.5 + 13.0)));
+		a = mix(a, fugenfarbe, fuge * 0.88);
+		a *= mix(1.0, 0.8, fern);
+		// Kanten der Steine blank gefahren
+		a *= 1.0 + 0.16 * smoothstep(0.62, 0.95, c.a) * (1.0 - fuge) * (1.0 - fern);
 		a *= mix(1.0, 0.72, fleck);
 		if (kind == 4) {
 			a *= 1.0 - 0.35 * spur.g;
 		}
 		albedo = a;
 		rough = clamp(mix(s.z, 0.95, fuge), 0.42, 1.0);
-		nrm = s.xy * 1.25;
+		nrm = s.xy * 1.25 + (vec2(fract(ton * 13.0), fract(ton * 29.0)) - 0.5) * 0.16 * (1.0 - fuge) * (1.0 - fern);     // jeder Stein liegt etwas schief
 		tief_wasser = max(tief_wasser, fuge * 0.6);
 	} else if (kind == 2) {
 		boden_karte(p, 0.8, P_GRANIT, blick, 0.0, px, c, s);

@@ -2,7 +2,8 @@ extends Node
 ## Vorzeige-Platz, Teil „Straße und Häuser“ (Auftrag 68, docs/platz/strasse.md): hält die Stücke zusammen, jedes in einer eigenen Datei unter
 ## scripts/platz/strasse/ mit `setup(game)`, `apply(on)`, `tick(delta)` und `check()`.
 
-const PIECES := ["res://scripts/platz/strasse/fronten.gd", "res://scripts/platz/strasse/kleinkram.gd"]
+const PIECES := ["res://scripts/platz/strasse/fronten.gd", "res://scripts/platz/strasse/kleinkram.gd", "res://scripts/platz/strasse/moebel.gd",
+		"res://scripts/platz/strasse/waende.gd"]
 
 var pieces: Array[Node] = []
 
@@ -30,4 +31,8 @@ func check() -> Array[String]:
 	var out: Array[String] = []
 	for n in pieces:
 		out.append_array(n.call("check"))
+	if Fassaden.current != null:
+		var edges := Fassaden.current.edges_ok()
+		if edges != "":
+			out.append(edges)
 	return out

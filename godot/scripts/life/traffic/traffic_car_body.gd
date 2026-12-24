@@ -177,10 +177,15 @@ func take_punch(direction: Vector3, damage: float, from_pos: Vector3) -> void:
 
 
 func hijack() -> Dictionary:
-	if system == null or veh == null:
+	if system == null or veh == null or not enterable():
 		return {}
 	held = false
 	return system.call("take_over", self)
+
+
+## Dienstwagen ohne Fahrmodell (Müllwagen, Kehrmaschine, Auftrag 69) lassen sich nicht nehmen.
+func enterable() -> bool:
+	return veh != null and (veh.service == "" or CarModels.SPECS.has(veh.model))
 
 
 ## Einsatzwagen: "police", "ambulance" oder "fire", sonst leer (Auftrag 56). Der Autoraub hält sie nicht an wie ein gewöhnliches Auto,

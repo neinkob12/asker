@@ -63,6 +63,7 @@ func setup(g: Node) -> void:
 	Events.on("shop_entered", _on_shop_changed)
 	Events.on("shop_left", _on_shop_changed)
 	Events.on("rain_shelter", _on_rain_shelter)
+	Events.on("rain_roofs", _on_rain_roofs)
 	Events.on("home_entered", _on_home_in)     # Auftrag 56 (`home`): in der eigenen Wohnung ist es trocken und leiser
 	Events.on("home_left", _on_home_out)
 	GameState.register_section(SAVE_ID, _save, _load, _reset)
@@ -180,6 +181,14 @@ func _send_event(force_send: bool) -> void:
 func _on_rain_shelter(p: Dictionary) -> void:
 	if rain_fx != null:
 		rain_fx.sheltered = bool(p.get("on", false))
+
+
+## Auftrag 69: Dächer in der Nähe (ausgefahrene Markisen). Darunter fällt kein Regen, und wer dort steht, klappt den Schirm zu.
+func _on_rain_roofs(p: Dictionary) -> void:
+	if rain_fx != null:
+		rain_fx.roofs = p.get("roofs", [])
+	if umbrellas != null:
+		umbrellas.roofs = p.get("roofs", [])
 
 
 func _on_home_in(_d: Dictionary) -> void:

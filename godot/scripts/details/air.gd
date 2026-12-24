@@ -85,7 +85,7 @@ func puff(kind: String, at: Vector3, vel: Vector3, strength := 1.0) -> void:
 	var s: Vector2 = k["size"]
 	var spread := 0.75 + _rng.randf() * 0.5
 	_put(_puffs, B.PUFF_MAX[DetailsSystem.level()], at, vel, s.y * spread, Color(_now, float(k["life"]) * spread, float(k["a"]) * strength, s.x))
-	stats[kind] += 1
+	stats[kind] = int(stats.get(kind, 0)) + 1
 
 
 func leaf(at: Vector3, vel: Vector3) -> void:
@@ -169,7 +169,9 @@ func _find_kitchens() -> void:
 
 
 static func _runs(car: Node3D) -> bool:
-	return car.get("veh") != null or bool(car.get("driven")) or (car is RigidBody3D and (car as RigidBody3D).linear_velocity.length() > 0.5)
+	if car.get("veh") != null:
+		return not car.get("veh").vacant                 # wer gerade ausliefert, stellt den Motor ab
+	return bool(car.get("driven")) or (car is RigidBody3D and (car as RigidBody3D).linear_velocity.length() > 0.5)
 
 
 static func _length(car: Node3D) -> float:
