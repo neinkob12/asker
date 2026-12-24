@@ -257,6 +257,7 @@ func setup(seed_value: int, _outfit: Dictionary = {}, new_role := "civil") -> vo
 	role = new_role
 	var roll := rng.randf()
 	temper = "fight" if roll < Balance.TEMPER_FIGHT else ("flee" if roll < Balance.TEMPER_FIGHT + Balance.TEMPER_FLEE else "gawk")
+	add_to_group("bodies")                    # immer treffbar, egal in welcher Gruppe er sonst noch ist (`BodyHit.BODIES`, Auftrag 67)
 	add_to_group("pedestrians")
 	collision_layer = 8
 	collision_mask = 1

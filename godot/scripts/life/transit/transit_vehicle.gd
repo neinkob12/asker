@@ -50,6 +50,9 @@ var _lamp_state := -1                   # zuletzt gesetzte Lampen (Stufe und Bre
 var _spin := 0.0
 var _light: OmniLight3D
 var _driver: Node3D
+var driver_state := {}                  # Fahrpersonal: {health, dead, pose, gone, lp} (Auftrag 67), überlebt die Ferne
+var driver_body: SeatedPerson
+signal driver_struck(info: Dictionary)
 var _seed := 0
 var _params := {}
 
@@ -358,8 +361,7 @@ func set_level(l: int) -> void:
 		(w["holder"] as Node3D).visible = l == 0
 	_door_shown = false
 	if l != 0 and _driver != null:
-		_driver.queue_free()
-		_driver = null
+		drop_driver()
 	if l != 0 and _light != null:
 		_light.visible = false
 
@@ -404,7 +406,7 @@ func update_visual(cam: Vector3, night: float, braking: bool, delta: float, stee
 			_light.light_energy = 0.9 * night
 			var lp := to_lane(cam, draw)
 			_light.global_position = to_world(Vector3(0.0, 2.4, clampf(lp.z, 4.0, float(lay["len"]) - 4.0)), draw)
-	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit:
+	if level == 0 and dist < B.DRIVER_RANGE and _driver == null and front_lit and not bool(driver_state.get("gone", false)):
 		_add_driver()
 	if riders != null:
 		riders.tick(delta, dist)
@@ -418,12 +420,112 @@ func _param(mi: MeshInstance3D, pname: String, v: float) -> void:
 		mi.set_instance_shader_parameter(pname, v)
 
 
-## Eine Person am Steuer (nur vorn und nur nah).
+## Eine Person am Steuer (nur vorn und nur nah). Tot liegt sie, wo sie hingefallen ist oder hingezogen wurde (`driver_state`).
 func _add_driver() -> void:
-	_driver = sitting_figure(70000 + _seed)
+	_driver = sitting_figure(70000 + _seed + int(driver_state.get("shift", 0)) * 131)
 	_nodes[0]["root"].add_child(_driver)
-	_driver.position = Vector3(float(lay["driver"][0]), float(lay["floor"]), float(lay["driver"][1]) - _c[0])
+	var lp: Vector3 = driver_state.get("lp", driver_seat())
+	_driver.position = Vector3(lp.x, lp.y, lp.z - _c[0])
 	_driver.rotation.y = PI
+	driver_body = SeatedPerson.attach(_driver, self, driver_state)
+	driver_body.struck.connect(func(info: Dictionary) -> void: driver_struck.emit(info))
+
+
+## Wo die Füße des Fahrers stehen (Gang).
+func driver_seat() -> Vector3:
+	return Vector3(float(lay["driver"][0]), float(lay["floor"]), float(lay["driver"][1]))
+
+
+func drop_driver() -> void:
+	if _driver != null and is_instance_valid(_driver):
+		_driver.queue_free()
+	_driver = null
+	driver_body = null
+
+
+## Lebt noch jemand am Steuer?
+func has_driver() -> bool:
+	return not bool(driver_state.get("dead", false)) and not bool(driver_state.get("gone", false))
+
+
+## Eine neue Person übernimmt (Ablösung), der oder die alte ist weg.
+func new_driver() -> void:
+	drop_driver()
+	driver_state = {"shift": int(driver_state.get("shift", 0)) + 1}
+
+
+# ------------------------------------------------------------------------------------------------ Treffer im Wagen (Auftrag 67)
+
+## Gehört dieser Körper der Physik zum Kasten dieses Wagens?
+func is_shell(node: Node) -> bool:
+	return node == owner_node or node != null and node.has_meta("interactable") and node.get_meta("interactable") == self
+
+
+## Querschnitt des Wagens, in dem `who` ist: Ursprung auf der Achse, −z nach vorn (für `BodyStage`).
+func frame_of(who: Node3D) -> Transform3D:
+	return frame_at(to_lane(who.global_position, draw).z, draw)
+
+
+## Der Wagen rund um `who` als Kästen im Raum von `frame_of`: Boden, Decke, Wände, Sitze, Trennwände.
+func stage_boxes(who: Node3D) -> Array:
+	var lp := to_lane(who.global_position, draw)
+	var fl: float = lay["floor"]
+	var top: float = lay["ceil"]
+	var w: float = lay["inner"]
+	var out := [AABB(Vector3(-2, fl - 0.5, -5), Vector3(4, 0.5, 10)), AABB(Vector3(-2, top, -5), Vector3(4, 0.4, 10)),
+		AABB(Vector3(-w - 0.5, fl, -5), Vector3(0.5, top - fl, 10)), AABB(Vector3(w, fl, -5), Vector3(0.5, top - fl, 10))]
+	for s in lay["solids"]:
+		var z0 := float(s[2]) - lp.z
+		var z1 := float(s[3]) - lp.z
+		if z1 < -4.0 or z0 > 4.0:
+			continue
+		if lp.x > float(s[0]) and lp.x < float(s[1]) and z0 < 0.0 and z1 > 0.0 and _seat_in(s).is_empty():
+			# Er sitzt darin: der Führerstand. Vorn das Pult, hinten die Trennwand, unter ihm der Sitz
+			out.append(AABB(Vector3(-w, fl, z0 - 0.5), Vector3(2.0 * w, top - fl, 0.5 + maxf(0.0, -0.62 - z0))))
+			out.append(AABB(Vector3(-w, fl, z1), Vector3(2.0 * w, top - fl, 0.1)))
+			var seat := driver_seat() - Vector3(0, 0, lp.z)
+			out.append(AABB(Vector3(seat.x - 0.24, fl, seat.z - 0.02), Vector3(0.48, 0.4, 0.42)))
+			out.append(AABB(Vector3(seat.x - 0.22, fl, seat.z + 0.4), Vector3(0.44, 1.05, 0.08)))
+			continue
+		var seats := _seat_in(s)
+		if seats.is_empty():
+			out.append(AABB(Vector3(float(s[0]), fl, z0), Vector3(float(s[1]) - float(s[0]), top - fl, z1 - z0)))
+			continue
+		var pan := 0.4 + float(seats[3])
+		out.append(AABB(Vector3(float(s[0]), fl, z0), Vector3(float(s[1]) - float(s[0]), pan, z1 - z0)))
+		var back := z1 - 0.07 if float(seats[2]) > 0.0 else z0
+		out.append(AABB(Vector3(float(s[0]), fl, back), Vector3(float(s[1]) - float(s[0]), pan + 0.62, 0.07)))
+	return out
+
+
+## Ein Sitz, der in diesem Hindernis steht ([x, d, Richtung, Höhe]) oder leer.
+func _seat_in(s: Array) -> Array:
+	for seat in lay["seats"]:
+		if float(seat[0]) > float(s[0]) and float(seat[0]) < float(s[1]) and float(seat[1]) > float(s[2]) - 0.05 and float(seat[1]) < float(s[3]) + 0.05:
+			return seat
+	return []
+
+
+## Wohin im Wagen es von `at` aus in Richtung `dir` spritzt: Boden, Wand oder beides ([{node, pos, normal}]).
+func inner_surface(at: Vector3, dir: Vector3) -> Array:
+	var out := []
+	var lp := to_lane(at, draw)
+	var fr := frame_at(lp.z, draw)
+	var d := (fr.basis.inverse() * dir).normalized()
+	var node: Node3D = _nodes[part_of(clampf(lp.z, 0.0, float(lay["len"])))]["root"]
+	var p := Vector3(lp.x, lp.y, 0.0)
+	var fl: float = lay["floor"]
+	var w: float = float(lay["inner"]) - 0.015
+	if absf(d.x) > 0.35:
+		var t := (signf(d.x) * w - p.x) / d.x
+		var q := p + d * t
+		if t < 2.2 and q.y > fl + 0.1 and q.y < float(lay["ceil"]):
+			out.append({"node": node, "pos": fr * q, "normal": fr.basis.x * -signf(d.x)})
+	var drop := p + Vector3(d.x, 0, d.z) * (0.0 if d.y < -0.9 else 0.35)
+	drop.y = fl + 0.012
+	drop.x = clampf(drop.x, -w, w)
+	out.append({"node": node, "pos": fr * drop, "normal": Vector3.UP})
+	return out
 
 
 ## Eine sitzende Figur ohne Verstand (Fahrpersonal, Fahrgäste); schaut in ihre +z-Richtung, Füße bei y = 0.

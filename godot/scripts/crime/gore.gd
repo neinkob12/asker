@@ -579,6 +579,18 @@ func spurt(pos: Vector3, dir: Vector3, amount := 1.0) -> void:
 		_wall_splash(pos, dir, amount)
 
 
+## Spritzer in einem Fahrzeug (Auftrag 67): nur die Teilchen; Tropfen und Wandflecken suchten sonst die Straße unter dem Wagen.
+func spurt_in(pos: Vector3, dir: Vector3) -> void:
+	if blood_on:
+		_burst("blood", pos, dir)
+
+
+## Fleck, der an `node` hängt und mitfährt (Weltpunkt und Normale), etwa im Wagen der Bahn.
+func stain_on(node: Node3D, pos: Vector3, normal: Vector3, size: float) -> void:
+	if blood_on and node != null and is_instance_valid(node):
+		_blood_on_vehicle(node, pos, normal, size * _size_scale(), "puddle" if normal.y > 0.8 and _mats.has("puddle") else "")
+
+
 func _throw_drops(pos: Vector3, dir: Vector3, amount: float) -> void:
 	var n := int(round(float(GoreBalance.DROPS_PER_SPURT) * _scale() * clampf(amount, 0.3, 1.6)))
 	if n <= 0:
