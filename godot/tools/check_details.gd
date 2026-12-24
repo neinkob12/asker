@@ -386,6 +386,22 @@ func _cars(sys: Node) -> void:
 				for u: Vector2 in uv:
 					wip += int(u.x > 0.5)
 		ok(not f.is_empty() and wip > 100 and float(f["w_lang"]) > 0.35 and int(f["taken"]) > 0, "%s: Wischer %.2f m lang, %d alte Dreiecke ersetzt" % [n, f.get("w_lang", 0.0), f.get("taken", 0)])
+	# Scheiben und Kunststoff der Verkehrsautos behalten ihr Material, nur der Lack wird gefärbt (Fehler vom 24.12.2026: Scheiben in Wagenfarbe)
+	for i in 600:
+		if get_nodes_in_group("traffic_vehicles").size() > 3:
+			break
+		await frames(1)
+	var panes := 0
+	var tinted := 0
+	for b in get_nodes_in_group("traffic_vehicles"):
+		for mi: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+			for i in (mi.mesh.get_surface_count() if mi.mesh != null else 0):
+				var m := mi.mesh.surface_get_material(i)
+				if m != null and m.resource_name in ["glass", "plastic"]:
+					panes += 1
+					var over := mi.get_surface_override_material(i)
+					tinted += int(over != null and "paint" in String(over.shader.resource_path if over is ShaderMaterial else ""))
+	ok(panes > 3 and tinted == 0, "Scheiben im Verkehr sind nicht in Wagenfarbe (%d Flächen geprüft, %d falsch)" % [panes, tinted])
 	var cars: Node = sys.parts["cars"]
 	cars._look(0.1)
 	var mine: Node3D = null

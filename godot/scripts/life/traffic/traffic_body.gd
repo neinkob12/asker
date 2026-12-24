@@ -56,7 +56,7 @@ static func paint_material(color: Color) -> ShaderMaterial:
 static func _paint_surfaces(mi: MeshInstance3D, color: Color) -> void:
 	var mesh := mi.mesh
 	for s in mesh.get_surface_count():
-		if mesh.surface_get_material(s) is ShaderMaterial:
+		if CarModels.is_paint(mesh.surface_get_material(s)):
 			mi.set_surface_override_material(s, paint_material(color))
 
 
@@ -192,7 +192,7 @@ func _paint_car(mi: MeshInstance3D) -> void:
 		_paint_surfaces(mi, veh.paint)
 		return
 	for s in mi.mesh.get_surface_count():
-		if mi.mesh.surface_get_material(s) is ShaderMaterial:
+		if CarModels.is_paint(mi.mesh.surface_get_material(s)):
 			mi.set_surface_override_material(s, HailBrand.material(veh.hail, veh.model))
 
 

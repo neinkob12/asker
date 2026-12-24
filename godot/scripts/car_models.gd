@@ -60,6 +60,11 @@ static func _fix_material(m: Material, lights_on_list: Array) -> Material:
 	return m
 
 
+## Lack? Nicht jedes `ShaderMaterial` ist einer: Scheiben und Kunststoff haben seit Auftrag 67 auch eigene Shader (car_screen.gd).
+static func is_paint(m: Material) -> bool:
+	return m is ShaderMaterial and not m.resource_name in ["glass", "plastic"]
+
+
 ## Grobe Stufe (Knoten "Far" der GLB, Räder eingebacken); für geparkte Autos jenseits von rund 35 m.
 static func far(name: String) -> ArrayMesh:
 	return merged(name, "Far")
@@ -101,7 +106,7 @@ static func merged(name: String, lod := "") -> ArrayMesh:
 		out.surface_set_name(out.get_surface_count() - 1, key)
 	root.free()
 	if name in NAMES:
-		CarScreen.dress(out, name, lod == "")
+		out = CarScreen.dress(out, name, lod == "")
 	cache[name] = out
 	return out
 
