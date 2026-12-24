@@ -199,6 +199,9 @@ func _put(i: int, rot: Basis, pos: Vector3) -> void:
 	skeleton.set_bone_pose_rotation(i, rot.get_rotation_quaternion())
 
 
+var hidden := false
+
+
 func step(delta: float) -> void:
 	time += delta
 	var L := h * float(spec["l"])
@@ -215,6 +218,8 @@ func step(delta: float) -> void:
 	var reach := h * (0.72 * _w.x + 0.95 * _w.y + 1.5 * _w.z) * clampf(0.35 + v / (1.6 * root), 0.35, 1.0)
 	var duty := 0.64 * _w.x + 0.46 * _w.y + 0.30 * _w.z
 	_phase = fmod(_phase + delta * v * duty / maxf(reach, 0.001), 1.0)
+	if hidden:                                               # hinter der Kamera: nur die Schrittlage läuft weiter
+		return
 	var s_sit := _ease("sit", sit, delta, 4.0)
 	var s_lie := _ease("lie", lie, delta, 3.5)
 	var s_sniff := _ease("sniff", sniff * float(spec["riech"]), delta, 5.0)

@@ -354,6 +354,8 @@ func _draw() -> void:
 		var fl: Dictionary = flocks[kind]
 		var list: Array = fl["birds"]
 		var mm: Array = fl["mm"]
+		if not list.is_empty() and sys.eye.distance_to(fl["home"]) > (30.0 if kind == "moewe" else 7.0) and not sys.seen(fl["home"]) and (mm[0] as MultiMeshInstance3D).multimesh.visible_instance_count == list.size():
+			continue                                             # der Schwarm liegt hinter der Kamera
 		for i in 3:
 			(mm[i] as MultiMeshInstance3D).multimesh.visible_instance_count = list.size()
 		var sh: Vector3 = fl["shoulder"]

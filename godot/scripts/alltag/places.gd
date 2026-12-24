@@ -366,7 +366,7 @@ func _queue(delta: float) -> void:
 				ped.stand_yaw = atan2(-q["face"].x, -q["face"].z) if i == 0 else ped.yaw_to(ped.global_position - (q["dir"] as Vector3))
 	q["t"] = float(q["t"]) - delta
 	if list.size() < D.QUEUE_MAX and fmod(float(q["life"]), 3.0) < delta:       # noch jemand stellt sich an
-		for e: Array in sys.near(q["pos"], 17.0):
+		for e: Array in sys.near(q["pos"], 26.0):
 			var ped: Pedestrian = e[1]
 			if sys.is_free(ped) and not ped.walk_call and not list.has(ped):
 				sys.take(ped, "schlange")

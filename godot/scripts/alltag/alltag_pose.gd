@@ -61,7 +61,16 @@ func rest() -> void:
 	rate = 5.0
 
 
+static var spent := 0                    # µs aller Haltungen seit dem Start (Prüfung `lauf`)
+
+
 func _process_modification() -> void:
+	var t0 := Time.get_ticks_usec()
+	_shape()
+	spent += Time.get_ticks_usec() - t0
+
+
+func _shape() -> void:
 	var sk := get_skeleton()
 	if sk == null or ped == null:
 		return
@@ -147,6 +156,8 @@ func _hand(sk: Skeleton3D, s: String, dt: float) -> void:
 		a["snap"] = float(a["w"]) < 0.05
 		a["pose"] = want
 	a["w"] = move_toward(float(a["w"]), 1.0 if want != "" else 0.0, dt * 4.5)
+	if ped.cam_dist > B.FINGERS and float(a["w"]) <= 0.002:       # nichts zu halten, nichts zu schließen
+		return
 	var spec: Dictionary = CarryData.POSES.get(a["pose"], {})
 	var near := ped.cam_dist < B.FINGERS
 	if float(a["w"]) > 0.002 and not spec.is_empty():

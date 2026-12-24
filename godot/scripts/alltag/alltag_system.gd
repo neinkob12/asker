@@ -22,6 +22,8 @@ var _talk := 0.0
 var ready_now := false                   # Modelle, Tiere und Klänge sind geladen (im Hintergrund, sonst stockte das Bild 0,3 s)
 var _task := -1
 var _keep: Array = []
+var eye := Vector3.ZERO                  # Kamera, einmal je Bild
+var ahead := Vector3.FORWARD
 var _posers := {}                        # Kennung der Figur -> AlltagPose (ihr Takt läuft hier)
 
 
@@ -105,6 +107,7 @@ func _process(delta: float) -> void:
 			_posers.erase(id)
 		else:
 			(p as AlltagPose).time += delta
+	_look_who(delta)
 	var lv := level()
 	for t: Array in _ticks:
 		if lv > int(B.PARTS[t[0]]["level"]):
@@ -115,6 +118,31 @@ func _process(delta: float) -> void:
 		cost[t[0]] = lerpf(float(cost[t[0]]), us, 0.02)
 		last[t[0]] = us
 		peak[t[0]] = maxf(float(peak[t[0]]), us)
+
+
+## Wer hinter der Kamera geht, braucht keine gerechneten Hände: jedes Bild ein Sechstel der Leute
+func _look_who(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	eye = cam.global_position
+	ahead = -cam.global_basis.z
+	var n := Engine.get_process_frames() % 6
+	var i := 0
+	for id: int in _posers:
+		i += 1
+		if i % 6 == n:
+			var ap: AlltagPose = _posers[id]
+			var on := seen(ap.ped.global_position) if is_instance_valid(ap.ped) else false
+			if ap.active != on:
+				ap.active = on
+
+
+## Grob im Blick, mit Rand (rund 65 Grad um die Blickrichtung) oder ganz nah: billiger als `in_view`, für Dinge, die sich sonst schlafen legen
+func seen(p: Vector3) -> bool:
+	var to := p - eye
+	var d := to.length()
+	return d < 3.0 or to.dot(ahead) > d * 0.42
 
 
 # ------------------------------------------------------------------------------------------------ Gemeinsames der Teile

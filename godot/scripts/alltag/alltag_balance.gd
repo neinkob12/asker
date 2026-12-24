@@ -15,9 +15,9 @@ const PARTS := {
 # --- Dinge in den Händen ---
 const EQUIP_IN := 34.0                   # m: ab hier bekommt eine Figur ihre Dinge
 const EQUIP_OUT := 42.0
-const EQUIP_MAX := {1: 20, 2: 15, 3: 9}  # so viele Leute zugleich, je Grafikstufe
+const EQUIP_MAX := {1: 14, 2: 11, 3: 6}  # so viele Leute zugleich, je Grafikstufe
 const EQUIP_TICK := 0.35                 # s zwischen zwei Rundblicken; höchstens zwei Figuren werden dabei ausgestattet
-const FINGERS := 9.0                     # m: näher schließen sich die Finger wirklich
+const FINGERS := 5.5                     # m: näher schließen sich die Finger wirklich
 const ITEM_REACH := 32.0                 # m Sichtweite der Dinge
 const SWING_K := 38.0                    # Pendel einer Tüte: Rückstellung (1/s²) und Dämpfung (1/s)
 const SWING_D := 3.2

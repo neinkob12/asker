@@ -187,11 +187,21 @@ func let_fall(ped: Pedestrian, it: Dictionary, dir := Vector3.ZERO, by := "") ->
 	return out
 
 
+var _odd := false
+var _roll_pos := Vector3.ZERO
+var _roll_amt := 0.0
+
+
 func tick(delta: float) -> void:
 	_t -= delta
 	if _t <= 0.0:
 		_t = B.EQUIP_TICK
 		_look_around()
+	_odd = not _odd
+	if _odd:                                                 # jedes zweite Bild reicht
+		if sys.audio != null:
+			sys.audio.loop("rollen", _roll_pos, _roll_amt, -7.0)
+		return
 	var roll_pos := Vector3.ZERO
 	var roll_amt := 0.0
 	var ear := sys.player_pos()
@@ -218,6 +228,8 @@ func tick(delta: float) -> void:
 					sys.sound("stock", it["tip"], -9.0)
 			if it["side"] == ("R" if ped.main_right else "L"):       # der Schirm braucht die Haupthand
 				(it["node"] as Node3D).visible = String(ped.layers.arm_want["main"]) != "umbrella"
+	_roll_pos = roll_pos
+	_roll_amt = roll_amt
 	if sys.audio != null:
 		sys.audio.loop("rollen", roll_pos, roll_amt, -7.0)
 

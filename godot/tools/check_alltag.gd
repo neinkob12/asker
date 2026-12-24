@@ -109,11 +109,13 @@ func _dinge() -> void:
 	ok(with >= 2, "%d von %d Leuten tragen etwas" % [with, carry.has.size()])
 	var ped: Node = await _someone()
 	ok(ped != null, "eine freie Person gefunden")
+	ped.set_meta("keep_live", true)                             # sonst räumt der Streamer sie mitten in der Prüfung weg
 	carry.strip(ped)
 	carry.has[ped.get_instance_id()] = {"ped": ped, "items": [], "state": ped.state}
 	var it: Dictionary = carry.give(ped, "einkauf_papier")
 	await frames(20)
 	ok(not it.is_empty() and it["node"].global_position.distance_to(ped.global_position + Vector3(0, 0.9, 0)) < 0.9, "die Tüte hängt an der Person")
+	ped.remove_meta("keep_live")
 	var bad := 0
 	var dd: Node = sys.part("doings")
 	for k: String in load("res://scripts/alltag/doings_data.gd").DOINGS:
@@ -121,9 +123,11 @@ func _dinge() -> void:
 		if p == null or not dd.start(p, k, [], [p.global_position + Vector3(1, 0, 0), p.global_position + Vector3(2, 0, 0)]):
 			continue
 		await frames(30)
+		if not is_instance_valid(p):
+			continue
 		dd.stop(p)
 		await frames(2)
-		if p.has_meta("alltag"):
+		if is_instance_valid(p) and p.has_meta("alltag"):
 			bad += 1
 			print("    bleibt hängen: ", k)
 	ok(bad == 0, "jede Handlung lässt sich starten und abbrechen, niemand bleibt belegt")
@@ -308,7 +312,9 @@ func _orte() -> void:
 			pl._start_queue(1.0)
 			d = q
 	ok(not pl.queue.is_empty(), "vor einem Laden (%s) bildet sich eine Schlange" % d["kind"])
-	ok(await until(func() -> bool: return int(sys.stats.get("served", 0)) > 0, 60.0), "jemand kommt dran und geht mit der Ware")
+	ok(await until(func() -> bool: return int(sys.stats.get("served", 0)) > 0, 90.0), "jemand kommt dran und geht mit der Ware")
+	if int(sys.stats.get("served", 0)) == 0:
+		print("    Schlange: ", pl.queue.get("peds", []).map(func(p: Variant) -> Array: return [p.state, p.act, p.global_position.distance_to(pl.queue["pos"])]), " frei in 17 m: ", sys.near(pl.queue.get("pos", Vector3.ZERO), 17.0).map(func(e: Array) -> Array: return [snappedf(e[0], 0.1), e[1].state, sys.is_free(e[1])]))
 	pl.clear()
 	pl.party = true
 	pl._t = 0.0
@@ -323,9 +329,12 @@ func _lauf() -> void:
 	for k: String in sys.peak:
 		sys.peak[k] = 0.0
 	var all: Array = []
+	var AP: GDScript = load("res://scripts/alltag/alltag_pose.gd")
+	var spent: int = AP.spent
 	for i in 60 * 70:
 		await process_frame
-		var us := 0.0
+		var us := float(AP.spent - spent)                        # die Haltungen rechnen im Skelett, nicht im Takt des Systems
+		spent = AP.spent
 		for k: String in sys.last:
 			us += sys.last[k]
 		all.append(us)

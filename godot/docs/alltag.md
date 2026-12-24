@@ -60,6 +60,12 @@ Herein: `horn`, `weapon_fired`, `vehicle_crashed`, `vehicle_exploded`, `person_s
 
 Im Spielstand stehen nur zwei Zähler: gegebenes Geld und gestreichelte Tiere. Alles andere entsteht neu.
 
+## Leistung
+
+Teile und Haltungen zusammen: im Mittel 0,14 bis 0,32 ms, Spitze 1,1 bis 1,4 ms (`check_alltag -- --nur=lauf`, ohne Grafik). Dafür sorgen: höchstens 14, 11 oder 6
+Träger je Grafikstufe (`EQUIP_MAX`), Haltungen und Tiere nur im Blick (`sys.seen`, gröber als `in_view`, mit Rand), Finger nur bis 5,5 m (`FINGERS`).
+`AlltagPose.spent` zählt mit, was im Skelett gerechnet wird: Das steht in keinem Takt und war anfangs das Teuerste.
+
 ## Ansehen und prüfen
 
 - Testmenü: „Alltag“, „Alltag: Orte“, „Alltag: Tiere“ (jede Handlung, jedes Ding, jedes Tier, Karneval).

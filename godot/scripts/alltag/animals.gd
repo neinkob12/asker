@@ -192,6 +192,7 @@ func _live(b: Dictionary, delta: float, pp: Vector3) -> void:
 	b["life"] = float(b["life"]) + delta
 	b["cd"] = maxf(float(b["cd"]) - delta, 0.0)
 	var away := a.global_position.distance_to(pp)
+	a.hidden = away > 3.0 and not sys.seen(a.global_position) or away > 45.0
 	match String(b["role"]):
 		"dog": _dog(b, delta, away)
 		"cat": _cat(b, delta, away)
@@ -202,7 +203,7 @@ func _live(b: Dictionary, delta: float, pp: Vector3) -> void:
 	_touchable(b, away)
 	# weit weg oder nicht im Bild: seltener rechnen
 	b["acc"] = float(b["acc"]) + delta
-	var every := 1 if away < 12.0 else (2 if away < 24.0 else 4)
+	var every := 1 if away < 8.0 else (2 if away < 16.0 else 4)
 	if (_frame + int(b["seed"])) % every != 0:
 		return
 	var seen := sys.in_view(a.global_position + Vector3(0, 0.3, 0))
@@ -734,7 +735,7 @@ func _draw_leashes() -> void:
 			continue
 		var ped := b["owner"] as Pedestrian
 		var a: AlltagAnimal = b["a"]
-		if ped.cam_dist > 30.0 or ped.skeleton == null:
+		if ped.cam_dist > 30.0 or a.hidden or ped.skeleton == null:
 			continue
 		var bone := ped.skeleton.find_bone("DEF-hand.R" if ped.main_right else "DEF-hand.L")
 		if bone < 0:
