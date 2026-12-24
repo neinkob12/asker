@@ -200,7 +200,7 @@ func _outside(pts: PackedVector3Array) -> float:
 	var areas := [
 		PackedVector2Array([Vector2(B.ROOM_X0, B.ROOM_Z0), Vector2(B.SPLIT_X, B.ROOM_Z0), Vector2(B.SPLIT_X, 0.58), Vector2(B.SLANT.x, B.ROOM_Z1), Vector2(B.ROOM_X0, B.ROOM_Z1)]),
 		PackedVector2Array([Vector2(B.KITCHEN_X0, B.KITCHEN_Z0), Vector2(B.KITCHEN_X1, B.KITCHEN_Z0), Vector2(B.KITCHEN_X1, B.KITCHEN_Z1 + 0.3), Vector2(B.KITCHEN_X0, B.KITCHEN_Z1 + 0.3)]),
-		PackedVector2Array([Vector2(B.BATH_X0, B.BATH_Z0), Vector2(B.BATH_X1, B.BATH_Z0), Vector2(B.BATH_X1, B.BATH_Z1), Vector2(B.BATH_X0, B.BATH_Z1)]),
+		PackedVector2Array([Vector2(B.BATH_X0, B.KITCHEN_Z0), Vector2(B.END_X, B.KITCHEN_Z0), Vector2(B.END_X, B.KITCHEN_Z1), Vector2(B.BATH_X0, B.KITCHEN_Z1)]),
 	]
 	var inv := B.FLAT.affine_inverse()
 	var best := INF

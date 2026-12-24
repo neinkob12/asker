@@ -105,7 +105,18 @@ static func add(made: Array, parent: Node3D, shadows := true) -> Node3D:
 	var node: Node3D = made[0]
 	parent.add_child(node)
 	HomeBuilder.batch_node(made[1], node, "Einfach", shadows)
+	if shadows and String(node.name) == NAMES["bau"]:
+		cast_hall(node)
 	return node
+
+
+## Nur Wände, Treppe und Türen werfen Schatten der Treppenhauslampe, nicht der ganze Häuserblock: der wäre sechsmal zu zeichnen.
+const HALL_SHADOW := 1 << 15
+
+
+static func cast_hall(node: Node3D) -> void:
+	for g: GeometryInstance3D in ([node] if node is GeometryInstance3D else []) + node.find_children("*", "GeometryInstance3D", true, false):
+		g.layers |= HALL_SHADOW
 
 
 ## Wie viel vom hellen Laden sich in Chrom und Lack spiegelt: abends ohne Lampe fast nichts, sonst leuchten die Kanten im Dunkeln.
@@ -122,7 +133,7 @@ static func reflection(on: bool, night: float) -> float:
 ## Lampen (Licht) der Räume: Name -> [OmniLight3D]
 static func lamps(parent: Node3D) -> Dictionary:
 	var warm := Color(1.0, 0.8, 0.58)
-	return {
+	var out := {
 		"room": [_lamp(parent, B.FLAT * Vector3(22.75, 2.4, -0.2), warm, 1.6, 7.0, true), _lamp(parent, B.FLAT * Vector3(21.2, 2.2, -0.4), warm, 0.35, 3.6, false)],
 		"screen": [_lamp(parent, B.FLAT * Vector3(20.87, 1.3, 1.25), Color(0.7, 0.78, 1.0), 0.4, 2.4, false)],
 		"kitchen": [_lamp(parent, B.FLAT * at_kitchen(Vector3(26.7, 2.7, -2.2)), Color(1.0, 0.76, 0.42), 0.9, 4.6, true), _lamp(parent, B.FLAT * at_kitchen(Vector3(25.75, 1.62, -1.29)), Color(1.0, 0.95, 0.75), 0.4, 1.6, false),
@@ -131,6 +142,8 @@ static func lamps(parent: Node3D) -> Dictionary:
 		"hall": [_lamp(parent, Vector3(19.55, 3.9, -1.35), Color(1.0, 0.84, 0.58), 1.15, 5.8, true), _lamp(parent, Vector3(18.75, 5.6, -3.0), Color(1.0, 0.84, 0.58), 0.8, 4.5, false),
 				_lamp(parent, Vector3(18.5, 1.7, -1.7), Color(1.0, 0.86, 0.64), 0.35, 3.2, false)],
 	}
+	(out["hall"][0] as OmniLight3D).shadow_caster_mask = HALL_SHADOW
+	return out
 
 
 static func _lamp(parent: Node3D, pos: Vector3, color: Color, energy: float, reach: float, shadow: bool) -> OmniLight3D:
@@ -167,7 +180,7 @@ static func extras(root: Node3D) -> Array[Callable]:
 static func preview(node: Node3D, home: Dictionary, night: float, lights := "") -> void:
 	var sh := HomeShell.new()
 	HomeBuilder.shell(sh, home)
-	sh.commit(node, "Huelle")
+	cast_hall(sh.commit(node, "Huelle"))
 	var lit := lights.is_empty() or lights == "an"
 	for k: String in ["room", "kitchen", "bath", "bau", "lamp_room_", "lamp_kitchen_", "lamp_bath_"]:
 		var lamp := k.begins_with("lamp_")

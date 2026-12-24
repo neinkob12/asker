@@ -82,6 +82,10 @@ func _run() -> void:
 	cam.near = 0.05
 	cam.make_current()
 	root.msaa_3d = Viewport.MSAA_4X
+	if opts.has("schatten"):                                       # Kosten suchen: nur diese Lampen (Nummern) werfen Schatten
+		var om := node.find_children("*", "OmniLight3D", true, false)
+		for q in om.size():
+			(om[q] as OmniLight3D).shadow_enabled = (om[q] as OmniLight3D).shadow_enabled and String(opts["schatten"]).split(",").has(str(q))
 	var only: PackedStringArray = String(opts.get("nur", "")).split(",", false)
 	var shots := SHOTS.duplicate()
 	var free := 0
@@ -108,8 +112,10 @@ func _run() -> void:
 			await process_frame
 		var path := String(opts.get("ordner", "/tmp")).path_join(String(s[0]) + (".n" if night > 0.5 else "") + ".jpg")
 		root.get_texture().get_image().save_jpg(path, 0.88)
-		print("  Draw Calls %d, Dreiecke %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
-		print("Bild: ", s[0])
+		var parts: Array[String] = []
+		for k: int in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]:
+			parts.append("%d Draw Calls, %d Dreiecke" % [root.get_render_info(k, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), root.get_render_info(k, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		print("  %s: Bild %s, Schatten %s" % [s[0], parts[0], parts[1]])
 	quit()
 
 
