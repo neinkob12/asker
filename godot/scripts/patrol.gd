@@ -149,7 +149,9 @@ func _dress(o: Pedestrian) -> void:
 		l.double_sided = false
 		l.position = Vector3(0, 1.30, 0.158 * side)
 		l.rotation.y = 0.0 if side > 0 else PI
+		l.set_meta(LeuteModell.COVERED, true)          # Auftrag 68: Die Weste der realistischen Leute trägt die Schrift selbst
 		o.model.add_child(l)
+	LeuteModell.cover(o.model)
 
 
 ## Andere Runde (Auftrag 56): Das System `deal` schickt die Streife an eine Ecke, an der viel verkauft wird. Die Beamten werden

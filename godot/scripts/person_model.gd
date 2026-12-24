@@ -154,7 +154,10 @@ static func _drain_lods() -> void:
 		if mi == null or not is_instance_valid(mi) or mi.is_queued_for_deletion():
 			continue
 		var had := _mesh_cache.has(_cache_key(job[1], int(job[2])))
-		mi.mesh = _make_mesh(job[1], int(job[2]))
+		if mi.has_meta(LeuteModell.OLD):          # trägt gerade das neue Aussehen (Auftrag 68): das alte Netz nur merken
+			mi.get_meta(LeuteModell.OLD)[0] = _make_mesh(job[1], int(job[2]))
+		else:
+			mi.mesh = _make_mesh(job[1], int(job[2]))
 		if not had:
 			built += 1
 
@@ -308,6 +311,7 @@ static func instance(look: Dictionary) -> Node3D:
 	live_count += 1
 	created_total += 1
 	root.tree_exited.connect(_on_gone)
+	root.tree_entered.connect(LeuteModell.sync.bind(root))        # Auftrag 68: realistische Leute (Schalter „Vorzeige-Platz“)
 	return root
 
 
@@ -328,6 +332,8 @@ static func cap() -> int:
 ## Das Material einer Figur (gemeinsam für alle drei Stufen), z. B. für Wunden.
 static func material_of(model: Node) -> ShaderMaterial:
 	var mi := model.find_child("Body", true, false) as MeshInstance3D
+	if mi != null and mi.has_meta(LeuteModell.OLD):
+		return mi.get_meta(LeuteModell.OLD)[2]
 	return mi.material_override as ShaderMaterial if mi != null else null
 
 
@@ -376,12 +382,25 @@ static func soak(model: Node, amount: float) -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for m: Material in [mi.material_override, mi.get_surface_override_material(0) if mi.get_surface_override_material_count() > 0 else null, mi.mesh.surface_get_material(0) if mi.mesh != null and mi.mesh.get_surface_count() > 0 else null]:
 			var sm := m as ShaderMaterial
-			if sm == null or sm.shader != _shader:
-				continue
-			sm.set_meta("soaked", maxf(float(sm.get_meta("soaked", 0.0)), amount))
-			sm.set_shader_parameter("wet", maxf(wetness, float(sm.get_meta("soaked"))))
-			if not _soaked.any(func(w: WeakRef) -> bool: return w.get_ref() == sm):
-				_soaked.append(weakref(sm))
+			if sm != null and sm.shader == _shader:
+				_soak(sm, amount)
+	var old := material_of(model)
+	for sm: ShaderMaterial in LeuteModell.materials_of(model) + ([old] if old != null else []):
+		_soak(sm, amount)
+
+
+static func _soak(sm: ShaderMaterial, amount: float) -> void:
+	sm.set_meta("soaked", maxf(float(sm.get_meta("soaked", 0.0)), amount))
+	sm.set_shader_parameter("wet", maxf(wetness, float(sm.get_meta("soaked"))))
+	if not _soaked.any(func(w: WeakRef) -> bool: return w.get_ref() == sm):
+		_soaked.append(weakref(sm))
+
+
+## Ein weiteres Material soll Nacht und Nässe mitbekommen (Auftrag 68).
+static func follow(sm: ShaderMaterial) -> void:
+	sm.set_shader_parameter("lift", FiguresBalance.NIGHT_LIFT * night)
+	sm.set_shader_parameter("wet", wetness)
+	_mats.append(weakref(sm))
 
 
 static func dry(share: float) -> void:
@@ -411,7 +430,7 @@ static func set_eyes(model: Node, gaze: Vector2, blink: float, head_right: Vecto
 		mi = model.find_child("Body", true, false) as GeometryInstance3D
 	if mi == null:
 		return
-	mi.set_instance_shader_parameter("gaze", gaze)
-	mi.set_instance_shader_parameter("blink", blink)
-	mi.set_instance_shader_parameter("head_r", head_right)
-	mi.set_instance_shader_parameter("head_u", head_up)
+	LeuteModell.set_face(mi, &"gaze", gaze)
+	LeuteModell.set_face(mi, &"blink", blink)
+	LeuteModell.set_face(mi, &"head_r", head_right)
+	LeuteModell.set_face(mi, &"head_u", head_up)
