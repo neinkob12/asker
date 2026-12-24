@@ -84,6 +84,7 @@ void fragment() {
 	float kind = t4.y;                      // 0 Gründerzeit, 1 Nachkrieg, 2 Backstein, 3 Naturstein, 4 schlichter Altbau
 	float typ = t3.w;                       // 0 Straße, 1 Hof, 2 Brandwand
 	bool bossen = mod(t4.x, 2.0) > 0.5;
+	bool ziegel = kind == 2.0 || mod(floor(t4.x / 8.0), 2.0) > 0.5;       // Ziegelwand, auch am Nachkriegsbau und unter Stuck
 	bool bands = mod(floor(t4.x / 2.0), 2.0) > 0.5;
 	float u = UV.x;
 	float v = UV.y;
@@ -561,7 +562,7 @@ void fragment() {
 	alter = 0.1 + 0.8 * alter * alter;
 	if (frei > 0.01) {
 		vec2 neig = relief;
-		if (kind == 2.0 && probe < 0.5) {
+		if (ziegel && probe < 0.5) {
 			vec2 bq = vec2(u / 0.25, v / 0.083);
 			bq.x += 0.5 * mod(floor(bq.y), 2.0);
 			vec2 bf = fract(bq);
@@ -572,7 +573,7 @@ void fragment() {
 			float layer = seed < 0.5 ? M_PUTZ : M_PUTZ_RAU;
 			float size = 2.6;
 			float staerke = 0.45;                        // Putz ruhig: die Karte zeigte zu viele Risse
-			if (kind == 2.0) {
+			if (ziegel) {
 				layer = t4.z < 0.5 ? M_KLINKER : (t4.z < 1.5 ? M_KLINKER_HELL : M_KLINKER_ALT);
 				size = layer == M_KLINKER ? 1.05 : (layer == M_KLINKER_HELL ? 1.5 : 2.2);
 				staerke = 0.75;
@@ -583,7 +584,7 @@ void fragment() {
 			}
 			vec2 uv = vec2(u, -v) / size + shift;
 			vec3 c = mat_farbe(uv, layer);
-			if (kind == 2.0) c = max(c, vec3(0.62, 0.6, 0.6));       // ausgebrochene Steine der Karte nicht als schwarze Löcher
+			if (ziegel) c = max(c, vec3(0.62, 0.6, 0.6));       // ausgebrochene Steine der Karte nicht als schwarze Löcher
 			c = mix(vec3(1.0), c, staerke);
 			vec3 s = mat_flaeche(uv, layer);
 			neig += s.xy * (staerke < 0.5 ? 0.6 : 1.0);
