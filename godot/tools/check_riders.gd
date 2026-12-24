@@ -330,6 +330,7 @@ func _check_shot() -> void:
 			ok(out["zone"] == "torso" and not bool(out["killed"]), "Rumpftreffer: Zone %s, Schaden %.0f, nicht tot" % [out["zone"], out["damage"]])
 			ok(not tr.sim.vehicles.has(veh) and out["ped"] != null and not out["ped"].dead, "Fahrer fällt, lebt")
 		else:
+			print("     getroffen: ", hit.get("collider"), " bei ", hit.get("position"), ", Fahrer bei ", body.global_position, ", Kamera ", from)
 			ok(false, "Rumpfschuss trifft den Körper")
 	# 3. Schuss auf das Rad (unten): fällt meistens, Schaden klein
 	body = spawn("bike")
@@ -1039,8 +1040,15 @@ func _check_riders2() -> void:
 	main.riding.dismount()
 	ok(main.riding.ring_bell() == -1, "ohne Rad klingelt nichts")
 	tw.gear = 2
+	print("Ein leeres Rad ist kein unsichtbarer Mensch")
+	await frames(3)
+	for h: float in [0.5, 0.95, 1.2, 1.5]:
+		var at: Vector3 = tw.global_transform * Vector3(0.0, h, 0.12)
+		var across: Vector3 = tw.global_transform.basis.x
+		var got: Dictionary = ShotC.cast(main.get_world_3d().direct_space_state, at - across * 0.45, across, 0.9, [main.player.get_rid()])
+		ok((not got.is_empty() and got["collider"] == tw) == (h < 1.06), "Schuss quer in %.2f m Höhe %s" % [h, "trifft das Rad" if h < 1.06 else "geht über das leere Rad hinweg"])
 	print("riders2: an der Laterne loskommen")
-	for variant in ["gas", "lenken", "zurueck"]:
+	for variant in ["gas", "lenken", "zurueck", "wand rechts", "wand links"]:
 		var lamp := StaticBody3D.new()
 		lamp.collision_layer = 1
 		var cs := CollisionShape3D.new()
@@ -1052,6 +1060,20 @@ func _check_riders2() -> void:
 		main.add_child(lamp)
 		var base: Transform3D = tw.global_transform
 		var fwd: Vector3 = -base.basis.z
+		if String(variant).begins_with("wand"):              # daneben eine Wand, wie bei Laternen vor einem parkenden Wagen: zur freien Seite
+			var ws := CollisionShape3D.new()
+			ws.shape = BoxShape3D.new()
+			ws.shape.size = Vector3(0.3, 4.0, 3.0)
+			lamp.add_child(ws)
+			ws.position = Vector3(0.62 if variant == "wand rechts" else -0.62, 0, 0.2)
+			lamp.global_transform.basis = base.basis
+			tw.global_position.y += 40.0                      # weg von allem, was dort zufällig steht
+			base.origin.y += 40.0
+			var deck := CollisionShape3D.new()
+			deck.shape = BoxShape3D.new()
+			deck.shape.size = Vector3(12, 1, 12)
+			lamp.add_child(deck)
+			deck.position = Vector3(0, -2.5, 0)
 		lamp.global_position = base.origin + fwd * 1.05 + Vector3(0, 2.0, 0)
 		tw.velocity = Vector3.ZERO
 		tw.speed = 0.0
@@ -1063,7 +1085,7 @@ func _check_riders2() -> void:
 		var t_free := -1.0
 		for i in 150:
 			match variant:
-				"gas":
+				"gas", "wand rechts", "wand links":
 					tw.input_throttle = 1.0
 				"lenken":
 					tw.input_throttle = 1.0
