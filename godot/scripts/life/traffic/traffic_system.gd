@@ -430,6 +430,9 @@ func _drop_body(v: TrafficVeh) -> void:
 	bodies_dropped += 1
 	if b != null and is_instance_valid(b):
 		b.remove_from_group("traffic_vehicles")
+		for c in b.get_children():
+			if c.is_in_group("service_rig"):              # bewegliche Teile eines Dienstwagens gehören der Fahrt und kommen an den nächsten Körper
+				b.remove_child(c)
 		b.queue_free()
 
 

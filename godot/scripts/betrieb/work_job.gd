@@ -150,6 +150,8 @@ func haul_at(a: RescueActor, h: Dictionary) -> Transform3D:
 	var f := Basis(Vector3.UP, a.ped.look_yaw)
 	var at := a.ped.global_position + f.z * float(h["ahead"])
 	at.y = ground(at) + float(h.get("up", 0.0)) if not h.has("floor") else (h["floor"] as Callable).call()
+	if not h.has("floor") and not h.has("up"):          # auf der Bordsteinkante höchstens so viel höher oder tiefer, wie die Arme reichen
+		at.y = clampf(at.y, a.ped.global_position.y - 0.08, a.ped.global_position.y + 0.06)
 	var axle: Vector3 = h["axle"]
 	return Transform3D(f * Basis(h.get("turn", Basis.IDENTITY)), at) * Transform3D(Basis.IDENTITY, axle) * Transform3D(Basis(Vector3.RIGHT, -float(h["tilt"])), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -axle)
 

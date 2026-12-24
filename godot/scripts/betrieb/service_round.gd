@@ -100,6 +100,7 @@ func _follow() -> void:
 ## Ein bewegliches Teil des Wagens. Es zieht um, wenn der Körper des Wagens in der Ferne verschwindet und wiederkommt.
 func attach(n: String, node: Node3D, xf := Transform3D.IDENTITY) -> Node3D:
 	rigs[n] = node
+	node.add_to_group("service_rig")
 	_rig_xf[n] = xf
 	if _on != null:
 		_on.add_child(node)
@@ -189,7 +190,9 @@ func set_phase(p: String) -> void:
 func tick(delta: float) -> bool:
 	time += delta
 	phase_t += delta
-	if gone():
+	if gone() or rigs.values().any(func(r: Variant) -> bool: return not is_instance_valid(r)):      # auch: Wagen gesprengt oder geklaut, Teile weg
+		if not gone():
+			depart()
 		over()
 		for n: String in rigs:
 			if is_instance_valid(rigs[n]):

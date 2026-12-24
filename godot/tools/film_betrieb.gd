@@ -233,7 +233,7 @@ func _stadt_bilder(what: String) -> void:
 			var got: Array = c.spots.values().filter(func(q: Variant) -> bool: return q != null)
 			for i in mini(2, got.size()):
 				got[i]["party"] = i == 1
-				got[i]["seed"] = 5 if i == 1 else 91 - gs.day * 37 % 100 + 100
+				got[i]["seed"] = posmod((10 if i == 1 else 95) - gs.day * 37, 100)          # an diesem Abend sicher an
 				c._show()
 				var xf: Transform3D = got[i]["xf"]
 				print("Keller ", xf.origin)

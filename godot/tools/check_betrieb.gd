@@ -115,7 +115,7 @@ func _muell() -> void:
 						print("    ab %.3f %s %s t %.2f v %.2f Füße %s Tonne %s yaw %.2f" % [a.pose.error_of(s), a.role, s, a.t, a.ped.speed_now, a.ped.global_position, r.hauls[a]["node"].global_position, a.ped.look_yaw])
 					if a.pose.settled(s) and a.pose.error_of(s) > slip:
 						slip = a.pose.error_of(s)
-						slip_at = "%s %s %s, Tempo %.1f, Neigung %.2f" % [a.role, s, a.step(), a.ped.speed_now, r.hauls[a]["tilt"]]
+						slip_at = "%s %s %s, Tempo %.1f, Neigung %.2f, Mann %.2f m, Tonne %.2f m hoch, k %.2f, t %.1f s" % [a.role, s, a.step(), a.ped.speed_now, r.hauls[a]["tilt"], a.ped.global_position.y, (r.hauls[a]["node"] as Node3D).global_position.y, r.hauls[a]["k"], a.time if "time" in a else 0.0]
 		if r.lift_state == "up":
 			hung += 1.0 / 60.0
 		if opts.has("lang") and r.time > log_t:
@@ -346,6 +346,11 @@ func _schlepp() -> void:
 		return
 	ok(await until(func() -> bool: return r.phase == "work", 60.0), "er hält neben dem Auto (%.0f s)" % r.time)
 	ok(r.state == "out", "der Fahrer steigt aus")
+	# In der Ferne verschwindet der Körper: Die beweglichen Teile müssen das überleben und an den nächsten Körper kommen
+	var rig: Node3D = r.rigs["saeule"]
+	service.traffic._drop_body(r.v)
+	await secs(1.0)
+	ok(is_instance_valid(rig) and rig.is_inside_tree() and service.rounds.has(r), "der Kran übersteht, dass der Wagen kurz verschwindet")
 	var most := 0.0
 	var off := 0.0
 	var log_t := 0.0
