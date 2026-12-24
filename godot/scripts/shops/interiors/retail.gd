@@ -151,17 +151,48 @@ static func waiting(L: RoomLayout, n: int, chair: String, tint: Color, table := 
 			R.m.put("zeitschriften", Vector3(tx, 0.427, 0.34), PI * 0.5 + 0.15, {"scale": 0.8}), q)
 
 
-## Sofa mit Couchtisch und Heften davor.
+## Sofa, daneben ein Tischchen mit Heften (vor dem Sofa bleibt frei, sonst kommt niemand hin).
 static func lounge(L: RoomLayout, sofa: String, opt := {}) -> Dictionary:
 	var q := {"h": 0.95, "front": 0.5, "max": 1, "name": "sofa"}
 	q.merge(opt, true)
-	return L.mod(1.66, 1.3, func(R: RoomLayout, _l: float) -> void:
-		flush(R.m, sofa, Vector3(0, 0, 0.01), {"solid": true})
-		for s: float in [-0.38, 0.38]:
-			R.seat(Vector3(s, 0, 0.42), 0.0)
-		R.m.put("couchtisch", Vector3(0, 0, 1.06), 0.0, {"solid": true})
-		R.m.put("zeitschriften", Vector3(-0.12, 0.427, 1.05), 0.2)
-		R.m.put("tasse", Vector3(0.24, 0.427, 1.1)), q)
+	return L.mod(2.14, 0.84, func(R: RoomLayout, _l: float) -> void:
+		var s := 1.0 if R.rng.randf() < 0.5 else -1.0
+		flush(R.m, sofa, Vector3(-0.25 * s, 0, 0.01), {"solid": true})
+		for x: float in [-0.38, 0.38]:
+			R.seat(Vector3(x - 0.25 * s, 0, 0.42), 0.0)
+		R.m.put("couchtisch", Vector3(0.82 * s, 0, 0.42), PI * 0.5, {"solid": true, "scale": Vector3(0.9, 1, 0.85)})
+		R.m.put("zeitschriften", Vector3(0.82 * s, 0.427, 0.38), PI * 0.5 + 0.2, {"scale": 0.8})
+		R.m.put("tasse", Vector3(0.8 * s, 0.427, 0.64)), q)
+
+
+## Das erste Möbel der Liste, das irgendwo passt (vom großen zum kleinen). Passt keins, steht das erste in der Liste der fehlenden, außer mit `quiet`.
+static func one_of(L: RoomLayout, list: Array, opt := {}) -> bool:
+	for q: Dictionary in list:
+		if L._best(q, opt):
+			return true
+	if not opt.get("quiet", false):
+		L.missing.append(String((list[0] as Dictionary).get("name", "?")))
+	return false
+
+
+## Frei stehender Tisch mit fertigen Reihen darauf: `rows` hinten und vorn je eine Liste, `ware` −1 = nichts zu greifen.
+static func table(L: RoomLayout, key: String, rows: Array, opt := {}) -> Dictionary:
+	var size := ShopModels.size_of(key).size
+	var q := {"h": size.y + 0.4, "max": 1, "name": "tisch"}
+	q.merge(opt, true)
+	return L.mod(size.x + 0.06, size.z + 0.04, func(R: RoomLayout, _l: float) -> void:
+		flush(R.m, key, Vector3(0, 0, 0.02), {"solid": true, "tint": opt.get("tint", Color.WHITE)} if opt.has("tint") else {"solid": true})
+		var z := 0.06
+		for e: Variant in rows:
+			var good: String = e if e is String else (e as Array)[R.rng.randi() % (e as Array).size()]
+			var g := ShopModels.size_of(good).size
+			if z + g.z > size.z - 0.01:
+				break
+			flush(R.m, good, Vector3(0, size.y, z), {"shadow": false})
+			z += g.z + 0.04
+		if int(opt.get("ware", -1)) >= 0:
+			R.station(int(opt["ware"]), size.x * 0.9, size.z, size.y + 0.15, size.y)
+		R.spot(size.z, 0.55), q)
 
 
 ## Beratungstisch: Berater mit dem Rücken zur Wand (`side` = false) oder Tisch quer an der Wand (`side` = true), Kundenstühle gegenüber.

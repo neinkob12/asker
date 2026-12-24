@@ -3,6 +3,7 @@ extends RefCounted
 ## Hülle eines Ladens mit beliebigem Grundriss (Auftrag 67): Boden und Decke als Vielecke, je Kante eine Wand, vorn die Wand mit Tür und Fenstern,
 ## Säulen, Türstürze über Durchgängen, Leisten und dunkle Ecken. Farben und Muster wie `ShopModels.shell` (shaders/shop_shell.gdshader).
 
+const FLOOR := 0.03                        # so hoch ist der Boden gezeichnet (man geht auf 0, das Pflaster der Straße läuft darunter weiter)
 const DOOR_H := 2.12                       # Höhe eines Durchgangs
 
 
@@ -22,7 +23,7 @@ static func build(L: RoomLayout, look: Dictionary) -> void:
 		outer = Geometry2D.offset_polygon(L.poly, 0.1, Geometry2D.JOIN_MITER)[0]
 	var tri := Geometry2D.triangulate_polygon(outer)
 	# Man sieht den Boden 3 cm höher, als man darauf geht: Das Pflaster läuft unter den Häusern weiter und schiene sonst durch
-	_flat(L, outer, tri, 0.03, Vector3.UP, mats["floor"])
+	_flat(L, outer, tri, FLOOR, Vector3.UP, mats["floor"])
 	_flat(L, outer, tri, h, Vector3.DOWN, mats["ceil"])
 	_ground_edge(L, mats["floor"])
 	for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(outer):

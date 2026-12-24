@@ -13,6 +13,7 @@ const TRIS_MODEL := 8000                              # Einzelstück
 const TRIS_WIDE := 13000                              # ganze Möbel ab 0,9 m samt Ware (Obststand, Brillenwand, Kleiderstange)
 const TRIS_ROOM := 260000
 const LAMPS := 14
+const ON_THREAD := ["flugzeugmodell"]                  # hängt an einem gezeichneten Faden von der Decke
 const SLACK := 0.012                                  # so viel Luft fällt nicht auf
 ## Modell: [Achse, kleinstes, größtes Maß in m]
 const SIZES := {
@@ -162,7 +163,7 @@ static func wall_gap(poly: PackedVector2Array, p: Vector2) -> float:
 ## 0 = hat Halt, sonst 1. Halt: Boden, Decke, Wand oder die Oberfläche eines anderen Stücks dicht unter der Unterseite.
 func _support(i: int, puts: Array, boxes: Array[AABB], poly: PackedVector2Array, h: float) -> float:
 	var b := boxes[i]
-	if b.position.y < SLACK + 0.01 or b.end.y > h - 0.03:
+	if b.position.y < RoomShell.FLOOR + SLACK or b.end.y > h - 0.03 or String(puts[i][0]) in ON_THREAD:
 		return 0.0
 	var o: Vector3 = (puts[i][1] as Transform3D).origin  # Wandstücke haben ihren Ursprung an der Wand
 	if wall_gap(poly, Vector2(o.x, o.z)) < 0.03:

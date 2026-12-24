@@ -1,108 +1,109 @@
 class_name RoomBaeckerei
 extends RefCounted
-## Bäckerei (Auftrag 64): hinter der Theke die beleuchtete Brotwand, Brotschneidemaschine und der glühende Ladenbackofen, links die volle
-## Kuchenvitrine, rechts Kasse und Körbe. An der Wand Kaffee zum Selberzapfen, am Fenster ein Stehtisch.
+## Bäckerei (Auftrag 64, nach Grundriss seit Auftrag 67): hinter der Theke die beleuchtete Brotwand, Schneidemaschine und der glühende Ladenbackofen, in der
+## Theke die Kuchenvitrinen, Körbe neben der Kasse. `arrange` richtet auch die Bäckerei mit Café ein (mehr Sitzplätze, Kaffeebar, Holzlatten an der Decke).
 ## Warenfächer: Käsebrötchen (Korb), Laugenbrezel (Korb), Butterkuchen (Vitrine), Kaffee (Selbstbedienung).
 
 const OAK := Color("#c48e58")
+const LOOKS := [        # Boden, Wand, Akzentwand, Sockel, Sockelfarbe, Theke, Verkleidung, Platte, Holz der Regale, Lampe
+	["terrakotta", "#e8d5b0", "", "fliese", "#efe6d2", "#5f7568", "holz", "holz", "#c48e58", "lampe_korb"], ["diele", "#e6cfae", "#8a4a34", "", "", "#8a4a34", "latten", "nuss", "#a87446", "lampe_schirm"],
+	["schach_gruen", "#e0d3b4", "", "metro", "#dfe0d0", "#3f5a66", "holz", "marmor", "#cfa673", "lampe_kugel"], ["stein", "#dcc39a", "#5a6b4a", "holz", "#6b4a33", "#5a6b4a", "latten", "holz", "#b07c4a", "lampe_korb"],
+	["schach", "#e6dcc4", "#c98a3a", "fliese", "#f0e8d6", "#c98a3a", "kachel", "stein", "#a06e42", "lampe_birne"], ["parkett", "#d9c19a", "#5c3f2b", "", "", "#5c3f2b", "holz", "nuss", "#c1935f", "lampe_schirm"]]
 
 
 static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := RoomKit.width(5.6)
-	var d := RoomKit.depth(5.8)
-	var h := ShopBalance.ROOM_HEIGHT
-	var b := RoomBatch.new()
-	var m := ShopModels.new(b)
-	m.worn = 0.5
-	var v := rng.randi() % 3
-	var wood: Color = [OAK, Color("#a87446"), Color("#cfa673")][v]
-	var front: Color = [Color("#5f7568"), Color("#8a4a34"), Color("#3f5a66")][v]
-	var wall: Color = [Color("#e8d5b0"), Color("#e6cfae"), Color("#e0d3b4")][v]
-	m.shell(root, w, d, h, {
-		"floor": {"art": 1, "farbe1": Color("#9a5f3e"), "farbe2": Color("#b07650"), "fuge": Color("#4d3324"), "mass": Vector2(0.3, 0.3), "rau": 0.42},
-		"wall": {"art": 0, "farbe1": wall, "farbe2": wall.darkened(0.14), "sockel_art": 1, "sockel_h": 1.35, "sockel1": Color("#efe6d2"), "sockel2": Color("#e2d5ba"),
-			"sockel_fuge": Color("#b8a587"), "sockel_mass": Vector2(0.15, 0.15), "sockel_reihe": 0.0, "sockel_rau": 0.2, "fett": 0.3},
-		"ceil": {"art": 0, "farbe1": Color("#eadfca"), "farbe2": Color("#ddceb2")},
-		"trim": wood.darkened(0.45)}, rng)
-	var st := []
-	var sp := []
-	var cz := RoomKit.from_back(-0.85, 5.8)
-	var back := -d * 0.5
-	var left := -w * 0.5
-	var right := w * 0.5
-	# Theke: links Vitrinen, rechts die Platte mit Körben und Kasse, ganz rechts der Durchgang fürs Personal
-	var end := minf(right - 0.8, 2.05)
-	var x0 := left + 0.03
-	var glass := 3 if end - x0 > 4.9 else 2
-	for i in glass:
-		vitrine(m, Vector3(x0 + 0.5 + i, 0, cz), (i + v) % 2 if i < 2 else 2, front, rng)
-	var snack := x0 + 0.5 + (1 if v % 2 == 0 else 0)             # hier liegt der Butterkuchen
-	x0 += glass
-	m.put("vitrine_seite", Vector3(x0, 0, cz), 0.0, {"tint": front})
-	var length := end - x0 - 0.02
-	var reg := m.counter(Vector3(x0 + 0.02 + length * 0.5, 0, cz), length, "holz", front, "holz")
-	m.register(reg, 0.0, 1.0 if end - reg.x > 0.44 else -1.0)
-	var top := ShopModels.TOP
-	m.put("korb_kaesebroetchen", Vector3(x0 + 0.27, top, cz + 0.16), 0.06)
-	m.put("korb_brezeln", Vector3(x0 + 0.77, top, cz + 0.15), -0.05)
-	m.put(["preis_00", "preis_03", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.27, top, cz + 0.37), 0.0)
-	m.put(["preis_11", "preis_18", "preis_10"][rng.randi() % 3], Vector3(x0 + 0.77, top, cz + 0.375), 0.05)
-	m.put("tuetenstapel", Vector3(x0 + 0.35, top, cz - 0.2), PI - 0.1, {"scale": 0.9})
-	m.put("trinkgeldglas", reg + Vector3(-0.26, 0, 0.28), 0.4)
-	RoomProps2.station(st, Vector3(x0 + 0.27, 0, cz), 0.0, 0.42, 0.44, 0.35, 0, 1.08)
-	RoomProps2.station(st, Vector3(x0 + 0.77, 0, cz), 0.0, 0.42, 0.46, 0.35, 1, 1.08)
-	RoomProps2.station(st, Vector3(snack, 0, cz), 0.0, 0.40, 0.8, 0.6, 2, 0.82)
-	RoomProps2.spot(sp, Vector3(x0 - 1.4, 0, cz), 0.0, 0.40, 0.75)
-	# Rückwand von links: Brotregale, Arbeitsplatz mit Schneidemaschine, Backofen
-	var oven := right - 0.46
-	m.put("backofen", Vector3(oven, 0, back + 0.36), 0.0, {"solid": true})
-	RoomKit.lamp(root, Vector3(oven, 1.25, back + 1.0), Color(1.0, 0.5, 0.2), 0.45, 2.2)
-	var desk := oven - 0.96
-	m.put("cafe_buffet", Vector3(desk, 0, back + 0.01), 0.0, {"tint": wood, "solid": true})
-	m.put("brotschneidemaschine", Vector3(desk - 0.12, 0.91, back + 0.31), 0.0, {"scale": 0.86})
-	m.put("brotpapier", Vector3(desk + 0.32, 0.91, back + 0.22), -0.5, {"scale": 0.72})
-	menu_board(m, b, "tafel_baecker", Vector3(desk, 1.86, back + 0.005))
-	var racks := int((desk - 0.5 - left) / 1.0)
-	var gap := desk - 0.5 - left - racks
-	for i in racks:
-		m.put("brotregal_" + "abc"[(i + v) % 3], Vector3(desk - 1.02 - i, 0, back + 0.005), 0.0, {"tint": wood, "solid": true})
-	if gap > 0.42:
-		m.put("korb_baguettes", Vector3(left + gap * 0.5 - 0.01, 0, back + 0.26), rng.randf() * TAU, {"solid": true})
-	else:
-		m.put("korb_baguettes", Vector3(right - 0.3, 0, cz - 0.1), rng.randf() * TAU, {"solid": true})
-	RoomProps.title_sign(root, b, title, Vector3(desk - 0.52 - racks * 0.5, 2.5, back + 0.05), accent, minf(racks + 0.2, 3.2))
-	# Kaffee zum Selberzapfen an der linken Wand
-	var kz := 1.42
-	m.put("cafe_buffet_offen", Vector3(left + 0.01, 0, kz), PI * 0.5, {"tint": wood, "solid": true})
-	m.put("filterkaffee", Vector3(left + 0.22, 0.91, kz + 0.16), PI * 0.5)
-	m.put("to_go_becher", Vector3(left + 0.2, 0.91, kz - 0.32), PI * 0.5 + 0.2)
-	m.put("kreide_baecker", Vector3(left + 0.002, 1.85, kz), PI * 0.5)
-	RoomProps2.station(st, Vector3(left, 0, kz), PI * 0.5, 0.5, 0.95, 0.5, 3, 1.12)
-	RoomProps2.spot(sp, Vector3(left, 0, kz), PI * 0.5, 0.48, 0.8)
-	m.put("muelleimer", Vector3(left + 0.2, 0, kz - 0.68), 0.3, {"solid": true})
-	# Gäste: Stehtisch rechts mit Resten vom Frühstück, Wandbord, Pflanze am Fenster
-	var tp := Vector3(right - 0.62, 0, 1.55)
-	var free := table_top(m, tp, 1.09, "stehtisch", rng)
-	sp.append({"pos": tp + Vector3(-0.68, 0, 0.1), "yaw": PI * 0.5, "act": "browse"})
-	var tl := Vector3(left + 0.55, 0, 2.38)
-	table_top(m, tl, 1.09, "stehtisch", rng)
-	sp.append({"pos": tl + Vector3(0.68, 0, 0.0), "yaw": -PI * 0.5, "act": "browse"})
-	papers(b, free, rng)
-	m.put("pflanze_gummibaum", Vector3(right - 0.34, 0, d * 0.5 - 0.42), rng.randf() * TAU, {"solid": true})
-	m.put("bild_%d" % (rng.randi() % 8), Vector3(right - 0.002, 1.85, 1.2), -PI * 0.5)
-	m.put("uhr_%d" % (rng.randi() % 4), Vector3(right - 0.002, 2.25, 0.1), -PI * 0.5)
-	m.put("wandbord", Vector3(right - 0.002, 1.62, 0.1), -PI * 0.5)
-	m.put("keksglas", Vector3(right - 0.13, 1.62, -0.2), 0.3)
-	m.put("tuete_gefuellt", Vector3(right - 0.13, 1.62, 0.08), -PI * 0.5 + 0.2)
-	m.put("pflanze_klein", Vector3(right - 0.13, 1.62, 0.38), 0.4, {"scale": 0.85})
-	m.put("fussmatte", Vector3(float(RoomKit.plan.get("door_x", 0.0)), 0.0, d * 0.5 - 0.55), 0.0)
-	# Licht: warm über Theke und Raum, die Regale und Vitrinen leuchten selbst
-	for x: float in [left + 0.75, end - 0.35]:
-		m.lamp(root, "lampe_korb", Vector3(x, h, cz + 0.1), Rooms.WARM, 1.2, 5.0)
-	m.lamp(root, "lampe_korb", Vector3(right - 0.75, h, 1.5), Rooms.WARM, 1.1, 5.5)
-	m.commit(root)
-	b.commit(root)
-	return {"w": w, "d": d, "counter": reg, "clerk": Vector3(reg.x - 0.56, 0.0, cz - 0.75), "clerk_yaw": PI, "stations": st, "spots": sp}
+	return arrange(RoomLayout.new(root, rng, 0.5, Vector3(5.6, 5.8, ShopBalance.ROOM_HEIGHT)), title, accent, false)
+
+
+static func arrange(L: RoomLayout, title: String, accent: Color, cafe: bool) -> Dictionary:
+	var v := L.style + (3 if cafe else 0)
+	var k: Array = LOOKS[v % LOOKS.size()]
+	var front := Color(k[5])
+	var wood := Color(k[8])
+	var look := {"floor": k[0], "wall": k[1], "base": k[3], "base_c": k[4] if k[4] != "" else "#7a5236", "base_h": [1.35, 1.1, 1.5][v % 3], "ceil": "#eadfca" if not cafe else "#5e4e3f"}
+	if k[2] != "":
+		look["accent"] = k[2]
+	RoomRestaurant.shell(L, look)
+	var snack := [0]
+	var c := L.counter({"len": Vector2(2.3 if L.area() > 17.0 else 1.9, 4.6), "back": 0.5, "face": k[6], "front": front, "top": k[7], "queue": 0.95, "share": 0.62, "where": {"hinten": 3.0, "seite": 2.0, "schraeg": 0.8, "quer": 0.6},
+		"cases": [{"keys": [["kuchenvitrine_snacks", "kuchenvitrine_torten"], ["kuchenvitrine_torten", "kuchenvitrine_snacks"]][v % 2], "end": "vitrine_seite", "opt": {"tint": front}, "draw": func(R: RoomLayout, cx: float, _key: String) -> void:
+			if snack[0] == 0:
+				var at := R.m.at()
+				RoomProps2.station(R.stations, at * Vector3(cx, 0, 0), at.basis.get_euler().y, 0.40, 0.8, 0.6, 2, 0.82)
+			snack[0] += 1}]})
+	if c != null:
+		c.items([RoomRestaurant.goods("korb_kaesebroetchen", 0, 0.15), RoomRestaurant.goods("korb_brezeln", 1, 0.15)] + ([RoomRestaurant.goods("butterkuchen_blech", 2, 0.1)] if snack[0] == 0 else []))
+		c.items([{"key": "tuetenstapel", "z": -0.15, "opt": {"scale": 0.85}}, {"key": "trinkgeldglas", "z": 0.22}, {"key": "keksglas", "z": 0.18}, {"key": "servietten", "z": 0.2}], 2)
+		c.back([L.piece("backofen", {"must": true, "max": 1, "more": func(R: RoomLayout, _l: float) -> void: RoomKit.lamp(R.root, R.m.at() * Vector3(0, 1.25, 1.05), Color(1.0, 0.5, 0.2), 0.45, 2.2)}),
+			L.piece("brotregal_" + "abc"[v % 3], {"tint": wood, "max": 3, "w": 5.0, "must": true}), L.piece("brotregal_" + "abc"[(v + 1) % 3], {"tint": wood, "max": 2, "w": 3.0}),
+			L.mod(1.0, 0.49, func(R: RoomLayout, _l: float) -> void:
+				R.m.put("cafe_buffet", Vector3(0, 0, 0.005), 0.0, {"tint": wood, "solid": true})
+				R.m.put("brotschneidemaschine", Vector3(-0.12, 0.91, 0.31), 0.0, {"scale": 0.86})
+				R.m.put("brotpapier", Vector3(0.32, 0.91, 0.22), -0.5, {"scale": 0.72}), {"max": 1, "w": 1.6, "h": 1.4, "name": "schneidetisch"}),
+			L.piece("korb_baguettes", {"max": 1, "w": 1.2, "front": 0.0}),
+			L.mod(1.0, 0.25, func(R: RoomLayout, _l: float) -> void:
+				for y: float in [1.2, 1.6]:
+					R.m.put("wandbord", Vector3(0, y, 0.003))
+					R.m.put("tuete_gefuellt" if y < 1.5 else "keksglas", Vector3(-0.3, y, 0.12), 0.2)
+					R.m.put("korb_broetchen_halb" if y < 1.5 else "tassen_stapel", Vector3(0.12, y, 0.12), 0.1, {"scale": 0.7}), {"y": 1.0, "h": 1.9, "max": 1, "w": 0.4, "name": "bord"})], 1.0)
+		if not RoomRestaurant.has(L, "backofen"):                       # zu eng hinter der Theke: der Ofen steht daneben an der Wand
+			var at := c.spot_root(c.clerk_x, -1.0)
+			L.missing.erase("backofen")
+			L.walls_with([L.piece("backofen", {"must": true, "near": Vector2(at.x, at.z), "front": 0.6})], {"share": 0.0})
+		c.lamps(k[9], 2, Rooms.WARM, 1.15, 4.8, {"tint": front, "shadow": false} if k[9] == "lampe_schirm" else {"shadow": false})
+	L.sign(title, front.darkened(0.4).lerp(accent, 0.2), Color(0.98, 0.93, 0.8), "holz", 2.4)
+	if c != null:
+		c.back([L.piece("tafel_baecker", {"at": 1.85, "max": 1})])
+	# Gäste
+	var chair: String = ["stuhl_bistro", "stuhl_holz", "stuhl_kaffeehaus"][v % 3]
+	var small := {"table": ["tisch_rund", "tisch_klein", "tisch_marmor"][(v + 1) % 3], "chair": chair, "dish": "cafe"}
+	var stand := {"table": "stehtisch", "chair": "", "dish": "cafe", "high": true}
+	var self_bar := L.mod(1.02, 0.5, func(R: RoomLayout, _l: float) -> void:
+		R.m.put("cafe_buffet_offen", Vector3(0, 0, 0.005), 0.0, {"tint": wood, "solid": true})
+		R.m.put("filterkaffee", Vector3(-0.14, 0.91, 0.22))
+		R.m.put("to_go_becher", Vector3(0.33, 0.91, 0.2), 0.2)
+		R.m.put("kreide_baecker", Vector3(0, 1.85, 0.002))
+		R.station(3, 0.95, 0.5, 0.5, 1.12)
+		R.spot(0.48, 0.75), {"must": true, "max": 1, "h": 2.28, "front": 0.7, "name": "selbstbedienung"})
+	var list: Array = [self_bar]
+	if cafe:
+		list.append_array([RoomRestaurant.booth("nischenbank", front, small, {"must": true, "max": 4, "w": 3.0}), L.mod(2.02, 0.5, func(R: RoomLayout, _l: float) -> void:
+			for i in 2:
+				R.m.put(["cafe_buffet", "spuelbecken_theke"][i], Vector3(-0.505 + i * 1.01, 0, 0.005), 0.0, {"tint": front, "solid": true})
+			R.m.put("siebtraeger", Vector3(-0.55, 0.91, 0.27), 0.0, {"scale": 0.95})
+			R.m.put("kaffeemuehle", Vector3(-0.12, 0.91, 0.2), 0.1)
+			R.m.put("rueckwand_cafe", Vector3(0.45, 1.56, 0.002)), {"max": 1, "must": true, "h": 2.2, "name": "kaffeebar"}),
+			L.mod(0.5, 0.06, func(R: RoomLayout, _l: float) -> void: RoomBaeckereiCafe._ear(R.b, Vector3(0, 1.75, 0.01), 0.55), {"y": 1.6, "h": 2.5, "must": true, "max": 1, "front": 0.0, "name": "aehre"})])
+	list.append_array([L.mod(0.72, 0.68, func(R: RoomLayout, _l: float) -> void:
+		var free := table_top(R.m, Vector3(0, 0, 0.36), 1.09, "stehtisch", R.rng)
+		papers(R.b, free, R.rng)
+		R.spot(0.62, 0.35), {"h": 1.3, "front": 0.5, "max": 2, "w": 1.6 if not cafe else 0.4, "name": "stehtisch"}),
+		RoomRestaurant.at_wall(small, {"max": 3, "w": 2.2}), RoomRestaurant.booth("bank_eckig", front, small, {"max": 2, "w": 1.4 if v % 2 == 0 else 0.4}),
+		L.piece("korb_baguettes", {"max": 1, "w": 0.0 if RoomRestaurant.has(L, "korb_baguettes") else 0.8, "front": 0.0}), L.piece("pflanze_gummibaum", {"max": 1, "w": 0.7, "front": 0.0}), L.piece("muelleimer", {"max": 1, "w": 0.5}), L.piece("mehlsack" if ShopModels.has("mehlsack") else "bohnensack", {"max": 1, "w": 0.4, "front": 0.0}),
+		L.mod(1.0, 0.3, func(R: RoomLayout, _l: float) -> void:
+			R.m.put("wandbord", Vector3(0, 1.55, 0.003))
+			for i in 4:
+				R.m.put(["keksglas", "tuete_gefuellt", "pflanze_klein", "bohnentuete_a"][i], Vector3(-0.32 + i * 0.21, 1.55, 0.13), 0.2 * i, {"scale": 0.85})
+			R.m.put("bank_holz", Vector3(0, 0, 0.18), 0.0, {"solid": true}), {"max": 1, "w": 0.9, "h": 1.95, "len": 1.22, "d": 0.37, "name": "bank mit bord"})])
+	L.walls_with(list, {"gap": 0.12, "share": 0.95})
+	RoomRestaurant.fill_floor(L, [RoomRestaurant.island(small, 2, {"w": 2.0}), RoomRestaurant.island(stand, 0, {"w": 1.0 if not cafe else 0.1, "max": 1})], clampi(int(L.area() / 9.0), 1, 4))
+	L.window([RoomRestaurant.windowbar(wood, "barhocker_holz", Color(0, 0, 0, 0), "cafe") if v % 3 == 1 else RoomRestaurant.sill(wood, ["pflanze_klein", "keksglas", "bohnentuete_b", "tuete_gefuellt", "strauss_vase", "bohnentuete_a"])])
+	RoomRestaurant.pictures(L, [["wandbild_formen"], ["wandbild_berge"], []][v % 3], 5)
+	if cafe:
+		var i := 0
+		while -L.w * 0.5 + 0.6 + i * 0.78 < L.w * 0.5 - 0.3:           # Holzlatten an der Decke, so lang der Raum an der Stelle ist
+			var x := -L.w * 0.5 + 0.6 + i * 0.78
+			for q in Geometry2D.intersect_polygons(PackedVector2Array([Vector2(x - 0.03, -L.d), Vector2(x + 0.03, -L.d), Vector2(x + 0.03, L.d), Vector2(x - 0.03, L.d)]), L.poly):
+				var lo := INF
+				var hi := -INF
+				for p in q:
+					lo = minf(lo, p.y)
+					hi = maxf(hi, p.y)
+				if hi - lo > 0.5:
+					L.b.box(Vector3(0.06, 0.07, hi - lo - 0.12), Vector3(x, L.h - 0.036, (lo + hi) * 0.5), OAK.darkened(0.35), 0.0, false)
+			i += 1
+	L.lamps({"key": k[9], "n": 3, "more": 1, "each": 7.0, "color": Rooms.WARM, "energy": 1.25, "reach": 5.4, "opt": {"tint": front, "shadow": false} if k[9] == "lampe_schirm" else {"shadow": false}})
+	return L.finish()
 
 
 ## Ein Meter Kuchenvitrine: `kind` 0 Torten, 1 Blechkuchen und Belegtes, 2 selbst bestückt (gewürfelt).

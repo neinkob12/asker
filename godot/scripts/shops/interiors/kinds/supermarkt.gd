@@ -1,7 +1,7 @@
 class_name RoomSupermarkt
 extends RefCounted
-## Supermarkt (Auftrag 64): hinten die offene Kühlwand, zwei Gondelgänge mit gefüllten Fächern, rechts Brot, Eistruhe und Kästen, vorn die Obstinsel,
-## das Kassenband mit Naschregal und Zeitungen, Wagenreihe, Körbe, Pfandautomat. Alles aus ShopModels; Warenfächer: Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3.
+## Supermarkt (Auftrag 64, nach Grundriss seit Auftrag 67): offene Kühlwand am Stück, Gänge aus Doppelgondeln, Obst, Brot, Truhen, Kästen, Pfandautomat.
+## Acht Farbwelten, davon drei als Bioladen mit Holzregalen und warmem Licht. Warenfächer: Brot 0, Äpfel 1, Milch 2, Fertigsuppe 3.
 ## `shelf_row`, `stocked` und `cold_wall` nutzen auch Kiosk und Späti.
 
 const DRY := [["reihe_packungen", "reihe_muesli", "reihe_suppe", "reihe_konserven", "reihe_konserven_b", "reihe_glaeser"],
@@ -102,98 +102,111 @@ static func cold_wall(m: ShopModels, pos: Vector3, yaw: float, n: int, tint: Col
 	m.pop()
 
 
-static func build(root: Node3D, title: String, rng: RandomNumberGenerator, accent: Color) -> Dictionary:
-	var w := RoomKit.width(8.0)
-	var d := RoomKit.depth(9.0)
-	var h := ShopBalance.ROOM_HEIGHT
-	var b := RoomBatch.new()
-	var m := ShopModels.new(b)
-	m.worn = 0.45
-	var v := rng.randi() % 3
-	var lead: Color = [Color("#8c2a20"), Color("#2c6a48"), Color("#234f7d")][v]
-	m.shell(root, w, d, h, {
-		"floor": {"art": 1, "farbe1": Color("#a9a8a2"), "farbe2": Color("#9d9c96"), "fuge": Color("#67645c"), "mass": Vector2(0.6, 0.6), "rau": 0.24},
-		"wall": {"art": 0, "farbe1": Color("#dfe0dc"), "farbe2": Color("#d2d4d0"), "sockel_art": 0, "sockel_h": 1.05, "sockel1": lead.darkened(0.25), "sockel2": lead.darkened(0.38), "fett": 0.12},
-		"ceil": {"art": 4, "farbe1": Color("#d9dbda"), "farbe2": Color("#cfd1d0"), "fuge": Color("#85888a"), "mass": Vector2(0.62, 0.62)},
-		"trim": Color("#3a3c3e"), "weg": 1.9}, rng)
-	var st: Array = []
-	var sp: Array = []
-	var left := -w * 0.5
-	var right := w * 0.5
-	var back := -d * 0.5
-	# Kühlwand an der Rückwand
-	var cold := mini(6, int(w - 1.0))
-	cold_wall(m, Vector3(maxf(-0.55, left + float(cold) * 0.5 + 0.05), 0, back), 0.0, cold, lead, rng)
-	for x: float in ([-2.05, 0.95, 1.95] if cold == 6 else [-1.9, 0.1, 1.1]):
-		RoomProps2.station(st, Vector3(x, 0.0, back + 0.4), 0.0, 0.32, 1.0, 1.4, 2, 1.0)
-		RoomProps2.spot(sp, Vector3(x, 0.0, back + 0.4), 0.0, 0.42, 0.75)
-	# Zwei Gänge: je drei Doppelfelder, davor Kartons und Klappkisten vom Einräumen
-	var z0 := -2.05
-	for g in 2:
-		var gx: float = ([-2.0, 1.6] if w > 7.0 else [left + 0.42, 0.9])[g]          # schmal: ein Gang, die linke Reihe steht an der Wand
-		for i in 3:
-			var z := z0 + (float(i) - 1.0)
-			stocked(m, "gondel", Vector3(gx, 0, z), -PI * 0.5, [DRY[(i + g) % 3], DRY[(i + g + 1) % 3]], rng)
-			stocked(m, "gondel", Vector3(gx, 0, z), PI * 0.5, [DRY[(i + g + 2) % 3], DRY[(i + g) % 3]], rng)
-		var side_a := 3 if g == 0 else 1
-		var side_b := 0 if g == 0 else 3
-		RoomProps2.station(st, Vector3(gx, 0.0, z0), -PI * 0.5, 0.42, 2.6, 1.3, side_a, 0.85)
-		RoomProps2.station(st, Vector3(gx, 0.0, z0), PI * 0.5, 0.42, 2.6, 1.3, side_b, 0.85)
-		RoomProps2.spot(sp, Vector3(gx, 0.0, z0 + 0.6), -PI * 0.5, 0.42, 0.55)
-		RoomProps2.spot(sp, Vector3(gx, 0.0, z0 - 0.7), PI * 0.5, 0.42, 0.6)
-	m.put("karton_zu", Vector3(-2.0, 0, -0.32), 0.12, {"solid": true})
-	m.put("klappkiste", Vector3(1.6, 0, -0.33), -0.08, {"solid": true, "tint": lead})
-	# Links an der Wand: hohe Vorratsregale
-	for i in (3 if w > 7.0 else 0):
-		stocked(m, "gondel_hoch", Vector3(left + 0.005, 0, -2.55 + i), PI * 0.5, [DRY[i], DRY[(i + 1) % 3]], rng)
-	# Rechts: Brot, Eistruhe, Kästen, Pfand, Wagen, Körbe
-	m.put("brotregal_markt", Vector3(right - 0.255, 0, -2.85), -PI * 0.5, {"solid": true})
-	RoomProps2.station(st, Vector3(right - 0.25, 0.0, -2.85), -PI * 0.5, 0.26, 0.9, 1.4, 0, 0.9)
-	RoomProps2.spot(sp, Vector3(right - 0.25, 0.0, -2.85), -PI * 0.5, 0.26, 0.6)
-	m.put("kuehltruhe", Vector3(right - 0.36, 0, -1.45), -PI * 0.5, {"solid": true})
-	m.put("getraenkewand", Vector3(right - 0.18, 0, 0.05), -PI * 0.5, {"solid": true})
-	m.put("getraenkewand", Vector3(right - 0.18, 0, 1.33), -PI * 0.5, {"solid": true})
-	m.put("pfandautomat", Vector3(right - 0.33, 0, 2.42), -PI * 0.5, {"solid": true})
-	m.put("wagenreihe", Vector3(right - 0.42, 0, 3.66), 0.0, {"solid": true})
-	m.put("korb_stapel", Vector3(right - 1.15, 0, 4.1), 0.15, {"solid": true})
-	m.put("korb_stapel", Vector3(right - 1.72, 0, 4.14), -0.1, {"solid": true})
-	# Obstinsel
-	m.put("obststand_b" if rng.randf() < 0.5 else "obststand_c", Vector3(1.15, 0, 1.25), 0.0, {"solid": true})
-	m.put("obststand_a", Vector3(2.17, 0, 1.25), 0.0, {"solid": true})
-	RoomProps2.station(st, Vector3(2.17, 0.0, 1.25), 0.0, 0.36, 0.9, 0.5, 1, 0.75)
-	RoomProps2.spot(sp, Vector3(2.17, 0.0, 1.25), 0.0, 0.42, 0.6)
-	# Kasse
-	var till := Vector3(maxf(-2.35 - (0.12 if RoomKit.door_x() < -0.5 else 0.0), left + 1.15), 0, 1.75)
-	m.put("kassenband", till, 0.0, {"tint": lead, "solid": true})
-	var pad: Array = ShopModels.info("kassenband")["marks"]["kasse"]
-	m.put("kasse", till + Vector3(float(pad[0]), float(pad[1]), float(pad[2])))
-	m.put("suesswarenstaender", Vector3(left + 0.19, 0, 2.62), PI * 0.5, {"solid": true})
-	m.put("zeitungswand", Vector3(left + 0.23, 0, 3.52), PI * 0.5, {"solid": true})
-	m.put("tabakregal", Vector3(left, 1.12, 0.95), PI * 0.5)
-	m.put("muelleimer", Vector3(-0.98, 0, 1.3), 0.0, {"solid": true})
-	m.put("aufsteller_baecker", Vector3(-1.15, -ShopModels.size_of("aufsteller_baecker").position.y, d * 0.5 - 0.42), PI, {"solid": true})
-	# Tafeln, Schilder, Wand
-	m.put("markt_tafel_obst", Vector3(1.66, h, 1.0))
-	m.put("markt_tafel_kasse", Vector3(till.x, h, 1.55))
-	m.put("markt_tafel_vorrat", Vector3(-2.0, h, -0.6))
-	m.put("markt_tafel_getraenke", Vector3(1.6, h, -0.6))
-	m.put("markt_tafel_brot", Vector3(right - 1.0, h, -2.85), -PI * 0.5)
-	RetailProps.title(root, m, title, Vector3(-0.55, 2.56, back + 0.02), lead.darkened(0.2), Color(0.96, 0.92, 0.82), "blech", 0.0, 3.4)
-	m.put("uhr_%d" % (rng.randi() % 4), Vector3(left + 0.005, 2.45, 2.6), PI * 0.5)
-	for i in 3:
-		m.put("plakat_%02d" % [6, 11, 9, 8][(i + v) % 4], Vector3(right - 0.005, 2.1, i * 0.95), -PI * 0.5, {"roll": rng.randf_range(-0.03, 0.03)})
-	m.put("feuerloescher", Vector3(right - 0.005, 1.0, -3.75), -PI * 0.5)
-	b.box(Vector3(w - 0.1, 0.06, 0.012), Vector3(0, 1.075, back + 0.007), lead)              # Zierleiste, je Laden eine andere Farbe
-	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(left + 0.007, 1.075, 0), lead)
-	b.box(Vector3(0.012, 0.06, d - 0.1), Vector3(right - 0.007, 1.075, 0), lead)
-	# Licht: drei durchgehende Bänder aus Röhren, kaltweiß; nur drei davon leuchten wirklich. Dazu eine warme Lampe über der Obstinsel.
-	var cool := Color(0.90, 0.96, 1.0)
-	for x: float in [-3.05, -0.2, 2.75]:
-		for i in 6:
-			m.put("lampe_roehre", Vector3(x, h - 0.01, -3.15 + i * 1.245), PI * 0.5, {"shadow": false})
-	for at: Vector3 in [Vector3(-0.2, h - 0.8, -2.3), Vector3(-2.2, h - 0.8, 2.1), Vector3(2.6, h - 0.8, 0.4)]:
-		RoomKit.lamp(root, at, cool, 2.3, 9.5)
-	m.lamp(root, "lampe_schirm", Vector3(1.66, h, 1.95), Color(1.0, 0.76, 0.46), 1.3, 4.2, {"tint": lead})
-	m.commit(root)
-	b.commit(root)
-	return {"w": w, "d": d, "counter": till + Vector3(0.2, 0.9, 0.0), "clerk": Vector3(till.x + 0.25, 0.0, till.z - 0.72), "clerk_yaw": PI, "stations": st, "spots": sp}
+const LOOKS := [        # Boden, Wand, Akzentwand, Farbe des Ladens, Theke, Platte
+	["fliese", "#d9d6ca", "", "#8c2a20", "lack", "stahl"], ["stein", "#d2cdb8", "#5f7f58", "#2c6a48", "latten", "holz"], ["zement", "#ccd0cc", "#33536b", "#234f7d", "lack", "dunkel"],
+	["terrazzo", "#dccfb0", "#b9772f", "#a8651f", "holz", "stein"], ["diele", "#cfc7b0", "#46594a", "#3f5a44", "latten", "nuss"], ["schach", "#d8d3c4", "#7a2f3c", "#7a2f3c", "kachel", "stahl"],
+	["sechs", "#cdd6d2", "#2f6f70", "#2a6c6e", "kachel", "marmor"], ["schiefer", "#d4c8b2", "#54504a", "#c0752a", "holz", "holz"]]
+
+
+static func build(root: Node3D, title: String, rng: RandomNumberGenerator, _accent: Color) -> Dictionary:
+	var L := RoomLayout.new(root, rng, 0.45, Vector3(8.0, 9.0, 3.2))
+	var v := L.style
+	var k: Array = LOOKS[v % LOOKS.size()]
+	var lead := Color(k[3])
+	var bio: bool = k[0] in ["stein", "diele", "schiefer"]                 # Holzregale, warmes Licht
+	var look := {"floor": k[0], "wall": k[1], "base": ["fliese", "holz", "metro"][v % 3], "base_c": "#" + (lead.darkened(0.12) if v % 2 == 0 else Color("#cfc9b8")).to_html(false), "base_h": [0.95, 1.05, 0.5][v % 3],
+		"ceil": "#d9dbda" if not bio else "#5d5a54", "fat": 0.12}
+	if k[2] != "":
+		look["accent"] = k[2]
+	RoomRestaurant.shell(L, look)
+	var c := L.counter({"len": Vector2(1.8, 2.7), "back": 0.4, "face": k[4], "front": lead, "top": k[5], "queue": 1.1, "where": {"hinten": 0.5, "seite": 3.0, "schraeg": 1.0, "quer": 2.4}})
+	if c != null:
+		c.items([{"key": "riegel_reihe", "z": 0.12}, {"key": "los_spender", "z": 0.12}, {"key": "erdnuesse", "z": 0.15}, {"key": "feuerzeug_box", "z": 0.15}, {"key": "korb_broetchen_halb", "z": 0.08, "opt": {"scale": 0.8}}, {"key": "trinkgeldglas", "z": 0.2}], 4)
+		c.back([L.piece("tabakregal", {"at": 1.0, "max": 2, "w": 5.0}), L.piece("regal_holz", {"rows": [["reihe_schnaps", "reihe_schnaps_b", "reihe_wein"], ["reihe_wein_b", "reihe_wein"]], "w": 2.0}),
+			L.piece("karton_zu", {"max": 1, "w": 0.6})])
+	L.sign(title, lead.darkened(0.2), Color(0.96, 0.92, 0.82), "blech" if not bio else "holz", 3.0)
+	# Wände: Kühlwand am Stück, Brot, hohe Regale, Tiefkühltruhe, Kästen, Pfand
+	var dry := "regal_holz" if bio else "gondel_hoch"
+	var tall := func(i: int) -> Array: return [DRY[i % 3], DRY[(i + 1) % 3]]
+	var cold := func(n: int, must: bool) -> Dictionary: return L.mod(n + 0.08, 0.85, func(R: RoomLayout, _l: float) -> void:
+		cold_wall(R.m, Vector3.ZERO, 0.0, n, lead, R.rng)
+		R.station(2, n - 0.1, 0.72, 1.5, 1.0)
+		R.spot(0.86, 0.7, "browse", -n * 0.25)
+		if n > 2:
+			R.spot(0.86, 0.7, "browse", n * 0.28)
+		RoomKit.lamp(R.root, R.m.at() * Vector3(0, 1.75, 1.25), Color(0.85, 0.95, 1.0), 0.7, 3.4), {"must": must, "max": 1, "h": 2.05, "name": "kuehlwand", "front": 0.85, "far": L.door})
+	var done := false
+	for n: int in [5, 4, 3, 2]:
+		if not done and n <= int(L.area() / 11.0):
+			L.walls_with([cold.call(n, true)], {"share": 0.0})
+			done = RoomRestaurant.has(L, "kuehlwand")
+			if not done and n > 2:
+				L.missing.erase("kuehlwand")
+	var fruit := L.mod(2.04 if L.area() > 55.0 else 1.02, 0.80, func(R: RoomLayout, l: float) -> void:
+		var two := l > 1.5
+		R.m.put("obststand_a", Vector3(0.51 if two else 0.0, 0, 0.37), 0.0, {"solid": true})
+		if two:
+			R.m.put(["obststand_c", "obststand_b"][v % 2], Vector3(-0.51, 0, 0.37), 0.0, {"solid": true})
+		R.station(1, 0.9, 0.78, 0.5, 0.75, 0.51 if two else 0.0)
+		R.spot(0.80, 0.6, "browse", 0.51 if two else 0.0), {"h": 1.1, "must": true, "max": 1, "name": "obst", "near": L.door, "front": 0.7})
+	L.walls_with([fruit, L.piece("brotregal_markt", {"must": true, "max": 1, "ware": 0, "look": 0.6, "sh": 1.5, "name": "brot"}),
+		L.piece(["obststand_b", "obststand_c"][v % 2], {"max": 1, "w": 1.4, "front": 0.7}),
+		L.piece(dry, {"rows": tall.call(v), "w": 2.4, "max": 4, "run": Vector2i(1, 3), "look": 0.62}), L.piece(dry, {"rows": tall.call(v + 1), "w": 2.4, "max": 4, "run": Vector2i(1, 3), "look": 0.62}),
+		L.piece("kuehltruhe", {"max": 2, "w": 2.0, "run": Vector2i(1, 2), "look": 0.65}), L.piece("getraenkewand", {"max": 3, "w": 1.6, "run": Vector2i(1, 2), "look": 0.62}),
+		L.piece("pfandautomat", {"max": 1, "w": 2.6 if not bio else 0.6, "look": 0.6}), L.piece("zeitungswand", {"max": 1, "w": 1.4, "look": 0.6}), L.piece("wagenreihe", {"max": 1, "w": 1.4}),
+		L.piece("korb_stapel", {"must": true, "max": 2, "w": 1.0, "near": L.door, "front": 0.4}), L.piece("lotto_aufsteller", {"max": 1, "w": 0.6}), L.piece("suesswarenstaender", {"max": 1, "w": 1.0}),
+		L.piece("leergut", {"max": 1, "w": 0.4}), L.piece("feuerloescher", {"at": 1.0, "max": 1, "w": 0.3})], {"gap": 0.04, "share": 0.97})
+	# Gänge aus Doppelgondeln: erst die langen Reihen, dann die kurzen
+	var rows := 0
+	var most := clampi(int(L.area() / 11.0), 3, 7)
+	var turn: float = 0.0 if L.w > L.d * 1.15 or v % 3 == 1 else PI * 0.5          # alle Gänge in einer Richtung
+	for yaw: float in [turn, PI * 0.5 - turn]:
+		for n: int in [4, 3, 2]:
+			for gap: float in [0.86, 0.72]:
+				while rows < most and L.islands([_aisle(L, n, (rows + v) % 3)], {"n": 1, "aisle": gap, "yaws": [yaw], "wall": 0.9}) > 0:
+					rows += 1
+	if rows < 2:
+		rows += L.islands([_aisle(L, 1, v % 3)], {"n": 2, "aisle": 0.74})
+	if rows == 0:
+		L.walls_with([L.piece("gondel", {"rows": DRY, "ware": 3, "must": true, "max": 1, "look": 0.6})], {"share": 0.0})
+	L.islands([L.piece("suesswarenstaender", {"max": 1}), L.piece("korb_stapel", {"max": 1})], {"n": 1, "aisle": 0.8})
+	L.window([RoomRestaurant.sill(lead, ["glas_gurken", "orange", "packung_nudeln", "pflanze_klein", "apfel", "flasche_wein_rot"])])
+	L.hang([L.piece("uhr_%d" % (v % 4), {"at": 2.3, "max": 1})] + [6, 11, 9, 8].map(func(i: int) -> Dictionary: return L.piece("plakat_%02d" % ((i + v) % 12), {"at": 1.8, "max": 1})), 5)
+	# Licht: durchgehende Bänder aus Röhren, drei davon leuchten wirklich
+	if bio:
+		L.lamps({"key": "lampe_schirm", "n": 4, "more": 4, "each": 6.0, "color": Color(1.0, 0.84, 0.62), "energy": 1.9, "reach": 6.5, "opt": {"tint": lead}})
+	else:
+		tubes(L, Color(0.93, 0.96, 1.0), 2.0)
+	return L.finish()
+
+
+## Gang aus `n` Doppelfeldern, an der Stirn ein Aufsteller. Fach 3 auf beiden Seiten.
+static func _aisle(L: RoomLayout, n: int, shift: int) -> Dictionary:
+	return L.mod(float(n) + 0.02, 0.86, func(R: RoomLayout, _l: float) -> void:
+		for i in n:
+			var x := i - (n - 1) * 0.5
+			stocked(R.m, "gondel", Vector3(x, 0, 0.43), 0.0, [DRY[(i + shift) % 3], DRY[(i + shift + 1) % 3]], R.rng)
+			stocked(R.m, "gondel", Vector3(x, 0, 0.43), PI, [DRY[(i + shift + 2) % 3], DRY[(i + shift) % 3]], R.rng)
+		R.station(3, n - 0.1, 0.86, 1.3, 0.85)
+		R.spot(0.86, 0.55, "browse", -n * 0.2)
+		R.m.push(Vector3(0, 0, 0.43), PI)
+		R.station(3, n - 0.1, 0.43, 1.3, 0.85)
+		R.spot(0.43, 0.55, "browse", -n * 0.2)
+		R.m.pop()
+		if n > 1:
+			R.m.put(["markt_tafel_vorrat", "markt_tafel_getraenke", "markt_tafel_vorrat"][shift], Vector3(0, R.h, 0.43)), {"h": 1.55, "name": "gang", "ends": 0.75})
+
+
+## Lichtbänder aus Röhren im Raster; `energy` gilt für drei Lichter an den freiesten Stellen.
+static func tubes(L: RoomLayout, color: Color, energy: float, step := 2.5, key := "lampe_roehre") -> void:
+	var at: Array[Vector2] = []
+	var nx := maxi(1, int(round(L.w / step)))
+	var nz := maxi(1, int(L.d / 1.5))
+	for ix in nx:
+		for iz in nz:
+			var p := Vector2(-L.w * 0.5 + (ix + 0.5) * L.w / nx, -L.d * 0.5 + (iz + 0.5) * L.d / nz)
+			if Geometry2D.is_point_in_polygon(p, L.poly) and L._wall_gap(p) > 0.68:
+				at.append(p)
+	for i in at.size():
+		var lit := i % maxi(1, int(ceil(at.size() / 4.0))) == int(ceil(at.size() / 4.0)) / 2
+		L.m.lamp(L.root, key, Vector3(at[i].x, L.h - 0.01, at[i].y), color, energy if lit else 0.0, 7.0, {"shadow": false}, PI * 0.5)

@@ -72,7 +72,7 @@ def kasse():
     p.box("plastik", (0, 0, 0.003), (0.355, 0.235, 0.014), "#191b1e", bevel=0.005, n=1)
     p.box("plastik", (0, 0, -0.022), (0.24, 0.16, 0.016), "#222529", bevel=0.007)
     p.glow = 1.1
-    p.label("kasse_schirm", (0, 0.004, 0.0095), (0.335, 0.21))
+    p.label("kasse_schirm", (0, 0.004, 0.0115), (0.335, 0.21))
     p.glow = 0.0
     for k in range(5):                                      # Lüftungsschlitze hinten
         p.box("matt", (0, 0.03 + k * 0.009, -0.0295), (0.12, 0.004, 0.003), "#0c0d0e", n=0)
